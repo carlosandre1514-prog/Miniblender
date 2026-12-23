@@ -1982,7 +1982,6 @@ function makeRigPreset(kind){
   // ângulo para o braço ficar pendurado (quase vertical) a partir da pose de descanso
   const hang={};for(const s of ['E','D']){const d=r.bones[I['Antebraco_'+s]].p,out=Math.atan2(Math.abs(d[0]),-d[1]);hang[s]=(out-0.14)*(d[0]<0?1:-1);}
   const N=kind==='jump'?7:9,len=kind==='run'?16:kind==='jump'?28:24,run=kind==='run';r.poseKeys={};
-  const pelvisRest=r.bones[I.Pelvis].p.slice();
   for(let k=0;k<N;k++){
     const q=r.bones.map(()=>new THREE.Quaternion()),f=Math.round(k*len/(N-1)),set=(n,quat)=>{if(I[n]>=0)q[I[n]]=quat;};
     if(kind==='walk'||run){
