@@ -4,5 +4,11 @@
     "name": "AKM",
     "tipo": "Fuzis",
     "note": "União Soviética, 1959 · 7,62×39 mm · 880 mm · 3,1 kg"
+  },
+  {
+    "id": "m4a1mk2",
+    "name": "M4A1 MK2 (Block II)",
+    "tipo": "Fuzis",
+    "note": "Estados Unidos, SOPMOD Block II · 5,56×45 mm · 838 mm · trilho RIS II, luneta SU-230"
   }
 ]

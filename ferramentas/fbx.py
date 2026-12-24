@@ -20,14 +20,16 @@ def mute():
             for t in o.animation_data.nla_tracks: t.mute = True
         o.matrix_basis = RB[o.name]
     bpy.context.view_layer.update()
-mute()
+# nomes sem espaço, e a malha com nome próprio: osso e malha de mesmo nome fazem a animação cair no alvo errado
+for o in empt: o.name = o.name.replace(' ', '_')
+RB = {k.replace(' ', '_'): v for k, v in RB.items()}
 rest = {o.name: o.matrix_world.copy() for o in empt}
 # amostra cada clipe
 data = {}
 for act in list(bpy.data.actions):
     mute(); n = round(act.frame_range[1])
     for s in act.slots:
-        o = bpy.data.objects.get(s.name_display)
+        o = bpy.data.objects.get(s.name_display.replace(' ', '_'))
         if o: o.animation_data_create(); o.animation_data.action = act; o.animation_data.action_slot = s
     data[act.name] = []
     for f in range(n + 1):
@@ -49,7 +51,7 @@ bpy.ops.object.select_all(action='DESELECT')
 for m in mesh: m.select_set(True)
 bpy.context.view_layer.objects.active = mesh[0]
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join()
-body = bpy.context.view_layer.objects.active; body.name = body.data.name = name
+body = bpy.context.view_layer.objects.active; body.name = body.data.name = name + '_malha'
 body.parent = arm; md = body.modifiers.new('Esqueleto', 'ARMATURE'); md.object = arm
 for o in empt: bpy.data.objects.remove(o)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
@@ -111,7 +113,7 @@ lin = np.where(c[..., :3] <= .04045, c[..., :3] / 12.92, ((c[..., :3] + .055) / 
 me = r[..., 2:3]; ru = r[..., 1:2]; ao = r[..., 0:1]
 brilho = luz[..., None] * (1 - ru) + (0.8 + 0.3 * np.clip(up, -1, 1)[..., None]) * ru
 cz = lin.mean(2, keepdims=True); base = lin * (1 - me) * .86 + cz * (1 - me) * .14 + lin * me
-o = base * (.35 + .65 * ao) * ((1 - me) * 1.35 + me * brilho * 1.45)
+o = base * (.35 + .65 * ao) * ((1 - me) * 1.35 + me * brilho * 1.45) + .02 * (1 - me) * ao * (luz[..., None] * (1 - ru) + .9 * ru)
 L0 = c.copy(); L0[..., :3] = np.clip(np.where(o <= .0031308, o * 12.92, 1.055 * np.maximum(o, 1e-9) ** (1 / 2.4) - .055), 0, 1)
 I['pronta'] = save('cor_pronta', L0, True, so_fbx)
 es = np.ones_like(c); es[..., :3] = np.clip(.04 * (1 - me) + (.25 + .5 * me) * me * (1 - ru), 0, 1); I['especular'] = save('especular', es, False, so_fbx)

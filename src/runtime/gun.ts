@@ -238,7 +238,16 @@ export interface Action {
   /** carregador: caminho de saída em etapas (a última é longe da arma) e o encosto antes de travar */
   mag?: { joint: string; out?: Rel[]; seat?: Rel };
   /** ferrolho ou ferrolho corrediço: curso para trás; lock = fica aberto quando a arma esvazia; with = outros eixos no fim do curso */
-  bolt?: { joint: string; travel: number; over?: number; lock?: boolean; with?: Record<string, Rel>; label?: string };
+  bolt?: {
+    joint: string;
+    travel: number;
+    over?: number;
+    lock?: boolean;
+    with?: Record<string, Rel>;
+    /** só anda quando a mão puxa (alavanca de armar do AR-15) */ hand?: Record<string, Rel>;
+    /** posição enquanto o ferrolho está preso aberto (retém do ferrolho) */ held?: Record<string, Rel>;
+    label?: string;
+  };
   trigger?: { joint: string; pull: Rel };
   /** retém do carregador */ latch?: { joint: string; press: Rel };
   /** seletor: fire = posição de tiro, auto = rajada, stops = posições mostradas na animação do seletor */
@@ -397,7 +406,7 @@ export class Gun {
               ],
           t0,
         );
-        for (const [k, p] of Object.entries(b.with ?? {}))
+        for (const [k, p] of Object.entries({ ...b.with, ...(from ? b.held : b.hand) }))
           add(
             T,
             k,
@@ -462,7 +471,7 @@ export class Gun {
         if (bolt.lock) {
           // o ferrolho espera aberto e fecha no fim
           add(D, bolt.joint, [[0, { x: -bolt.travel }]]);
-          for (const [k, p] of Object.entries(bolt.with ?? {})) add(D, k, [[0, p]]);
+          for (const [k, p] of Object.entries({ ...bolt.with, ...bolt.held })) add(D, k, [[0, p]]);
         }
         tilt(D, 0.3, bolt.lock ? 2.2 : 2.6);
         drop(D, 0.3);
@@ -2090,7 +2099,7 @@ export class Gun {
   }
   rubber(color = '#17181a'): Mat {
     return mat('rubber', { color, rough: 0.78 })
-      .layer('dust', { amount: 0.1 + this.wear * 0.15 })
+      .layer('dust', { color: '#6f7072', amount: 0.1 + this.wear * 0.15 })
       .name('Borracha');
   }
   lens(color = '#0b1020'): Mat {
@@ -2112,7 +2121,7 @@ export class Gun {
           .layer('cavitycolor', { color: '#0a0a09', amount: 0.35 })
           .layer('edgewear', { color: light, amount: 0.08 + w * 0.45, metal: 0, rough: 0.42, scale: 3 })
           .layer('scratch', { amount: w * 0.35, scale: 1.6, depth: 0.2 })
-          .layer('dust', { amount: 0.05 + w * 0.16 }),
+          .layer('dust', { color: '#6f7072', amount: 0.05 + w * 0.12 }),
       wood = (color: string, dark: string, ring: number) =>
         mat('wood', { color, dark, rough: 0.44, ring, axis, knots: 0, contrast: 0.62, scale: 1.6 })
           .phys({ clearcoat: 0.35, clearcoatRoughness: 0.38 })
@@ -2198,7 +2207,7 @@ export class Gun {
   knurl(m: Mat, x0: number, x1: number, r: number, o: { y?: number; z?: number; pitch?: number } = {}): Mat {
     const p = o.pitch ?? 1.1;
     return m.glsl(
-      `vec3 q=P*1000.0; float a=atan(q.z-${(o.z ?? 0).toFixed(2)},q.y-${(o.y ?? 0).toFixed(2)})*${r.toFixed(2)}, u=(a+q.x)/${p.toFixed(2)}, v=(a-q.x)/${p.toFixed(2)}; float h=min(1.0-abs(fract(u)-0.5)*2.0,1.0-abs(fract(v)-0.5)*2.0), k=smoothstep(${x0.toFixed(2)},${(x0 + 0.4).toFixed(2)},q.x)*smoothstep(${x1.toFixed(2)},${(x1 - 0.4).toFixed(2)},q.x)*smoothstep(0.7,0.4,abs(N.x)); s.height+=k*0.00035*h; s.color*=1.0+k*(0.5*h-0.35);`,
+      `vec3 q=P*1000.0; float a=atan(q.z-(${(o.z ?? 0).toFixed(2)}),q.y-(${(o.y ?? 0).toFixed(2)}))*${r.toFixed(2)}, u=(a+q.x)/${p.toFixed(2)}, v=(a-q.x)/${p.toFixed(2)}; float h=min(1.0-abs(fract(u)-0.5)*2.0,1.0-abs(fract(v)-0.5)*2.0), k=smoothstep(${x0.toFixed(2)},${(x0 + 0.4).toFixed(2)},q.x)*smoothstep(${x1.toFixed(2)},${(x1 - 0.4).toFixed(2)},q.x)*smoothstep(0.7,0.4,abs(N.x)); s.height+=k*0.00035*h; s.color*=1.0+k*(0.5*h-0.35);`,
       {},
       { label: 'Recartilha' },
     );
