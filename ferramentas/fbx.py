@@ -93,6 +93,8 @@ def gray(ch): q = np.ones_like(r); q[..., :3] = ch[..., None]; return q
 save('cor', c, True); I = {'normal': save('normal', n)}
 save('orm', r); q = n.copy(); q[..., 1] = 1 - q[..., 1]; save('normal_directx', q)
 u = gray(r[..., 2]); u[..., 3] = 1 - r[..., 1]; save('unity_metal_suavidade', u)
+luz_t = g.get('emissiveTexture')
+if luz_t: ez = pix(luz_t['index']).copy(); ez[..., 3] = 1; I['luz'] = save('luz', ez, True)  # partes que brilham sozinhas
 nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(bs.outputs[0], o.inputs[0])
 # O FBX só guarda materiais antigos (cor e brilho): metal cru vira cinza fosco em quase todo visualizador.
 # Por isso a cor que vai dentro dele já leva o reflexo suave do aço; as texturas de verdade ficam na pasta ao lado.
@@ -114,11 +116,15 @@ me = r[..., 2:3]; ru = r[..., 1:2]; ao = r[..., 0:1]
 brilho = luz[..., None] * (1 - ru) + (0.8 + 0.3 * np.clip(up, -1, 1)[..., None]) * ru
 cz = lin.mean(2, keepdims=True); base = lin * (1 - me) * .86 + cz * (1 - me) * .14 + lin * me
 o = base * (.35 + .65 * ao) * ((1 - me) * 1.35 + me * brilho * 1.45) + .02 * (1 - me) * ao * (luz[..., None] * (1 - ru) + .9 * ru)
+if luz_t:
+    ez = np.repeat(np.repeat(ez, c.shape[0] // ez.shape[0], 0), c.shape[1] // ez.shape[1], 1)[..., :3]; o = np.maximum(o, ez ** 2.2)
 L0 = c.copy(); L0[..., :3] = np.clip(np.where(o <= .0031308, o * 12.92, 1.055 * np.maximum(o, 1e-9) ** (1 / 2.4) - .055), 0, 1)
 I['pronta'] = save('cor_pronta', L0, True, so_fbx)
 es = np.ones_like(c); es[..., :3] = np.clip(.04 * (1 - me) + (.25 + .5 * me) * me * (1 - ru), 0, 1); I['especular'] = save('especular', es, False, so_fbx)
 nt.nodes.remove(ta)
-tex('pronta', bs.inputs['Base Color']); tex('especular', bs.inputs['Specular Tint']); bs.inputs['Metallic'].default_value = 0; bs.inputs['Roughness'].default_value = .42; bs.inputs['Specular IOR Level'].default_value = .5
+tex('pronta', bs.inputs['Base Color']); tex('especular', bs.inputs['Specular Tint']); bs.inputs['Metallic'].default_value = 0;
+if luz_t: tex('luz', bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = 1
+bs.inputs['Roughness'].default_value = .42; bs.inputs['Specular IOR Level'].default_value = .5
 mat.name = name
 bpy.ops.export_scene.fbx(filepath=out, object_types={'ARMATURE', 'MESH'}, axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X',
     mesh_smooth_type='OFF', use_tspace=True, use_triangles=True, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0, path_mode='COPY', embed_textures=True)

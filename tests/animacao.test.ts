@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { makeClip, poseAt, sampleTimes } from '../src/doc/anim.ts';
+import { initSimplifier } from '../src/kernel/detail.ts';
 import { initManifold } from '../src/kernel/wasm.ts';
 import { studioTone } from '../src/io/export.ts';
 import { jointsOf, packSquares } from '../src/io/jogo.ts';
 import { execute } from '../src/runtime/api.ts';
-import { loadFonts } from './ajuda.ts';
+import { loadFonts, loadReliefs } from './ajuda.ts';
 
 beforeAll(async () => {
-  await initManifold();
+  await Promise.all([initManifold(), initSimplifier()]);
   loadFonts();
+  loadReliefs();
 });
 const run = (code: string) => execute({ code, params: {} }, () => {});
 

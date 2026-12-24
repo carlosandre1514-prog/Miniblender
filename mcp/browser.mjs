@@ -70,7 +70,15 @@ export function openHidden(url) {
   p.on('error', () => (open = false));
   p.on('exit', () => {
     open = false;
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // um filho do Chrome ainda pode estar gravando ali: sobrar uma pasta temporária não pode derrubar o conector
+    const wipe = (n) => {
+      try {
+        rmSync(home, { recursive: true, force: true });
+      } catch {
+        if (n) setTimeout(wipe, 500, n - 1).unref();
+      }
+    };
+    wipe(6);
   });
   return () => open && p.kill();
 }

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { setReliefs } from '../src/kernel/relief.ts';
 import { gunzipSync } from 'node:zlib';
 import { expect } from 'vitest';
 import type { Mesh } from '../src/kernel/mesh.ts';
@@ -50,6 +51,8 @@ export function solid(m: Mesh, w: Want = {}) {
 }
 /** carrega as letras usadas por text() e textShape() */
 export const loadFonts = () => setFonts(JSON.parse(readFileSync(new URL('../src/assets/fonts.json', import.meta.url), 'utf8')));
+/** relevos guardados, usados por reliefMaps() */
+export const loadReliefs = () => setReliefs(JSON.parse(readFileSync(new URL('../src/assets/relevos.json', import.meta.url), 'utf8')));
 /** carrega a base do corpo humano como o aplicativo faz */
 export function loadHuman() {
   const raw = Buffer.from(readFileSync(new URL('../public/human.txt', import.meta.url), 'utf8'), 'base64');
