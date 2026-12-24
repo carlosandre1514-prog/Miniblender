@@ -40,5 +40,11 @@
     "name": "Accuracy International AWM",
     "tipo": "Fuzis",
     "note": "Reino Unido · .338 Lapua Magnum · 1.230 mm · ferrolho, 5 tiros, luneta 5-25x56"
+  },
+  {
+    "id": "scarl",
+    "name": "FN SCAR-L",
+    "tipo": "Fuzis",
+    "note": "Bélgica · 5,56×45 mm · 889 mm (coronha dobra) · 30 tiros"
   }
 ]

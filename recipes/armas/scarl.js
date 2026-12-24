@@ -1,0 +1,133 @@
+// FN SCAR-L (Mk 16 STD), 5,56×45 mm. 889 mm com a coronha aberta, cano de 355 mm. Milímetros, x = 0 na face do culote (câmara), y = 0 no eixo do cano.
+const g = gun('FN SCAR-L', { finish: 'Anodizado', stock: 'Preto', stockColor: '#26282b', wear: 0.3 });
+const cor = param('cor', 'Toda preta', { options: ['Toda preta', 'Toda areia'], label: 'Cor' }), areia = cor !== 'Toda preta';
+const casco = areia ? mat({ color: '#8d7a5f', rough: 0.52, metal: 0.2 }).glsl('float a=fbm(P*24.0,4), b=noise(P*2400.0); s.color*=1.0+0.08*a+0.05*b; s.rough=sat(s.rough+0.06*a+0.05*b);', {}, { label: 'Anodizado fosco' }).layer('cavitycolor', { color: '#1c140c', amount: 0.5 }).layer('scratch', { amount: 0.1, scale: 3, depth: 0.12 }).name('Alumínio areia') : g.metal(undefined, 0);
+const F = g.metal('Fosfatizado', 0), liso = g.metal(undefined, 0), aco = g.steel('#7d8184', 0.34);
+const pol = mat('plastic', { color: areia ? '#86745a' : '#202325', rough: 0.56, grain: 0.8 }).layer('bump', { size: 0.0008, depth: 0.00003, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: '#6f7072', amount: 0.06 }).name('Polímero');
+const d = (m) => m.move(17.4, 0, 0), pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
+
+/* ---------- caixa superior: um perfil só de alumínio, da coronha ao bloco de gases ---------- */
+const meia = [[18.4, -16.4], [18.4, 21.6], [17.4, 24], [12.4, 32.4], [10.4, 34.6]], sec = shape([...meia, ...meia.slice().reverse().map(([z, y]) => [-z, y])]).round(0.8);
+const obl = (x, y, l, h, s, a = 0, z = 18) => extrudeShape(rect(l, h, h / 2 - 0.05), 14, { axis: 'y' }).move(0, -7, 0).rotate(90 * s, 0, 0).rotate(a * s, 0, 0).move(x, y, z * s);
+let sup = g.bar(sec, -188, 186, { b: 0.7 }).subtract(
+  g.bar(shape([[14.8, -30], [14.8, 20.4], [9.4, 29.6], [-9.4, 29.6], [-14.8, 20.4], [-14.8, -30]]).round(1.4), -184, 180), g.bar(circle(9.2, 56), 170, 200), g.bar(circle(6.2, 40).move(0, 22), 170, 200),
+  // janela de ejeção e o rasgo da alavanca, dos dois lados
+  g.box(-66, -3, -9.4, 10.6, 14, { z: 17, r: 2 }), g.box(-69, 0, -11.6, 12.4, 2, { z: 18.6, r: 2.6 }), g.both((s) => g.box(-50, 57, 13.8, 22, 12, { z: 17.4 * s, r: 3.4 })),
+  // respiros entre o trilho de cima e os laterais
+  g.both((s) => join([82, 110, 138, 166].map((x) => obl(x, 18.6, 16, 5.6, s)))), g.both((s) => join([-160, -136, -112].map((x) => obl(x, 26.8, 12, 4, s, 0, 17)))),
+  // sulco comprido que corre pela lateral
+  g.both((s) => g.box(-178, -76, 5.6, 8.4, 1.4, { z: 18.6 * s, r: 0.6 })));
+sup = sup.union(g.plate([[-71, 13.6], [-79, 13.6], [-88, 6], [-88, -3], [-82, -11], [-71, -11]], 6.6, { r: 1.6, b: 2, seg: 3, z: 19.6 }));
+g.part('Caixa superior', sup.bevel({ width: 0.45, segments: 2, angle: 42 }), g.hollow(casco, -186, 178, -14, 27, 14.4));
+g.part('Trilho superior', g.rail(-187, 185, 34.2, { base: 3 }), casco);
+g.part('Trilhos laterais', g.both((s) => g.rail(92, 185, 3, { side: s > 0 ? 'right' : 'left', z: 18 * s, base: 3 })), casco);
+const mb = [[18.4, -16.2], [18.4, -20], [12.4, -27.2]];
+g.part('Guarda de baixo', [g.bar(shape([...mb, ...mb.slice().reverse().map(([z, y]) => [-z, y])]).round(0.8), 9, 186, { b: 0.8 }).subtract(g.bar(circle(10.4, 48).move(0, -9), 0, 200), g.both((s) => join([28, 52].map((x) => obl(x, -21.4, 15, 4.4, s, 40, 17))))), g.rail(64, 185, -26.4, { side: 'down', base: 3 })], casco);
+g.part('Parafusos do cano', g.both((s) => join([12, 28, 44].map((x) => g.screw(x, -6, 18.4 * s, 4, 'torx', x)).concat([102, 174].map((x) => g.screw(x, 3, 22.6 * s, 3, 'hex', x))))), F);
+
+/* ---------- transportador comprido, com a massa que anda por cima do cano ---------- */
+g.part('Transportador do ferrolho', [g.turn([[-97, 11.6], [-96, 12.6], [-5, 12.6], [-4, 11.8]], { seg: 64, bore: 6.6 }).subtract(g.box(-40, 0, -20, -6, 18), g.both((s) => g.box(-88, -30, -4, 2.4, 3, { z: 12.8 * s, r: 0.8 }))), g.box(-97, 62, 13.4, 27.4, 20, { r: 1.6 }), g.box(-97, -5, 6, 16, 20, { r: 1.4 })], aco);
+g.part('Ferrolho', [g.turn([[-52, 6.2], [-14, 6.6], [-13.4, 7.6], [-10.4, 7.6], [-10, 6.4], [-6.4, 6.4]], { seg: 48 }), ...[22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5].map((a) => g.box(-7, -0.4, 5, 9.4, 4.2, { r: 0.5 }).rotate(a, 0, 0)), g.turn([[-7, 6.6], [-0.4, 6.6]], { bore: 4.9, seg: 40 })], aco);
+g.part('Alavanca de armar', [g.turn([[0, 4.4], [16, 4.4], [17, 5.4], [18.6, 6.6], [32, 6.2], [34, 5]], { seg: 40 }).rotate(0, 90, 0).move(46, 18, -9.6), g.plate([[39, 12], [53, 12], [55, 18], [53, 24], [39, 24], [37, 18]], 4, { r: 2, b: 1, z: -22.2 })], F);
+
+/* ---------- cano, bloco de gases com regulador e quebra-chama ---------- */
+g.part('Cano', g.barrel([[-1, 11.8], [44, 11.8], [46, 10], [178, 8.8], [200, 8.6], [230, 8.6], [231, 7.9], [345, 7.9], [345.4, 6.4], [355, 6.4]], 5.56), liso);
+g.part('Tubo do pistão', g.turn([[120, 5.2], [206, 5.2]], { y: 22, seg: 40 }), aco);
+g.part('Bloco de gases', [g.bar(circle(12.4, 56).union(shape([[-8.6, 0], [8.6, 0], [8.6, 36], [-8.6, 36]])).round(1), 198, 230, { b: 0.9 }), g.turn([[228, 7.4], [236, 7.4], [237, 6.6]], { y: 22, seg: 44 }), g.pin(206, -8, 1.8, 19, { b: 0.2 }), g.pin(222, -8, 1.8, 19, { b: 0.2 })], F);
+g.part('Regulador de gases', [g.turn([[236, 6], [237, 7], [243, 7], [244, 6]], { y: 22, seg: 40 }), g.box(238, 242.6, 24, 30.6, 5, { r: 1 })], aco);
+g.birdcage(345, { len: 55 });
+
+/* ---------- caixa inferior de polímero, com o punho na mesma peça ---------- */
+const perInf = [[8, -16.4], [8, -25], [4, -30], [0.4, -34], [0, -58], [2.4, -63], [1.4, -66.6], [-67, -79.4], [-72, -79.6], [-73.8, -77.6], [-73.4, -73], [-71, -66], [-70.8, -57], [-74, -50.8], [-80, -48.4], [-106.6, -48.4], [-113, -51], [-116.4, -57], [-116.2, -68], [-113.6, -74], [-111, -75.6], [-111, -80], [-123.5, -80], [-123.5, -48.4], [-164, -48.4], [-171, -44.6], [-188, -40.6], [-188, -16.4]];
+let inf = g.plate(perInf, 25.4, { r: 1.4, b: 1.4, seg: 3 }).union(
+  g.plate([[0.4, -31], [1, -64], [-67, -77.8], [-67.2, -52], [-63.2, -49], [-56, -48], [-55.2, -27], [-52.6, -23], [-6.6, -23]], 29.6, { r: 2.6, b: 2.6, seg: 4 }),
+  g.plate([[3, -59.6], [2.6, -66], [-68.2, -80.4], [-68.2, -74.6]], 32, { r: 1.8, b: 1.7, seg: 3 }),
+  // aba que veste a caixa de alumínio e o muro do botão do carregador
+  g.box(-187, 7, -21.4, -16.4, 34, { r: 1.4 }), d(g.plate([[-96.8, -24.6], [-79, -24.6], [-79, -48.4], [-96.8, -48.4]], 5, { r: 2.4, b: 1.6, seg: 3, z: 13.4 })));
+inf = inf.subtract(g.box(-64.2, -1.4, -95, -10, 23.2, { r: 1.6 }), g.box(-168, -76, -40, -10, 17.6, { r: 2 }), g.box(-114.6, -94.6, -60, -38, 8.4, { r: 1 }), d(g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 })), g.box(-71, -62, -43, -16, 5, { z: -13.8 }),
+  g.both((s) => join([-10, -20, -30, -40, -50].map((x) => g.plate([[x, -53], [x - 4, -53], [x - 4, -66 - (4 - x) * 0.14], [x, -66 + x * 0.14]], 1.4, { r: 1, b: 0, z: 15 * s })))));
+g.part('Caixa inferior', inf.bevel({ width: 0.45, segments: 2, angle: 44 }), g.hollow(pol, -64.4, -1.2, -80, -9, 11.9));
+g.part('Gravação', [g.box(-55, -9, -46.6, -27.4, 1, { z: -14.5, r: 0.3 })], g.mark(g.mark(g.mark(pol, 'FN HERSTAL', -32, -31, -15, 34, { font: 'sans', fill: '#8b8e90', depth: 0.1 }), 'SCAR-L  CAL. 5.56x45', -32, -37, -15, 40, { font: 'sans', fill: '#8b8e90', depth: 0.1 }), 'BELGIUM   L 048217', -32, -43, -15, 36, { font: 'mono', fill: '#8b8e90', depth: 0.1 }).res(4));
+g.part('Marcas do seletor', [g.box(-154, -112, -28, -21.8, 0.8, { z: -12.8, r: 0.3 })], g.mark(g.mark(g.mark(pol, 'S', -118, -25, -13.2, 3, { fill: '#d8d8d4' }), '1', -134.6, -25, -13.2, 2, { fill: '#c0392b' }), 'A', -151, -25, -13.2, 3, { fill: '#c0392b' }).res(3));
+g.part('Pinos', [pino(2, -22, 4, 35, { b: 1.2 }), pino(-176, -26, 4.4, 27.4, { b: 1.2 }), pino(-105.6, -37.8, 1.95, 26.4), pino(-84.6, -30, 1.95, 26.4)], liso);
+g.part('Botão do carregador', [d(g.plate([[-92.2, -28.2], [-85.2, -28.2], [-85.2, -41.4], [-92.2, -41.4]], 7, { r: 3.4, b: 0.7, seg: 3, z: 13 })), d(cylinder(2, 20, { segments: 16 }).rotate(90, 0, 0).move(-88.7, -34.8, 2)), d(g.plate([[-92, -31], [-74, -31], [-72.4, -33], [-72.4, -37], [-74, -38.6], [-92, -38.6]], 2.8, { r: 1.4, b: 0.6, z: -13.6 }))], F);
+g.part('Retém do ferrolho', [g.plate([[-71.6, -23.4], [-61, -23.4], [-61, -30], [-63, -31.6], [-63.4, -43.4], [-69.6, -43.4], [-70, -31.6], [-71.6, -30]], 3, { r: 1.2, b: 0.8, z: -14.8 }), g.box(-71.4, -61.2, -31, -23.6, 4.8, { z: -16, r: 1.2 }), g.box(-70, -63, -28, -14, 3, { z: -11.4, r: 0.4 })], F);
+const haste = g.plate([[-138.2, -34.4], [-134.6, -33.6], [-128.6, -34.4], [-117, -35.8], [-115, -37.4], [-117, -39.2], [-128.6, -40.6], [-134.6, -41.4], [-138.2, -40.6], [-139.8, -37.4]], 4, { r: 1.6, b: 1.1, seg: 3 });
+g.part('Seletor', [cylinder(4.7, 28, { segments: 36, bevel: 0.4 }).rotate(90, 0, 0).move(-134.6, -37.5, 0), haste.move(0, 0, -15), haste.move(0, 0, 15)], F);
+g.part('Guarda-mato', g.strip([[-71.6, -70], [-74, -76.4], [-80, -78.6], [-104, -79.4], [-112, -78.4]], 3.2, 14, { smooth: 6, b: 1 }), pol);
+g.part('Gatilho', g.trigger(-109.6, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
+let p = g.post([[-137.7, -226.4, -171.4, 29, 3], [-130, -224, -165.6, 30, 3], [-118, -216.6, -157.8, 30, 2.8], [-108, -211, -154, 29.4, 2.8], [-97, -204.6, -151, 28.8, 2.8], [-85, -196.6, -147.4, 28, 2.9], [-70, -184.6, -141, 27, 3.4], [-60, -180.4, -140.9, 26, 3.8], [-47.9, -180, -140.9, 25.4, 4]], { cap: [2.4, 0], steps: 8, seg: 88 });
+p = p.warp((v) => [v.x, v.y - (v.x + 199) * 0.2 * (1 - smoothstep(-137.7, -104, v.y)), v.z]);
+g.part('Punho', d(p), g.grip(pol, 'checker', [[-161, -71], [-140, -78], [-160, -132], [-194, -125]], { pitch: 1.6 }));
+
+/* ---------- carregador STANAG de 30 tiros ---------- */
+const c = g.mag({ x: -32.8, y: -14, len: 186, d: 61.4, w: 22.4, lean: 1.6, straight: 62, radius: 390, steps: 40,
+  sec: shape([[-8.4, -30.7], [8.4, -30.7], [11.2, -28], [11.2, 25], [9.4, 29.2], [6.4, 30.7], [-6.4, 30.7], [-9.4, 29.2], [-11.2, 25], [-11.2, -28]]), foot: [4.4, 1.6],
+  lines: [-15.4, -5, 5.4, 15.8].map((u) => ({ p: Array.from({ length: 21 }, (_, i) => [lerp(26, 172, i / 20), u]), w: 3.6, h: 0.75 })) });
+g.part('Carregador', [c.body, c.foot, d(g.box(-80.6, -20, -18, -9.4, 21.6, { r: 1 }).subtract(g.box(-78.8, -13, -40, 0, 18.6))), d(g.both((s) => g.plate([[-78.6, -10.4], [-53, -10.4], [-45, -13], [-45, -15], [-78.6, -15]], 3.4, { b: 0.5, z: 8.9 * s })))], g.metal('Anodizado', 0.05));
+const bal = { r: 4.75, len: 44.7, bullet: 2.84, tip: 12.4, neck: 3.2 }, r1 = g.round(-60.8, -13.4, -2.6, bal), r2 = g.round(-60.6, -20.6, 3.4, bal);
+g.part('Estojos no carregador', [r1.shell, r2.shell], g.brass());
+g.part('Balas no carregador', [r1.bullet, r2.bullet], g.copper());
+g.part('Cápsula', g.round(0, 0, 0, bal).shell, g.brass());
+
+/* ---------- coronha "bota": dobra para a direita, regula o comprimento e o apoio de rosto ---------- */
+const placa = (q, w, r, k = 2) => sdf.extrude(shape(q).round(k), w, r);
+g.part('Placa da dobradiça', [g.bar(shape([[-18, -40], [18, -40], [18, 24], [11, 33], [-11, 33], [-18, 24]]).round(1.4), -197, -187, { b: 1 }), g.plate([[-198, 24], [-198, -34], [-188, -34], [-188, 24]], 8, { r: 1.6, b: 1.2, z: 19 }).subtract(g.box(-203, -180, -14, 6, 20, { z: 20 }))], pol);
+g.part('Eixo da dobradiça', g.turn([[-36, 4], [-35, 4.6], [25, 4.6], [26, 4]], { seg: 32 }).rotate(0, 0, 90).move(-196, 0, 22), F);
+let fixa = placa([[-200, 25], [-205, 31], [-408, 31], [-412, 27], [-412, -17], [-408, -21], [-300, -22], [-236, -34], [-203, -34], [-200, -30]], 35, 5);
+fixa = fixa.add(placa([[-201, 24], [-201, -34], [-228, -34], [-240, -26], [-240, 24]], 38, 4), 4).add(sdf.box(16, 19, 12, 2).move(-203, -4, 18.6), 1.6)
+  .sub(placa([[-214, 14], [-214, -22], [-232, -22], [-292, -11], [-326, -11], [-326, 14]], 8, 0, 4).move(0, 0, 19.6), 1).sub(placa([[-214, 14], [-214, -22], [-232, -22], [-292, -11], [-326, -11], [-326, 14]], 8, 0, 4).move(0, 0, -19.6), 1);
+for (let i = 0; i < 4; i++) fixa = fixa.add(sdf.box(3, 28, 33.4, 0.6).move(-238 - i * 24, 2, 0), 0.8);
+g.part('Coronha', fixa.mesh({ res: 1.2 }), pol);
+const bota = [[-336, 25], [-332, 21], [-332, -23], [-336, -28], [-384, -31], [-416, -39], [-436, -55], [-448, -78], [-456, -96], [-464, -101], [-481, -101], [-481, 28], [-476, 31], [-442, 31], [-436, 25]];
+let pe = placa(bota, 43, 7, 3).sub(sdf.box(140, 54.4, 35.6, 0).move(-350, 5, 0), 0.6)
+  .sub(placa([[-428, 14], [-428, -34], [-446, -58], [-458, -86], [-470, -86], [-470, 14]], 6, 0, 4).move(0, 0, 21.6), 1.2).sub(placa([[-428, 14], [-428, -34], [-446, -58], [-458, -86], [-470, -86], [-470, 14]], 6, 0, 4).move(0, 0, -21.6), 1.2)
+  .sub(placa([[-452, -22], [-446, -22], [-446, -44], [-452, -44]], 80, 0, 2.8), 0.6);
+for (let i = 0; i < 3; i++) pe = pe.add(sdf.box(36, 3, 39.4, 0.8).move(-449, 6 - i * 10, 0), 0.8);
+g.part('Bota da coronha', pe.mesh({ res: 1.2 }), pol);
+g.part('Soleira', g.plate(smooth2([[-479, -4], [-479, -40], [-479, -92], [-480.6, -101], [-485, -103], [-488.4, -97], [-488, -70], [-487, -36], [-488, 4], [-489, 24], [-486.4, 31], [-481.6, 31], [-479.4, 26]], 6, true), 41, { b: 2.4, seg: 4 }).subtract(...Array.from({ length: 14 }, (_, i) => g.box(-496, -485.4, -91 + i * 8.6, -89 + i * 8.6, 32, { r: 0.6 }))), g.rubber());
+g.part('Apoio de rosto', placa([[-216, 28], [-222, 38], [-232, 41.6], [-414, 41.6], [-424, 38], [-428, 31.4], [-428, 28]], 36, 8, 3).add(placa([[-300, 34], [-300, 10], [-306, 6], [-324, 6], [-328, 10], [-328, 34]], 42, 3, 2), 2).sub(sdf.box(260, 40, 36.4, 0).move(-320, 11, 0), 0.4).mesh({ res: 1.2 }), pol);
+g.part('Botões da coronha', [g.both((s) => g.turn([[0, 6], [3, 6], [4, 5]], { seg: 40 }).rotate(0, s > 0 ? -90 : 90, 0).move(-314, 17, 20.4 * s)), g.box(-366, -346, -33, -28, 14, { r: 1.6 }), g.plate([[-206, 12], [-222, 12], [-222, 4], [-206, 4]], 4, { r: 2, b: 1, z: -19.4 })], F);
+
+/* ---------- miras de ferro rebatíveis ---------- */
+const S = (m) => m.move(-10, 11.9, 0), MY = 67.5;
+g.part('Base da alça', [S(g.box(-165.5, -146.5, 24.6, 32.6, 24, { r: 0.8 }).subtract(g.rail(-176, -136, 22.3, { base: 3 }))), S(g.plate([[-168, 31.4], [-146, 31.4], [-146, 35], [-150, 38.6], [-164, 38.6], [-168, 35]], 20, { r: 1.2, b: 1 }).subtract(g.box(-164, -140, 33.4, 50, 12.6))), S(g.pin(-158, 35.8, 1.8, 22, { b: 0.3 })), S(g.turn([[0, 5.6], [4, 5.6], [4.6, 5]], { seg: 36 }).rotate(0, 90, 0).move(-158, 35.8, -9.6))], F);
+g.part('Alça de mira', S(join([g.plate([[-161, 33.4], [-155, 33.4], [-155.4, 47], [-160.6, 47]], 11.6, { r: 1, b: 0.6 }), g.turn([[-3, 8.6], [-2.4, 9.2], [2.4, 9.2], [3, 8.6]], { seg: 48, bore: 2.4 }).move(-158, 55.6, 0).subtract(g.turn([[-6, 6.4], [-1, 2.4], [6, 2.4]], { seg: 32 }).move(-158, 55.6, 0))])), F);
+g.part('Orelhas da massa', [g.both((s) => g.plate([[202, 34], [202, 44], [206, 48], [214, 48], [218, 44], [218, 34]], 3.2, { r: 1.6, b: 0.7, z: 7.4 * s })), g.pin(210, 42, 2, 20, { b: 0.4 })], F);
+g.part('Massa de mira', [g.plate([[205, 38], [215, 38], [214, 60], [206, 60]], 11, { r: 1.4, b: 0.8 }).subtract(g.box(200, 220, 47, 80, 6, { r: 1 })), g.turn([[0, 2.6], [8, 2.6], [8.6, 1.05], [MY - 46.4, 0.95]], { seg: 24 }).rotate(0, 0, 90).move(210, 46.4, 0), g.turn([[-4, 10.6], [-3.4, 11.2], [3.4, 11.2], [4, 10.6]], { seg: 56, bore: 8.8 }).move(210, MY, 0).subtract(g.box(200, 220, MY + 6.4, 90, 9))], F);
+g.part('Argolas da bandoleira', [g.wire([[196, -8, -10], [196, -8, -20], [196, -14, -25], [196, -26, -22], [196, -24, -12], [196, -14, -9]], 1.6, { closed: true, seg: 16 }), g.wire([[-192, -8, -16], [-192, -8, -24], [-192, -20, -27], [-192, -32, -24], [-192, -32, -16]], 1.8, { seg: 16 })], F);
+
+/* ---------- partes móveis ---------- */
+g.joint('eixo_carregador', -32.8, -20, 0, ['Carregador', 'Estojos no carregador', 'Balas no carregador']);
+g.joint('eixo_ferrolho', -20, 0, 0, ['Transportador do ferrolho', 'Ferrolho', 'Alavanca de armar']);
+g.joint('eixo_gatilho', -105.6, -37.8, 0, ['Gatilho']);
+g.joint('eixo_seletor', -134.6, -37.5, 0, ['Seletor']);
+g.joint('eixo_retem', -71.3, -34.8, 13, ['Botão do carregador']);
+g.joint('eixo_retem_ferrolho', -66.4, -32, -13, ['Retém do ferrolho']);
+g.joint('eixo_bochecha', -320, 34, 0, ['Apoio de rosto']);
+g.joint('eixo_bota', -480, 0, 0, ['Bota da coronha', 'Soleira']);
+g.joint('eixo_coronha', -196, 0, 22, ['Coronha', 'Botões da coronha', 'eixo_bochecha', 'eixo_bota']);
+g.joint('eixo_massa', 210, 42, 0, ['Massa de mira']);
+g.joint('eixo_alca', -168, 47.7, 0, ['Alça de mira']);
+g.joint('eixo_regulador', 240, 22, 0, ['Regulador de gases']);
+g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
+g.socket('soquete_boca', 400, 0);
+g.socket('soquete_ejecao', -36, 2, 18);
+g.socket('soquete_mira', -60, 43);
+g.socket('soquete_laser', 140, 3, -27);
+g.socket('soquete_punho_frente', 125, -36);
+g.socket('soquete_mao_direita', -162, -80);
+g.socket('soquete_mao_esquerda', 125, -30);
+g.clips({
+  mag: { joint: 'eixo_carregador', out: [{ y: -28 }, { y: -110, x: -4 }, { y: -240, x: -14, rz: -6 }, { y: -430, x: -34, rz: -16 }], seat: { y: -6 } },
+  bolt: { joint: 'eixo_ferrolho', travel: 88, over: 2, lock: true, label: 'Puxar a alavanca de armar', held: { eixo_retem_ferrolho: { rx: -9 } } },
+  trigger: { joint: 'eixo_gatilho', pull: { rz: -14 } },
+  latch: { joint: 'eixo_retem', press: { z: -2.6 } },
+  select: { joint: 'eixo_seletor', fire: { rz: 45 }, auto: { rz: 90 }, stops: [{ rz: 45 }, { rz: 90 }] },
+  shell: { joint: 'eixo_capsula', at: { x: -44, y: 2, z: 16 }, speed: [-0.5, 1.5, 3] },
+  rate: 625, auto: true, kick: 0.8, tilt: { rx: 34, rz: 8 },
+});
+g.anim('Dobrar a coronha', { cues: [[0.1, 'clique'], [0.75, 'clique'], [2.1, 'clique']] }, { eixo_coronha: [[0, { y: 0, ry: 0 }], [0.12, { y: 3, ry: 0 }], [0.7, { y: 3, ry: 180 }], [0.8, { y: 0, ry: 180 }], [1.5, { y: 0, ry: 180 }], [1.6, { y: 3, ry: 180 }], [2.05, { y: 3, ry: 0 }], [2.15, { y: 0, ry: 0 }]] });
+g.anim('Regular a coronha', { cues: [[0.4, 'clique'], [1, 'clique']] }, { eixo_bota: [[0, { x: 0 }], [0.4, { x: 48 }], [1.6, { x: 48 }], [2, { x: 0 }]], eixo_bochecha: [[0.6, { y: 0 }], [1, { y: 11 }], [1.6, { y: 11 }], [2, { y: 0 }]] });
+g.anim('Dobrar as miras', {}, { eixo_massa: [[0, { rz: 0 }], [0.35, { rz: -92 }], [1.2, { rz: -92 }], [1.6, { rz: 0 }]], eixo_alca: [[0, { rz: 0 }], [0.35, { rz: 90 }], [1.2, { rz: 90 }], [1.6, { rz: 0 }]] });
+g.anim('Regulador de gases', {}, { eixo_regulador: [[0, { rx: 0 }], [0.4, { rx: 90 }], [1, { rx: 90 }], [1.4, { rx: 0 }]] });
