@@ -19,7 +19,7 @@ const D = Math.PI / 180;
 export class View {
   canvas: HTMLCanvasElement; r: THREE.WebGLRenderer; stage: Stage; assets: Assets; cam: OrbitCam; rt: Runtime; nodes = new Map<string, Node>(); bank!: Bank; sel: string[] = []; maxN = 96; overlay = new THREE.Scene(); dead = false;
   onPick: (id: string | null, e: PointerEvent) => void = () => { }; onStatus: (s: { cooking: number; baking: [number, number] | null; samples: number; errors: string[] }) => void = () => { }; /** desenho extra por cima (alças) */ onOverlay: ((cam: THREE.Camera) => void) | null = null;
-  status = { cooking: 0, baking: null as [number, number] | null, samples: 0, errors: [] as string[] }; private A: Accum | null = null; private live: THREE.WebGLRenderTarget | null = null; private maskRT: THREE.WebGLRenderTarget | null = null; private maskKey = ''; private raf = 0; private dirty = true; private still = 0; private q = 1; private lastT = 0; private slow = 0; private w = 0; private h = 0; private paused = 0; private seq = 0; private baking: Promise<void> = Promise.resolve(); private epoch = 0; private pickRT = new THREE.WebGLRenderTarget(1, 1); private msaa: number;
+  status = { cooking: 0, baking: null as [number, number] | null, samples: 0, errors: [] as string[] }; private A: Accum | null = null; private live: THREE.WebGLRenderTarget | null = null; private maskRT: THREE.WebGLRenderTarget | null = null; private maskKey = ''; private raf = 0; private dirty = true; private still = 0; private q = 1; private lastT = 0; private w = 0; private h = 0; private paused = 0; private seq = 0; private baking: Promise<void> = Promise.resolve(); private epoch = 0; private pickRT = new THREE.WebGLRenderTarget(1, 1); private msaa: number;
   constructor(canvas: HTMLCanvasElement, rt: Runtime, o: { quality?: Quality; lights?: number; shadow?: number; samples?: number; loop?: boolean } = {}) {
     this.canvas = canvas; this.rt = rt; this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false }); this.stage = new Stage(this.r, { lights: o.lights ?? 4, shadow: o.shadow ?? 2048 }); this.assets = new Assets(this.r, this.stage.U, o.quality ?? QUALITY.alta); this.cam = new OrbitCam(canvas); this.maxN = o.samples ?? 96; this.msaa = 4; this.assets.onChange = () => { this.swap(); this.invalidate(); }; this.assets.onProgress = (d, t) => { this.status.baking = d < t ? [d, t] : null; this.emit(); };
     this.cam.onChange = () => this.invalidate(true); this.cam.onTap = (e) => { const p = this.pick(e.clientX, e.clientY); this.onPick(p, e); };
@@ -70,15 +70,28 @@ export class View {
 
   /* ---------- laço de desenho ---------- */
   private lens(c: CamState) { return c.blur ? { aperture: c.dist * Math.tan((c.blur * D) / 2), focus: c.focus ?? c.dist } : undefined; }
+  // ritmo: a placa só recebe trabalho novo quando terminou o anterior, e o custo medido decide a resolução
+  private fence: WebGLSync | null = null; private sentAt = 0; private sent: 'live' | 'full' = 'live'; private cost = { live: 0, full: 0 }; private rest = 0; private aq = 1;
+  private send(k: 'live' | 'full') { const gl = this.r.getContext() as WebGL2RenderingContext; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.sentAt = performance.now(); this.sent = k; }
+  private free(moving: boolean): boolean {
+    if (this.fence) {
+      const gl = this.r.getContext() as WebGL2RenderingContext; if (gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(this.fence); this.fence = null; const c = performance.now() - this.sentAt, k = this.sent;
+      if (k === 'live') { this.cost.live = c; if (c > 45) this.q = Math.max(0.35, this.q * Math.min(0.94, Math.max(0.6, Math.sqrt(34 / c)))); else if (c < 24 && this.q < 1) this.q = Math.min(1, this.q * 1.08); }
+      else { const f = c / (this.aq * this.aq); this.cost.full = this.cost.full ? this.cost.full * 0.6 + f * 0.4 : f; if (this.A && this.A.n < 3 && c > 260 && this.aq > 0.5) { this.aq = Math.max(0.5, this.aq * Math.sqrt(140 / c)); this.A.dispose(); this.A = null; } }
+      this.rest = performance.now() + (c > 50 ? Math.min(300, c * 0.6) : 0);
+    }
+    return moving || performance.now() >= this.rest;
+  }
   private tick = (t: number) => {
     this.raf = requestAnimationFrame(this.tick); if (this.paused || this.dead || document.hidden) return; const dt = Math.min(0.1, (t - this.lastT) / 1000); this.lastT = t; if (this.cam.step(dt)) this.invalidate(true);
-    const moving = performance.now() - this.still < 160, S = this.stage; if (!this.dirty && this.A && this.A.n >= this.maxN && !this.maskStale()) return; const { w, h } = this; this.cam.apply(w / h, S.radius); const cam = this.cam.cam; cam.updateMatrixWorld();
+    const moving = performance.now() - this.still < 160, S = this.stage; if (!this.free(moving)) return; const each = this.cost.full * this.aq * this.aq, hold = (this.status.baking || this.status.cooking) && each > 24, N = hold ? 3 : Math.max(10, Math.min(this.maxN, Math.round(7000 / Math.max(1, each)))); if (!this.dirty && !moving && this.A && this.A.n >= N && !this.maskStale()) return; const { w, h } = this; this.cam.apply(w / h, S.radius); const cam = this.cam.cam; cam.updateMatrixWorld();
     if (this.dirty || moving) {
-      this.dirty = false; if (moving) { this.slow = this.slow * 0.8 + dt * 0.2; if (this.slow > 0.045 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.85); this.slow = 0.03; } else if (this.slow < 0.018 && this.q < 1) this.q = Math.min(1, this.q * 1.08); } const lw = Math.max(2, Math.round(w * this.q)), lh = Math.max(2, Math.round(h * this.q));
-      if (!this.live || this.live.width !== lw || this.live.height !== lh) { this.live?.dispose(); this.live = new THREE.WebGLRenderTarget(lw, lh, { type: THREE.HalfFloatType, samples: this.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); } S.live(); S.frame(cam, this.live); if (this.A) this.A.n = 0; this.status.samples = 0; this.out(this.live.texture, 1, lw, lh, cam); return;
+      this.dirty = false; const lw = Math.max(2, Math.round(w * this.q)), lh = Math.max(2, Math.round(h * this.q));
+      if (!this.live || this.live.width !== lw || this.live.height !== lh) { this.live?.dispose(); this.live = new THREE.WebGLRenderTarget(lw, lh, { type: THREE.HalfFloatType, samples: this.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); } S.live(); S.frame(cam, this.live); if (this.A) this.A.n = 0; this.status.samples = 0; this.out(this.live.texture, 1, lw, lh, cam); this.send('live'); return;
     }
-    if (S.mode !== 'final' && S.mode !== 'argila') { if (this.maskStale()) this.dirty = true; else this.A && (this.A.n = this.maxN); if (!this.A) { this.A = S.accum(w, h); this.A.n = this.maxN; } return; }
-    this.A ??= S.accum(w, h); if (this.A.n < this.maxN) { const c = this.cam.s; S.sample(cam, this.A, this.lens(c)); this.status.samples = this.A.n; if (this.A.n === this.maxN) this.emit(); } const k = Math.min(1, Math.max(0, (this.A.n - 5) / 14)); this.out(this.A.a.texture, this.A.n, w, h, cam, { live: this.live?.texture, mix: k });
+    const flat = S.mode !== 'final' && S.mode !== 'argila'; if (!this.A || this.A.n === 0) { const full = this.cost.full || this.cost.live / Math.max(0.1, this.q * this.q) * 1.4, z = full > 140 ? Math.max(0.5, Math.sqrt(140 / full)) : 1; if (!this.A || Math.abs(z - this.aq) > 0.08) { this.A?.dispose(); this.aq = z; this.A = S.accum(Math.max(2, Math.round(w * z)), Math.max(2, Math.round(h * z))); } }
+    const A = this.A, aw = A.w, ah = A.h; if (flat) { if (A.n < 4) S.sample(cam, A); if (A.n >= 4) A.n = Math.max(A.n, N); this.out(A.a.texture, Math.min(A.n, 4), aw, ah, cam, {}); this.send('full'); return; }
+    if (A.n < N) { S.sample(cam, A, this.lens(this.cam.s)); this.status.samples = A.n; if (A.n >= N) this.emit(); } const k = Math.min(1, Math.max(0, (A.n - 5) / Math.min(14, N * 0.4))); this.out(A.a.texture, A.n, aw, ah, cam, { live: this.live?.texture, mix: k }); this.send('full');
   };
   private maskStale() { return this.sel.length > 0 ? this.maskKey === '' : this.maskKey !== 'off'; }
   private out(src: THREE.Texture, n: number, w: number, h: number, cam: THREE.Camera, o: { live?: THREE.Texture; mix?: number } = {}) {

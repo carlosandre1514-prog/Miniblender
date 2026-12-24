@@ -44,7 +44,7 @@ const tri = () => { const g = new THREE.BufferGeometry(); g.setAttribute('positi
 
 /** Assa materiais em texturas no espaço UV usando a GPU do próprio visualizador. */
 export class Baker {
-  r: THREE.WebGLRenderer; private cam = new THREE.OrthographicCamera(); private quad = new THREE.Mesh(tri()); private qs = new THREE.Scene(); private temps = new Map<string, THREE.WebGLRenderTarget>(); private decals = new Map<string, Promise<THREE.Texture>>(); private log = ''; private speed = 40; private mats = new Map<string, THREE.RawShaderMaterial>();
+  r: THREE.WebGLRenderer; private cam = new THREE.OrthographicCamera(); private quad = new THREE.Mesh(tri()); private qs = new THREE.Scene(); private temps = new Map<string, THREE.WebGLRenderTarget>(); private decals = new Map<string, Promise<THREE.Texture>>(); private log = ''; speed = 40; private mats = new Map<string, THREE.RawShaderMaterial>();
   private white: THREE.DataTexture; private flat: THREE.DataTexture;
   constructor(r: THREE.WebGLRenderer) {
     this.r = r; this.quad.frustumCulled = false; this.qs.add(this.quad); this.qs.matrixWorldAutoUpdate = false;
