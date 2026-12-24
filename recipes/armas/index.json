@@ -10,5 +10,11 @@
     "name": "M4A1 MK2 (Block II)",
     "tipo": "Fuzis",
     "note": "Estados Unidos, SOPMOD Block II · 5,56×45 mm · 838 mm · trilho RIS II, luneta SU-230"
+  },
+  {
+    "id": "glock17",
+    "name": "Glock 17",
+    "tipo": "Pistolas",
+    "note": "Áustria, 4ª geração · 9×19 mm · 202 mm · 17 tiros · desmontável"
   }
 ]

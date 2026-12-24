@@ -520,7 +520,95 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
           break;
         }
       if (curved) {
+        // regiões quase planas andam como peças rígidas: triângulos finos sozinhos não seguram a forma
+        const plates: { v: Int32Array; r: Float64Array }[] = [],
+          seenF = new Set<number>(),
+          inP = new Uint16Array(nv);
+        for (const f0 of F.slice().sort((x, y) => FN[4 * y + 3] - FN[4 * x + 3])) {
+          if (FN[4 * f0 + 3] < cA[c] * 0.002) break;
+          if (seenF.has(f0)) continue;
+          const g = [FN[4 * f0], FN[4 * f0 + 1], FN[4 * f0 + 2]],
+            q = [f0],
+            W = new Set<number>();
+          seenF.add(f0);
+          while (q.length) {
+            const f = q.pop()!;
+            for (let k = S[f]; k < S[f + 1]; k++) {
+              W.add(loc[C[k]]);
+              const e = t.ce[k];
+              if (t.cnt[e] !== 2) continue;
+              const h = t.f0[e] === f ? t.f1[e] : t.f0[e];
+              if (
+                chart[h] !== c ||
+                seenF.has(h) ||
+                FN[4 * h] * g[0] + FN[4 * h + 1] * g[1] + FN[4 * h + 2] * g[2] < (FN[4 * h + 3] < cA[c] * 2e-5 ? 0.99 : 0.9985)
+              )
+                continue;
+              seenF.add(h);
+              q.push(h);
+            }
+          }
+          if (W.size < 5) continue;
+          const dt = tx[0] * g[0] + tx[1] * g[1] + tx[2] * g[2],
+            px = [tx[0] - g[0] * dt, tx[1] - g[1] * dt, tx[2] - g[2] * dt],
+            pl = Math.hypot(px[0], px[1], px[2]);
+          if (pl < 0.05) continue;
+          const [a0, a1, a2] = px.map((v) => v / pl),
+            b0 = g[1] * a2 - g[2] * a1,
+            b1 = g[2] * a0 - g[0] * a2,
+            b2 = g[0] * a1 - g[1] * a0,
+            v = Int32Array.from(W),
+            r = new Float64Array(v.length * 2);
+          let mx = 0,
+            my = 0;
+          v.forEach((i, j) => {
+            const w = 3 * V[i];
+            mx += r[2 * j] = P[w] * a0 + P[w + 1] * a1 + P[w + 2] * a2;
+            my += r[2 * j + 1] = P[w] * b0 + P[w + 1] * b1 + P[w + 2] * b2;
+            inP[i]++;
+          });
+          for (let j = 0; j < v.length; j++) {
+            r[2 * j] -= mx / v.length;
+            r[2 * j + 1] -= my / v.length;
+          }
+          plates.push({ v, r });
+        }
         const D = new Float64Array(nv * 2),
+          rigid = () => {
+            if (!plates.length) return;
+            D.fill(0);
+            for (const { v, r } of plates) {
+              let mx = 0,
+                my = 0,
+                co = 0,
+                si = 0;
+              for (const i of v) {
+                mx += U[2 * i];
+                my += U[2 * i + 1];
+              }
+              mx /= v.length;
+              my /= v.length;
+              for (let j = 0; j < v.length; j++) {
+                const x = U[2 * v[j]] - mx,
+                  y = U[2 * v[j] + 1] - my;
+                co += r[2 * j] * x + r[2 * j + 1] * y;
+                si += r[2 * j] * y - r[2 * j + 1] * x;
+              }
+              const h = Math.hypot(co, si) || 1;
+              co /= h;
+              si /= h;
+              for (let j = 0; j < v.length; j++) {
+                const i = 2 * v[j];
+                D[i] += mx + r[2 * j] * co - r[2 * j + 1] * si - U[i];
+                D[i + 1] += my + r[2 * j] * si + r[2 * j + 1] * co - U[i + 1];
+              }
+            }
+            for (let i = 0; i < nv; i++)
+              if (inP[i]) {
+                U[2 * i] += D[2 * i] / inP[i];
+                U[2 * i + 1] += D[2 * i + 1] / inP[i];
+              }
+          },
           U0 = U.slice(),
           its = nv > 40000 ? 24 : 60,
           relax = (n2: number) => {
@@ -544,6 +632,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
                 U[2 * i] += D[2 * i] * w;
                 U[2 * i + 1] += D[2 * i + 1] * w;
               }
+              rigid();
             }
           };
         const untangle = () => {
