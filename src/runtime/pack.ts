@@ -105,6 +105,7 @@ export const meshId = (p: Packed) =>
     p.st,
     p.crease,
     p.smooth,
+    ...(p.uvKeep ? [p.uvKeep] : []),
   ]);
 export interface Cooked extends BakeGeo {
   /** vértice da malha de cada vértice de render */ src: Uint32Array;
@@ -141,8 +142,8 @@ export function cook(m: Mesh): Cooked {
     index: b.index,
     groups: b.groups,
     attrs,
-    geo: m.uvKeep ? { data: new Uint8Array([0, 0, 128, 255]), res: 1, radius: 0.01 } : geoMaps(t.mesh, { density: t.info.density }),
-    ...(m.uvKeep ? { maxRes: m.uvKeep } : {}),
+    geo: m.uvKeep > 0 ? { data: new Uint8Array([0, 0, 128, 255]), res: 1, radius: 0.01 } : geoMaps(t.mesh, { density: t.info.density }),
+    ...(m.uvKeep > 0 ? { maxRes: m.uvKeep } : {}),
     density: t.info.density,
     min: bb.min,
     size: bb.size,

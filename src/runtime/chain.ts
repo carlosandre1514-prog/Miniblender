@@ -30,6 +30,7 @@ import * as X from '../kernel/csg.ts';
 import { type InstOpts, type Spot, instance, scatter, shrinkwrap } from '../kernel/bvh.ts';
 import * as D from '../kernel/detail.ts';
 import { cloth } from '../kernel/cloth.ts';
+import { sculpt } from '../kernel/sculpt.ts';
 import type { Shape } from '../kernel/shape2d.ts';
 import type { CPt, Curve } from '../kernel/curve.ts';
 
@@ -70,6 +71,8 @@ declare module '../kernel/mesh.ts' {
     displace: Tail<typeof O.displace>;
     relax: Tail<typeof O.smoothVerts>;
     soft: Tail<typeof O.soft>;
+    /** pontos por igual: divide só as arestas mais longas que edge, sem mudar a forma */ refine: Tail<typeof O.refine>;
+    /** traços de pincel: argila, inflar, alisar, vincar, achatar, juntar, puxar */ sculpt: Tail<typeof sculpt>;
     bend: Tail<typeof O.bend>;
     twist: Tail<typeof O.twist>;
     taper: Tail<typeof O.taper>;
@@ -177,6 +180,8 @@ def({
   displace: tail(O.displace),
   relax: tail(O.smoothVerts),
   soft: tail(O.soft),
+  refine: tail(O.refine),
+  sculpt: tail(sculpt),
   bend: tail(O.bend),
   twist: tail(O.twist),
   taper: tail(O.taper),

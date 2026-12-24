@@ -403,6 +403,15 @@ export class Studio {
         { signal: o.signal, say: this.hear },
       );
       this.take(r);
+      // a pintura à mão vive na abertura da malha: se a malha foi refeita, ela não cabe mais
+      const lost: string[] = [];
+      for (const n of r.objs) {
+        if (!n.paint || !n.mesh || objs.find((q) => q.id === n.id)?.mesh === n.mesh) continue;
+        if ((this.data.get(n.mesh) as Packed)?.uvKeep) continue;
+        delete n.paint;
+        lost.push(n.id);
+      }
+      if (lost.length) this.say(`A malha de ${lost.join(', ')} mudou e a pintura à mão saiu. Desfaça para ter de volta.`);
       const byBase = new Map(cur.base.map((b) => [b.id, b])),
         over: Doc['over'] = {},
         extra: Obj[] = [],
@@ -425,9 +434,10 @@ export class Studio {
       batch(() => {
         this.logs.value = r.logs;
         if (o.check) this.report.value = r.report;
-        this.commit({ ...cur, over, extra, env: { ...cur.env, ...r.env } });
+        this.commit({ ...cur, over, extra, env: { ...cur.env, ...r.env }, cam: r.cam ? { ...cur.cam, ...r.cam } : cur.cam });
         this.busy.value = null;
       });
+      if (r.cam || !objs.some((q) => q.mesh)) void this.view?.cooked.then(() => this.frame(true));
       return { ok: true, logs: r.logs, report: r.report, ms: r.ms };
     } catch (e) {
       const x = e as RecipeError;
@@ -505,8 +515,10 @@ export class Studio {
     const d = this.doc.value,
       id = uniqueId(d, o.id),
       b: Obj = { mesh: null, mats: {}, at: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1], parent: null, ...o, id };
+    const first = !this.objs.value.some((q) => q.mesh);
     this.commit({ ...d, extra: [...d.extra, b] });
     this.sel.value = [id];
+    if (first) void this.view?.cooked.then(() => this.frame(true));
     return id;
   }
   putPaint(id: string, p: PaintData | null) {

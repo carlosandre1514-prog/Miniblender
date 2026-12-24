@@ -487,6 +487,7 @@ export function scope(run: Run): Record<string, any> {
     clamp: M.clamp,
     smoothstep: M.smoothstep,
     mapRange: M.mapRange,
+    PI: Math.PI,
     TAU: M.TAU,
     DEG: M.DEG,
     srgb: M.srgb,

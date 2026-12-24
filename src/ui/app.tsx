@@ -5,6 +5,7 @@ import { Studio } from '../doc/studio.ts';
 import { QUALITY } from '../render/assets.ts';
 import type { Mode } from '../render/stage.ts';
 import { View } from '../render/view.ts';
+import { BrushBar, session } from './brushbar.tsx';
 import { ClaudePanel } from './claude.tsx';
 import { pickFile, saveFile } from './controls.tsx';
 import { Gizmo } from './gizmo.ts';
@@ -79,7 +80,7 @@ function Viewport() {
       return;
     }
     studio.connect(v);
-    (window as any).argila = { studio, view: v };
+    (window as any).argila = { studio, view: v, session };
     giz.current = new Gizmo(v, studio);
     v.onPick = (id, e) => {
       if (tool.value) return;
@@ -99,6 +100,14 @@ function Viewport() {
   });
   useSignalEffect(() => {
     studio.view?.setMode(mode.value);
+  });
+  // com o pincel na mão, as alças de mover somem
+  useSignalEffect(() => {
+    const g = giz.current,
+      on = !tool.value;
+    if (!g || g.on === on) return;
+    g.on = on;
+    g.follow();
   });
   const st = studio.status.value,
     b = studio.busy.value,
@@ -125,6 +134,7 @@ function Viewport() {
         </div>
       )}
       <GizmoBar g={giz} />
+      {tool.value && <BrushBar key={tool.value} s={studio} kind={tool.value as any} end={() => (tool.value = '')} />}
       <div class="viewbar">
         <label class="select">
           <span class="sr">Modo de exibição</span>
@@ -175,9 +185,15 @@ function GizmoBar({ g }: { g: { current: Gizmo | null } }) {
     </div>
   );
 }
+/** desfazer vale para o traço do pincel enquanto ele está na mão */
+const undo = () => (tool.value ? session.value?.undo() : studio.undo()),
+  redo = () => (tool.value ? session.value?.redo() : studio.redo());
 function Top() {
   const d = studio.doc.value,
-    sv = studio.saved.value;
+    sv = studio.saved.value,
+    q = session.value,
+    canUndo = tool.value ? !!q?.can.value.undo : studio.canUndo.value,
+    canRedo = tool.value ? !!q?.can.value.redo : studio.canRedo.value;
   return (
     <header class="top">
       <button class="brand" onClick={() => (dialog.value = 'projetos')} aria-label="Modelos e projetos">
@@ -195,10 +211,10 @@ function Top() {
         {studio.id.value ? (sv === 'sim' ? 'Salvo' : sv === 'off' ? 'Só nesta sessão' : 'Salvando') : ''}
       </span>
       <i class="grow" />
-      <button class="ic" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!studio.canUndo.value} onClick={() => studio.undo()}>
+      <button class="ic" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
         <Icon n="undo" />
       </button>
-      <button class="ic" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={!studio.canRedo.value} onClick={() => studio.redo()}>
+      <button class="ic" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
         <Icon n="redo" />
       </button>
       <button class="btn" onClick={() => (dialog.value = 'projetos')}>
@@ -250,7 +266,9 @@ function App() {
       if (typing || dialog.value) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        e.shiftKey ? studio.redo() : studio.undo();
+        e.shiftKey ? redo() : undo();
+      } else if (tool.value) {
+        if (e.key === 'Escape') tool.value = '';
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         studio.duplicate();
@@ -258,10 +276,7 @@ function App() {
         e.preventDefault();
         studio.remove();
       } else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) studio.view?.focus(studio.sel.value.length ? studio.sel.value : undefined);
-      else if (e.key === 'Escape') {
-        if (tool.value) tool.value = '';
-        else studio.sel.value = [];
-      }
+      else if (e.key === 'Escape') studio.sel.value = [];
     };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
@@ -275,7 +290,7 @@ function App() {
     return () => clearTimeout(x);
   }, [toast?.n]);
   return (
-    <div class={'app ' + (w ? 'wide' : 'slim') + (t && !w ? ' open' : '') + (tall ? ' tall' : '')}>
+    <div class={'app ' + (w ? 'wide' : 'slim') + (t && !w ? ' open' : '') + (tall ? ' tall' : '') + (tool.value ? ' brushing' : '')}>
       <Top />
       {w && (
         <aside class="left">
@@ -299,7 +314,7 @@ function App() {
         </aside>
       ) : (
         <>
-          {t && (
+          {t && !tool.value && (
             <section class="sheet" aria-label={TABS.find((x) => x[0] === t)![1]}>
               <button class="grip" aria-label={tall ? 'Diminuir painel' : 'Aumentar painel'} onClick={() => setTall(!tall)}>
                 <i />

@@ -70,7 +70,7 @@ scene({ light:'estudio|grafite|dia|dourado|nublado|janela|noite|neon', turn, pow
 camera({ az, el, fov, fit, target, dist, blur }) az 0 = de frente, 90 = lado direito da cena; fit 1 = justo, 1.3 = com respiro.
 
 ## Vocabulário útil
-TAU, DEG, lerp, clamp, smoothstep(a,b,x), mapRange, V.add/sub/mul/mix/norm/cross/dot/dist/rotate(v,eixo,graus), mixColor(a,b,t), noise(x,y,z), fbm(x,y,z,oitavas), rng(semente) com .next() .range(a,b) .int(a,b) .pick(lista) .sign(), hsl(h,s,l), log(…), cache(chave, () => conta pesada).
+PI, TAU, DEG, lerp, clamp, smoothstep(a,b,x), mapRange, V.add/sub/mul/mix/norm/cross/dot/dist/rotate(v,eixo,graus), mixColor(a,b,t), noise(x,y,z), fbm(x,y,z,oitavas), rng(semente) com .next() .range(a,b) .int(a,b) .pick(lista) .sign(), hsl(h,s,l), log(…), cache(chave, () => conta pesada).
 Math.random é sempre igual entre execuções.`;
 
 const FORMAS = `# Formas
@@ -143,6 +143,9 @@ Arestas: (e)=>bool com e.x e.y e.z e.dx e.dy e.dz (direção) e.angle e.length e
 .extend({to:(v,t)=>[x,y,z], steps}) prolonga bordas abertas (aba, gola, cano) · .cloth({collide, pin, stiff}) solta como pano (guia "tecido")
 Em qualquer função de vértice, v.attr('nome') lê uma máscara guardada na malha.
 .bounds() → {min,max,size,center} · .shrinkwrap(alvo,{offset}) cola na superfície de outra malha
+.refine({edge: metros, sel}) deixa os pontos por igual sem mudar a forma: use antes de sculpt, displace, bend e cloth, com edge de 1/5 do menor detalhe
+.sculpt([{brush, path:[[x,y,z],…] ou at, radius, strength:0..1, times, invert, mirror}]) pincéis de escultura presos à superfície; os pontos podem estar só perto dela
+  brush: 'clay' soma massa · 'inflate' estufa · 'smooth' alisa · 'crease' vinca · 'flatten' achata · 'pinch' afia · 'grab' puxa, com move:[dx,dy,dz]. invert cava. mirror repete em −x
 
 Booleanas (malhas fechadas): .union(b,…) .subtract(b,…) .intersect(b). As faces do corte herdam o grupo da ferramenta: dê nome a ela para pintar o corte.
 
@@ -167,6 +170,27 @@ let a = box(0.45, 0.14, 0.45, { seg: [24, 6, 24], round: 0.03 }).warp((v) => {
   return [v.x * (1 - 0.05 * w * w), v.y * (0.3 + 1.1 * k), v.z * (1 - 0.05 * u * u)];
 }).subdivide(1).displace((v) => fbm(v.x * 9, v.y * 9, v.z * 9, 3) * 0.004);
 add('Almofada', a, mat('fabric', { color: '#b8623f', color2: '#9c4d2e' }), { at: [0, 0.09, 0] });
+\`\`\`
+
+Esculpir: refine primeiro, traços do maior para o menor, smooth entre eles. Booleanas simplificam áreas planas, então recorte depois de esculpir.
+
+\`\`\`js
+// máscara de barro esculpida com pincéis; mirror repete o traço do outro lado
+const traco = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+const casca = sphere(0.1, { seg: 32 }).scale(1, 1.28, 0.8).cut({ normal: [0, 0, 1], point: [0, 0, 0.012], keep: 'above', cap: false }).refine({ edge: 0.0021 });
+const rosto = casca.sculpt([
+  { brush: 'grab', at: [0, -0.115, 0.03], move: [0, -0.012, 0.014], radius: 0.05 },
+  { brush: 'inflate', at: [0.04, 0.026, 0.07], radius: 0.034, strength: 1, invert: true, mirror: true, times: 5 },
+  { brush: 'clay', path: traco(9, (t) => [0, 0.036 - t * 0.05, 0.08 + t * 0.012]), radius: 0.013, strength: 1, times: 5 },
+  { brush: 'clay', path: traco(9, (t) => [lerp(0.012, 0.064, t), 0.043 + Math.sin(t * 2.6) * 0.011, 0.078 - t * 0.02]), radius: 0.012, strength: 1, mirror: true, times: 4 },
+  { brush: 'inflate', at: [0.013, -0.016, 0.092], radius: 0.013, strength: 1, mirror: true, times: 5 },
+  { brush: 'clay', path: traco(9, (t) => [Math.sin(t * 1.5) * 0.05, -0.006 - t * 0.055, 0.078 - t * 0.016]), radius: 0.011, strength: 0.7, mirror: true, times: 3 },
+  { brush: 'smooth', at: [0.05, -0.02, 0.06], radius: 0.035, strength: 0.6, mirror: true, times: 3 },
+  { brush: 'crease', path: traco(13, (t) => [lerp(-0.036, 0.036, t), -0.053 - Math.sin(t * PI) * 0.01, 0.07]), radius: 0.012, strength: 0.8, times: 3 },
+  { brush: 'crease', path: traco(9, (t) => [lerp(0.014, 0.05, t), 0.078 + t * 0.008, 0.055]), radius: 0.01, strength: 0.6, mirror: true, times: 2 },
+]);
+const olho = (s) => cylinder(0.0115, 0.1, { segments: 40 }).rotate(90, 0, 0).scale(1.25, 0.72, 1).move(0.04 * s, 0.024, 0.06);
+add('Máscara', rosto.solidify(0.006, { offset: -1 }).subtract(olho(1), olho(-1)), mat('clay', { color: '#a9583a' }).layer('dirt', { amount: 0.4 }), { at: [0, 0.13, 0], rotate: [-12, 0, 0] });
 \`\`\``;
 
 const SDF = `# Formas orgânicas com sdf

@@ -53,6 +53,12 @@ export class OrbitCam {
     } else this.mode = 'pinch';
     this.sync();
   };
+  /** passa a cuidar de um dedo que estava com outra ferramenta */
+  take(id: number, x: number, y: number) {
+    this.pts.set(id, { x, y });
+    this.moved = 9;
+    this.sync();
+  }
   private sync() {
     const p = [...this.pts.values()];
     if (!p.length) return;

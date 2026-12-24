@@ -137,6 +137,52 @@ export class BVH {
     this.L = L.slice(0, nn);
     this.N = N.slice(0, nn);
   }
+  /** refaz as caixas depois que os pontos se moveram, sem refazer a árvore */
+  refit() {
+    const { B, L, N, T } = this,
+      P = this.m.P;
+    this.vn = null;
+    // filhos sempre têm número maior que o pai
+    for (let id = N.length - 1; id >= 0; id--) {
+      const o = 6 * id;
+      if (N[id]) {
+        for (let k = 0; k < 3; k++) {
+          let a = Infinity,
+            b = -Infinity;
+          for (let q = 3 * L[id]; q < 3 * (L[id] + N[id]); q++) {
+            const x = P[3 * T[q] + k];
+            if (x < a) a = x;
+            if (x > b) b = x;
+          }
+          B[o + k] = a;
+          B[o + 3 + k] = b;
+        }
+      } else {
+        const a = 6 * L[id];
+        for (let k = 0; k < 3; k++) {
+          B[o + k] = Math.min(B[a + k], B[a + 6 + k]);
+          B[o + 3 + k] = Math.max(B[a + 3 + k], B[a + 9 + k]);
+        }
+      }
+    }
+  }
+  /** faces cuja caixa chega a menos de r do trecho a–b */
+  around(a: V3, b: V3, r: number): Set<number> {
+    const { L, N, B, F } = this,
+      out = new Set<number>(),
+      lo = [0, 1, 2].map((k) => Math.min(a[k], b[k]) - r),
+      hi = [0, 1, 2].map((k) => Math.max(a[k], b[k]) + r),
+      st = [0];
+    if (!F.length) return out;
+    while (st.length) {
+      const id = st.pop()!,
+        i = 6 * id;
+      if (B[i] > hi[0] || B[i + 1] > hi[1] || B[i + 2] > hi[2] || B[i + 3] < lo[0] || B[i + 4] < lo[1] || B[i + 5] < lo[2]) continue;
+      if (N[id]) for (let t = L[id]; t < L[id] + N[id]; t++) out.add(F[t]);
+      else st.push(L[id], L[id] + 1);
+    }
+    return out;
+  }
   private boxD(id: number, x: number, y: number, z: number) {
     const B = this.B,
       i = id * 6,

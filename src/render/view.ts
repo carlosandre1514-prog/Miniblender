@@ -16,6 +16,7 @@ interface Node {
   o: Obj;
   g: THREE.Group;
   m: THREE.Mesh | THREE.InstancedMesh | null;
+  /** peça provisória, no lugar da verdadeira enquanto se esculpe ou pinta */ own?: THREE.Mesh | null;
   a: Asset | null;
   next: Asset | null;
   seq: number;
@@ -59,6 +60,7 @@ export class View {
   maxN = 96;
   overlay = new THREE.Scene();
   dead = false;
+  /** texturas que não podem sair da memória (usadas por uma sessão de pincel) */ hold = new Set<string>();
   onPick: (id: string | null, e: PointerEvent) => void = () => {};
   onStatus: (s: { cooking: number; baking: [number, number] | null; samples: number; errors: string[] }) => void = () => {};
   /** desenho extra por cima (alças) */ onOverlay: ((cam: THREE.Camera) => void) | null = null;
@@ -311,9 +313,25 @@ export class View {
     M.userData.thin = th;
     M.userData.density = 0.3;
     if (A) (M as THREE.InstancedMesh).computeBoundingBox();
+    if (n.own) M.visible = false;
     n.g.add(M);
     this.stage.thin = [...this.nodes.values()].filter((q) => q.m?.userData.thin).map((q) => q.m!);
     if (this.stage.mode === 'malha') this.wires(true);
+  }
+  stand(id: string, m: THREE.Mesh | null) {
+    const n = this.nodes.get(id);
+    if (!n) return;
+    if (n.own) n.g.remove(n.own);
+    n.own = m;
+    if (m) {
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      Object.assign(m.userData, { ...n.m?.userData, id });
+      n.g.add(m);
+    }
+    if (n.m) n.m.visible = !m;
+    if (this.stage.mode === 'malha') this.wires(true);
+    this.invalidate();
   }
   private swap() {
     for (const n of this.nodes.values()) if (n.next && (n.next.tex || n.next.error)) this.show(n);
@@ -327,7 +345,7 @@ export class View {
   bake(): Promise<void> {
     const e = ++this.epoch;
     return (this.baking = (async () => {
-      const keep = new Set<string>();
+      const keep = new Set<string>(this.hold);
       for (const n of this.nodes.values()) {
         if (n.a) keep.add(n.a.key);
         if (n.next) keep.add(n.next.key);
@@ -395,13 +413,27 @@ export class View {
     }
     return Float32Array.from(out);
   }
-  focus(ids?: string[], o: Partial<CamState> & { fit?: number; now?: boolean } = {}) {
+  /** pad: faixa de baixo coberta pela interface, em pixels */
+  focus(ids?: string[], o: Partial<CamState> & { fit?: number; now?: boolean; pad?: number } = {}) {
     const s = this.cam.state,
-      { fit, now, ...c } = o,
+      { fit, now, pad = 0, ...c } = o,
       az = c.az ?? s.az,
       el = c.el ?? s.el,
       fov = c.fov ?? s.fov,
       f = frame(this.points(ids), az, el, fov, this.w / this.h, 1.14 * (fit ?? 1));
+    if (pad > 0) {
+      const a = this.w / this.h,
+        t = Math.tan((fov * D) / 2) / (a < 1 ? Math.max(0.45, a) : 1),
+        k = Math.min(0.6, pad / this.h),
+        [x, y] = [az * D, el * D];
+      f.dist /= 1 - k * (a < 1 ? 0.5 : 1);
+      const m = f.dist * t * k;
+      f.target = [
+        f.target[0] + Math.sin(x) * Math.sin(y) * m,
+        f.target[1] - Math.cos(y) * m,
+        f.target[2] + Math.cos(x) * Math.sin(y) * m,
+      ];
+    }
     this.cam.set(
       { az, el, fov, target: c.target ?? f.target, dist: c.dist ?? f.dist, blur: c.blur ?? s.blur, focus: c.focus ?? s.focus },
       now,
@@ -652,10 +684,12 @@ export class View {
               }
             }
             for (const n of this.nodes.values())
-              if (n.m && !keep.has(n.o.id)) {
-                n.m.visible = false;
-                hid.push(n.m);
-              }
+              if (!keep.has(n.o.id))
+                for (const q of [n.m, n.own])
+                  if (q?.visible) {
+                    q.visible = false;
+                    hid.push(q);
+                  }
           }
           S.floor.visible = fl && !o.alpha && v.el > -1;
           S.fit();
@@ -716,23 +750,24 @@ export class View {
   }
   /** linhas da malha por cima de cada peça */
   private wires(on: boolean) {
-    for (const n of this.nodes.values()) {
-      if (!n.m || !n.a) continue;
-      let w = n.m.children.find((c) => c.userData.wire) as THREE.LineSegments | undefined;
-      if (on && !w && (n.a.src.geo as Cooked).edges) {
-        const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null,
-          g = new THREE.InstancedBufferGeometry();
-        g.setAttribute('position', n.a.geometry.getAttribute('position'));
-        g.setIndex(new THREE.BufferAttribute(Uint32Array.from((n.a.src.geo as Cooked).edges!), 1));
-        g.setAttribute('im', new THREE.InstancedBufferAttribute(A ?? new Float32Array(new THREE.Matrix4().elements), 16));
-        g.instanceCount = A ? A.length / 16 : 1;
-        w = new THREE.LineSegments(g, WIRE);
-        w.frustumCulled = false;
-        w.userData.wire = w.userData.helper = true;
-        n.m.add(w);
+    for (const n of this.nodes.values())
+      for (const M of [n.m, n.own]) {
+        if (!M || !n.a) continue;
+        let w = M.children.find((c) => c.userData.wire) as THREE.LineSegments | undefined;
+        if (on && !w && (n.a.src.geo as Cooked).edges) {
+          const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null,
+            g = new THREE.InstancedBufferGeometry();
+          g.setAttribute('position', M.geometry.getAttribute('position'));
+          g.setIndex(new THREE.BufferAttribute(Uint32Array.from((n.a.src.geo as Cooked).edges!), 1));
+          g.setAttribute('im', new THREE.InstancedBufferAttribute(A ?? new Float32Array(new THREE.Matrix4().elements), 16));
+          g.instanceCount = A ? A.length / 16 : 1;
+          w = new THREE.LineSegments(g, WIRE);
+          w.frustumCulled = false;
+          w.userData.wire = w.userData.helper = true;
+          M.add(w);
+        }
+        if (w) w.visible = on;
       }
-      if (w) w.visible = on;
-    }
   }
   dispose() {
     cancelAnimationFrame(this.raf);

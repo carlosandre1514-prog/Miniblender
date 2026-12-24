@@ -95,6 +95,28 @@ const MICRO_APPLY = /* glsl */ `
 			float av = uMicro.w < 0.5 ? 0.657 : uMicro.w < 1.5 ? 0.53 : uMicro.w < 2.5 ? 0.52 : 0.8, ct = uMicro.w < 2.5 ? 0.62 : uMicro.w < 3.5 ? 0.28 : uMicro.w < 4.5 ? 0.10 : 0.45; diffuseColor.rgb *= mix( vec3( 1.0 ), ( 1.0 + ct * ( mh.z - av ) ) * mix( uMicroA, uMicroB, uMicro.w < 0.5 || uMicro.w > 4.5 ? mh.w : mh.w * 0.75 ), mk ); gDetail *= 1.0 - mk * 0.5 * ( 1.0 - mh.z ); }
 	}
 	#endif`;
+/** camada de pintura à mão enquanto se pinta: o que já foi pintado (uPc, uPs) mais o traço do momento (uPm) */
+const PAINT_HEAD = /* glsl */ `
+#ifdef ARGILA_PAINT
+uniform sampler2D uPc; uniform sampler2D uPs; uniform sampler2D uPm; uniform vec4 uPcol; uniform vec4 uPsurf; vec4 gPc = vec4( 0.0 ), gPs = vec4( 0.0 );
+vec3 pLin( vec3 c ){ return mix( c / 12.92, pow( ( c + 0.055 ) / 1.055, vec3( 2.4 ) ), step( 0.04045, c ) ); }
+#endif`;
+const PAINT_MAP = /* glsl */ `
+	#ifdef ARGILA_PAINT
+	{ float m = texture2D( uPm, vMapUv ).r * uPcol.w; gPc = texture2D( uPc, vMapUv ) * ( 1.0 - m ); vec4 s0 = texture2D( uPs, vMapUv ); gPs = s0 * ( 1.0 - m * uPsurf.z );
+	if ( uPsurf.w < 0.5 ) { gPc += vec4( uPcol.rgb, 1.0 ) * m; gPs += vec4( uPsurf.xy, 0.0, 1.0 ) * m * uPsurf.z; }
+	if ( gPc.a > 0.002 ) diffuseColor.rgb = mix( diffuseColor.rgb, pLin( min( gPc.rgb / gPc.a, 1.0 ) ), gPc.a ); }
+	#endif`;
+const PAINT_ORM = /* glsl */ `
+	#ifdef ARGILA_PAINT
+	metalnessFactor *= 1.0 - gPc.a; if ( gPs.a > 0.002 ) { roughnessFactor = mix( roughnessFactor, gPs.r / gPs.a, gPs.a ); metalnessFactor = mix( metalnessFactor, gPs.g / gPs.a, gPs.a ); }
+	#endif`;
+/** prepara um material para mostrar a pintura ao vivo */
+export function paintable(m: THREE.MeshPhysicalMaterial, u: Record<string, THREE.IUniform>) {
+  (m.defines as any).ARGILA_PAINT = '';
+  Object.assign(m.userData.u, u);
+  m.needsUpdate = true;
+}
 function build(): string {
   let f = THREE.ShaderLib.physical.fragmentShader;
   let beg = C.lights_fragment_begin,
@@ -195,7 +217,7 @@ function build(): string {
   f = sub(
     f,
     '#include <lights_physical_pars_fragment>',
-    `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${MICRO_GLSL}\n${pars}`,
+    `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${PAINT_HEAD}\n${MICRO_GLSL}\n${pars}`,
   );
   f = sub(f, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${VIS}`);
   for (const [k, v] of [
@@ -206,11 +228,15 @@ function build(): string {
     ['normal_fragment_maps', nm],
   ] as const)
     f = sub(f, `#include <${k}>`, v);
-  f = sub(f, '#include <map_fragment>', '#include <map_fragment>\n	if ( uClay > 0.5 ) diffuseColor.rgb = vec3( 0.52, 0.50, 0.47 );');
+  f = sub(
+    f,
+    '#include <map_fragment>',
+    `#include <map_fragment>\n${PAINT_MAP}\n	if ( uClay > 0.5 ) diffuseColor.rgb = vec3( 0.52, 0.50, 0.47 );`,
+  );
   f = sub(
     f,
     '#include <metalnessmap_fragment>',
-    '#include <metalnessmap_fragment>\n	if ( uClay > 0.5 ) { metalnessFactor = 0.0; roughnessFactor = 0.62; totalEmissiveRadiance = vec3( 0.0 ); }',
+    `#include <metalnessmap_fragment>\n${PAINT_ORM}\n	if ( uClay > 0.5 ) { metalnessFactor = 0.0; roughnessFactor = 0.62; totalEmissiveRadiance = vec3( 0.0 ); }`,
   );
   return f;
 }

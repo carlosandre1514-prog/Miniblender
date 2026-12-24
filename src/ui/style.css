@@ -421,6 +421,168 @@ svg {
   }
 }
 
+/* ---------- pincéis ---------- */
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+.brushing .view canvas {
+  cursor: crosshair;
+}
+.brushing .busy {
+  bottom: auto;
+  top: 14px;
+}
+.bbar {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 12px;
+  translate: -50%;
+  width: min(100% - 24px, 680px);
+  padding: 8px 12px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.bbar.wait {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px 9px 13px;
+  border-radius: 99px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.bbar header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bbar header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.bbar header strong span {
+  font-weight: 450;
+  color: var(--soft);
+}
+.btools {
+  display: flex;
+  gap: 2px;
+  margin: 6px -4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.btools::-webkit-scrollbar {
+  display: none;
+}
+.btools .sep {
+  flex: 1;
+  min-width: 10px;
+}
+.btool {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  flex: none;
+  min-width: 62px;
+  padding: 7px 6px 6px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--soft);
+}
+.btool:hover {
+  color: var(--text);
+  background: var(--raise);
+}
+.btool[aria-checked='true'],
+.btool[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.btool.line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--h);
+  align-self: end;
+  font-size: 14px;
+}
+.branges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px 18px;
+  margin-top: 8px;
+}
+.brange span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--soft);
+}
+.brange b {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.bcolors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+}
+.sw {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.sw[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.well.big {
+  width: 52px;
+}
+@media (pointer: coarse) {
+  .sw {
+    width: 36px;
+    height: 36px;
+  }
+}
+.app.slim.brushing .dock {
+  display: none;
+}
+.app.slim .bbar:not(.wait) {
+  bottom: 0;
+  width: 100%;
+  border-radius: 16px 16px 0 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.app.slim .bbar header .ic {
+  display: none;
+}
+.app.slim .branges {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
 /* ---------- peças básicas ---------- */
 .ic {
   display: grid;

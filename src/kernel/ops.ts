@@ -35,6 +35,7 @@ import {
   remapVerts,
   flipFaces,
   components,
+  triangulateCorners,
 } from './mesh.ts';
 
 /* =============== extrusão, inset, exclusão =============== */
@@ -741,6 +742,228 @@ export function loopCut(m: Mesh, sel: EdgeSel, o: { cuts?: number; at?: number |
 
 /* =============== subdivisão =============== */
 /** Catmull-Clark com vincos semiafiados. simple:true só divide, sem alisar. */
+/** polígono convexo de muitos lados (tampa, disco) em anéis de quadriláteros até o centro */
+function rings(B: Builder, m: Mesh, f: number, edge: number): boolean {
+  const s = m.S[f],
+    n = m.S[f + 1] - s,
+    N = m.faceNormals(),
+    nr: V3 = [N[4 * f], N[4 * f + 1], N[4 * f + 2]],
+    V = m.face(f),
+    P = V.map((v) => m.p(v)),
+    w = new Array(n).fill(1 / n),
+    c = P.reduce((a, p) => mad(a, p, 1 / n), [0, 0, 0] as V3);
+  let R = 0;
+  for (let k = 0; k < n; k++) {
+    const a = P[k],
+      b = P[(k + 1) % n],
+      z = P[(k + 2) % n];
+    if (dot(cross(sub(b, a), sub(z, b)), nr) < -1e-9 || dot(cross(sub(b, a), sub(c, a)), nr) <= 1e-12) return false;
+    R = Math.max(R, dist(a, c));
+  }
+  const rows = Math.max(1, Math.round(R / edge)),
+    mid = B.mix(V, w),
+    tex = (A: Float32Array | null) => {
+      if (!A) return null;
+      const q = [0, 0];
+      for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) q[j] += A[2 * (s + k) + j] / n;
+      return (k: number, t: number) => [0, 1].map((j) => lerp(A[2 * (s + (k % n)) + j], q[j], t));
+    },
+    uv = tex(m.uv),
+    st = tex(m.st);
+  let prev = V;
+  for (let r = 1; r <= rows; r++) {
+    const t0 = (r - 1) / rows,
+      t = r / rows,
+      cur = r < rows ? V.map((v) => B.mix([v, mid], [1 - t, t])) : null;
+    for (let k = 0; k < n; k++) {
+      const q = (k + 1) % n;
+      if (cur)
+        B.face(
+          [prev[k], prev[q], cur[q], cur[k]],
+          m.G[f],
+          uv && [...uv(k, t0), ...uv(q, t0), ...uv(q, t), ...uv(k, t)],
+          st && [...st(k, t0), ...st(q, t0), ...st(q, t), ...st(k, t)],
+        );
+      else
+        B.face(
+          [prev[k], prev[q], mid],
+          m.G[f],
+          uv && [...uv(k, t0), ...uv(q, t0), ...uv(k, 1)],
+          st && [...st(k, t0), ...st(q, t0), ...st(k, 1)],
+        );
+    }
+    if (cur) prev = cur;
+  }
+  return true;
+}
+/**
+ * Deixa a malha com pontos por igual: divide só as arestas mais longas que `edge` (metros), sem mudar a forma.
+ * É o preparo para esculpir, deslocar, dobrar ou simular tecido.
+ */
+export function refine(m: Mesh, o: { edge: number; sel?: FaceSel; limit?: number }): Mesh {
+  if (!(o.edge > 0)) throw new Error('refine(): edge é o comprimento desejado das arestas, em metros, maior que zero.');
+  const L2 = (o.edge * 1.42) ** 2,
+    limit = o.limit ?? 400000;
+  let on = o.sel ? new Uint8Array(m.nF) : null;
+  if (on) for (const f of m.selFaces(o.sel!)) on[f] = 1;
+  for (let pass = 0; pass < 14 && m.nF < limit; pass++) {
+    const t = m.topo,
+      { P, S, C, nF } = m,
+      mark = new Int32Array(t.nE).fill(-1);
+    let any = false;
+    for (let f = 0; f < nF; f++) {
+      if (on && !on[f]) continue;
+      for (let c = S[f]; c < S[f + 1]; c++) {
+        const e = t.ce[c],
+          a = 3 * t.ea[e],
+          b = 3 * t.eb[e];
+        if (mark[e] === -1 && (P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2 > L2) {
+          mark[e] = -2;
+          any = true;
+        }
+      }
+    }
+    // polígonos de muitos lados viram triângulos antes de dividir
+    if (!any) break;
+    let big = false;
+    for (let f = 0; f < nF && !big; f++)
+      if (S[f + 1] - S[f] > 4) for (let c = S[f]; c < S[f + 1]; c++) if (mark[t.ce[c]] === -2) big = true;
+    if (big) {
+      const { tri, face } = triangulateCorners(m),
+        B = new Builder(m),
+        was = on,
+        w: number[] = [],
+        at = (A: Float32Array | null, cs: number[]) => A && cs.flatMap((c) => [A[2 * c], A[2 * c + 1]]);
+      for (let f = 0, k = 0; f < nF; f++) {
+        const n0 = B.nF;
+        if (S[f + 1] - S[f] <= 4) {
+          B.keep(f);
+          while (face[k] === f) k++;
+        } else if (rings(B, m, f, o.edge)) while (face[k] === f) k++;
+        else
+          for (; face[k] === f; k++) {
+            const cs = [tri[3 * k], tri[3 * k + 1], tri[3 * k + 2]];
+            B.face(
+              cs.map((c) => C[c]),
+              m.G[f],
+              at(m.uv, cs),
+              at(m.st, cs),
+            );
+          }
+        if (was) for (let q = n0; q < B.nF; q++) w.push(was[f]);
+      }
+      m = B.build({}, false);
+      if (was) on = Uint8Array.from(w);
+      continue;
+    }
+    const B = new Builder(m),
+      grow: number[] | null = on ? [] : null;
+    for (let e = 0; e < t.nE; e++) {
+      if (mark[e] !== -2) continue;
+      const v = (mark[e] = B.mix([t.ea[e], t.eb[e]], [0.5, 0.5])),
+        w = m.crease?.get(ekey(t.ea[e], t.eb[e]));
+      if (w) {
+        B.crease.delete(ekey(t.ea[e], t.eb[e]));
+        B.crease.set(ekey(t.ea[e], v), w);
+        B.crease.set(ekey(v, t.eb[e]), w);
+      }
+    }
+    for (let f = 0; f < nF; f++) {
+      const s = S[f],
+        n = S[f + 1] - s,
+        M: number[] = [];
+      for (let k = 0; k < n; k++) if (mark[t.ce[s + k]] >= 0) M.push(k);
+      const n0 = B.nF;
+      if (!M.length) B.keep(f);
+      else {
+        // pontos do contorno: cantos 0..n-1, meio da aresta k em n+k, centro em 2n
+        const V = new Array<number>(2 * n + 1),
+          tex = (A: Float32Array | null) => {
+            if (!A) return null;
+            const r = new Float32Array(4 * n + 2);
+            for (let k = 0; k < n; k++)
+              for (let j = 0; j < 2; j++) {
+                r[2 * k + j] = A[2 * (s + k) + j];
+                r[2 * (n + k) + j] = (A[2 * (s + k) + j] + A[2 * (s + ((k + 1) % n)) + j]) / 2;
+                r[4 * n + j] += A[2 * (s + k) + j] / n;
+              }
+            return r;
+          },
+          uv = tex(m.uv),
+          st = tex(m.st),
+          pick = (A: Float32Array | null, l: number[]) => A && l.flatMap((i) => [A[2 * i], A[2 * i + 1]]),
+          put = (...l: number[]) =>
+            B.face(
+              l.map((i) => V[i]),
+              m.G[f],
+              pick(uv, l),
+              pick(st, l),
+            ),
+          // quadrilátero pela diagonal mais curta
+          pair = (a: number, b: number, c: number, d: number) => {
+            if (dist(B.pos(V[a]), B.pos(V[c])) <= dist(B.pos(V[b]), B.pos(V[d]))) {
+              put(a, b, c);
+              put(a, c, d);
+            } else {
+              put(a, b, d);
+              put(b, c, d);
+            }
+          };
+        for (let k = 0; k < n; k++) {
+          V[k] = C[s + k];
+          V[n + k] = mark[t.ce[s + k]];
+        }
+        const r = (k: number) => (M[0] + k) % n,
+          e = (k: number) => n + r(k);
+        if (n === 3) {
+          if (M.length === 3) {
+            put(0, 3, 5);
+            put(3, 1, 4);
+            put(5, 4, 2);
+            put(3, 4, 5);
+          } else if (M.length === 1) {
+            put(r(0), e(0), r(2));
+            put(e(0), r(1), r(2));
+          } else {
+            // o canto entre as duas arestas marcadas vem primeiro
+            const k = (M[0] + 1) % 3 === M[1] ? M[1] : M[0],
+              a = (k + 2) % 3;
+            put(n + a, k, n + k);
+            pair(a, n + a, n + k, (k + 1) % 3);
+          }
+        } else if (M.length === 4) {
+          V[8] = B.mix([V[0], V[1], V[2], V[3]], [0.25, 0.25, 0.25, 0.25]);
+          for (let k = 0; k < 4; k++) put(k, 4 + k, 8, 4 + ((k + 3) % 4));
+        } else if (M.length === 2 && M[1] - M[0] === 2) {
+          put(r(0), e(0), e(2), r(3));
+          put(e(0), r(1), r(2), e(2));
+        } else if (M.length === 1) {
+          put(r(0), e(0), r(3));
+          put(e(0), r(1), r(2));
+          put(e(0), r(2), r(3));
+        } else if (M.length === 2) {
+          const k = (M[0] + 1) % 4 === M[1] ? M[0] : M[1],
+            q = (i: number) => (k + i) % 4;
+          put(4 + q(0), q(1), 4 + q(1));
+          put(q(0), 4 + q(0), q(3));
+          put(4 + q(0), 4 + q(1), q(3));
+          put(4 + q(1), q(2), q(3));
+        } else {
+          const miss = [0, 1, 2, 3].find((i) => !M.includes(i))!,
+            q = (i: number) => (miss + 1 + i) % 4;
+          put(q(0), 4 + q(0), 4 + q(2), q(3));
+          put(4 + q(0), q(1), 4 + q(1));
+          put(4 + q(0), 4 + q(1), 4 + q(2));
+          put(4 + q(1), q(2), 4 + q(2));
+        }
+      }
+      if (grow) for (let k = n0; k < B.nF; k++) grow.push(on![f]);
+    }
+    m = B.build({}, false);
+    if (grow) on = Uint8Array.from(grow);
+  }
+  return m;
+}
 export function subdivide(m: Mesh, levels = 1, o: { simple?: boolean; sel?: FaceSel } = {}): Mesh {
   for (let l = 0; l < levels; l++) m = cc(m, !!o.simple);
   if (!o.simple && m.smooth < 60) m = m.share({ smooth: 60 });
