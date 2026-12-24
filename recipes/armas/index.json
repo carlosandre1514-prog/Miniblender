@@ -28,5 +28,11 @@
     "name": "HK MP5A3",
     "tipo": "Submetralhadoras",
     "note": "Alemanha · 9×19 mm · 700 mm (550 mm recolhida) · 30 tiros"
+  },
+  {
+    "id": "rem870",
+    "name": "Remington 870 Police",
+    "tipo": "Escopetas",
+    "note": "EUA · calibre 12 · 978 mm · bomba, 4+1 cartuchos"
   }
 ]
