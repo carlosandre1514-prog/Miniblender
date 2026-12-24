@@ -34,5 +34,11 @@
     "name": "Remington 870 Police",
     "tipo": "Escopetas",
     "note": "EUA · calibre 12 · 978 mm · bomba, 4+1 cartuchos"
+  },
+  {
+    "id": "awm",
+    "name": "Accuracy International AWM",
+    "tipo": "Fuzis",
+    "note": "Reino Unido · .338 Lapua Magnum · 1.230 mm · ferrolho, 5 tiros, luneta 5-25x56"
   }
 ]
