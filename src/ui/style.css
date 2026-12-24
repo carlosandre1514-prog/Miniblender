@@ -1406,8 +1406,25 @@ input[type='range']::-moz-range-thumb {
 .shot {
   display: block;
   width: 100%;
+  padding: 0;
   border-radius: 10px;
   border: 1px solid var(--line);
+  overflow: hidden;
+  flex: none;
+}
+.shot img,
+.full {
+  display: block;
+  width: 100%;
+}
+.full {
+  border-radius: 8px;
+}
+.talk.bare {
+  padding: 0;
+}
+.talk .now {
+  padding-bottom: 8px;
 }
 .step {
   display: flex;
@@ -1525,6 +1542,10 @@ input[type='range']::-moz-range-thumb {
   display: grid;
   gap: 6px;
 }
+.ideas p {
+  color: var(--soft);
+  margin-bottom: 6px;
+}
 .ideas button {
   text-align: left;
   padding: 10px 13px;
@@ -1537,12 +1558,28 @@ input[type='range']::-moz-range-thumb {
 }
 .ways {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 14px;
 }
-.ways section {
+.ways section,
+.ways form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+.ways .bad {
+  color: var(--bad);
+}
+.ways a {
+  color: var(--accent);
+}
+.ways textarea {
+  padding: 9px 12px;
+  background: var(--sink);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  resize: vertical;
 }
 .ways p {
   color: var(--soft);

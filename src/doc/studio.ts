@@ -58,6 +58,8 @@ export class Studio {
   cards = signal<Card[]>([]);
   /** imagens que a pessoa deu como referência, para comparar com o render */
   refs = signal<{ name: string; blob: Blob }[]>([]);
+  /** quando o projeto inicial terminou de abrir */
+  ready: Promise<unknown> = Promise.resolve();
   /** último código executado, com ou sem sucesso */
   tried = '';
   objs = computed(() => resolve(this.doc.value));

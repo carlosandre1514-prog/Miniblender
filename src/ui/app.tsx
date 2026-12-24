@@ -87,7 +87,8 @@ function Viewport() {
       studio.sel.value = id ? (e.shiftKey ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id]) : [];
       if (id && wide() && tab.value !== 'claude') tab.value = 'peca';
     };
-    startBridge(studio, start());
+    studio.ready = start().catch(() => {});
+    startBridge(studio);
     return () => {
       v.dispose();
       studio.view = null;

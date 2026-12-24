@@ -243,7 +243,23 @@ function box(s: Studio, o: Obj, by: Map<string, Obj>) {
   for (let f = 0; f + 1 < p.S.length; f++) tri += p.S[f + 1] - p.S[f] - 2;
   return { lo, hi, tris: tri * copies, copies };
 }
-function describe(s: Studio): string {
+/** uma linha com o que importa saber antes de responder */
+export function brief(s: Studio): string {
+  const d = s.doc.value,
+    O = s.objs.value,
+    hand = O.filter((o) => o.hand || d.over[o.id]).map((o) => o.id);
+  return [
+    `projeto ${d.name}`,
+    d.code ? `receita com ${d.code.split('\n').length} linhas` : 'sem receita',
+    `${O.length} peças`,
+    s.sel.value.length && `selecionado na tela: ${s.sel.value.join(', ')}`,
+    hand.length && `editado à mão: ${hand.slice(0, 12).join(', ')}`,
+    s.refs.value.length && `${s.refs.value.length} imagem(ns) de referência`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+export function describe(s: Studio): string {
   const d = s.doc.value,
     O = s.objs.value,
     by = new Map(O.map((o) => [o.id, o])),

@@ -3,7 +3,11 @@
     "name": "guia",
     "title": "Ler o guia",
     "description": "Manual da linguagem de modelagem do Argila, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
-    "inputSchema": { "type": "object", "properties": { "tema": { "type": "string", "description": "Tema do guia. Padrão: geral." } }, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": { "tema": { "type": "string", "description": "Tema do guia. Padrão: geral." } },
+      "additionalProperties": false
+    },
     "annotations": { "readOnlyHint": true, "openWorldHint": false }
   },
   {
@@ -17,7 +21,14 @@
     "name": "receita_ler",
     "title": "Ler a receita",
     "description": "Devolve o código da receita atual, com números de linha.",
-    "inputSchema": { "type": "object", "properties": { "de": { "type": "integer", "minimum": 1, "description": "Primeira linha" }, "ate": { "type": "integer", "minimum": 1, "description": "Última linha" } }, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "de": { "type": "integer", "minimum": 1, "description": "Primeira linha" },
+        "ate": { "type": "integer", "minimum": 1, "description": "Última linha" }
+      },
+      "additionalProperties": false
+    },
     "annotations": { "readOnlyHint": true, "openWorldHint": false }
   },
   {
@@ -47,7 +58,15 @@
         "trocas": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "object", "properties": { "de": { "type": "string", "description": "Trecho atual, exato" }, "para": { "type": "string", "description": "Trecho novo; vazio apaga" } }, "required": ["de", "para"], "additionalProperties": false }
+          "items": {
+            "type": "object",
+            "properties": {
+              "de": { "type": "string", "description": "Trecho atual, exato" },
+              "para": { "type": "string", "description": "Trecho novo; vazio apaga" }
+            },
+            "required": ["de", "para"],
+            "additionalProperties": false
+          }
         },
         "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" }
       },
@@ -62,7 +81,11 @@
     "description": "Roda um trecho de código sobre a cena como ela está, como o console do Blender: get('Peça') lê e altera malha, material, posição; add() cria; remove() apaga; log() devolve medidas. Serve para ajustes finos, conferências e modelos importados. A mudança fica guardada como edição por cima da receita e pode ser desfeita.",
     "inputSchema": {
       "type": "object",
-      "properties": { "codigo": { "type": "string" }, "rotulo": { "type": "string", "description": "O que está sendo feito, em poucas palavras, para a pessoa acompanhar" }, "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: não)" } },
+      "properties": {
+        "codigo": { "type": "string" },
+        "rotulo": { "type": "string", "description": "O que está sendo feito, em poucas palavras, para a pessoa acompanhar" },
+        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: não)" }
+      },
       "required": ["codigo"],
       "additionalProperties": false
     },
@@ -74,7 +97,12 @@
     "description": "Roda uma receita num espaço à parte, sem tocar no projeto, e devolve relatório e imagem. Bom para testar uma peça difícil, comparar materiais ou estudar uma forma antes de levar para a receita.",
     "inputSchema": {
       "type": "object",
-      "properties": { "codigo": { "type": "string" }, "vistas": { "$ref": "#vistas" }, "modo": { "$ref": "#modo" }, "tamanho": { "$ref": "#tamanho" } },
+      "properties": {
+        "codigo": { "type": "string" },
+        "vistas": { "$ref": "#vistas" },
+        "modo": { "$ref": "#modo" },
+        "tamanho": { "$ref": "#tamanho" }
+      },
       "required": ["codigo"],
       "additionalProperties": false
     },
@@ -103,21 +131,41 @@
     "name": "parametros",
     "title": "Mudar controles",
     "description": "Muda valores dos controles criados com param() na receita e refaz o modelo. Sem valores, lista os controles. 'padrao': true volta tudo ao original.",
-    "inputSchema": { "type": "object", "properties": { "valores": { "type": "object", "description": "{nome: valor}" }, "padrao": { "type": "boolean" }, "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" } }, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "valores": { "type": "object", "description": "{nome: valor}" },
+        "padrao": { "type": "boolean" },
+        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" }
+      },
+      "additionalProperties": false
+    },
     "annotations": { "destructiveHint": false, "openWorldHint": false }
   },
   {
     "name": "texturas",
     "title": "Ver as texturas",
     "description": "Mostra as texturas já calculadas de uma peça: cor, oclusão/rugosidade/metal, relevo e luz, abertas no plano. Serve para conferir escala, emenda e variação.",
-    "inputSchema": { "type": "object", "properties": { "peca": { "type": "string" } }, "required": ["peca"], "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": { "peca": { "type": "string" } },
+      "required": ["peca"],
+      "additionalProperties": false
+    },
     "annotations": { "readOnlyHint": true, "openWorldHint": false }
   },
   {
     "name": "referencia",
     "title": "Usar referência",
     "description": "Guarda uma imagem de referência do computador para comparar com o render (ver com comparar: true) e devolve a imagem. Sem caminho, mostra as referências guardadas; 'limpar': true esquece todas.",
-    "inputSchema": { "type": "object", "properties": { "caminho": { "type": "string", "description": "Caminho completo do arquivo de imagem (PNG, JPEG ou WebP)" }, "limpar": { "type": "boolean" } }, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "caminho": { "type": "string", "description": "Caminho completo do arquivo de imagem (PNG, JPEG ou WebP)" },
+        "limpar": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
     "annotations": { "readOnlyHint": true, "openWorldHint": false }
   },
   {
@@ -125,7 +173,15 @@
     "title": "Importar arquivo 3D",
     "description": "Traz um arquivo do computador para a cena como peças editáveis: GLB, glTF, OBJ, FBX, STL, PLY ou um projeto .argila. Depois use cena e executar para alterar.",
     "only": "mcp",
-    "inputSchema": { "type": "object", "properties": { "caminho": { "type": "string", "description": "Caminho completo do arquivo" }, "novo": { "type": "boolean", "description": "Abrir num projeto novo" } }, "required": ["caminho"], "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "caminho": { "type": "string", "description": "Caminho completo do arquivo" },
+        "novo": { "type": "boolean", "description": "Abrir num projeto novo" }
+      },
+      "required": ["caminho"],
+      "additionalProperties": false
+    },
     "annotations": { "destructiveHint": false, "openWorldHint": false }
   },
   {
@@ -150,14 +206,27 @@
     "name": "desfazer",
     "title": "Desfazer",
     "description": "Desfaz os últimos passos do projeto (ou refaz, com refazer: true).",
-    "inputSchema": { "type": "object", "properties": { "passos": { "type": "integer", "minimum": 1, "maximum": 50 }, "refazer": { "type": "boolean" } }, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": { "passos": { "type": "integer", "minimum": 1, "maximum": 50 }, "refazer": { "type": "boolean" } },
+      "additionalProperties": false
+    },
     "annotations": { "destructiveHint": false, "openWorldHint": false }
   },
   {
     "name": "projeto",
     "title": "Projetos",
     "description": "Cuida dos projetos guardados no navegador: 'lista', 'novo', 'abrir' (por id ou nome), 'renomear' e 'salvar'. Não apaga nada.",
-    "inputSchema": { "type": "object", "properties": { "acao": { "type": "string", "enum": ["lista", "novo", "abrir", "renomear", "salvar"] }, "nome": { "type": "string" }, "id": { "type": "string" } }, "required": ["acao"], "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "acao": { "type": "string", "enum": ["lista", "novo", "abrir", "renomear", "salvar"] },
+        "nome": { "type": "string" },
+        "id": { "type": "string" }
+      },
+      "required": ["acao"],
+      "additionalProperties": false
+    },
     "annotations": { "destructiveHint": false, "openWorldHint": false }
   }
 ]

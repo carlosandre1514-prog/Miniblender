@@ -158,7 +158,7 @@ export function Pieces({ s }: P) {
       )}
       {tri > 0 && (
         <p class="foot">
-          {nf.format(objs.filter((o) => o.mesh).length)} peças, {nf.format(tri)} triângulos
+          {((n) => `${nf.format(n)} ${n === 1 ? 'peça' : 'peças'}`)(objs.filter((o) => o.mesh).length)}, {nf.format(tri)} triângulos
         </p>
       )}
     </div>

@@ -17,6 +17,7 @@
     "mcp": "node mcp/server.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@preact/signals": "^2.12.0",
     "fflate": "^0.8.4",
     "manifold-3d": "^4.0.0",

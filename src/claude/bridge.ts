@@ -21,15 +21,14 @@ const base64 = (b: Blob): Promise<string> =>
     r.readAsDataURL(b);
   });
 
-/** ready: quando o projeto inicial terminou de abrir; só então os pedidos começam */
-export function startBridge(s: Studio, ready: Promise<unknown>) {
+export function startBridge(s: Studio) {
   const key = document.querySelector<HTMLMetaElement>('meta[name="argila-ponte"]')?.content;
   if (!key) return;
   const me = Math.random().toString(36).slice(2),
     running = new Map<string, AbortController>();
   const post = (path: string, body: BodyInit, type = 'application/json') =>
     fetch(`/ponte/${path}`, { method: 'POST', headers: { 'content-type': type, 'x-chave': key }, body });
-  let queue = ready.catch(() => {});
+  let queue = s.ready;
 
   async function answer(q: Ask) {
     const stop = new AbortController(),
