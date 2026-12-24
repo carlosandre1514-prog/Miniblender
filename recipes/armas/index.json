@@ -52,5 +52,11 @@
     "name": "AK-47 Dragão Supremo",
     "tipo": "Fuzis",
     "note": "Edição especial preta e ouro · dragão em relevo 3D dos dois lados · 880 mm · 30 tiros"
+  },
+  {
+    "id": "puma",
+    "name": "Carabina Rossi Puma .357",
+    "tipo": "Fuzis",
+    "note": "Brasil · .357 Magnum · 954 mm · ação de alavanca, 10 tiros"
   }
 ]
