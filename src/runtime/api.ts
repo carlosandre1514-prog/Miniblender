@@ -18,7 +18,7 @@ import * as Hu from '../kernel/human.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
-import type { Obj, ParamDef, ParamValue } from '../doc/types.ts';
+import { type Obj, type ParamDef, type ParamValue, SUIT, dress } from '../doc/types.ts';
 import { type Packed, digest, meshId, pack, unpack } from './pack.ts';
 
 type V3 = M.V3; type Look = string | Mat | Record<string, string | Mat>;
@@ -29,8 +29,6 @@ export interface RunOut { objs: Obj[]; meshes: Record<string, Packed>; blobs: Re
 const isV3 = (v: any): v is V3 => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x)), vec = (v: any, w: string, d: V3): V3 => { if (v === undefined) return d; if (typeof v === 'number' && Number.isFinite(v)) return [v, v, v]; if (!isV3(v)) throw new Error(`${w} deve ser [x,y,z] com números; veio ${JSON.stringify(v)}.`); return [v[0], v[1], v[2]]; };
 export const matrixOf = (o: { at: V3; rot: V3; scale: V3 }): M.M4 => M.mmul(M.translation(o.at), M.mmul(M.rotationEuler(o.rot), M.scaling(o.scale)));
 
-/** Tecido neutro usado sempre que um corpo com menos de 18 anos não recebe roupa. */
-const SUIT = () => mat('fabric', { color: '#4a6b8a' });
 /** contornos de texto, forma ou SVG normalizados para decalques */
 Mat.shapeOf = (o: DecalOpts) => { const s = o.text !== undefined ? textShape(String(o.text), { font: (o.font as any) ?? 'sans', size: 1 }) : o.svg ? Sh.svgPath(o.svg) : Sh.Shape.of(o.shape); const b = s.bounds() as any, w = b.max[0] - b.min[0], h = b.max[1] - b.min[1]; if (!(w > 0 && h > 0)) throw new Error('decal(): a forma está vazia.'); const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2; return { loops: s.loops.map((l) => l.map((p) => [(p[0] - cx) / w, (p[1] - cy) / h] as M.V2)), w, h }; };
 
@@ -57,7 +55,7 @@ export class Piece {
   /** cópia ligada: reaproveita malha e textura */
   copy(name: string, o: AddOpts = {}): Piece { const q = this.run.fresh(name); q.m = this.m; q.packed = this.packed; q.mats = this.mats; q.at = vec(o.at, 'at', this.at); q.rot = vec(o.rotate, 'rotate', this.rot); q.scale = vec(o.scale, 'scale', this.scale); q.parent = o.parent ? (typeof o.parent === 'string' ? o.parent : o.parent.name) : this.parent; q.inst = this.inst; q.instId = this.instId; return q; }
   remove() { this.run.map.delete(this.name); }
-  emit(): Obj { let id: string | null = this.packed; if (!id && this.m) { const p = pack(this.m); id = meshId(p); this.run.packs[id] = p; this.packed = id; } const o: Obj = { id: this.name, mesh: id, mats: this.mats, at: this.at, rot: this.rot, scale: this.scale, parent: this.parent }; if (this.hidden) o.hidden = true; if (this.paintId) o.paint = this.paintId; if (this.hand) o.hand = true; if (this.inst) { const k = this.instId ?? 'i' + digest([this.inst]); this.run.blobs[k] = this.inst; o.inst = k; } return o; }
+  emit(): Obj { let id: string | null = this.packed; if (!id && this.m) { const p = pack(this.m); id = meshId(p); this.run.packs[id] = p; this.packed = id; } const o: Obj = { id: this.name, mesh: id, mats: id ? dress(this.run.packs[id]?.groups ?? [], this.mats) : this.mats, at: this.at, rot: this.rot, scale: this.scale, parent: this.parent }; if (this.hidden) o.hidden = true; if (this.paintId) o.paint = this.paintId; if (this.hand) o.hand = true; if (this.inst) { const k = this.instId ?? 'i' + digest([this.inst]); this.run.blobs[k] = this.inst; o.inst = k; } return o; }
 }
 const toMesh = (x: any, w: string, detail?: number): Mesh => { if (Array.isArray(x)) x = join(x.map((q) => toMesh(q, w, detail))); if (x instanceof Sdf) x = x.mesh(detail ? { detail } : {}); if (x instanceof Sh.Shape) x = Su.fillShape(x); if (!(x instanceof Mesh)) throw new Error(`add("${w}"): esperava uma malha ou um sólido sdf; veio ${x === undefined ? 'undefined' : x === null ? 'null' : typeof x === 'object' ? x.constructor?.name ?? 'objeto' : typeof x}.`); if (!x.nF) throw new Error(`"${w}": a malha está vazia (sem faces).`); for (let i = 0; i < x.P.length; i++) if (!Number.isFinite(x.P[i])) throw new Error(`"${w}": a malha tem coordenadas inválidas (NaN). Confira divisões por zero.`); return x; };
 const one = (m: any, w: string): MatSpec => { if (m instanceof Mat) return m.spec; if (typeof m === 'string') return mat(m).spec; if (m && Array.isArray(m.layers)) return m; throw new Error(`Material de "${w}" inválido: use mat('…'), o nome de um material ou {grupo: material}.`); };
@@ -73,9 +71,7 @@ export class Run {
     this.say(`${++this.n}. ${name}`); const known = ['at', 'rotate', 'scale', 'parent', 'hidden', 'detail', 'res', 'instances', 'inst']; for (const k in o) if (!known.includes(k)) throw new Error(`add("${name}"): opção "${k}" não existe. Use: ${known.join(', ')}.`);
     const m = toMesh(shape, name, o.detail), p = this.fresh(name); p.mesh = m; let L = looks(look, name); if (o.res) for (const k in L) L[k] = { ...L[k], res: (L[k].res ?? 1) * o.res };
     if (!Object.keys(L).length) L = { '*': m.attrs.color ? mat({ color: '#ffffff', rough: 0.55 }).layer('vertexcolor').spec : DEFAULT_MAT() }; const has = m.groups.filter((_, i) => m.G.includes(i)); const w: string[] = [];
-    for (const k in L) if (k !== '*' && !has.includes(k)) w.push(`o material "${k}" não tem faces (grupos da malha: ${has.map((g) => g || '(sem nome)').join(', ')})`); if (has.includes('suit') && !L.suit) L.suit = SUIT().spec; if (!L['*']) { const miss = has.filter((g) => !L[g]); if (miss.length) { w.push(`sem material para: ${miss.map((g) => g || '(sem nome)').join(', ')}`); L['*'] = DEFAULT_MAT(); } }
-    // o corpo de menores de idade nunca recebe pele no lugar da roupa
-    if (has.includes('suit') && L.suit.layers.some((l) => l.id === 'skin')) L.suit = SUIT().spec;
+    for (const k in L) if (k !== '*' && !has.includes(k)) w.push(`o material "${k}" não tem faces (grupos da malha: ${has.map((g) => g || '(sem nome)').join(', ')})`); if (has.includes('suit') && !L.suit) L.suit = SUIT; if (!L['*']) { const miss = has.filter((g) => !L[g]); if (miss.length) { w.push(`sem material para: ${miss.map((g) => g || '(sem nome)').join(', ')}`); L['*'] = DEFAULT_MAT(); } }
     p.mats = L; p.at = vec(o.at, `add("${name}"): at`, [0, 0, 0]); p.rot = vec(o.rotate, `add("${name}"): rotate`, [0, 0, 0]); p.scale = vec(o.scale, `add("${name}"): scale`, [1, 1, 1]); if (o.parent) p.parent = typeof o.parent === 'string' ? o.parent : o.parent.name; if (p.parent && !this.map.has(p.parent)) throw new Error(`add("${name}"): o pai "${p.parent}" não existe.`); p.hidden = !!o.hidden; if (o.instances) { if (!o.instances.length) w.push('nenhuma cópia: a lista de pontos está vazia'); const q = placements(o.instances, o.inst), A = new Float32Array(16 * q.length); q.forEach((e, i) => A.set(e.M, 16 * i)); p.inst = A; }
     if (w.length) this.notes.set(p.name, w); return p;
   }

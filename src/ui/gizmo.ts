@@ -10,7 +10,7 @@ import type { View } from '../render/view.ts';
 export class Gizmo {
   tc: any; private view: View; private s: Studio; private proxy = new THREE.Object3D(); private scene = new THREE.Scene(); private from: { o: Obj; W: THREE.Matrix4; P: THREE.Matrix4 }[] = []; private P0 = new THREE.Matrix4(); private last = new Map<string, Partial<Obj>>(); on = true;
   constructor(view: View, s: Studio) {
-    this.view = view; this.s = s; const tc: any = (this.tc = new TransformControls(view.cam.cam, view.canvas)); tc.size = matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9; this.scene.add(this.proxy, tc.getHelper());
+    this.view = view; this.s = s; const tc: any = (this.tc = new TransformControls(view.cam.cam, view.canvas)); tc.size = matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9; tc.setColors('#e4604f', '#5fae7a', '#4c8fdc', '#ffd27a'); this.scene.add(this.proxy, tc.getHelper());
     view.onOverlay = (cam) => { if (!tc.object || !this.on) return; view.r.clearDepth(); tc.camera = cam; view.r.render(this.scene, cam); }; const g0 = view.cam.grab; view.cam.grab = (e) => { if (g0(e)) return true; if (!tc.object || !this.on) return false; if (!tc.dragging) { tc.pointerHover(tc._getPointer(e)); } return tc.axis !== null; };
     tc.addEventListener('change', () => view.invalidate()); tc.addEventListener('mouseDown', () => this.begin()); tc.addEventListener('objectChange', () => this.drag()); tc.addEventListener('mouseUp', () => this.end()); effect(() => { s.sel.value; s.objs.value; s.status.value.cooking; if (!tc.dragging) this.follow(); });
   }

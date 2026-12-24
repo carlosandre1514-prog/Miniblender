@@ -3,9 +3,12 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Packed } from '../runtime/pack.ts';
 import { type Doc, refs } from './types.ts';
 
-type Any = Packed | Float32Array | PaintData;
-/** pintura à mão de uma peça: cor+opacidade e relevo/brilho em PNG */
+/** pintura à mão de uma peça: RGBA com alfa pré-multiplicado, comprimido (deflate). surf = rugosidade, metal */
 export interface PaintData { kind: 'paint'; res: number; color: Uint8Array; surf: Uint8Array | null }
+/** imagem trazida para o projeto */
+export interface ImageItem { kind: 'image'; type: string; data: Uint8Array }
+export type Item = Packed | Float32Array | PaintData | ImageItem;
+type Any = Item;
 const TA: Record<string, any> = { f: Float32Array, d: Float64Array, i: Uint32Array, h: Uint16Array, b: Uint8Array }, code = (a: any) => Object.keys(TA).find((k) => a instanceof TA[k])!;
 /** objeto com vetores → bytes: cabeçalho JSON + dados alinhados */
 export function encode(x: any): Uint8Array { const bin: ArrayBufferView[] = []; let off = 0; const walk = (v: any): any => { if (ArrayBuffer.isView(v)) { const r = { $: code(v), o: off, n: (v as any).length }; bin.push(v); off += (v.byteLength + 7) & ~7; return r; } if (Array.isArray(v)) return v.map(walk); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, q]) => [k, walk(q)])); return v; }; const h = strToU8(JSON.stringify(walk(x))), H = (h.length + 4 + 7) & ~7, out = new Uint8Array(H + off); new DataView(out.buffer).setUint32(0, h.length, true); out.set(h, 4); let o = H; for (const b of bin) { out.set(new Uint8Array(b.buffer, b.byteOffset, b.byteLength), o); o += (b.byteLength + 7) & ~7; } return out; }

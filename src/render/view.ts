@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { V3 } from '../kernel/math.ts';
-import type { Obj } from '../doc/types.ts';
+import { type Obj, dress } from '../doc/types.ts';
 import type { Runtime } from '../runtime/client.ts';
 import { type Cooked, type Packed, digest } from '../runtime/pack.ts';
 import type { MatSpec } from '../material/spec.ts';
@@ -35,6 +35,8 @@ export class View {
   select(ids: string[]) { this.sel = ids; this.maskKey = ''; this.dirty = this.dirty || !this.A || this.A.n >= this.maxN; }
 
   /* ---------- cena ---------- */
+  /** cumprida quando todas as malhas da última cena já estão na janela, antes das texturas */
+  cooked: Promise<void> = Promise.resolve();
   /** iguala a janela à lista de peças; resolve quando as texturas finais estiverem prontas */
   async sync(objs: Obj[], bank: Bank, o: { bake?: boolean } = {}): Promise<void> {
     this.bank = bank; const seq = ++this.seq, seen = new Set<string>(), jobs: Promise<void>[] = []; const E = this.status; E.errors = [];
@@ -43,13 +45,13 @@ export class View {
       if (!b.mesh) { if (n.m) { n.g.remove(n.m); n.m = null; } n.a = n.next = null; continue; } if (!fresh && old.mesh === b.mesh && old.mats === b.mats && old.inst === b.inst && old.paint === b.paint && n.a) continue;
       const p = bank.meshes.get(b.mesh); if (!p) { E.errors.push(`${b.id}: malha perdida`); continue; } E.cooking++; jobs.push(this.rt.cook(b.mesh, p).then((c) => { if (n!.o === b) this.attach(n!, c); }).catch((e) => { if (e?.name !== 'AbortError') E.errors.push(`${b.id}: ${e.message ?? e}`); }).finally(() => { E.cooking--; this.emit(); }));
     }
-    for (const [k, n] of this.nodes) if (!seen.has(k)) { n.g.removeFromParent(); this.nodes.delete(k); } for (const n of this.nodes.values()) { const p = n.o.parent ? this.nodes.get(n.o.parent)?.g : null, to = p ?? this.stage.root; if (n.g.parent !== to) to.add(n.g); } this.emit(); this.invalidate(); if (jobs.length) await Promise.all(jobs); if (seq !== this.seq) return this.baking; this.refit(); if (o.bake !== false) await this.bake(); }
+    for (const [k, n] of this.nodes) if (!seen.has(k)) { n.g.removeFromParent(); this.nodes.delete(k); } for (const n of this.nodes.values()) { const p = n.o.parent ? this.nodes.get(n.o.parent)?.g : null, to = p ?? this.stage.root; if (n.g.parent !== to) to.add(n.g); } this.emit(); this.invalidate(); this.cooked = Promise.all(jobs).then(() => { }); if (jobs.length) await this.cooked; if (seq !== this.seq) return this.baking; this.refit(); if (o.bake !== false) await this.bake(); }
   private place(n: Node) { const { at, rot, scale } = n.o; n.g.matrix.compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D, 'ZYX')), new THREE.Vector3(...scale)); n.g.matrixWorldNeedsUpdate = true; }
   /** move uma peça sem passar pelo documento (durante o arrasto) */
   nudge(id: string, at: V3, rot: V3, scale: V3) { const n = this.nodes.get(id); if (!n) return; n.o = { ...n.o, at, rot, scale }; this.place(n); this.invalidate(true); }
   private attach(n: Node, c: Cooked) {
-    const b = n.o, mats = c.groups.map((g) => b.mats[g.name] ?? b.mats['*'] ?? plain); n.g.updateWorldMatrix(true, false); const s = new THREE.Vector3().setFromMatrixScale(n.g.matrixWorld), sc = Math.max(s.x, s.y, s.z); let is = 1; if (b.inst) { const A = this.bank.blobs.get(b.inst); if (A) { is = 0; for (let i = 0; i < A.length; i += 16) is = Math.max(is, Math.hypot(A[i], A[i + 1], A[i + 2])); } }
-    const key = b.mesh + '|' + digest([JSON.stringify(mats), b.paint]), a = this.assets.ensure({ key, geo: c, mats, scale: sc * is, paintKey: b.paint }); a.src.scale = Math.max(a.src.scale, sc * is); n.next = a; if (!n.pts) n.pts = null; { const k = c.position.length / 3, st = Math.max(1, Math.floor(k / 400)), P: number[] = []; for (let i = 0; i < k; i += st) P.push(c.position[3 * i], c.position[3 * i + 1], c.position[3 * i + 2]); const [x, y, z] = c.min, [u, v, w] = c.size; void [x, y, z, u, v, w]; n.pts = Float32Array.from(P); }
+    const b = n.o, own = dress(c.groups.map((g) => g.name), b.mats), mats = c.groups.map((g) => own[g.name] ?? own['*'] ?? plain); n.g.updateWorldMatrix(true, false); const s = new THREE.Vector3().setFromMatrixScale(n.g.matrixWorld), sc = Math.max(s.x, s.y, s.z); let is = 1; if (b.inst) { const A = this.bank.blobs.get(b.inst); if (A) { is = 0; for (let i = 0; i < A.length; i += 16) is = Math.max(is, Math.hypot(A[i], A[i + 1], A[i + 2])); } }
+    const key = b.mesh + '|' + digest([JSON.stringify(mats), b.paint]), a = this.assets.ensure({ key, geo: c, mats, scale: sc * is, paintKey: b.paint }); a.src.scale = Math.max(a.src.scale, sc * is); n.next = a; { const k = c.position.length / 3, st = Math.max(1, Math.floor(k / 400)), P: number[] = []; for (let i = 0; i < k; i += st) P.push(c.position[3 * i], c.position[3 * i + 1], c.position[3 * i + 2]); n.pts = Float32Array.from(P); }
     if (!n.a || a.tex || n.m === null) this.show(n);
   }
   /** coloca a versão mais nova da peça na cena */
@@ -110,7 +112,13 @@ export class View {
 
   /* ---------- fotos ---------- */
   /** renderiza uma ou mais vistas fora da tela e devolve pixels (sRGB, linha de cima primeiro) */
-  async shots(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
+  shots(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
+    // uma sessão de fotos por vez: elas trocam o modo e o chão da cena
+    const p = this.queue.catch(() => { }).then(() => this.shoot(views, o, step));
+    this.queue = p; return p;
+  }
+  private queue: Promise<unknown> = Promise.resolve();
+  private async shoot(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
     this.paused++; const out: ImageData[] = [], S = this.stage, md = S.mode, N = o.samples ?? 32; try {
       await this.baking.catch(() => { }); S.mode = o.mode ?? 'final'; const flat = S.mode !== 'final' && S.mode !== 'argila', fl = S.floor.visible; const w = o.w, h = o.h, A = S.accum(w, h), F = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); F.texture.colorSpace = THREE.NoColorSpace; const cam = new THREE.PerspectiveCamera();
       try { for (let i = 0; i < views.length; i++) {

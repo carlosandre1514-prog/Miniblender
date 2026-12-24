@@ -12,7 +12,7 @@ import swatches from '../assets/swatches.json';
 type P = { s: Studio };
 const nf = new Intl.NumberFormat('pt-BR'), CATS = [...new Set(Object.values(LAYERS).map((l) => l.cat))];
 /** amostra redonda do material, recortada da prancha pré-renderizada */
-export const Ball = ({ id, color, size = 40 }: { id?: string; color?: string; size?: number }) => { const i = id ? (swatches.ids as string[]).indexOf(id) : -1, n = swatches.cols; return <span class="ball" style={{ width: size, height: size, ...(i >= 0 ? { backgroundImage: `url(${swatchUrl})`, backgroundSize: `${n * 100}% ${Math.ceil(swatches.ids.length / n) * 100}%`, backgroundPosition: `${((i % n) / (n - 1)) * 100}% ${(Math.floor(i / n) / Math.max(1, Math.ceil(swatches.ids.length / n) - 1)) * 100}%` } : { background: color ?? '#999' }) }} />; };
+export const Ball = ({ id, color, size = 40 }: { id?: string; color?: string; size?: number }) => { const i = id ? (swatches.ids as string[]).indexOf(id) : -1, n = swatches.cols; return <span class="ball" style={{ width: size + 'px', height: size + 'px', ...(i >= 0 ? { backgroundImage: `url(${swatchUrl})`, backgroundSize: `${n * 100}% ${Math.ceil(swatches.ids.length / n) * 100}%`, backgroundPosition: `${((i % n) / (n - 1)) * 100}% ${(Math.floor(i / n) / Math.max(1, Math.ceil(swatches.ids.length / n) - 1)) * 100}%` } : { background: color ?? '#999' }) }} />; };
 const swatchUrl = new URL('../assets/swatches.webp', import.meta.url).href;
 
 /* ---------- peças ---------- */
@@ -64,7 +64,17 @@ export function Piece({ s, tool }: P & { tool: (t: string) => void }) {
       <button onClick={() => op('p.mesh.bevel({ width: Math.max(...p.mesh.bounds().size) * 0.012, segments: 3 })', 'Chanfrando')}><Icon n="cube" />Chanfrar</button><button onClick={() => op('p.mesh.subdivide(1)', 'Subdividindo')}><Icon n="grid" />Subdividir</button><button onClick={() => op('p.mesh.relax(6)', 'Suavizando')}><Icon n="wave" />Suavizar</button><button onClick={() => op('p.mesh.remesh({ detail: 140 })', 'Refazendo a malha')}><Icon n="mesh" />Refazer malha</button><button onClick={() => op('p.mesh.decimate(0.5)', 'Simplificando')}><Icon n="mesh" />Simplificar</button><button onClick={() => op('p.mesh.mirror("x")', 'Espelhando')}><Icon n="size" />Espelhar</button></div></Fold>}
     {lib && <Library base={lib === 'base'} onClose={() => setLib(null)} onPick={(d) => { if (lib === 'base') setM({ layers: [{ id: d.id, p: {} }, ...m.layers.slice(1).filter((l) => l.id && LAYERS[l.id].cat === 'Efeito')], phys: { ...d.phys } }, ''); else setM({ ...m, layers: [...m.layers, { id: d.id, p: {} }] }, ''); }} />}</div>;
 }
-const joinCode = (s: Studio, k: 'union' | 'subtract') => { const [a, ...r] = s.sel.value.map((x) => JSON.stringify(x)); return `const a = get(${a}), M = a.matrix(), I = [${r.join(', ')}].map(get);\nconst inv = Mesh ? (m) => m : 0;\nconst w = ${k}(a.world(), ...I.map((q) => q.world()));\na.mesh = w; a.place(0,0,0).rotate(0,0,0).size(1); a.attach(null); I.forEach((q) => { a.mats = { ...q.mats, ...a.mats }; q.remove(); });`; };
+/** junta ou recorta as peças escolhidas numa só, mantendo o material de cada uma */
+const joinCode = (s: Studio, k: 'union' | 'subtract') => `const list = ${JSON.stringify(s.sel.value)}.map(get), look = {};
+const parts = list.map((q) => {
+  for (const g of q.mesh.groups) look[(q.name + ' ' + g).trim()] = q.mat[g] ?? q.mat['*'];
+  return q.world().regroup((f) => (q.name + ' ' + f.group).trim());
+});
+const [a, ...rest] = list;
+a.mesh = ${k}(...parts);
+a.mat = look;
+a.attach(null).place(0, 0, 0).rotate(0, 0, 0).size(1);
+rest.forEach((q) => q.remove());`;
 
 /* ---------- cena ---------- */
 export function Scene({ s }: P) {

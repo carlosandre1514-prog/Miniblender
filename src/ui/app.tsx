@@ -10,7 +10,8 @@ import { pickFile, saveFile } from './controls.tsx';
 import { Gizmo } from './gizmo.ts';
 import { Icon, Mark } from './icons.tsx';
 import { Pieces, Piece, Recipe, Scene } from './panels.tsx';
-import { ExportDialog, Projects } from './dialogs.tsx';
+import { ExportDialog, Projects, openSample } from './dialogs.tsx';
+import { GALLERY } from '../gallery.ts';
 import { openAny } from '../io/import.ts';
 import './style.css';
 
@@ -22,9 +23,15 @@ const TABS: [Tab, string, string][] = [['claude', 'Claude', 'claude'], ['pecas',
 const MODES: [Mode, string][] = [['final', 'Final'], ['argila', 'Argila'], ['cor', 'Cor'], ['normais', 'Relevo'], ['rugosidade', 'Rugosidade'], ['metal', 'Metal'], ['oclusao', 'Oclusão'], ['uv', 'UV'], ['grupos', 'Grupos']];
 const wide = () => matchMedia('(min-width: 900px)').matches;
 
+/** abre o último projeto; na primeira visita, um modelo pronto */
+async function start() {
+  if (new URLSearchParams(location.search).has('vazio')) return studio.refresh();
+  const last = Studio.last(); if (last) try { return await studio.openLocal(last); } catch { /* apagado: segue para o exemplo */ }
+  const first = GALLERY[0]; if (first) await openSample(studio, first);
+}
 function Viewport() {
   const box = useRef<HTMLDivElement>(null), giz = useRef<Gizmo | null>(null);
-  useEffect(() => { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Modelo 3D. Arraste para girar.'); c.tabIndex = 0; box.current!.prepend(c); const small = Math.min(screen.width, screen.height) < 600; let v: View; try { v = new View(c, studio.rt, { lights: small ? 2 : 4, shadow: small ? 1024 : 2048, samples: small ? 64 : 96, quality: small ? QUALITY.leve : QUALITY.alta }); } catch (e: any) { studio.say('Este navegador não abriu o WebGL 2, necessário para o 3D.', 'erro'); return; } studio.view = v; (window as any).argila = { studio, view: v }; v.onStatus = (s) => (studio.status.value = s); giz.current = new Gizmo(v, studio); v.onPick = (id, e) => { if (tool.value) return; const cur = studio.sel.value; studio.sel.value = id ? (e.shiftKey ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id]) : []; if (id && wide() && tab.value !== 'claude') tab.value = 'peca'; }; void studio.refresh(); return () => { v.dispose(); studio.view = null; }; }, []);
+  useEffect(() => { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Modelo 3D. Arraste para girar.'); c.tabIndex = 0; box.current!.prepend(c); const small = Math.min(screen.width, screen.height) < 600; let v: View; try { v = new View(c, studio.rt, { lights: small ? 2 : 4, shadow: small ? 1024 : 2048, samples: small ? 64 : 96, quality: small ? QUALITY.leve : QUALITY.alta }); } catch (e: any) { studio.say('Este navegador não abriu o WebGL 2, necessário para o 3D.', 'erro'); return; } studio.connect(v); (window as any).argila = { studio, view: v }; giz.current = new Gizmo(v, studio); v.onPick = (id, e) => { if (tool.value) return; const cur = studio.sel.value; studio.sel.value = id ? (e.shiftKey ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id]) : []; if (id && wide() && tab.value !== 'claude') tab.value = 'peca'; }; void start(); return () => { v.dispose(); studio.view = null; }; }, []);
   useSignalEffect(() => { studio.view?.select(studio.sel.value); }); useSignalEffect(() => { studio.view?.setMode(mode.value); });
   const st = studio.status.value, b = studio.busy.value, t = b ?? (st.cooking ? 'Preparando peças' : st.baking ? `Texturas ${st.baking[0]} de ${st.baking[1]}` : '');
   return <main class="view" ref={box} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void openAny(studio, [...(e.dataTransfer?.files ?? [])]); }}>

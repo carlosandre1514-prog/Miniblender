@@ -16,7 +16,7 @@ export class Asset {
 }
 /** Guarda geometrias e texturas na GPU e assa o que estiver velho, do rascunho ao final. */
 export class Assets {
-  baker: Baker; map = new Map<string, Asset>(); U: Shared; q: Quality; onChange = () => { }; onProgress: (done: number, total: number, label: string) => void = () => { }; private job: AbortController | null = null; private running: Promise<void> = Promise.resolve(); /** o que esta placa aguenta em tempo razoável, medido no rascunho */ private cap = Infinity; private timed = false; /** tempo máximo, em ms, para o acabamento de todas as texturas */ patience = 16000;
+  baker: Baker; map = new Map<string, Asset>(); U: Shared; q: Quality; onChange = () => { }; /** abre a pintura à mão guardada no projeto */ paint: (key: string) => Promise<Paint | undefined> = async () => undefined; onProgress: (done: number, total: number, label: string) => void = () => { }; private job: AbortController | null = null; private running: Promise<void> = Promise.resolve(); /** o que esta placa aguenta em tempo razoável, medido no rascunho */ private cap = Infinity; private timed = false; /** tempo máximo, em ms, para o acabamento de todas as texturas */ patience = 16000;
   constructor(r: THREE.WebGLRenderer, U: Shared, q: Quality) { this.baker = new Baker(r); this.U = U; this.q = q; }
   /** cria ou atualiza; devolve o objeto com geometria e materiais já utilizáveis */
   ensure(s: AssetIn): Asset {
@@ -38,7 +38,7 @@ export class Assets {
     try {
       let L = this.stale.sort((a, b) => a.want - b.want), n = 0; const small = o.preview === false ? [] : L.filter((a) => (a.want > 512 || !this.timed) && !a.tex); let total = L.length + small.length;
       const one = async (a: Asset, res: number, ss: number, dirs: number, aoRes: number, final: boolean) => {
-        if (job.signal.aborted) return; try { if (a.aoq < dirs) { const ao = await this.baker.ambient(a.geometry, a.src.geo, { dirs, res: aoRes }); a.ao?.dispose(); a.ao = ao; a.aoq = dirs; } if (job.signal.aborted) return; const sg = this.sig(a, res), t = await this.baker.bake(a.geometry, a.src.geo, a.src.mats, a.ao!.texture, { res, ss, signal: job.signal, paint: a.src.paint, slice: o.slice }); a.tex?.dispose(); a.tex = t; a.error = ''; for (const m of a.materials) applyTextures(m, t); a.baked = final ? sg : ''; this.onChange(); }
+        if (job.signal.aborted) return; try { if (a.aoq < dirs) { const ao = await this.baker.ambient(a.geometry, a.src.geo, { dirs, res: aoRes }); a.ao?.dispose(); a.ao = ao; a.aoq = dirs; } if (job.signal.aborted) return; const paint = a.src.paint ?? (a.src.paintKey ? await this.paint(a.src.paintKey) : undefined), sg = this.sig(a, res), t = await this.baker.bake(a.geometry, a.src.geo, a.src.mats, a.ao!.texture, { res, ss, signal: job.signal, paint, slice: o.slice }); a.tex?.dispose(); a.tex = t; a.error = ''; for (const m of a.materials) applyTextures(m, t); a.baked = final ? sg : ''; this.onChange(); }
         catch (e: any) { if (e?.name === 'AbortError') return; a.error = String(e?.message ?? e); a.baked = this.sig(a, a.want); errs.push(a.error); } this.onProgress(++n, total, a.key);
       };
       for (const a of small) await one(a, 256, 1, 32, 128, false); if (small.length) { this.measure(); this.plan(radius); L = this.stale.sort((a, b) => a.want - b.want); total = L.length + n; } for (const a of L) await one(a, a.want, this.ss, this.q.aoDirs, Math.min(this.q.aoRes, Math.max(64, a.want)), true); if (!job.signal.aborted) this.baker.trim();

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'preact/hooks';
-import { zipSync } from 'fflate';
 import type { Studio } from '../doc/studio.ts';
 import { GALLERY, type Sample } from '../gallery.ts';
 import { exportModel, type Format } from '../io/export.ts';
@@ -8,12 +7,11 @@ import { toBlob } from '../claude/sheet.ts';
 import { Choice, Dialog, Flag, Fold, pickFile, saveFile } from './controls.tsx';
 import { Icon } from './icons.tsx';
 
-void zipSync;
 /** abre um modelo pronto rodando a receita dele */
 export async function openSample(s: Studio, g: Sample) {
   const code = await g.load();
   await s.create(g.name);
-  const r = await s.run(code, {}, { name: g.name, fresh: true });
+  const r = await s.run(code, {}, { name: g.name, fresh: true, quiet: true });
   if (r.ok) s.view?.focus(undefined, {});
   else s.say(r.error ?? 'A receita não rodou.', 'erro');
 }
@@ -26,10 +24,10 @@ export function Projects({ s, onClose }: { s: Studio; onClose: () => void }) {
   const open = async () => { const f = await pickFile('.argila,.zip,.glb,.gltf,.obj,.stl,.ply,.fbx', true); if (f.length) { onClose(); if (!/\.(argila|zip)$/i.test(f[0].name) && !s.objs.value.length) await s.create(f[0].name.replace(/\.\w+$/, '')); void openAny(s, f); } };
   return <Dialog title="Modelos" onClose={onClose} wide>
     <div class="bar"><button class="btn main" onClick={() => go('novo', () => s.create())}><Icon n="plus" s={17} />Novo</button><button class="btn" onClick={open}><Icon n="import" s={17} />Abrir arquivo</button></div>
-    {cards.length > 0 && <><h3 style={{ marginTop: 18 }}>Seus projetos</h3><div class="cards">{cards.map((c) => <div class="card" key={c.id}>
+    {cards.length > 0 && <><h3 class="gap">Seus projetos</h3><div class="cards">{cards.map((c) => <div class="card" key={c.id}>
       <button onClick={() => go(c.id, () => s.openLocal(c.id))}><span class="pic" style={c.thumb ? { backgroundImage: `url(${c.thumb})` } : undefined}>{!c.thumb && <Icon n="cube" s={30} />}</span><b>{c.name}</b><small>{when(c.when)}</small></button>
-      {ask === c.id ? <button class="btn" style={{ position: 'absolute', top: 6, right: 6 }} onClick={() => { setAsk(''); void s.drop(c.id); }}>Apagar mesmo</button> : <button class="ic" aria-label={`Apagar ${c.name}`} onClick={() => setAsk(c.id)}><Icon n="trash" s={16} /></button>}</div>)}</div></>}
-    <h3 style={{ marginTop: 18 }}>Modelos prontos</h3><div class="cards">{GALLERY.map((g) => <div class="card" key={g.id}><button disabled={!!busy} onClick={() => go(g.id, () => openSample(s, g))}><span class="pic" style={g.thumb ? { backgroundImage: `url(${g.thumb})` } : undefined}>{!g.thumb && <Icon n="cube" s={30} />}</span><b>{g.name}</b><small>{g.note}</small></button></div>)}</div>
+      {ask === c.id ? <button class="btn" style={{ position: 'absolute', top: '6px', right: '6px' }} onClick={() => { setAsk(''); void s.drop(c.id); }}>Apagar mesmo</button> : <button class="ic" aria-label={`Apagar ${c.name}`} onClick={() => setAsk(c.id)}><Icon n="trash" s={16} /></button>}</div>)}</div></>}
+    <h3 class="gap">Modelos prontos</h3><div class="cards">{GALLERY.map((g) => <div class="card" key={g.id}><button disabled={!!busy} onClick={() => go(g.id, () => openSample(s, g))}><span class="pic" style={g.thumb ? { backgroundImage: `url(${g.thumb})` } : undefined}>{!g.thumb && <Icon n="cube" s={30} />}</span><b>{g.name}</b><small>{g.note}</small></button></div>)}</div>
   </Dialog>;
 }
 

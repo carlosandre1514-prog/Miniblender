@@ -30,5 +30,26 @@ export function resolve(d: Doc): Obj[] {
 export function patch(d: Doc, id: string, p: Partial<Obj>): Doc { if (d.extra.some((e) => e.id === id)) return { ...d, extra: d.extra.map((e) => (e.id === id ? { ...e, ...p, id: e.id } : e)) }; if (!d.base.some((b) => b.id === id)) return d; const { id: _i, ...q } = p; return { ...d, over: { ...d.over, [id]: { ...d.over[id], ...q } } }; }
 export function removeObj(d: Doc, ids: string[]): Doc { const all = resolve(d), kill = new Set(ids); let n = -1; while (n !== kill.size) { n = kill.size; for (const o of all) if (o.parent && kill.has(o.parent)) kill.add(o.id); } const over = { ...d.over }; for (const b of d.base) if (kill.has(b.id)) over[b.id] = { ...over[b.id], gone: true }; return { ...d, over, extra: d.extra.filter((e) => !kill.has(e.id)) }; }
 export const uniqueId = (d: Doc, want: string): string => { const s = new Set([...d.base.map((b) => b.id), ...d.extra.map((e) => e.id)]); let n = want, i = 2; const root = want.replace(/ \d+$/, ''); while (s.has(n)) n = `${root} ${i++}`; return n; };
-/** resumos de malhas e dados que o documento usa */
-export function refs(d: Doc, out = new Set<string>()): Set<string> { const f = (o: any) => { if (o.mesh) out.add(o.mesh); if (o.inst) out.add(o.inst); if (o.paint) out.add(o.paint); }; d.base.forEach(f); d.extra.forEach(f); Object.values(d.over).forEach(f); return out; }
+/** Tecido neutro do corpo de menores de 18 anos: o grupo "suit" nunca recebe pele. */
+export const SUIT: MatSpec = { name: 'Roupa justa', layers: [{ id: 'fabric', p: { color: '#4a6b8a' } }], phys: { sheen: 0.4, sheenRoughness: 0.6 } };
+export function dress(groups: string[], mats: Record<string, MatSpec>): Record<string, MatSpec> {
+  if (!groups.includes('suit')) return mats;
+  const m = mats.suit; return m && !m.layers.some((l) => l.id === 'skin') ? mats : { ...mats, suit: SUIT };
+}
+
+/** imagens que um material cita */
+export function matRefs(m: MatSpec | undefined, out: Set<string>) {
+  for (const l of m?.layers ?? []) {
+    for (const v of Object.values(l.tex ?? {})) if (v) out.add(v);
+    if (l.decal?.image && !l.decal.image.startsWith('data:')) out.add(l.decal.image);
+  }
+}
+/** resumos de malhas, imagens e dados que o documento usa */
+export function refs(d: Doc, out = new Set<string>()): Set<string> {
+  const f = (o: Partial<Obj>) => {
+    for (const k of [o.mesh, o.inst, o.paint]) if (k) out.add(k);
+    for (const m of Object.values(o.mats ?? {})) matRefs(m, out);
+  };
+  d.base.forEach(f); d.extra.forEach(f); Object.values(d.over).forEach(f);
+  return out;
+}
