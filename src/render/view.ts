@@ -428,11 +428,7 @@ export class View {
         [x, y] = [az * D, el * D];
       f.dist /= 1 - k * (a < 1 ? 0.5 : 1);
       const m = f.dist * t * k;
-      f.target = [
-        f.target[0] + Math.sin(x) * Math.sin(y) * m,
-        f.target[1] - Math.cos(y) * m,
-        f.target[2] + Math.cos(x) * Math.sin(y) * m,
-      ];
+      f.target = [f.target[0] + Math.sin(x) * Math.sin(y) * m, f.target[1] - Math.cos(y) * m, f.target[2] + Math.cos(x) * Math.sin(y) * m];
     }
     this.cam.set(
       { az, el, fov, target: c.target ?? f.target, dist: c.dist ?? f.dist, blur: c.blur ?? s.blur, focus: c.focus ?? s.focus },

@@ -30,7 +30,13 @@ export interface LayerSpec {
   on?: boolean;
   label?: string;
   decal?: DecalSpec;
-  /** imagens guardadas no projeto, lidas nas coordenadas st */ tex?: { color?: string; orm?: string; emit?: string };
+  /** imagens guardadas no projeto, lidas nas coordenadas st */ tex?: {
+    color?: string;
+    orm?: string;
+    emit?: string;
+    normal?: string;
+    /** -1: verde do relevo aponta para baixo na imagem (glTF) */ up?: number;
+  };
 }
 export interface MatSpec {
   name?: string;

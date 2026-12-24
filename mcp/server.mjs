@@ -143,8 +143,8 @@ function save(want, f) {
 async function call(name, args, { signal, onStep }) {
   const { caminho, ...rest } = args ?? {};
   let send = args ?? {};
-  if (caminho && name === 'importar') send = { ...rest, arquivo: lend(caminho, MODELS) };
-  if (caminho && name === 'referencia') send = { ...rest, arquivo: lend(caminho, PICS) };
+  if (caminho && name === 'importar') send = { ...args, arquivo: lend(caminho, MODELS) };
+  if (caminho && name === 'referencia') send = { ...args, arquivo: lend(caminho, PICS) };
   if (name === 'exportar') send = rest;
   const [pid, pg] = await page(),
     id = randomBytes(9).toString('hex');

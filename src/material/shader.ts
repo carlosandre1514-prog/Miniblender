@@ -9,6 +9,7 @@ export interface Built {
   decals: number[];
   tex: { name: string; id: string }[];
   emit: boolean;
+  /** tem mapa de relevo pronto (inclinação em vez de altura) */ slope: boolean;
   labels: string[];
   key: string;
 }
@@ -20,7 +21,7 @@ void main(){ vP=position; vN=normal; vUv=uv; vSt=st; vC=uHasColor>0.5?color:vec3
 export const labelOf = (l: LayerSpec) => l.label ?? (l.id ? LAYERS[l.id]?.l : l.decal ? 'Decalque' : 'Camada própria') ?? l.id ?? '?';
 
 /** Monta o fragment shader do material inteiro (todas as camadas) para assar no espaço UV. */
-export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = []): Built {
+export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = [], slope = false): Built {
   const uniforms: Built['uniforms'] = [],
     tex: Built['tex'] = [],
     decals: number[] = [],
@@ -60,12 +61,17 @@ export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = [
     }
     if (l.tex) {
       const T = l.tex,
-        t = (k: 'color' | 'orm' | 'emit') => {
+        t = (k: 'color' | 'orm' | 'emit' | 'normal') => {
           const nm = `uT${i}_${k}`;
           tex.push({ name: nm, id: T[k]! });
           return `texture(${nm},ST)`;
         };
       src = `s.color=${T.color ? `$color*toLinear(${t('color')}.rgb)` : '$color'}; ${T.color ? `s.alpha=texture(uT${i}_color,ST).a;` : ''} ${T.orm ? `vec3 q=${t('orm')}.rgb; s.rough=$rough*q.g; s.metal=$metal*q.b;` : 's.rough=$rough; s.metal=$metal;'} ${T.emit ? `s.emit=$emit*toLinear(${t('emit')}.rgb);` : ''}`;
+      // mapa de relevo pronto: vira inclinação do plano tangente e soma com o relevo das outras camadas
+      if (T.normal) {
+        slope = true;
+        src += ` { vec3 q=${t('normal')}.xyz*2.0-1.0; q.xy*=$bump; gSl=-(q.x*gTs${T.up === -1 ? '-' : '+'}q.y*gTt)/max(q.z,0.2); }`;
+      }
     }
     const use = (s: string) =>
       s.replace(/\$(\w+)/g, (_, k) => {
@@ -102,7 +108,7 @@ export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = [
 in vec3 vP; in vec3 vN; in vec2 vUv; in vec2 vSt; in vec3 vC; in vec4 vA0; in vec4 vA1;
 uniform sampler2D tGeo; uniform sampler2D tAO; uniform sampler2D tP0; uniform sampler2D tP1; uniform float uPaint; uniform vec3 uBmin; uniform vec3 uBsize; uniform float uSeed; uniform float uDensity; uniform int uSS;
 ${decl}
-vec3 P,N,BB,SZ,VC; vec2 ST,UVM; float AO,EDGE,CAV,CURV,SEED; vec4 gA0,gA1;
+vec3 P,N,BB,SZ,VC; vec2 ST,UVM; float AO,EDGE,CAV,CURV,SEED; vec4 gA0,gA1; vec3 gTs,gTt,gSl;
 ${LIB}
 vec2 boxUV(vec3 p, vec3 n){ vec3 a=abs(n); if(a.y>=a.x&&a.y>=a.z) return vec2(p.x,-p.z*sign(n.y)); if(a.x>=a.z) return vec2(-p.z*sign(n.x),p.y); return vec2(p.x*sign(n.z),p.y); }
 vec2 cylUV(vec3 p){ float r=length(vec2(uBsize.x,uBsize.z))*0.35355; return vec2(atan(p.x,p.z)*r,p.y); }
@@ -111,15 +117,16 @@ Surf evalAll(){ Surf s=Surf(vec3(0.6),0.6,0.0,0.0,vec3(0),1.0,1.0);
 ${main}
 if(uPaint>0.5){ vec4 a=texture(tP0,vUv), b=texture(tP1,vUv); if(a.a>0.002){ s.color=mix(s.color,toLinear(a.rgb/a.a),a.a); s.metal=mix(s.metal,0.0,a.a); } if(b.a>0.002){ vec3 q=b.rgb/b.a; s.rough=mix(s.rough,q.r,b.a); s.metal=mix(s.metal,q.g,b.a); } }
 return s; }
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out float o2;${emit ? ' layout(location=3) out vec4 o3;' : ''}
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out float o2;${emit ? ' layout(location=3) out vec4 o3;' : ''}${slope ? ` layout(location=${emit ? 4 : 3}) out vec2 oS;` : ''}
 void main(){
   vec4 g=texture(tGeo,vUv); EDGE=g.r; CAV=g.g; CURV=(g.b*255.0-128.0)/127.0; AO=texture(tAO,vUv).r; VC=vC; ST=vSt; UVM=vUv/uDensity; SZ=uBsize; SEED=uSeed; gA0=vA0; gA1=vA1;
   vec3 dx=dFdx(vP), dy=dFdy(vP), nx=dFdx(vN), ny=dFdy(vN); vec2 sx=dFdx(vSt), sy=dFdy(vSt), ux=dFdx(vUv)/uDensity, uy=dFdy(vUv)/uDensity; Surf r=Surf(vec3(0),0.0,0.0,0.0,vec3(0),0.0,0.0);
+  gSl=vec3(0); ${slope ? 'vec3 sl=vec3(0); { float d=sx.x*sy.y-sx.y*sy.x; if(abs(d)>1e-18){ gTs=(dx*sy.y-dy*sx.y)/d; gTt=(dy*sx.x-dx*sy.x)/d; gTs/=max(length(gTs),1e-20); gTt/=max(length(gTt),1e-20); } else { gTs=vec3(0); gTt=vec3(0); } }' : ''}
   if(length(sx)>8.0*length(dx)+1e-5) sx=vec2(0); if(length(sy)>8.0*length(dy)+1e-5) sy=vec2(0);
-  TX=max(length(dx),length(dy)); for(int i=0;i<uSS;i++){ vec2 j=uSS==1?vec2(0):vec2(i&1,i>>1)*0.5-0.25+vec2(i>>1,-(i&1))*0.12; P=vP+dx*j.x+dy*j.y; N=normalize(vN+nx*j.x+ny*j.y); ST=vSt+sx*j.x+sy*j.y; UVM=vUv/uDensity+ux*j.x+uy*j.y; BB=(P-uBmin)/max(uBsize,vec3(1e-6)); Surf s=evalAll(); r.color+=max(s.color,0.0); r.rough+=s.rough; r.metal+=s.metal; r.height+=s.height; r.emit+=s.emit; r.alpha+=s.alpha; r.coat+=s.coat; }
-  float k=1.0/float(uSS); vec3 dth=(hash3(vec3(gl_FragCoord.xy,1.0))-0.5)/255.0; o0=vec4(clamp(r.color*k,0.0,1.0),sat(r.alpha*k)); o1=vec4(1.0,clamp(r.rough*k,0.02,1.0)+dth.x,sat(r.metal*k),sat(r.coat*k)); o2=r.height*k;${emit ? ' o3=vec4(max(r.emit*k,0.0),1.0);' : ''}
+  TX=max(length(dx),length(dy)); for(int i=0;i<uSS;i++){ vec2 j=uSS==1?vec2(0):vec2(i&1,i>>1)*0.5-0.25+vec2(i>>1,-(i&1))*0.12; P=vP+dx*j.x+dy*j.y; N=normalize(vN+nx*j.x+ny*j.y); ST=vSt+sx*j.x+sy*j.y; UVM=vUv/uDensity+ux*j.x+uy*j.y; BB=(P-uBmin)/max(uBsize,vec3(1e-6)); Surf s=evalAll(); r.color+=max(s.color,0.0); r.rough+=s.rough; r.metal+=s.metal; r.height+=s.height; r.emit+=s.emit; r.alpha+=s.alpha; r.coat+=s.coat;${slope ? ' sl+=gSl;' : ''} }
+  float k=1.0/float(uSS); vec3 dth=(hash3(vec3(gl_FragCoord.xy,1.0))-0.5)/255.0; o0=vec4(clamp(r.color*k,0.0,1.0),sat(r.alpha*k)); o1=vec4(1.0,clamp(r.rough*k,0.02,1.0)+dth.x,sat(r.metal*k),sat(r.coat*k)); o2=r.height*k;${emit ? ' o3=vec4(max(r.emit*k,0.0),1.0);' : ''}${slope ? ' sl*=k; oS=vec2(dot(sl,normalize(dx)),dot(sl,normalize(dy)));' : ''}
 }`;
-  return { frag, uniforms, attrs, decals, tex, emit, labels, key: frag };
+  return { frag, uniforms, attrs, decals, tex, emit, slope, labels, key: frag };
 }
 const COORD: Record<string, string> = {
   box: 'boxUV(P,N)',

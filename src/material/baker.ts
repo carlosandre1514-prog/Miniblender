@@ -51,12 +51,14 @@ const UV_VERT =
   'precision highp float; in vec3 position; in vec3 normal; in vec2 uv; in vec4 tangent; out vec3 vP; out vec3 vN; out vec4 vT; out vec2 vUv; void main(){ vP=position; vN=normal; vT=tangent; vUv=uv; gl_Position=vec4(uv*2.0-1.0,0.0,1.0); }';
 const NRM_VERT =
   'precision highp float; in vec3 position; in vec2 uv; in vec2 metric; out vec2 vM; void main(){ vM=metric; gl_Position=vec4(uv*2.0-1.0,0.0,1.0); }';
-const NORMAL_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vM; uniform sampler2D tH; uniform sampler2D tO; uniform float uTexel; out vec4 o;
+const NORMAL_FRAG = (
+  slope: boolean,
+) => /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vM; ${slope ? 'uniform sampler2D tS;' : ''} uniform sampler2D tH; uniform sampler2D tO; uniform float uTexel; out vec4 o;
 bool has(ivec2 q){ ivec2 s=textureSize(tO,0); return all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,s))&&texelFetch(tO,q,0).r>0.5; }
 float H(ivec2 q, float h0){ return has(q)?texelFetch(tH,q,0).r:h0; }
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy), X=ivec2(1,0), Y=ivec2(0,1); float h=texelFetch(tH,p,0).r;
   /* inclinação do relevo no plano tangente; o tamanho do texel vem da malha, estável mesmo em triângulos muito finos */
-  vec2 k=vec2(has(p+X)&&has(p-X)?0.5:1.0,has(p+Y)&&has(p-Y)?0.5:1.0), g=vec2(H(p+X,h)-H(p-X,h),H(p+Y,h)-H(p-Y,h))*k*float(textureSize(tH,0).x)/max(vM,vec2(1e-9)); float gl=length(g); if(gl>2.5) g*=2.5/gl;
+  vec2 k=vec2(has(p+X)&&has(p-X)?0.5:1.0,has(p+Y)&&has(p-Y)?0.5:1.0), g=vec2(H(p+X,h)-H(p-X,h),H(p+Y,h)-H(p-Y,h))*k*float(textureSize(tH,0).x)/max(vM,vec2(1e-9)); ${slope ? 'g+=texelFetch(tS,p,0).rg;' : ''} float gl=length(g); if(gl>2.5) g*=2.5/gl;
   vec3 t=normalize(vec3(-g,1.0));
   /* oclusão fina do próprio relevo */
   float oc=0.0; for(int i=0;i<12;i++){ float a=float(i)*2.0943951+float(i/3)*0.7, R=float(1<<(i/3))*1.6; ivec2 q=ivec2(round(vec2(cos(a),sin(a))*R)); float e=(H(p+q,h)-h)/(length(vec2(q))*uTexel); oc+=clamp(e,0.0,1.4); }
@@ -182,11 +184,11 @@ export class Baker {
     }
     gl.deleteSync(s);
   }
-  private temp(res: number, emit: boolean) {
-    const k = `${res}${emit}`;
+  private temp(res: number, emit: boolean, slope = false) {
+    const k = `${res}${emit}${slope}`;
     let t = this.temps.get(k);
     if (t) return t;
-    const n = emit ? 4 : 3;
+    const n = 3 + +emit + +slope;
     t = new THREE.WebGLRenderTarget(res, res, {
       count: n,
       depthBuffer: false,
@@ -201,6 +203,13 @@ export class Baker {
     h.minFilter = h.magFilter = THREE.NearestFilter;
     h.generateMipmaps = false;
     if (emit) t.textures[3].type = THREE.HalfFloatType;
+    if (slope) {
+      const q = t.textures[n - 1];
+      q.type = THREE.HalfFloatType;
+      q.format = THREE.RGFormat;
+      q.minFilter = q.magFilter = THREE.NearestFilter;
+      q.generateMipmaps = false;
+    }
     this.temps.set(k, t);
     return t;
   }
@@ -429,10 +438,13 @@ export class Baker {
       abort = () => {
         if (o.signal?.aborted) throw new DOMException('cancelado', 'AbortError');
       };
-    if (emit)
-      built.forEach((b, i) => {
-        if (!b.emit) built[i] = buildShader({ ...mats[i], layers: [...mats[i].layers, { glsl: 's.emit=s.emit;', p: {} }] }, names, slots);
-      });
+    const slope = built.some((b) => b.slope);
+    // todos os materiais da peça escrevem nas mesmas saídas
+    built.forEach((b, i) => {
+      if (b.emit === emit && b.slope === slope) return;
+      const m = b.emit === emit ? mats[i] : { ...mats[i], layers: [...mats[i].layers, { glsl: 's.emit=s.emit;', p: {} }] };
+      built[i] = buildShader(m, names, slots, slope);
+    });
     const bg = this.lend(geo, ['position', 'normal', 'uv', 'color']);
     bg.groups = geo.groups;
     const nV = g.position.length / 3;
@@ -490,7 +502,7 @@ export class Baker {
       mesh.frustumCulled = false;
       sc.add(mesh);
       sc.matrixWorldAutoUpdate = false;
-      const T = this.temp(res, emit);
+      const T = this.temp(res, emit, slope);
       this.log = '';
       this.with(T, () => {
         this.clear();
@@ -529,7 +541,7 @@ export class Baker {
       }
       T.scissorTest = false;
       T.textures.forEach((t, i) => (t.generateMipmaps = mips[i]));
-      const np = this.normals(geo, T, g, res);
+      const np = this.normals(geo, T, g, res, slope);
       this.mip(T);
       abort();
       const F = new THREE.WebGLRenderTarget(res, res, {
@@ -586,7 +598,7 @@ export class Baker {
     }
     return l;
   }
-  private normals(geo: THREE.BufferGeometry, T: THREE.WebGLRenderTarget, g: BakeGeo, res: number) {
+  private normals(geo: THREE.BufferGeometry, T: THREE.WebGLRenderTarget, g: BakeGeo, res: number, slope: boolean) {
     const k = 'n' + res;
     let t = this.temps.get(k);
     if (!t) {
@@ -598,9 +610,12 @@ export class Baker {
       });
       this.temps.set(k, t);
     }
-    const m = this.once('nrm', () => raw(NRM_VERT, NORMAL_FRAG, { tH: { value: null }, tO: { value: null }, uTexel: { value: 1 } }));
+    const m = this.once('nrm' + slope, () =>
+      raw(NRM_VERT, NORMAL_FRAG(slope), { tH: { value: null }, tO: { value: null }, tS: { value: null }, uTexel: { value: 1 } }),
+    );
     m.uniforms.tH.value = T.textures[2];
     m.uniforms.tO.value = T.textures[1];
+    if (slope) m.uniforms.tS.value = T.textures[T.textures.length - 1];
     m.uniforms.uTexel.value = 1 / (res * (g.density || 1));
     const b = this.lend(geo, ['position', 'uv']);
     b.setAttribute('metric', new THREE.BufferAttribute(g.metric, 2));

@@ -114,7 +114,7 @@ export function dress(groups: string[], mats: Record<string, MatSpec>): Record<s
 /** imagens que um material cita */
 export function matRefs(m: MatSpec | undefined, out: Set<string>) {
   for (const l of m?.layers ?? []) {
-    for (const v of Object.values(l.tex ?? {})) if (v) out.add(v);
+    for (const v of Object.values(l.tex ?? {})) if (typeof v === 'string') out.add(v);
     if (l.decal?.image && !l.decal.image.startsWith('data:')) out.add(l.decal.image);
   }
 }
