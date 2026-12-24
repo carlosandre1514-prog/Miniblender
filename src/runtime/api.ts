@@ -4,6 +4,7 @@ import * as N from '../kernel/noise.ts';
 import { Mesh, join, components, type FaceSel } from '../kernel/mesh.ts';
 import './chain.ts';
 import * as Pr from '../kernel/prims.ts';
+import * as Re from '../kernel/relief.ts';
 import * as Su from '../kernel/surface.ts';
 import * as Cu from '../kernel/curve.ts';
 import * as Sh from '../kernel/shape2d.ts';
@@ -458,6 +459,9 @@ export function scope(run: Run): Record<string, any> {
     extrudeShape: Su.extrudeShape,
     fillShape: Su.fillShape,
     gridSurface: Su.gridSurface,
+    /** relevo: relief(mapa, {at:(x,y,h,borda)=>ponto, back}) transforma mapa de altura com máscara em malha */
+    relief: Re.relief,
+    reliefMaps: Re.reliefMaps,
     superLoop: Su.superLoop,
     curve: Cu.toCurve,
     Curve: Cu.Curve,

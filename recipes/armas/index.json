@@ -46,5 +46,11 @@
     "name": "FN SCAR-L",
     "tipo": "Fuzis",
     "note": "Bélgica · 5,56×45 mm · 889 mm (coronha dobra) · 30 tiros"
+  },
+  {
+    "id": "ak47dragao",
+    "name": "AK-47 Dragão Supremo",
+    "tipo": "Fuzis",
+    "note": "Edição especial preta e ouro · dragão em relevo 3D dos dois lados · 880 mm · 30 tiros"
   }
 ]

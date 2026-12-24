@@ -122,7 +122,8 @@ const casco = loft([
 add('Casco', casco, mat('wornpaint', { color: '#2f6b7a', amount: 0.3 }));
 \`\`\`
 
-Superfície livre: gridSurface(nu, nv, (i,j)=>[x,y,z], {wrapU,wrapV}) · hull(...malhas ou pontos) casca convexa · superLoop(rx,ry,exp,n) contorno`;
+Superfície livre: gridSurface(nu, nv, (i,j)=>[x,y,z], {wrapU,wrapV}) · hull(...malhas ou pontos) casca convexa · superLoop(rx,ry,exp,n) contorno
+Relevo ornamental: relief({w,h,x,y,dx,dy,mask,height},{at:(x,y,h,borda)=>[x,y,z], back}) faz malha de contorno liso a partir de um mapa de altura com máscara (0–1). Assente-o na peça com bvhOf(malha).raycast(origem,direção): o ponto de borda fica 0,06 mm abaixo da superfície, o resto em superfície+h. Depois .shade(75) e decimate. reliefMaps('dragao') traz o dragão pronto; exemplo completo em ak47dragao.`;
 
 const MALHA = `# Modificar malhas
 

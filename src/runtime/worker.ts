@@ -4,6 +4,7 @@ import wasmUrl from 'manifold-3d/manifold.wasm?url';
 import { gunzipSync } from 'fflate';
 import { initManifold } from '../kernel/wasm.ts';
 import { setFonts } from '../kernel/text.ts';
+import { setReliefs } from '../kernel/relief.ts';
 import { humanReady, setHumanData } from '../kernel/human.ts';
 import { initSimplifier } from '../kernel/detail.ts';
 import { type RunIn, ScriptError, execute } from './api.ts';
@@ -14,7 +15,8 @@ const net = self.fetch.bind(self),
   send = self.postMessage.bind(self),
   host = self as any;
 let humanUrl = '',
-  fonts: Promise<void> | null = null;
+  fonts: Promise<void> | null = null,
+  reliefs: Promise<void> | null = null;
 async function loadHuman(say: (s: string) => void) {
   if (humanReady()) return;
   say('Carregando o corpo humano');
@@ -26,11 +28,13 @@ async function loadHuman(say: (s: string) => void) {
   setHumanData(gunzipSync(u));
 }
 const loadFonts = () => (fonts ??= import('../assets/fonts.json').then((f) => setFonts((f as any).default ?? f)));
+const loadReliefs = () => (reliefs ??= import('../assets/relevos.json').then((f) => setReliefs((f as any).default ?? f)));
 async function run(inp: RunIn, say: (s: string) => void) {
   await Promise.all([
     initManifold({ locateFile: () => wasmUrl }),
     initSimplifier(),
     /\b(text|textShape|decal|mark)\b/.test(inp.code) || Object.values(inp.edit?.meshes ?? {}).length ? loadFonts() : 0,
+    /\breliefMaps\b/.test(inp.code) ? loadReliefs() : 0,
   ]);
   if (/\b(human|person|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);
   return execute(inp, say);
