@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../kernel/math.ts';
 import { copies, copyKey } from '../doc/copies.ts';
+import type { Pose } from '../doc/anim.ts';
 import { type Obj, dress } from '../doc/types.ts';
 import type { Runtime } from '../runtime/client.ts';
 import { type Cooked, type Packed, digest } from '../runtime/pack.ts';
@@ -43,6 +44,7 @@ export interface ShotView {
   fov?: number;
   margin?: number;
   target?: V3;
+  /** pose de animação desta vista */ pose?: Map<string, Pose> | null;
 }
 export interface ShotOpts {
   w: number;
@@ -210,7 +212,7 @@ export class View {
       n.o = b;
       n.seq = seq;
       this.place(n);
-      n.g.visible = !b.hidden;
+      n.g.visible = !b.hidden && (this.pose?.get(b.id)?.show ?? true);
       if (!b.mesh) {
         if (n.m) {
           n.g.remove(n.m);
@@ -266,8 +268,29 @@ export class View {
     this.refit();
     if (o.bake !== false) await this.bake();
   }
+  private pose: Map<string, Pose> | null = null;
+  /** desloca as peças animadas a partir do repouso; null devolve tudo ao lugar */
+  setPose(p: Map<string, Pose> | null) {
+    const ids = new Set([...(this.pose?.keys() ?? []), ...(p?.keys() ?? [])]);
+    this.pose = p;
+    for (const k of ids) {
+      const n = this.nodes.get(k);
+      if (!n) continue;
+      this.place(n);
+      n.g.visible = !n.o.hidden && (p?.get(k)?.show ?? true);
+    }
+    if (ids.size) this.invalidate(true);
+  }
   private place(n: Node) {
-    const { at, rot, scale } = n.o;
+    const { at, rot, scale } = n.o,
+      p = this.pose?.get(n.o.id);
+    if (p) {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D, 'ZYX'));
+      q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * D, p.rot[1] * D, p.rot[2] * D, 'ZYX')));
+      n.g.matrix.compose(new THREE.Vector3(at[0] + p.at[0], at[1] + p.at[1], at[2] + p.at[2]), q, new THREE.Vector3(...scale));
+      n.g.matrixWorldNeedsUpdate = true;
+      return;
+    }
     n.g.matrix.compose(
       new THREE.Vector3(...at),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D, 'ZYX')),
@@ -701,7 +724,8 @@ export class View {
   private queue: Promise<unknown> = Promise.resolve();
   private async shoot(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
     this.paused++;
-    const out: ImageData[] = [],
+    const was = this.pose,
+      out: ImageData[] = [],
       S = this.stage,
       md = S.mode,
       N = o.samples ?? 32;
@@ -756,6 +780,11 @@ export class View {
             };
           applyCam(cam, c, w / h, S.radius);
           cam.updateMatrixWorld();
+          // o quadro vem do repouso, para a câmera não pular entre os instantes
+          if (v.pose !== undefined) {
+            this.setPose(v.pose);
+            this.home0.updateMatrixWorld(true);
+          }
           A.n = 0;
           const t0 = performance.now();
           for (let k = 0; k < (flat ? 4 : N); k++) {
@@ -780,6 +809,7 @@ export class View {
         S.floor.visible = fl;
       }
     } finally {
+      if (views.some((v) => v.pose !== undefined)) this.setPose(was);
       S.mode = md;
       this.wires(md === 'malha');
       S.fit();

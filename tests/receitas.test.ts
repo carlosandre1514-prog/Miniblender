@@ -69,8 +69,8 @@ describe('biblioteca de materiais', () => {
   });
 });
 
-describe('modelos da vitrine', () => {
-  const list: { id: string; name: string }[] = JSON.parse(readFileSync(new URL('../recipes/index.json', import.meta.url), 'utf8'));
+const list: { id: string; name: string }[] = JSON.parse(readFileSync(new URL('../recipes/index.json', import.meta.url), 'utf8'));
+describe.skipIf(!list.length)('modelos da vitrine', () => {
   test.each(list.map((x) => x.id))(
     '%s roda sem avisos de peça quebrada',
     async (id) => {

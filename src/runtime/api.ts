@@ -27,6 +27,7 @@ import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
 import { copies } from '../doc/copies.ts';
 import { type Obj, type ParamDef, type ParamValue, SUIT, dress } from '../doc/types.ts';
+import { type Clip, makeClip } from '../doc/anim.ts';
 import { type Packed, digest, meshId, pack, unpack } from './pack.ts';
 
 type V3 = M.V3;
@@ -71,6 +72,7 @@ export interface RunOut {
   defs: ParamDef[];
   env: Partial<EnvState>;
   cam: Partial<CamState> | null;
+  anims: Clip[];
   logs: string[];
   report: Report[];
   ms: number;
@@ -290,6 +292,7 @@ export class Run {
   defs: ParamDef[] = [];
   env: Partial<EnvState> = {};
   cam: Partial<CamState> | null = null;
+  anims: Clip[] = [];
   logs: string[] = [];
   notes = new Map<string, string[]>();
   vals: Record<string, ParamValue>;
@@ -367,6 +370,30 @@ export class Run {
       return q && { at: q.at, rot: q.rot, scale: q.scale, parent: q.parent, inst: q.inst ? k : undefined };
     };
     return copies(get, (k) => this.map.get(k)?.inst ?? undefined, get(p.name)!);
+  }
+  /**
+   * Eixo móvel: um grupo com a origem em `at` que passa a ser pai das peças dadas, sem tirar nada do lugar.
+   * Animar o eixo gira as peças em volta dele; nos motores de jogo ele vira um nó com o pivô certo.
+   */
+  joint(name: string, at: V3, list: (string | Piece)[], o: { parent?: string | Piece } = {}): Piece {
+    const L = list.map((q) => (typeof q === 'string' ? this.get(q) : q)),
+      p = this.fresh(name),
+      par = o.parent === undefined ? (L[0]?.parent ?? null) : typeof o.parent === 'string' ? o.parent : o.parent.name;
+    p.at = vec(at, `joint("${name}"): at`, [0, 0, 0]);
+    p.parent = par;
+    for (const q of L) {
+      if (q.parent !== par) throw new Error(`joint("${name}"): "${q.name}" está em outro grupo. Junte só peças do mesmo pai.`);
+      q.at = [q.at[0] - p.at[0], q.at[1] - p.at[1], q.at[2] - p.at[2]];
+      q.parent = p.name;
+    }
+    return p;
+  }
+  /** animação pronta: trilhas {peça: [[segundo, {at, rot, show, ease}], …]}, com valores somados ao repouso */
+  anim(name: string, o: { seconds?: number; loop?: boolean; cues?: [number, string][] }, tracks: Record<string, any[]>): Clip {
+    const c = makeClip(String(name), o ?? {}, tracks ?? {});
+    this.anims = this.anims.filter((q) => q.name !== c.name);
+    this.anims.push(c);
+    return c;
   }
   get(name: string): Piece {
     const p = this.map.get(name);
@@ -533,6 +560,8 @@ export function scope(run: Run): Record<string, any> {
       M.toHex(vmix(M.srgb(a).map(M.s2l) as V3, M.srgb(b).map(M.s2l) as V3, M.clamp(t, 0, 1)).map(M.l2s) as V3),
     add: run.add.bind(run),
     group: run.group.bind(run),
+    joint: run.joint.bind(run),
+    anim: run.anim.bind(run),
     get: run.get.bind(run),
     has: (n: string) => run.map.has(n),
     all: () => [...run.map.values()],
@@ -866,6 +895,8 @@ export async function execute(inp: RunIn, say: (s: string) => void): Promise<Run
       q = run.map.get(q)!.parent;
     }
   }
+  for (const c of run.anims)
+    for (const k in c.tracks) if (!run.map.has(k)) throw new ScriptError(`anim("${c.name}"): a peça "${k}" não existe.`, 0, 'run');
   say('Conferindo peças');
   const report = inspect(run, inp.check !== false),
     objs = [...run.map.values()].map((p) => p.emit()),
@@ -875,6 +906,6 @@ export async function execute(inp: RunIn, say: (s: string) => void): Promise<Run
     if (o.mesh && !inp.edit?.meshes[o.mesh]) meshes[o.mesh] = run.packs[o.mesh];
     if (o.inst && !inp.edit?.blobs[o.inst]) blobs[o.inst] = run.blobs[o.inst];
   }
-  return { objs, meshes, blobs, defs: run.defs, env: run.env, cam: run.cam, logs: run.logs, report, ms: Date.now() - t0 };
+  return { objs, meshes, blobs, defs: run.defs, env: run.env, cam: run.cam, anims: run.anims, logs: run.logs, report, ms: Date.now() - t0 };
 }
 export type { FaceSel };

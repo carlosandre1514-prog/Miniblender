@@ -305,6 +305,72 @@ svg {
   background: none;
   border: 0;
 }
+.player {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  translate: -50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+}
+.player.on {
+  width: min(560px, calc(100% - 20px));
+}
+.player .select {
+  height: var(--h);
+  min-width: 0;
+}
+.player select {
+  background: none;
+  border: 0;
+  text-overflow: ellipsis;
+}
+.player input[type='range'] {
+  flex: 1;
+  min-width: 60px;
+}
+.player output {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.player .speed {
+  height: var(--h);
+  min-width: 44px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+/* no celular o tempo ganha uma linha só dele */
+@media (max-width: 560px) {
+  .player.on {
+    flex-wrap: wrap;
+  }
+  .player.on .select {
+    flex: 1 1 100px;
+  }
+  .player.on input[type='range'] {
+    order: 9;
+    flex: 1 0 100%;
+    margin: 0 8px;
+    width: calc(100% - 16px);
+    flex-basis: calc(100% - 16px);
+  }
+}
+.view:has(.player) .busy {
+  bottom: 70px;
+}
+@media (max-width: 560px) {
+  .view:has(.player.on) .busy {
+    bottom: 88px;
+  }
+}
 .busy {
   position: absolute;
   z-index: 2;
@@ -1408,6 +1474,18 @@ input[type='range']::-moz-range-thumb {
   max-height: 92dvh;
   border-width: 1px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
+}
+.catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.catalog input {
+  flex: 1 1 220px;
+}
+.catalog select {
+  flex: 0 1 200px;
 }
 .cards {
   display: grid;

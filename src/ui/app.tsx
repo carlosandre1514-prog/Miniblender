@@ -9,6 +9,7 @@ import { BrushBar, session } from './brushbar.tsx';
 import { ClaudePanel } from './claude.tsx';
 import { pickFile, saveFile } from './controls.tsx';
 import { Gizmo } from './gizmo.ts';
+import { Player } from './player.tsx';
 import { Icon, Mark } from './icons.tsx';
 import { Pieces, Piece, Recipe, Scene } from './panels.tsx';
 import { ExportDialog, Projects, openSample } from './dialogs.tsx';
@@ -139,6 +140,7 @@ function Viewport() {
       )}
       <GizmoBar g={giz} />
       {tool.value && <BrushBar key={tool.value} s={studio} kind={tool.value as any} end={() => (tool.value = '')} />}
+      {!tool.value && <Player s={studio} />}
       <div class="viewbar">
         <label class="select">
           <span class="sr">Modo de exibição</span>
@@ -269,6 +271,12 @@ function App() {
         return;
       }
       if (typing || dialog.value) return;
+      if (e.key === ' ' && studio.anims.value.length && el.tagName !== 'BUTTON') {
+        e.preventDefault();
+        const p = studio.playing.value;
+        p?.on ? studio.seek(p.t) : studio.play(p?.name ?? studio.anims.value[0].name);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         e.shiftKey ? redo() : undo();

@@ -5,17 +5,32 @@
     "description": "Manual da linguagem de modelagem do Argila, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
     "inputSchema": {
       "type": "object",
-      "properties": { "tema": { "type": "string", "description": "Tema do guia. Padrão: geral." } },
+      "properties": {
+        "tema": {
+          "type": "string",
+          "description": "Tema do guia. Padrão: geral."
+        }
+      },
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "cena",
     "title": "Ver a lista da cena",
     "description": "Resumo do projeto aberto: peças com posição, tamanho, triângulos e materiais, controles da receita, luz, câmera, o que a pessoa selecionou na tela e as edições feitas à mão. Use para se situar antes de mudar algo.",
-    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "receita_ler",
@@ -24,12 +39,23 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "de": { "type": "integer", "minimum": 1, "description": "Primeira linha" },
-        "ate": { "type": "integer", "minimum": 1, "description": "Última linha" }
+        "de": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Primeira linha"
+        },
+        "ate": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Última linha"
+        }
       },
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "receita_escrever",
@@ -38,15 +64,30 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "codigo": { "type": "string", "description": "Código completo da receita" },
-        "nome": { "type": "string", "description": "Nome do modelo, em português" },
-        "novo": { "type": "boolean", "description": "Começa um projeto novo em vez de trocar o modelo do projeto aberto" },
-        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" }
+        "codigo": {
+          "type": "string",
+          "description": "Código completo da receita"
+        },
+        "nome": {
+          "type": "string",
+          "description": "Nome do modelo, em português"
+        },
+        "novo": {
+          "type": "boolean",
+          "description": "Começa um projeto novo em vez de trocar o modelo do projeto aberto"
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolver a prancha de vistas (padrão: sim)"
+        }
       },
       "required": ["codigo"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "receita_trocar",
@@ -61,19 +102,31 @@
           "items": {
             "type": "object",
             "properties": {
-              "de": { "type": "string", "description": "Trecho atual, exato" },
-              "para": { "type": "string", "description": "Trecho novo; vazio apaga" }
+              "de": {
+                "type": "string",
+                "description": "Trecho atual, exato"
+              },
+              "para": {
+                "type": "string",
+                "description": "Trecho novo; vazio apaga"
+              }
             },
             "required": ["de", "para"],
             "additionalProperties": false
           }
         },
-        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" }
+        "ver": {
+          "type": "boolean",
+          "description": "Devolver a prancha de vistas (padrão: sim)"
+        }
       },
       "required": ["trocas"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "executar",
@@ -82,14 +135,25 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "codigo": { "type": "string" },
-        "rotulo": { "type": "string", "description": "O que está sendo feito, em poucas palavras, para a pessoa acompanhar" },
-        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: não)" }
+        "codigo": {
+          "type": "string"
+        },
+        "rotulo": {
+          "type": "string",
+          "description": "O que está sendo feito, em poucas palavras, para a pessoa acompanhar"
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolver a prancha de vistas (padrão: não)"
+        }
       },
       "required": ["codigo"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "provar",
@@ -98,15 +162,39 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "codigo": { "type": "string" },
-        "vistas": { "$ref": "#vistas" },
-        "modo": { "$ref": "#modo" },
-        "tamanho": { "$ref": "#tamanho" }
+        "codigo": {
+          "type": "string"
+        },
+        "vistas": {
+          "$ref": "#vistas"
+        },
+        "modo": {
+          "$ref": "#modo"
+        },
+        "tamanho": {
+          "$ref": "#tamanho"
+        },
+        "animacao": {
+          "type": "string",
+          "description": "Nome de uma animação do modelo: mostra uma vista por instante, em sequência"
+        },
+        "tempos": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maxItems": 12,
+          "description": "Segundos a mostrar da animação. Sem isto, seis instantes por igual"
+        }
       },
       "required": ["codigo"],
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "ver",
@@ -115,17 +203,59 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "vistas": { "$ref": "#vistas" },
-        "foco": { "type": "array", "items": { "type": "string" }, "description": "Peças que devem encher o quadro" },
-        "so": { "type": "array", "items": { "type": "string" }, "description": "Mostrar só estas peças" },
-        "zoom": { "type": "number", "minimum": 0.2, "maximum": 20, "description": "Maior que 1 aproxima" },
-        "modo": { "$ref": "#modo" },
-        "tamanho": { "$ref": "#tamanho" },
-        "comparar": { "type": "boolean", "description": "Põe a imagem de referência ao lado do render" }
+        "vistas": {
+          "$ref": "#vistas"
+        },
+        "foco": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Peças que devem encher o quadro"
+        },
+        "so": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Mostrar só estas peças"
+        },
+        "zoom": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 20,
+          "description": "Maior que 1 aproxima"
+        },
+        "modo": {
+          "$ref": "#modo"
+        },
+        "tamanho": {
+          "$ref": "#tamanho"
+        },
+        "comparar": {
+          "type": "boolean",
+          "description": "Põe a imagem de referência ao lado do render"
+        },
+        "animacao": {
+          "type": "string",
+          "description": "Nome de uma animação do modelo: mostra uma vista por instante, em sequência"
+        },
+        "tempos": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maxItems": 12,
+          "description": "Segundos a mostrar da animação. Sem isto, seis instantes por igual"
+        }
       },
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "parametros",
@@ -134,13 +264,24 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "valores": { "type": "object", "description": "{nome: valor}" },
-        "padrao": { "type": "boolean" },
-        "ver": { "type": "boolean", "description": "Devolver a prancha de vistas (padrão: sim)" }
+        "valores": {
+          "type": "object",
+          "description": "{nome: valor}"
+        },
+        "padrao": {
+          "type": "boolean"
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolver a prancha de vistas (padrão: sim)"
+        }
       },
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "texturas",
@@ -148,11 +289,18 @@
     "description": "Mostra as texturas já calculadas de uma peça: cor, oclusão/rugosidade/metal, relevo e luz, abertas no plano. Serve para conferir escala, emenda e variação.",
     "inputSchema": {
       "type": "object",
-      "properties": { "peca": { "type": "string" } },
+      "properties": {
+        "peca": {
+          "type": "string"
+        }
+      },
       "required": ["peca"],
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "referencia",
@@ -161,12 +309,20 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "caminho": { "type": "string", "description": "Caminho completo do arquivo de imagem (PNG, JPEG ou WebP)" },
-        "limpar": { "type": "boolean" }
+        "caminho": {
+          "type": "string",
+          "description": "Caminho completo do arquivo de imagem (PNG, JPEG ou WebP)"
+        },
+        "limpar": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "importar",
@@ -176,13 +332,22 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "caminho": { "type": "string", "description": "Caminho completo do arquivo" },
-        "novo": { "type": "boolean", "description": "Abrir num projeto novo" }
+        "caminho": {
+          "type": "string",
+          "description": "Caminho completo do arquivo"
+        },
+        "novo": {
+          "type": "boolean",
+          "description": "Abrir num projeto novo"
+        }
       },
       "required": ["caminho"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "exportar",
@@ -191,16 +356,39 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "formato": { "type": "string", "enum": ["glb", "usdz", "obj", "stl", "ply", "texturas", "argila", "png"] },
-        "caminho": { "type": "string", "description": "Onde gravar no computador: pasta ou arquivo. Padrão: pasta Argila do usuário" },
-        "textura": { "type": "integer", "enum": [512, 1024, 2048, 4096], "description": "Tamanho das texturas" },
-        "triangulos": { "type": "integer", "minimum": 200, "description": "Limite de triângulos do modelo inteiro" },
-        "pecas": { "type": "array", "items": { "type": "string" }, "description": "Exportar só estas peças" }
+        "formato": {
+          "type": "string",
+          "enum": ["glb", "usdz", "obj", "stl", "ply", "texturas", "argila", "png"]
+        },
+        "caminho": {
+          "type": "string",
+          "description": "Onde gravar no computador: pasta ou arquivo. Padrão: pasta Argila do usuário"
+        },
+        "textura": {
+          "type": "integer",
+          "enum": [512, 1024, 2048, 4096],
+          "description": "Tamanho das texturas"
+        },
+        "triangulos": {
+          "type": "integer",
+          "minimum": 200,
+          "description": "Limite de triângulos do modelo inteiro"
+        },
+        "pecas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exportar só estas peças"
+        }
       },
       "required": ["formato"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "desfazer",
@@ -208,10 +396,22 @@
     "description": "Desfaz os últimos passos do projeto (ou refaz, com refazer: true).",
     "inputSchema": {
       "type": "object",
-      "properties": { "passos": { "type": "integer", "minimum": 1, "maximum": 50 }, "refazer": { "type": "boolean" } },
+      "properties": {
+        "passos": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "refazer": {
+          "type": "boolean"
+        }
+      },
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "projeto",
@@ -220,13 +420,23 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "acao": { "type": "string", "enum": ["lista", "novo", "abrir", "renomear", "salvar"] },
-        "nome": { "type": "string" },
-        "id": { "type": "string" }
+        "acao": {
+          "type": "string",
+          "enum": ["lista", "novo", "abrir", "renomear", "salvar"]
+        },
+        "nome": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
       },
       "required": ["acao"],
       "additionalProperties": false
     },
-    "annotations": { "destructiveHint": false, "openWorldHint": false }
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ]

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { poseAt, sampleTimes } from '../doc/anim.ts';
 import { strToU8, zipSync } from 'fflate';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
@@ -383,6 +384,59 @@ function* world(scene: THREE.Scene) {
   }
 }
 
+/** animações do projeto como clipes de nós, com o giro em quatérnios e as peças que somem com escala zero */
+function clips(s: Studio, scene: THREE.Object3D): THREE.AnimationClip[] {
+  const D = Math.PI / 180,
+    by = new Map<string, THREE.Object3D>();
+  scene.traverse((q) => q instanceof THREE.Group && !by.has(q.name) && by.set(q.name, q));
+  return s.anims.value.map((c) => {
+    const L: THREE.KeyframeTrack[] = [];
+    for (const id in c.tracks) {
+      const g = by.get(id),
+        K = c.tracks[id];
+      if (!g) continue;
+      const T = sampleTimes(c, id),
+        P = T.map((t) => (c.loop && t >= c.seconds ? poseAt({ ...c, loop: false }, t) : poseAt(c, t)).get(id)!),
+        q0 = g.quaternion.clone();
+      if (K.some((k) => k.at))
+        L.push(
+          new THREE.VectorKeyframeTrack(
+            `${g.uuid}.position`,
+            T,
+            P.flatMap((p) => [g.position.x + p.at[0], g.position.y + p.at[1], g.position.z + p.at[2]]),
+          ),
+        );
+      if (K.some((k) => k.rot))
+        L.push(
+          new THREE.QuaternionKeyframeTrack(
+            `${g.uuid}.quaternion`,
+            T,
+            P.flatMap((p) =>
+              q0
+                .clone()
+                .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * D, p.rot[1] * D, p.rot[2] * D, 'ZYX')))
+                .toArray(),
+            ),
+          ),
+        );
+      if (K.some((k) => k.show !== undefined)) {
+        const t = [...new Set([0, ...K.filter((k) => k.show !== undefined).map((k) => k.t)])].filter((x) => x <= c.seconds),
+          e = g.scale;
+        L.push(
+          new THREE.VectorKeyframeTrack(
+            `${g.uuid}.scale`,
+            t,
+            t.flatMap((x) => (poseAt({ ...c, loop: false }, x).get(id)!.show ? [e.x, e.y, e.z] : [1e-5, 1e-5, 1e-5])),
+            THREE.InterpolateDiscrete,
+          ),
+        );
+      }
+    }
+    const k = new THREE.AnimationClip(c.name, c.seconds, L);
+    if (c.cues) k.userData = { sinais: c.cues.map(([t, nome]) => ({ t, nome })) } as any;
+    return k;
+  });
+}
 export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
   const v = s.view;
   if (!v) throw new Error('A janela 3D ainda não abriu.');
@@ -400,6 +454,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
     await new Promise((r) => setTimeout(r, 10));
     if (o.format === 'glb') {
       const b = (await new GLTFExporter().parseAsync(scene, {
+        animations: clips(s, scene),
         binary: true,
         onlyVisible: true,
         maxTextureSize: o.tex ?? 2048,

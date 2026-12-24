@@ -9,6 +9,7 @@ import { Shape, circle, gear, ngon, rect } from '../kernel/shape2d.ts';
 import { box as boxOf, cylinder } from '../kernel/prims.ts';
 import { extrudeShape, gridSurface, lathe, tube } from '../kernel/surface.ts';
 import { Mat, mat } from '../material/spec.ts';
+import type { Ease } from '../doc/anim.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
 
 const mm = 0.001;
@@ -201,7 +202,7 @@ function relief(p: V2[], at: (q: V2) => V3, side: (t: V2, q: V2) => V3, up: (q: 
 /* ---------- acabamentos ---------- */
 /** cor e brilho de cada acabamento de metal */
 export const FINISHES: Record<string, { color: string; rough: number; metal: number; wear: string; grain: number }> = {
-  Oxidado: { color: '#646a73', rough: 0.3, metal: 1, wear: '#9ba0a4', grain: 0.2 },
+  Oxidado: { color: '#5b5d60', rough: 0.33, metal: 1, wear: '#9ba0a4', grain: 0.2 },
   Fosfatizado: { color: '#606466', rough: 0.6, metal: 0.75, wear: '#b0b4b6', grain: 0.9 },
   Anodizado: { color: '#45494e', rough: 0.44, metal: 0.55, wear: '#bcc0c3', grain: 0.5 },
   Inox: { color: '#b4b7ba', rough: 0.27, metal: 1, wear: '#dcdee0', grain: 0.12 },
@@ -220,6 +221,36 @@ export interface GunOpts {
   /** cor própria do material da coronha */ stockColor?: string;
 }
 export type Side = 1 | -1;
+/** deslocamento a partir do repouso: milímetros e graus */
+export interface Rel {
+  x?: number;
+  y?: number;
+  z?: number;
+  rx?: number;
+  ry?: number;
+  rz?: number;
+  show?: boolean;
+  ease?: Ease;
+}
+export type Move = [number, Rel];
+/** partes móveis de uma arma, para clips() */
+export interface Action {
+  /** carregador: caminho de saída em etapas (a última é longe da arma) e o encosto antes de travar */
+  mag?: { joint: string; out?: Rel[]; seat?: Rel };
+  /** ferrolho ou ferrolho corrediço: curso para trás; lock = fica aberto quando a arma esvazia; with = outros eixos no fim do curso */
+  bolt?: { joint: string; travel: number; over?: number; lock?: boolean; with?: Record<string, Rel>; label?: string };
+  trigger?: { joint: string; pull: Rel };
+  /** retém do carregador */ latch?: { joint: string; press: Rel };
+  /** seletor: fire = posição de tiro, auto = rajada, stops = posições mostradas na animação do seletor */
+  select?: { joint: string; fire?: Rel; auto?: Rel; stops: Rel[] };
+  /** cápsula ejetada: velocidade em m/s e deslocamento inicial em mm até a janela */
+  shell?: { joint: string; speed?: V3; at?: Rel };
+  /** eixos de bolt.with que não andam no tiro (alavanca de armar separada) */ still?: string[];
+  /** tiros por minuto */ rate?: number;
+  auto?: boolean;
+  /** força do coice, 1 = fuzil */ kick?: number;
+  /** pose da arma durante a recarga */ tilt?: Rel;
+}
 export class Gun {
   readonly group: Piece;
   readonly wear: number;
@@ -241,13 +272,327 @@ export class Gun {
     this.finish = a === 'Original' ? f : a;
     this.stock = b === 'Original' ? s : b;
     this.group = run.group(name);
-    run.env = { id: 'vitrine', look: 'filme', ...run.env } as any;
+    run.env = { id: 'vitrine', look: 'filme', floor: false, ...run.env } as any;
     run.cam = { az: 20, el: 9, fov: 22, fit: 0.96, ...run.cam } as any;
   }
   /** põe uma peça na arma; a malha vem em milímetros */
   part(name: string, m: Mesh | Mesh[], look?: Mat | string | Record<string, any>, o: AddOpts = {}): Piece {
     const q = Array.isArray(m) ? join(m) : m;
     return this.run.add(name, q.scale(mm), (look ?? this.metal()) as any, { parent: this.group, ...o });
+  }
+
+  /* ---------- partes móveis ---------- */
+  /** eixo móvel com o pivô em (x, y, z): agrupa as peças que andam juntas. O nome vira o nó da animação nos motores de jogo */
+  joint(name: string, x: number, y: number, z: number, list: (string | Piece)[], parent?: string): Piece {
+    return this.run.joint(name, [x * mm, y * mm, z * mm], list, parent ? { parent } : {});
+  }
+  /** ponto vazio para o jogo prender coisas: boca do cano (clarão), mãos, mira, janela de ejeção */
+  socket(name: string, x: number, y: number, z = 0, rot: V3 = [0, 0, 0], parent: string | Piece = this.group): Piece {
+    const p = typeof parent === 'string' ? this.run.get(parent) : parent,
+      o = p === this.group ? [0, 0, 0] : p.at;
+    return this.run.group(name, { at: [x * mm - o[0], y * mm - o[1], z * mm - o[2]], rotate: rot, parent: p });
+  }
+  /** animação com deslocamentos em milímetros: {eixo: [[segundo, {x, y, z, rx, ry, rz, show, ease}], …]} */
+  anim(name: string, o: { seconds?: number; loop?: boolean; cues?: [number, string][] }, tracks: Record<string, Move[]>): void {
+    const T: Record<string, any[]> = {};
+    for (const k in tracks)
+      if (tracks[k].length)
+        T[k] = tracks[k].map(([t, p]) => {
+          const { x, y, z, rx, ry, rz, show, ease } = p,
+            q: any = { show, ease };
+          if (x !== undefined || y !== undefined || z !== undefined) q.at = [(x ?? 0) * mm, (y ?? 0) * mm, (z ?? 0) * mm];
+          if (rx !== undefined || ry !== undefined || rz !== undefined) q.rot = [rx ?? 0, ry ?? 0, rz ?? 0];
+          return [t, q];
+        });
+    this.run.anim(name, o, T);
+  }
+  /**
+   * Conjunto de animações de uma arma com carregador: tirar e colocar o carregador, recarga, recarga com a arma vazia,
+   * puxar o ferrolho, atirar, rajada e trocar o seletor. Cada parte cita o eixo criado com joint().
+   */
+  clips(o: Action): void {
+    const { mag, bolt, trigger, select, latch, shell } = o,
+      self = this.group.name,
+      // caminho do carregador: solta, desce, some embaixo
+      out = mag?.out ?? [{ y: -30 }, { y: -160 }, { y: -330, x: -20 }],
+      far = out[out.length - 1],
+      fire = select?.fire ? { [select.joint]: [[0, select.fire]] as Move[] } : {},
+      add = (T: Record<string, Move[]>, k: string, L: Move[], t0 = 0) => {
+        T[k] = [...(T[k] ?? []), ...L.map(([t, p]) => [t + t0, p] as Move)];
+      },
+      zero = (p: Rel): Rel => Object.fromEntries(Object.keys(p).map((k) => [k, k === 'show' ? true : k === 'ease' ? 'suave' : 0])) as Rel,
+      all = (L: Rel[]) => zero(Object.assign({}, ...L)),
+      drop = (T: Record<string, Move[]>, t0: number) => {
+        if (latch)
+          add(
+            T,
+            latch.joint,
+            [
+              [0, zero(latch.press)],
+              [0.1, latch.press],
+              [0.3, latch.press],
+              [0.42, zero(latch.press)],
+            ],
+            t0,
+          );
+        const n = out.length;
+        add(
+          T,
+          mag!.joint,
+          [
+            [0.08, all(out)],
+            ...out.map(
+              (p, i) => [0.08 + 0.57 * Math.pow((i + 1) / n, 0.72), { ...all(out), ...p, ease: i === n - 1 ? 'entra' : 'suave' }] as Move,
+            ),
+          ],
+          t0,
+        );
+      },
+      push = (T: Record<string, Move[]>, t0: number) => {
+        const n = out.length;
+        add(
+          T,
+          mag!.joint,
+          [
+            [0, { ...all(out), ...far }],
+            ...out
+              .slice(0, -1)
+              .reverse()
+              .map((p, i) => [0.42 * Math.pow((i + 1) / (n - 1), 0.8), { ...all(out), ...p }] as Move),
+            // encosta, dá um tranco e trava
+            [0.52, { ...all(out), ...(mag!.seat ?? { y: -3 }) }],
+            [0.58, { ...all(out), ease: 'entra' }],
+          ],
+          t0,
+        );
+        if (latch)
+          add(
+            T,
+            latch.joint,
+            [
+              [0.46, zero(latch.press)],
+              [0.53, { ...latch.press, ease: 'linear' }],
+              [0.6, { ...zero(latch.press), ease: 'entra' }],
+            ],
+            t0,
+          );
+      },
+      rack = (T: Record<string, Move[]>, t0: number, from = false) => {
+        const b = bolt!,
+          B = { x: -b.travel };
+        add(
+          T,
+          b.joint,
+          from
+            ? [
+                [0, B],
+                [0.12, { x: -b.travel - (b.over ?? 0) }],
+                [0.2, { x: 0, ease: 'entra' }],
+              ]
+            : [
+                [0, { x: 0 }],
+                [0.32, B],
+                [0.42, B],
+                [0.5, { x: 0, ease: 'entra' }],
+              ],
+          t0,
+        );
+        for (const [k, p] of Object.entries(b.with ?? {}))
+          add(
+            T,
+            k,
+            from
+              ? [
+                  [0, p],
+                  [0.12, p],
+                  [0.2, zero(p)],
+                ]
+              : [
+                  [0, zero(p)],
+                  [0.32, p],
+                  [0.42, p],
+                  [0.5, zero(p)],
+                ],
+            t0,
+          );
+      },
+      hold = o.tilt ?? { rx: -36, rz: 6 },
+      tilt = (T: Record<string, Move[]>, a: number, b: number) =>
+        add(T, self, [
+          [0, zero(hold)],
+          [a, hold],
+          [b, hold],
+          [b + 0.35, zero(hold)],
+        ]);
+    if (mag) {
+      const A: Record<string, Move[]> = {};
+      drop(A, 0);
+      this.anim(
+        'Tirar o carregador',
+        {
+          seconds: 0.75,
+          cues: [
+            [0.12, 'retem'],
+            [0.2, 'carregador_solta'],
+          ],
+        },
+        A,
+      );
+      const B: Record<string, Move[]> = {};
+      push(B, 0);
+      this.anim('Colocar o carregador', { seconds: 0.7, cues: [[0.58, 'carregador_trava']] }, B);
+      const C: Record<string, Move[]> = { ...fire };
+      tilt(C, 0.3, 1.75);
+      drop(C, 0.3);
+      push(C, 1.2);
+      this.anim(
+        'Recarga',
+        {
+          seconds: 2.2,
+          cues: [
+            [0.42, 'retem'],
+            [0.5, 'carregador_solta'],
+            [1.78, 'carregador_trava'],
+          ],
+        },
+        C,
+      );
+      if (bolt) {
+        const D: Record<string, Move[]> = { ...fire };
+        if (bolt.lock) {
+          // o ferrolho espera aberto e fecha no fim
+          add(D, bolt.joint, [[0, { x: -bolt.travel }]]);
+          for (const [k, p] of Object.entries(bolt.with ?? {})) add(D, k, [[0, p]]);
+        }
+        tilt(D, 0.3, bolt.lock ? 2.2 : 2.6);
+        drop(D, 0.3);
+        push(D, 1.2);
+        rack(D, 2.05, bolt.lock);
+        const end = bolt.lock ? 2.25 : 2.55;
+        this.anim(
+          'Recarga vazia',
+          {
+            seconds: bolt.lock ? 2.7 : 3.1,
+            cues: [
+              [0.42, 'retem'],
+              [0.5, 'carregador_solta'],
+              [1.78, 'carregador_trava'],
+              ...(bolt.lock ? [] : [[2.2, 'ferrolho_abre'] as [number, string]]),
+              [end, 'ferrolho_fecha'],
+            ],
+          },
+          D,
+        );
+      }
+    }
+    if (bolt) {
+      const T: Record<string, Move[]> = { ...fire };
+      rack(T, 0.1);
+      this.anim(
+        bolt.label ?? 'Puxar o ferrolho',
+        {
+          seconds: 0.8,
+          cues: [
+            [0.25, 'ferrolho_abre'],
+            [0.6, 'ferrolho_fecha'],
+          ],
+        },
+        T,
+      );
+    }
+    const kick = o.kick ?? 1,
+      cyc = 60 / (o.rate ?? 600),
+      shot = (T: Record<string, Move[]>, t0: number, d: number, fly: number) => {
+        if (bolt) {
+          const L = (p: Rel): Move[] => [
+            [0, zero(p)],
+            [d * 0.45, { ...p, ease: 'sai' }],
+            [d * 0.92, { ...zero(p), ease: 'entra' }],
+          ];
+          add(T, bolt.joint, L({ x: -bolt.travel }), t0);
+          for (const [k, p] of Object.entries(bolt.with ?? {})) if (!o.still?.includes(k)) add(T, k, L(p), t0);
+        }
+        if (shell) {
+          const [vx, vy, vz] = shell.speed ?? [0.6, 1.6, 2.6],
+            n = Math.max(3, Math.round(fly / 0.04)),
+            a = shell.at ?? {},
+            K: Move[] = [[0, { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, show: false }]];
+          for (let i = 0; i <= n; i++) {
+            const t = (i / n) * fly;
+            K.push([
+              d * 0.3 + t,
+              {
+                x: (a.x ?? 0) + vx * t * 1000,
+                y: (a.y ?? 0) + (vy * t - 4.9 * t * t) * 1000,
+                z: (a.z ?? 0) + vz * t * 1000,
+                rx: 0,
+                ry: -900 * t,
+                rz: 1500 * t,
+                show: i < n,
+                ease: 'linear',
+              },
+            ]);
+          }
+          add(T, shell.joint, K, t0);
+        }
+        add(
+          T,
+          self,
+          [
+            [0, { x: 0, y: 0, rz: 0 }],
+            [0.035, { x: -7 * kick, y: 1.5 * kick, rz: 1.1 * kick, ease: 'sai' }],
+            [d * 0.98, { x: 0, y: 0, rz: 0 }],
+          ],
+          t0,
+        );
+      };
+    const S: Record<string, Move[]> = { ...fire };
+    if (trigger)
+      add(S, trigger.joint, [
+        [0, zero(trigger.pull)],
+        [0.05, trigger.pull],
+        [0.3, trigger.pull],
+        [0.4, zero(trigger.pull)],
+      ]);
+    shot(S, 0.06, Math.max(0.1, Math.min(0.14, cyc)), 0.4);
+    this.anim(
+      'Atirar',
+      {
+        seconds: 0.6,
+        cues: [
+          [0.06, 'tiro'],
+          [0.1, 'capsula'],
+        ],
+      },
+      S,
+    );
+    if (o.auto) {
+      const T: Record<string, Move[]> = { ...fire };
+      if (select?.auto) T[select.joint] = [[0, select.auto]];
+      if (trigger) add(T, trigger.joint, [[0, trigger.pull]]);
+      shot(T, 0, cyc, cyc * 0.66);
+      this.anim('Rajada', { seconds: cyc, loop: true, cues: [[0, 'tiro']] }, T);
+    }
+    if (select) {
+      const P = select.stops;
+      this.anim(
+        'Trocar o seletor',
+        { seconds: 0.45 * (P.length + 1), cues: P.map((_, i) => [0.45 * i + 0.2, 'seletor']) },
+        {
+          [select.joint]: [
+            [0, zero(P[0])],
+            ...P.flatMap(
+              (p, i) =>
+                [
+                  [0.45 * i + 0.2, p],
+                  [0.45 * (i + 1), p],
+                ] as Move[],
+            ),
+            [0.45 * P.length + 0.2, zero(P[0])],
+          ],
+        },
+      );
+    }
   }
 
   /* ---------- formas ---------- */
@@ -508,7 +853,12 @@ export class Gun {
     taper?: number;
     steps?: number;
     /** seção própria: contorno [z, u] em milímetros, com u para a frente */ sec?: Pts;
-    /** frisos livres: pontos [s, u] ao longo do carregador, nas duas laterais */ lines?: { p: V2[]; w?: number; h?: number; flat?: number }[];
+    /** frisos livres: pontos [s, u] ao longo do carregador, nas duas laterais */ lines?: {
+      p: V2[];
+      w?: number;
+      h?: number;
+      flat?: number;
+    }[];
   }): { body: Mesh; foot: Mesh; at: (s: number, u?: number, z?: number) => V3 } {
     const R = o.radius ?? 0,
       a0 = ((o.lean ?? 0) * Math.PI) / 180,
@@ -676,7 +1026,10 @@ export class Gun {
       e = at(o.len),
       foot = (
         o.sec
-          ? extrudeShape(Shape.of(sec.map(([z, u]) => [u * (1 - tp), z] as V2)).offset(fo), fh, { bevel: Math.min(0.9, fh * 0.3), bevelSegments: 2 })
+          ? extrudeShape(Shape.of(sec.map(([z, u]) => [u * (1 - tp), z] as V2)).offset(fo), fh, {
+              bevel: Math.min(0.9, fh * 0.3),
+              bevelSegments: 2,
+            })
               .rotate(90, 0, 0)
               .move(0, -fh / 2 + 0.4, 0)
           : boxOf(o.d * (1 - tp) + 2 * fo, fh, o.w + 2 * fo, { round: Math.min(1.4, fh * 0.35), roundSeg: 2 }).move(0, -fh / 2 + 0.4, 0)
@@ -1434,7 +1787,12 @@ export class Gun {
           [3.4, r * 0.99],
           [L * 0.74, r * 0.94],
           [L * 0.84, nk],
-          [L, nk],
+          [L - 0.3, nk],
+          [L, nk * 0.95],
+          // boca aberta
+          [L - 0.2, nk * 0.88],
+          [L - 9, nk * 0.86],
+          [L - 9.2, 0.01],
         ],
         { seg: 28 },
       ).move(x, y, z),
@@ -1768,7 +2126,7 @@ export class Gun {
       case 'Faia':
         return wood(own ?? '#a9683a', '#6a3a1a', 0.003).name('Faia');
       case 'Laminado':
-        return wood(own ?? '#9c5c30', '#5a2c13', 0.009)
+        return wood(own ?? '#74451f', '#371b0c', 0.009)
           .glsl(
             'float k=P.z*1000.0/1.45+0.35*noise(vec3(P.x*9.0,P.y*22.0,P.z*60.0)), i=floor(k), f=fract(k), h=hash(i+7.0); float ln=smoothstep(0.10,0.0,min(f,1.0-f)); s.color*=0.80+0.42*h; s.color=mix(s.color,vec3(0.16,0.055,0.02),0.62*ln); s.height-=0.00002*ln;',
             {},
@@ -1855,9 +2213,17 @@ export class Gun {
     const f = (v: number) => v.toFixed(2),
       V = list.map(([x, y, r, s, k]) => `vec4(${f(x)},${f(y)},${f(r)},${f(s * (k ? 2 : 1))})`).join(',');
     return m.glsl(
-      `vec2 q=P.xy*1000.0; vec4 V[${n}]=vec4[${n}](${V}); for(int i=0;i<${n};i++){ vec4 c=V[i]; if(c.w*N.z<0.3) continue; vec2 e=q-c.xy; float d=length(e); if(d>c.z*1.8) continue; float ring=smoothstep(0.42,0.10,abs(d-c.z)); s.height-=0.00010*ring; s.color*=1.0-0.42*ring; float inn=smoothstep(c.z,c.z-0.5,d); s.rough=sat(s.rough+0.05*inn); if(abs(c.w)>1.5){ vec2 g=abs(vec2(e.x+e.y,e.x-e.y))*0.7071; float dm=min(length(g-vec2(c.z*0.72,0.0)),length(g-vec2(0.0,c.z*0.72))); float h=smoothstep(c.z*0.42,0.0,dm); s.height-=0.00022*h; s.color*=1.0-0.3*h; } }`,
+      `vec2 q=P.xy*1000.0; vec4 V[${n}]=vec4[${n}](${V}); for(int i=0;i<${n};i++){ vec4 c=V[i]; if(c.w*N.z<0.3||c.w*P.z<0.0) continue; vec2 e=q-c.xy; float d=length(e); if(d>c.z*1.8) continue; float ring=smoothstep(0.42,0.10,abs(d-c.z)); s.height-=0.00010*ring; s.color*=1.0-0.42*ring; float inn=smoothstep(c.z,c.z-0.5,d); s.rough=sat(s.rough+0.05*inn); if(abs(c.w)>1.5){ vec2 g=abs(vec2(e.x+e.y,e.x-e.y))*0.7071; float dm=min(length(g-vec2(c.z*0.72,0.0)),length(g-vec2(0.0,c.z*0.72))); float h=smoothstep(c.z*0.42,0.0,dm); s.height-=0.00022*h; s.color*=1.0-0.3*h; } }`,
       {},
       { label: 'Rebites embutidos' },
+    );
+  }
+  /** interior de uma caixa oca (milímetros, hw = meia largura): fosfato escuro e sujo de pólvora, sem o desgaste de fora */
+  hollow(m: Mat, x0: number, x1: number, y0: number, y1: number, hw: number): Mat {
+    return m.glsl(
+      'vec3 q=P*1000.0; float k=smoothstep(0.0,0.5,min(min(q.x-$x0,$x1-q.x),min(min(q.y-$y0,$y1-q.y),$hw-abs(q.z)))); s.color=mix(s.color,vec3(0.012,0.012,0.013)*(1.0+0.5*fbm(P*300.0,3)),k); s.rough=mix(s.rough,0.72,k); s.metal=mix(s.metal,0.35,k);',
+      { x0, x1, y0, y1, hw },
+      { label: 'Interior escuro' },
     );
   }
   /** gravação na lateral: texto com `w` milímetros de largura, centrado em (x, y) na face z */

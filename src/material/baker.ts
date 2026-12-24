@@ -214,6 +214,21 @@ export class Baker {
     return t;
   }
   /** libera a memória de trabalho quando a fila esvazia */
+  /** um material por shader já compilado: o rascunho, o acabamento e a próxima edição reaproveitam o programa */
+  private kept = new Map<string, THREE.RawShaderMaterial>();
+  private keep(m: THREE.RawShaderMaterial) {
+    const k = m.fragmentShader,
+      old = this.kept.get(k);
+    m.uniforms = {};
+    this.kept.delete(k);
+    this.kept.set(k, m);
+    old?.dispose();
+    if (this.kept.size > 160) {
+      const [a, b] = this.kept.entries().next().value!;
+      this.kept.delete(a);
+      b.dispose();
+    }
+  }
   trim() {
     for (const t of this.temps.values()) t.dispose();
     this.temps.clear();
@@ -589,7 +604,7 @@ export class Baker {
       };
     } finally {
       this.baking = 0;
-      ms.forEach((m) => m.dispose());
+      ms.forEach((m) => this.keep(m));
       if (gt !== this.flat) gt.dispose();
       this.giveBack(bg, geo);
     }

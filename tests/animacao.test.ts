@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { makeClip, poseAt, sampleTimes } from '../src/doc/anim.ts';
+import { initManifold } from '../src/kernel/wasm.ts';
+import { execute } from '../src/runtime/api.ts';
+import { loadFonts } from './ajuda.ts';
+
+beforeAll(async () => {
+  await initManifold();
+  loadFonts();
+});
+const run = (code: string) => execute({ code, params: {} }, () => {});
+
+describe('clipes', () => {
+  const c = makeClip(
+    'x',
+    {},
+    {
+      a: [
+        [0, { at: [0, 0, 0] }],
+        [1, { at: [2, 0, 0], ease: 'linear' }],
+      ],
+      b: [
+        [0.5, { show: false }],
+        [0.8, { show: true }],
+      ],
+    },
+  );
+  test('interpola, segura as pontas e mostra na hora certa', () => {
+    expect(c.seconds).toBe(1);
+    expect(poseAt(c, 0.25).get('a')!.at[0]).toBeCloseTo(0.5);
+    expect(poseAt(c, 9).get('a')!.at[0]).toBeCloseTo(2);
+    expect(poseAt(c, 0.6).get('b')!.show).toBe(false);
+    expect(poseAt(c, 0.9).get('b')!.show).toBe(true);
+  });
+  test('ciclo recomeça', () => expect(poseAt({ ...c, loop: true }, 1.25).get('a')!.at[0]).toBeCloseTo(0.5));
+  test('amostras em ordem e dentro do clipe', () => {
+    const T = sampleTimes(c, 'a');
+    expect(T[0]).toBe(0);
+    expect(T.at(-1)).toBe(1);
+    expect(T.every((t, i) => !i || t > T[i - 1])).toBe(true);
+  });
+  test('recusa chave malfeita', () => {
+    expect(() => makeClip('x', {}, { a: [[0, { at: [1, 2] }]] })).toThrow(/at da chave 1/);
+    expect(() => makeClip('x', {}, { a: [[0, { ease: 'mola' }]] })).toThrow(/ease "mola"/);
+  });
+});
+
+describe('eixos nas receitas', () => {
+  test('joint não tira a peça do lugar e a animação acha o eixo', async () => {
+    const r = await run(`const g = group('G'); add('A', box(1), 'steel', { at: [3, 0, 0], parent: g });
+      joint('eixo', [1, 0, 0], ['A']); anim('gira', {}, { eixo: [[0, { rot: [0, 0, 0] }], [1, { rot: [0, 90, 0] }]] })`);
+    const by = Object.fromEntries(r.objs.map((o) => [o.id, o]));
+    expect(by.A.parent).toBe('eixo');
+    expect(by.A.at[0] + by.eixo.at[0]).toBeCloseTo(3);
+    expect(r.anims![0].name).toBe('gira');
+  });
+  test('trilha sem peça avisa', async () => {
+    await expect(
+      run(`add('A', box(1), 'steel'); anim('x', {}, { nada: [[0, { at: [0, 0, 0] }], [1, { at: [0, 0, 0] }]] })`),
+    ).rejects.toThrow(/"nada" não existe/);
+  });
+});
+
+/** toda arma do catálogo tem partes móveis e volta ao repouso no fim de cada animação */
+const list: { id: string }[] = JSON.parse(readFileSync(new URL('../recipes/armas/index.json', import.meta.url), 'utf8'));
+describe('catálogo de armas', () => {
+  test.each(list.map((x) => x.id))(
+    '%s',
+    async (id) => {
+      const r = await run(readFileSync(new URL(`../recipes/armas/${id}.js`, import.meta.url), 'utf8')),
+        A = r.anims ?? [];
+      expect(r.report.flatMap((p) => p.warn)).toEqual([]);
+      expect(A.length).toBeGreaterThan(1);
+      expect(r.objs.filter((o) => /^eixo_/.test(o.id)).length).toBeGreaterThan(1);
+      expect(r.objs.some((o) => /^soquete_/.test(o.id))).toBe(true);
+      // tirar e colocar são metades: uma termina fora e a outra começa fora
+      for (const c of A.filter((c) => !c.loop && !/^Tirar /.test(c.name)))
+        for (const [k, p] of poseAt(c, c.seconds)) {
+          if (!p.show || c.tracks[k].length < 2) continue; // uma chave só: posição mantida, como o seletor
+          expect(
+            [...p.at, ...p.rot].every((v) => Math.abs(v) < 1e-6),
+            `${c.name}: ${k} não volta ao repouso`,
+          ).toBe(true);
+        }
+    },
+    60000,
+  );
+});

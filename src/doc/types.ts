@@ -2,6 +2,7 @@ import type { V3 } from '../kernel/math.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
+import type { Clip } from './anim.ts';
 
 /** Peça da cena. A malha é citada pelo resumo do conteúdo, então cópias e refações idênticas não custam nada. */
 export interface Obj {
@@ -41,6 +42,7 @@ export interface Doc {
   /** peças criadas à mão */ extra: Obj[];
   env: Partial<EnvState>;
   cam: Partial<CamState> | null;
+  /** animações prontas do modelo */ anims?: Clip[];
   note?: string;
 }
 export const emptyDoc = (name = 'Sem título'): Doc => ({

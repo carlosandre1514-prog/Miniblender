@@ -11,6 +11,7 @@ import type { Report } from '../runtime/api.ts';
 import type { Packed } from '../runtime/pack.ts';
 import type { Format } from '../io/export.ts';
 import raw from './tools.json';
+import { poseAt } from '../doc/anim.ts';
 import { type ToolSpec, check, toolDefs } from './defs.mjs';
 import { guide } from './guide.ts';
 import { sheet, toBlob } from './sheet.ts';
@@ -62,6 +63,8 @@ export interface Look {
   zoom?: number;
   modo?: Mode;
   tamanho?: 'pequeno' | 'medio' | 'grande';
+  /** animação a mostrar, e em que segundos */ animacao?: string;
+  tempos?: number[];
 }
 const known = (s: Studio, L: string[] | undefined, what: string) => {
   const ids = s.objs.value.map((o) => o.id);
@@ -105,11 +108,14 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
   if (!s.objs.value.some((q) => q.mesh && !q.hidden)) throw new Error('A cena está vazia: escreva uma receita primeiro.');
   known(s, o.foco, 'foco');
   known(s, o.so, 'so');
+  const clip = o.animacao ? s.anims.value.find((c) => c.name.toLowerCase() === o.animacao!.toLowerCase()) : undefined;
+  if (o.animacao && !clip)
+    throw new Error(`A animação "${o.animacao}" não existe. Há: ${s.anims.value.map((c) => c.name).join(', ') || '(nenhuma)'}.`);
   const cam = (s.doc.value.cam ?? {}) as any,
     margin = 1.1 / (o.zoom ?? 1),
     close = !!(o.foco || o.so),
     labels: string[] = [],
-    views = (o.vistas?.length ? o.vistas : FOUR).map((q): ShotView => {
+    views = (o.vistas?.length ? o.vistas : clip ? ['camera'] : FOUR).map((q): ShotView => {
       const base = { only: o.so, focus: o.foco, margin };
       if (typeof q !== 'string') {
         labels.push(`az ${Math.round(q.az)}, el ${Math.round(q.el)}`);
@@ -125,8 +131,18 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
         return { ...base, ...s.angle(), ...own, margin: margin * (close ? 1 : (cam.fit ?? 1)) };
       }
       return { ...base, ...VIEWS[q] };
-    }),
-    t = tiles(v, views, o.foco ?? o.so, o.tamanho ?? 'medio');
+    });
+  if (clip) {
+    // uma vista por instante, para ler o movimento em sequência
+    const T = o.tempos?.length ? o.tempos : [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => +(k * clip.seconds).toFixed(2)),
+      w0 = views[0];
+    views.length = labels.length = 0;
+    for (const t of T.slice(0, 12)) {
+      views.push({ ...w0, margin: (w0.margin ?? 1.1) * (o.foco || o.zoom ? 1 : 1.12), pose: poseAt(clip, t) });
+      labels.push(`${clip.name} ${t} s`);
+    }
+  }
+  const t = tiles(v, views, o.foco ?? o.so, o.tamanho ?? 'medio');
   onStep?.('Terminando as texturas');
   await s.settle();
   const shots = await v.shots(
@@ -202,6 +218,7 @@ function tell(s: Studio, r: RunInfo, head: string): string {
     );
   if (tris > 3e6) L.push('Muito pesado para celular: reduza segmentos ou use instances.');
   if (s.doc.value.defs.length) L.push(`Controles: ${params(s).join(' · ')}`);
+  if (s.anims.value.length) L.push(`Animações: ${s.anims.value.map((c) => c.name).join(', ')}`);
   if (r.logs.length) L.push(`log():\n${r.logs.slice(0, 60).join('\n')}`);
   return L.join('\n');
 }
@@ -273,6 +290,10 @@ export function describe(s: Studio): string {
     L: string[] = [`Projeto: ${d.name}${s.id.value ? '' : ' (ainda não salvo)'}`];
   L.push(d.code ? `Receita: ${d.code.split('\n').length} linhas` : 'Receita: nenhuma');
   if (d.defs.length) L.push(`Controles: ${params(s).join(' · ')}`);
+  if (s.anims.value.length)
+    L.push(
+      `Animações: ${s.anims.value.map((c) => `${c.name} (${+c.seconds.toFixed(2)} s${c.loop ? ', em ciclo' : ''}: ${Object.keys(c.tracks).join(', ')})`).join(' · ')}`,
+    );
   L.push(`Luz ${e.id}, força ${e.power}, exposição ${e.exposure} · câmera az ${Math.round(a.az)}, el ${Math.round(a.el)}`);
   if (s.sel.value.length) L.push(`Selecionado pela pessoa na tela: ${s.sel.value.join(', ')}`);
   if (s.refs.value.length) L.push(`Imagens de referência guardadas: ${s.refs.value.length}`);
@@ -401,7 +422,13 @@ const RUN: Record<string, Run> = {
     try {
       b.reset({ ...b.doc.value, over: {}, extra: [], base: [], env: {}, cam: null });
       const r = await b.run(a.codigo, {}, { fresh: true, signal: o.signal });
-      return await shown(b, r, 'Teste à parte.', true, o, { vistas: a.vistas ?? ['camera', '3/4 tras'], modo: a.modo, tamanho: a.tamanho });
+      return await shown(b, r, 'Teste à parte.', true, o, {
+        vistas: a.vistas ?? (a.animacao ? undefined : ['camera', '3/4 tras']),
+        modo: a.modo,
+        tamanho: a.tamanho,
+        animacao: a.animacao,
+        tempos: a.tempos,
+      });
     } finally {
       rest();
     }

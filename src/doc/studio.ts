@@ -1,5 +1,6 @@
 import { batch, computed, signal } from '@preact/signals';
 import type { V3 } from '../kernel/math.ts';
+import { type Clip, poseAt } from './anim.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { Report } from '../runtime/api.ts';
 import { type RecipeError, Runtime } from '../runtime/client.ts';
@@ -42,6 +43,14 @@ export interface RunOpts {
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const fail = (error: string, line?: number): RunInfo => ({ ok: false, error, line, logs: [], report: [], ms: 0 });
 const LAST = 'argila.ultimo';
+const merge = (a: Clip[] | undefined, b: Clip[]) => (b.length ? [...(a ?? []).filter((q) => !b.some((z) => z.name === q.name)), ...b] : a);
+/** animação aberta na janela */
+export interface Playing {
+  name: string;
+  t: number;
+  on: boolean;
+  speed: number;
+}
 
 /** Estado e ações do estúdio. A interface e o Claude usam exatamente as mesmas funções. */
 export class Studio {
@@ -64,6 +73,12 @@ export class Studio {
   tried = '';
   objs = computed(() => resolve(this.doc.value));
   env = computed<EnvState>(() => ({ ...ENV0, ...this.doc.value.env }));
+  /** animações cujas peças ainda existem na cena */
+  anims = computed<Clip[]>(() => {
+    const ids = new Set(this.objs.value.map((o) => o.id));
+    return (this.doc.value.anims ?? []).filter((c) => Object.keys(c.tracks).some((k) => ids.has(k)));
+  });
+  playing = signal<Playing | null>(null);
   canUndo = signal(false);
   canRedo = signal(false);
   /** malhas, cópias, pinturas e imagens, por resumo do conteúdo */
@@ -145,6 +160,7 @@ export class Studio {
       this.doc.value = d;
       const ids = new Set(this.objs.value.map((o) => o.id));
       if (this.sel.value.some((i) => !ids.has(i))) this.sel.value = this.sel.value.filter((i) => ids.has(i));
+      if (this.playing.value && !this.anims.value.some((c) => c.name === this.playing.value!.name)) this.rest();
       this.canUndo.value = this.past.length > 0;
       this.canRedo.value = this.future.length > 0;
     });
@@ -345,6 +361,7 @@ export class Studio {
         extra: o.fresh ? [] : cur.extra,
         env: { ...(o.fresh ? {} : cur.env), ...r.env },
         cam: r.cam,
+        anims: r.anims.length ? r.anims : undefined,
         name: o.name ?? cur.name,
       };
       batch(() => {
@@ -434,7 +451,14 @@ export class Studio {
       batch(() => {
         this.logs.value = r.logs;
         if (o.check) this.report.value = r.report;
-        this.commit({ ...cur, over, extra, env: { ...cur.env, ...r.env }, cam: r.cam ? { ...cur.cam, ...r.cam } : cur.cam });
+        this.commit({
+          ...cur,
+          over,
+          extra,
+          env: { ...cur.env, ...r.env },
+          cam: r.cam ? { ...cur.cam, ...r.cam } : cur.cam,
+          anims: merge(cur.anims, r.anims),
+        });
         this.busy.value = null;
       });
       if (r.cam || !objs.some((q) => q.mesh)) this.frame(true);
@@ -445,6 +469,45 @@ export class Studio {
       if (x.name !== 'AbortError') this.error.value = { message: x.message, line: x.line ?? 0 };
       return fail(x.message, x.line);
     }
+  }
+  /* ---------- animação ---------- */
+  private raf = 0;
+  /** toca uma animação do começo (ou de onde parou, se for a mesma) */
+  play(name: string, o: { from?: number; speed?: number } = {}) {
+    const c = this.anims.value.find((q) => q.name === name);
+    if (!c) return;
+    const p = this.playing.value,
+      keep = p?.name === name && p.t < c.seconds - 1e-3 ? p.t : 0;
+    this.playing.value = { name, t: o.from ?? keep, on: true, speed: o.speed ?? p?.speed ?? 1 };
+    if (typeof requestAnimationFrame === 'undefined') return;
+    cancelAnimationFrame(this.raf);
+    let last = performance.now();
+    const step = (now: number) => {
+      const q = this.playing.value,
+        k = this.anims.value.find((z) => z.name === q?.name);
+      if (!q || !q.on || !k) return;
+      let t = q.t + (Math.min(100, now - last) / 1000) * q.speed;
+      last = now;
+      const end = !k.loop && t >= k.seconds;
+      if (k.loop) t %= k.seconds;
+      this.seek(end ? k.seconds : t, !end);
+      if (!end) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+  /** vai para um instante da animação aberta */
+  seek(t: number, on = false) {
+    const p = this.playing.value,
+      c = this.anims.value.find((q) => q.name === p?.name);
+    if (!p || !c) return;
+    this.playing.value = { ...p, t: Math.min(Math.max(0, t), c.seconds), on };
+    this.view?.setPose(poseAt(c, this.playing.value.t));
+  }
+  /** fecha a animação e devolve as peças ao repouso */
+  rest() {
+    cancelAnimationFrame(this.raf);
+    this.playing.value = null;
+    this.view?.setPose(null);
   }
   stop() {
     this.rt.stop();

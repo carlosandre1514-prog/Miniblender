@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Studio } from '../doc/studio.ts';
-import { GALLERY, type Sample } from '../gallery.ts';
+import { GALLERY, TIPOS, type Sample } from '../gallery.ts';
 import { exportModel, type Format } from '../io/export.ts';
 import { openAny } from '../io/import.ts';
 import { toBlob } from '../claude/sheet.ts';
@@ -30,6 +30,14 @@ const when = (t: number) => {
 export function Projects({ s, onClose }: { s: Studio; onClose: () => void }) {
   const [busy, setBusy] = useState(''),
     [ask, setAsk] = useState(''),
+    [find, setFind] = useState(''),
+    [tipo, setTipo] = useState(''),
+    plain = (t: string) =>
+      t
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase(),
+    shown = GALLERY.filter((g) => (!tipo || g.tipo === tipo) && plain(`${g.name} ${g.tipo} ${g.note}`).includes(plain(find.trim()))),
     cards = s.cards.value;
   useEffect(() => {
     void s.list();
@@ -101,8 +109,30 @@ export function Projects({ s, onClose }: { s: Studio; onClose: () => void }) {
         </>
       )}
       <h3 class="gap">Modelos prontos</h3>
+      {GALLERY.length > 8 && (
+        <div class="catalog">
+          <input
+            type="search"
+            placeholder="Procurar por nome, país ou calibre"
+            aria-label="Procurar modelo"
+            value={find}
+            onInput={(e) => setFind(e.currentTarget.value)}
+          />
+          {TIPOS.length > 1 && (
+            <select aria-label="Categoria" value={tipo} onChange={(e) => setTipo(e.currentTarget.value)}>
+              <option value="">Tudo ({GALLERY.length})</option>
+              {TIPOS.map((t) => (
+                <option key={t} value={t}>
+                  {t} ({GALLERY.filter((g) => g.tipo === t).length})
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+      {!shown.length && <p class="hint">Nenhum modelo com esse nome.</p>}
       <div class="cards">
-        {GALLERY.map((g) => (
+        {shown.map((g) => (
           <div class="card" key={g.id}>
             <button disabled={!!busy} onClick={() => go(g.id, () => openSample(s, g))}>
               <span class="pic" style={g.thumb ? { backgroundImage: `url(${g.thumb})` } : undefined}>
