@@ -79,11 +79,15 @@ export class Baker {
     geo.groups = groups; const fin = raw(FS_VERT, AO_OUT, { tS: { value: acc.texture } }); this.full(fin, out); depth.depthTexture?.dispose(); depth.dispose(); acc.dispose(); dm.dispose(); am.dispose(); fin.dispose(); return out;
   }
 
+  /** abre uma imagem do projeto (pelo resumo) ou um endereço data: */
+  image: (id: string) => Promise<ImageBitmap> = async (id) => { const i = new Image(); i.src = id; await i.decode(); return createImageBitmap(i); };
+  private photos = new Map<string, Promise<THREE.Texture>>();
+  private photo(id: string) { let t = this.photos.get(id); if (!t) { t = this.image(id).then((b) => { const x = new THREE.Texture(b as any); x.flipY = false; x.colorSpace = THREE.NoColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 8; x.needsUpdate = true; return x; }); this.photos.set(id, t); if (this.photos.size > 40) { const k = this.photos.keys().next().value!; this.photos.get(k)?.then((x) => x.dispose()); this.photos.delete(k); } } return t; }
   /** desenha contornos ou imagem num canvas e devolve textura com alfa pré-multiplicado */
   private decal(d: DecalSpec, q: number): Promise<THREE.Texture> {
     const key = q + '|' + (d.image ?? JSON.stringify(d.loops)) + d.size + (d.soft ?? 0) + (d.back ?? ''); let t = this.decals.get(key); if (t) return t;
     t = (async () => {
-      let w = 1, h = 1; const asp = d.size[1] / d.size[0]; let bmp: ImageBitmap | null = null; if (d.image) { const b = await (await fetch(d.image)).blob(); bmp = await createImageBitmap(b); w = Math.min(q, bmp.width); h = Math.max(1, Math.round((w * bmp.height) / bmp.width)); } else if (asp > 1) { h = q; w = Math.max(4, Math.round(q / asp)); } else { w = q; h = Math.max(4, Math.round(q * asp)); }
+      let w = 1, h = 1; const asp = d.size[1] / d.size[0]; let bmp: ImageBitmap | null = null; if (d.image) { bmp = await this.image(d.image); w = Math.min(q, bmp!.width); h = Math.max(1, Math.round((w * bmp!.height) / bmp!.width)); } else if (asp > 1) { h = q; w = Math.max(4, Math.round(q / asp)); } else { w = q; h = Math.max(4, Math.round(q * asp)); }
       const cv = new OffscreenCanvas(w, h), x = cv.getContext('2d')!; if (bmp) x.drawImage(bmp, 0, 0, w, h); else { x.fillStyle = '#fff'; if (d.soft) x.filter = `blur(${(d.soft * w) / d.size[0]}px)`; x.beginPath(); for (const l of d.loops ?? []) { l.forEach((p, i) => { const X = (p[0] + 0.5) * w, Y = (0.5 - p[1]) * h; if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.closePath(); } x.fill('evenodd'); }
       const tx = new THREE.CanvasTexture(cv as any); tx.premultiplyAlpha = true; tx.colorSpace = THREE.NoColorSpace; tx.anisotropy = 8; tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping; tx.needsUpdate = true; return tx;
     })(); this.decals.set(key, t); if (this.decals.size > 64) { const k = this.decals.keys().next().value!; this.decals.get(k)?.then((x) => x.dispose()); this.decals.delete(k); } return t;
@@ -103,6 +107,7 @@ export class Baker {
         for (const q of b.uniforms) { const c = q.kind === 'color' ? new THREE.Color(q.value) : null; u[q.name] = { value: c ? new THREE.Vector3(c.r, c.g, c.b) : q.kind === 'vec3' ? V(q.value ?? [0, 0, 0]) : +q.value }; }
         if (b.decals.length > 11) throw new BakeError('Máximo de 11 decalques por material: junte as formas num só (Shape aceita união).');
         for (const k of b.decals) { const d = mats[i].layers[k].decal!; u['uD' + k] = { value: await this.decal(d, Math.min(2048, Math.max(256, res >= 2048 ? 2048 : 1024))) }; const z = V(d.n), y = V(d.up), x = new THREE.Vector3().crossVectors(y, z).normalize(); u['uDM' + k] = { value: new THREE.Matrix4().makeBasis(x, y, z).setPosition(V(d.at)).invert() }; }
+        for (const t of b.tex) u[t.name] = { value: await this.photo(t.id) };
         ms.push(raw(BAKE_VERT, b.frag, u));
       }
       const mesh = new THREE.Mesh(bg, ms), sc = new THREE.Scene(); mesh.frustumCulled = false; sc.add(mesh); sc.matrixWorldAutoUpdate = false; const T = this.temp(res, emit);

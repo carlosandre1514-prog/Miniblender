@@ -3,7 +3,7 @@ import { LAYERS, type PV, type Phys } from './library.ts';
 
 export type Coords = 'box' | 'st' | 'uv' | 'cyl' | 'cylx' | 'cylz' | 'sph';
 export interface DecalSpec { /** contornos 2D (evenodd) já normalizados em -0.5..0.5 */ loops?: V2[][]; image?: string; at: V3; n: V3; up: V3; size: V2; depth: number; color?: string; back?: string; rough?: number; metal?: number; height?: number; wrap?: 'plane' | 'cyl'; radius?: number; facing?: number; soft?: number }
-export interface LayerSpec { id?: string; glsl?: string; p: Record<string, PV>; opacity?: number; mask?: string; coords?: Coords; on?: boolean; label?: string; decal?: DecalSpec }
+export interface LayerSpec { id?: string; glsl?: string; p: Record<string, PV>; opacity?: number; mask?: string; coords?: Coords; on?: boolean; label?: string; decal?: DecalSpec; /** imagens guardadas no projeto, lidas nas coordenadas st */ tex?: { color?: string; orm?: string; emit?: string } }
 export interface MatSpec { name?: string; layers: LayerSpec[]; phys: Phys; res?: number; seed?: number }
 export interface LayerOpts { opacity?: number; mask?: string; coords?: Coords; label?: string }
 export interface DecalOpts { text?: string; font?: string; shape?: any; svg?: string; image?: string; at: V3; normal?: V3; up?: V3; size?: number | V2; depth?: number; color?: ColorIn; back?: ColorIn; rough?: number; metal?: number; height?: number; opacity?: number; wrap?: 'plane' | 'cyl'; radius?: number; facing?: number; mask?: string; soft?: number }

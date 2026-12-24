@@ -1,4 +1,4 @@
-import { type V3, type V2, add, sub, mul, dot, cross, norm, mad, basis, perp, rotateAround, clamp, fromFrame, mmul, scaling, translation, rotationEuler, TAU, DEG } from './math.ts';
+import { type V3, type V2, add, sub, mul, dot, cross, norm, mad, basis, perp, rotateAround, clamp, fromFrame, mmul, scaling, translation, rotationEuler, TAU, DEG, type M4 } from './math.ts';
 import { Mesh, Builder, triangulateCorners, join, type FaceSel, type VertSel } from './mesh.ts';
 import { Rng } from './noise.ts';
 
@@ -74,10 +74,21 @@ export function scatter(m: Mesh, count: number, o: { seed?: number; dist?: numbe
     out.push({ p, n, t: rotateAround(perp(n), n, R.next() * TAU), face: f, i: out.length, r: R.next() });
   } return out;
 }
-type InstOpts = { scale?: number | [number, number] | ((s: Spot, i: number) => number | V3); align?: number; up?: V3; spin?: boolean | number; offset?: number; tilt?: number; seed?: number; fn?: (m: Mesh, s: Spot, i: number) => Mesh };
-/** Copia uma malha (ou sorteia entre várias) em cada ponto. O eixo Y da peça segue a normal conforme align (0..1). */
+export type InstOpts = { scale?: number | [number, number] | ((s: Spot, i: number) => number | V3); align?: number; up?: V3; spin?: boolean | number; offset?: number; tilt?: number; seed?: number; fn?: (m: Mesh, s: Spot, i: number) => Mesh };
+/** Matrizes de posicionamento de cada ponto. O eixo Y da peça segue a normal conforme align (0..1). */
+export function placements(spots: (Spot | V3)[], o: InstOpts = {}, kinds = 1): { s: Spot; kind: number; M: M4 }[] {
+  const R = new Rng(o.seed ?? 7), al = o.align ?? 1, up = o.up ?? ([0, 1, 0] as V3);
+  return spots.map((q, i) => {
+    const s: Spot = Array.isArray(q) ? { p: q as V3, n: up, t: [1, 0, 0], face: -1, i, r: R.next() } : q, kind = kinds > 1 ? R.int(0, kinds - 1) : 0;
+    const y = norm(add(mul(s.n, al), mul(up, 1 - al))), [, , yy] = basis(y); let x = norm(sub(s.t, mul(yy, dot(s.t, yy))));
+    if (o.spin === false) x = basis(yy, [0, 0, 1])[0]; else if (typeof o.spin === 'number') x = rotateAround(x, yy, R.range(-o.spin, o.spin) * DEG);
+    const z = cross(x, yy); let M = fromFrame(x, yy, z, mad(s.p, yy, o.offset ?? 0)); if (o.tilt) M = mmul(M, rotationEuler([R.range(-o.tilt, o.tilt), 0, R.range(-o.tilt, o.tilt)]));
+    const k = typeof o.scale === 'function' ? o.scale(s, i) : Array.isArray(o.scale) ? R.range(o.scale[0], o.scale[1]) : o.scale ?? 1; return { s, kind, M: mmul(M, scaling(typeof k === 'number' ? [k, k, k] : k)) };
+  });
+}
+/** Copia uma malha (ou sorteia entre várias) em cada ponto e junta tudo. */
 export function instance(src: Mesh | Mesh[], spots: (Spot | V3)[], o: InstOpts = {}): Mesh {
-  const S = Array.isArray(src) ? src : [src], R = new Rng(o.seed ?? 7), al = o.align ?? 1, up = o.up ?? ([0, 1, 0] as V3); return join(spots.map((q, i) => { const s: Spot = Array.isArray(q) ? { p: q as V3, n: up, t: [1, 0, 0], face: -1, i, r: R.next() } : q; let base = S.length > 1 ? S[R.int(0, S.length - 1)] : S[0]; if (o.fn) base = o.fn(base, s, i); const y = norm(add(mul(s.n, al), mul(up, 1 - al))), [, , yy] = basis(y); let x = norm(sub(s.t, mul(yy, dot(s.t, yy)))); if (o.spin === false) { const b = basis(yy, [0, 0, 1]); x = b[0]; } else if (typeof o.spin === 'number') x = rotateAround(x, yy, R.range(-o.spin, o.spin) * DEG); const z = cross(x, yy); let M = fromFrame(x, yy, z, mad(s.p, yy, o.offset ?? 0)); if (o.tilt) M = mmul(M, rotationEuler([R.range(-o.tilt, o.tilt), 0, R.range(-o.tilt, o.tilt)])); const k = typeof o.scale === 'function' ? o.scale(s, i) : Array.isArray(o.scale) ? R.range(o.scale[0], o.scale[1]) : o.scale ?? 1; return base.transform(mmul(M, scaling(typeof k === 'number' ? [k, k, k] : k))); }));
+  const S = Array.isArray(src) ? src : [src]; return join(placements(spots, o, S.length).map((q, i) => (o.fn ? o.fn(S[q.kind], q.s, i) : S[q.kind]).transform(q.M)));
 }
 export { translation, clamp };
 export type { V2 };

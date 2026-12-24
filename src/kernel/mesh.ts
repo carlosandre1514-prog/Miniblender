@@ -79,6 +79,8 @@ export class Mesh {
   groups: string[] = [''];
   attrs: Record<string, Attr> = {};
   crease: Map<number, number> | null = null;
+  /** st veio de um arquivo (coordenadas de imagem), não está em metros */
+  stRaw = false;
   /** ângulo (graus) acima do qual a aresta fica viva no sombreamento */
   smooth = 40;
   /** faces criadas pela última operação (topo, lados…) */
@@ -103,7 +105,7 @@ export class Mesh {
   share(over: Partial<Pick<Mesh, 'P' | 'S' | 'C' | 'G' | 'uv' | 'st' | 'groups' | 'attrs' | 'crease' | 'smooth' | 'last'>> = {}): Mesh {
     const m = new Mesh(over.P ?? this.P, over.S ?? this.S, over.C ?? this.C, over.G ?? this.G);
     m.uv = over.uv !== undefined ? over.uv : this.uv; m.st = over.st !== undefined ? over.st : this.st; m.groups = over.groups ?? this.groups; m.attrs = over.attrs ?? this.attrs;
-    m.crease = over.crease !== undefined ? over.crease : this.crease; m.smooth = over.smooth ?? this.smooth; m.last = over.last ?? {};
+    m.crease = over.crease !== undefined ? over.crease : this.crease; m.smooth = over.smooth ?? this.smooth; m.stRaw = this.stRaw; m.last = over.last ?? {};
     if (!over.S && !over.C) m._t = this._t && Object.assign(Object.create(Topo.prototype), this._t, { m });
     return m;
   }
@@ -256,7 +258,7 @@ export class Builder {
     return this.nF - 1;
   }
   build(last: Record<string, number[]> = {}, compactVerts = true): Mesh {
-    const m = new Mesh(this.p.out(), this.s.out(), this.c.out(), Uint16Array.from(this.g.out())); m.groups = this.groups; m.smooth = this.smooth;
+    const m = new Mesh(this.p.out(), this.s.out(), this.c.out(), Uint16Array.from(this.g.out())); m.groups = this.groups; m.smooth = this.smooth; m.stRaw = !!this.src?.stRaw;
     m.uv = this.uv ? this.uv.out() : null; m.st = this.st ? this.st.out() : null; for (const k in this.at) m.attrs[k] = { size: this.at[k].size, data: this.at[k].d.out() };
     m.crease = this.crease.size ? this.crease : null; m.last = last; return compactVerts ? compact(m) : m;
   }

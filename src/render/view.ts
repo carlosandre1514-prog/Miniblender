@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import type { V3 } from '../kernel/math.ts';
+import type { Obj } from '../doc/types.ts';
+import type { Runtime } from '../runtime/client.ts';
+import { type Cooked, type Packed, digest } from '../runtime/pack.ts';
+import type { MatSpec } from '../material/spec.ts';
+import { type Asset, Assets, QUALITY, type Quality } from './assets.ts';
+import { type CamState, OrbitCam, applyCam, frame } from './camera.ts';
+import { type Accum, type EnvState, type Mode, Stage } from './stage.ts';
+
+export interface Bank { meshes: Map<string, Packed>; blobs: Map<string, Float32Array> }
+interface Node { o: Obj; g: THREE.Group; m: THREE.Mesh | THREE.InstancedMesh | null; a: Asset | null; next: Asset | null; seq: number; pts: Float32Array | null }
+export interface ShotView { az: number; el: number; label?: string; only?: string[]; focus?: string[]; dist?: number; fov?: number; margin?: number; target?: V3 }
+export interface ShotOpts { w: number; h: number; samples?: number; mode?: Mode; alpha?: boolean; cam?: Partial<CamState> }
+const plain: MatSpec = { layers: [{ glsl: 's.color=$c; s.rough=0.55;', p: { c: '#cbc6bb' }, label: 'Base' }], phys: {} };
+const D = Math.PI / 180;
+
+/** Janela 3D: mantém a cena em dia com o documento, desenha e responde a toques. */
+export class View {
+  canvas: HTMLCanvasElement; r: THREE.WebGLRenderer; stage: Stage; assets: Assets; cam: OrbitCam; rt: Runtime; nodes = new Map<string, Node>(); bank!: Bank; sel: string[] = []; maxN = 96; overlay = new THREE.Scene(); dead = false;
+  onPick: (id: string | null, e: PointerEvent) => void = () => { }; onStatus: (s: { cooking: number; baking: [number, number] | null; samples: number; errors: string[] }) => void = () => { }; /** desenho extra por cima (alças) */ onOverlay: ((cam: THREE.Camera) => void) | null = null;
+  status = { cooking: 0, baking: null as [number, number] | null, samples: 0, errors: [] as string[] }; private A: Accum | null = null; private live: THREE.WebGLRenderTarget | null = null; private maskRT: THREE.WebGLRenderTarget | null = null; private maskKey = ''; private raf = 0; private dirty = true; private still = 0; private q = 1; private lastT = 0; private slow = 0; private w = 0; private h = 0; private paused = 0; private seq = 0; private baking: Promise<void> = Promise.resolve(); private epoch = 0; private pickRT = new THREE.WebGLRenderTarget(1, 1); private msaa: number;
+  constructor(canvas: HTMLCanvasElement, rt: Runtime, o: { quality?: Quality; lights?: number; shadow?: number; samples?: number; loop?: boolean } = {}) {
+    this.canvas = canvas; this.rt = rt; this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false }); this.stage = new Stage(this.r, { lights: o.lights ?? 4, shadow: o.shadow ?? 2048 }); this.assets = new Assets(this.r, this.stage.U, o.quality ?? QUALITY.alta); this.cam = new OrbitCam(canvas); this.maxN = o.samples ?? 96; this.msaa = 4; this.assets.onChange = () => { this.swap(); this.invalidate(); }; this.assets.onProgress = (d, t) => { this.status.baking = d < t ? [d, t] : null; this.emit(); };
+    this.cam.onChange = () => this.invalidate(true); this.cam.onTap = (e) => { const p = this.pick(e.clientX, e.clientY); this.onPick(p, e); };
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.dead = true; }); canvas.addEventListener('webglcontextrestored', () => { this.dead = false; this.reset(); });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe(canvas.parentElement ?? canvas); this.resize(); if (o.loop !== false) this.tick(0);
+  }
+  private emit() { this.onStatus({ ...this.status }); }
+  resize() { const p = this.canvas.parentElement ?? this.canvas, w = Math.max(2, p.clientWidth), h = Math.max(2, p.clientHeight), pr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * pr), H = Math.round(h * pr); if (W === this.w && H === this.h) return; this.w = W; this.h = H; this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.A?.dispose(); this.A = null; this.live?.dispose(); this.live = null; this.maskRT?.dispose(); this.maskRT = null; this.maskKey = ''; this.invalidate(); }
+  /** pede novo desenho; moving = a câmera ou as peças estão em movimento */
+  invalidate(moving = false) { this.dirty = true; if (moving) this.still = performance.now(); this.maskKey = ''; }
+  setEnv(e: Partial<EnvState>) { this.stage.setEnv(e); if (e.floor !== undefined) this.stage.fit(); this.invalidate(); }
+  setMode(m: Mode) { this.stage.mode = m; this.invalidate(); }
+  select(ids: string[]) { this.sel = ids; this.maskKey = ''; this.dirty = this.dirty || !this.A || this.A.n >= this.maxN; }
+
+  /* ---------- cena ---------- */
+  /** iguala a janela à lista de peças; resolve quando as texturas finais estiverem prontas */
+  async sync(objs: Obj[], bank: Bank, o: { bake?: boolean } = {}): Promise<void> {
+    this.bank = bank; const seq = ++this.seq, seen = new Set<string>(), jobs: Promise<void>[] = []; const E = this.status; E.errors = [];
+    for (const b of objs) {
+      seen.add(b.id); let n = this.nodes.get(b.id); if (!n) { n = { o: b, g: new THREE.Group(), m: null, a: null, next: null, seq, pts: null }; n.g.name = b.id; n.g.matrixAutoUpdate = false; this.nodes.set(b.id, n); } const old = n.o, fresh = n.seq === seq; n.o = b; n.seq = seq; this.place(n); n.g.visible = !b.hidden;
+      if (!b.mesh) { if (n.m) { n.g.remove(n.m); n.m = null; } n.a = n.next = null; continue; } if (!fresh && old.mesh === b.mesh && old.mats === b.mats && old.inst === b.inst && old.paint === b.paint && n.a) continue;
+      const p = bank.meshes.get(b.mesh); if (!p) { E.errors.push(`${b.id}: malha perdida`); continue; } E.cooking++; jobs.push(this.rt.cook(b.mesh, p).then((c) => { if (n!.o === b) this.attach(n!, c); }).catch((e) => { if (e?.name !== 'AbortError') E.errors.push(`${b.id}: ${e.message ?? e}`); }).finally(() => { E.cooking--; this.emit(); }));
+    }
+    for (const [k, n] of this.nodes) if (!seen.has(k)) { n.g.removeFromParent(); this.nodes.delete(k); } for (const n of this.nodes.values()) { const p = n.o.parent ? this.nodes.get(n.o.parent)?.g : null, to = p ?? this.stage.root; if (n.g.parent !== to) to.add(n.g); } this.emit(); this.invalidate(); if (jobs.length) await Promise.all(jobs); if (seq !== this.seq) return this.baking; this.refit(); if (o.bake !== false) await this.bake(); }
+  private place(n: Node) { const { at, rot, scale } = n.o; n.g.matrix.compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D, 'ZYX')), new THREE.Vector3(...scale)); n.g.matrixWorldNeedsUpdate = true; }
+  /** move uma peça sem passar pelo documento (durante o arrasto) */
+  nudge(id: string, at: V3, rot: V3, scale: V3) { const n = this.nodes.get(id); if (!n) return; n.o = { ...n.o, at, rot, scale }; this.place(n); this.invalidate(true); }
+  private attach(n: Node, c: Cooked) {
+    const b = n.o, mats = c.groups.map((g) => b.mats[g.name] ?? b.mats['*'] ?? plain); n.g.updateWorldMatrix(true, false); const s = new THREE.Vector3().setFromMatrixScale(n.g.matrixWorld), sc = Math.max(s.x, s.y, s.z); let is = 1; if (b.inst) { const A = this.bank.blobs.get(b.inst); if (A) { is = 0; for (let i = 0; i < A.length; i += 16) is = Math.max(is, Math.hypot(A[i], A[i + 1], A[i + 2])); } }
+    const key = b.mesh + '|' + digest([JSON.stringify(mats), b.paint]), a = this.assets.ensure({ key, geo: c, mats, scale: sc * is, paintKey: b.paint }); a.src.scale = Math.max(a.src.scale, sc * is); n.next = a; if (!n.pts) n.pts = null; { const k = c.position.length / 3, st = Math.max(1, Math.floor(k / 400)), P: number[] = []; for (let i = 0; i < k; i += st) P.push(c.position[3 * i], c.position[3 * i + 1], c.position[3 * i + 2]); const [x, y, z] = c.min, [u, v, w] = c.size; void [x, y, z, u, v, w]; n.pts = Float32Array.from(P); }
+    if (!n.a || a.tex || n.m === null) this.show(n);
+  }
+  /** coloca a versão mais nova da peça na cena */
+  private show(n: Node) {
+    const a = n.next; if (!a) return; n.a = a; n.next = null; const b = n.o, A = b.inst ? this.bank.blobs.get(b.inst) : null; if (n.m) n.g.remove(n.m); if (A) { const im = new THREE.InstancedMesh(a.geometry, a.materials, A.length / 16); im.instanceMatrix.array.set(A); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; n.m = im; } else { n.m = new THREE.Mesh(a.geometry, a.materials); }
+    const M = n.m, th = a.src.mats.some((m) => m.phys.transmission || m.phys.alpha === 'blend'); M.castShadow = M.receiveShadow = true; M.userData.id = b.id; M.userData.thin = th; M.userData.density = 0.3; if (A) (M as THREE.InstancedMesh).computeBoundingBox(); n.g.add(M); this.stage.thin = [...this.nodes.values()].filter((q) => q.m?.userData.thin).map((q) => q.m!);
+  }
+  private swap() { for (const n of this.nodes.values()) if (n.next && (n.next.tex || n.next.error)) this.show(n); for (const n of this.nodes.values()) if (n.m && n.a && n.m.material !== n.a.materials) n.m.material = n.a.materials; }
+  refit() { this.stage.fit(); this.invalidate(); }
+  /** assa o que estiver velho; chamadas seguidas continuam de onde pararam */
+  bake(): Promise<void> { const e = ++this.epoch; return (this.baking = (async () => { const keep = new Set<string>(); for (const n of this.nodes.values()) { if (n.a) keep.add(n.a.key); if (n.next) keep.add(n.next.key); } this.assets.prune(keep); const er = await this.assets.bake(this.stage.radius); if (e !== this.epoch) return; this.swap(); this.status.baking = null; if (er.length) this.status.errors = [...new Set([...this.status.errors, ...er])]; this.emit(); this.invalidate(); })()); }
+  setQuality(q: Quality) { this.assets.q = q; void this.bake(); }
+  private reset() { for (const a of this.assets.map.values()) { a.tex = null; a.ao = null; a.aoq = 0; a.baked = ''; } this.stage.setEnv({ power: this.stage.es.power + 1e-6 }); this.A?.dispose(); this.A = null; void this.bake(); }
+
+  /* ---------- enquadramento ---------- */
+  points(ids?: string[]): Float32Array { const out: number[] = [], v = new THREE.Vector3(), want = ids && new Set(ids); this.stage.root.updateMatrixWorld(true); const inSel = (n: Node) => { if (!want) return true; let q: Node | undefined = n; while (q) { if (want.has(q.o.id)) return true; q = q.o.parent ? this.nodes.get(q.o.parent) : undefined; } return false; }; for (const n of this.nodes.values()) { if (!n.pts || !inSel(n) || !vis(n.g)) continue; const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null, m = new THREE.Matrix4(); if (A) { const st = Math.max(1, Math.floor(A.length / 16 / 200)); for (let k = 0; k < A.length / 16; k += st) { m.fromArray(A, 16 * k).premultiply(n.g.matrixWorld); for (let i = 0; i < n.pts.length; i += 60) { v.fromArray(n.pts, i).applyMatrix4(m); out.push(v.x, v.y, v.z); } } } else for (let i = 0; i < n.pts.length; i += 3) { v.fromArray(n.pts, i).applyMatrix4(n.g.matrixWorld); out.push(v.x, v.y, v.z); } } return Float32Array.from(out); }
+  focus(ids?: string[], o: Partial<CamState> & { fit?: number; now?: boolean } = {}) { const s = this.cam.state, { fit, now, ...c } = o, az = c.az ?? s.az, el = c.el ?? s.el, fov = c.fov ?? s.fov, f = frame(this.points(ids), az, el, fov, this.w / this.h, 1.14 * (fit ?? 1)); this.cam.set({ az, el, fov, target: c.target ?? f.target, dist: c.dist ?? f.dist, blur: c.blur ?? s.blur, focus: c.focus ?? s.focus }, now); this.invalidate(true); }
+
+  /* ---------- laço de desenho ---------- */
+  private lens(c: CamState) { return c.blur ? { aperture: c.dist * Math.tan((c.blur * D) / 2), focus: c.focus ?? c.dist } : undefined; }
+  private tick = (t: number) => {
+    this.raf = requestAnimationFrame(this.tick); if (this.paused || this.dead || document.hidden) return; const dt = Math.min(0.1, (t - this.lastT) / 1000); this.lastT = t; if (this.cam.step(dt)) this.invalidate(true);
+    const moving = performance.now() - this.still < 160, S = this.stage; if (!this.dirty && this.A && this.A.n >= this.maxN && !this.maskStale()) return; const { w, h } = this; this.cam.apply(w / h, S.radius); const cam = this.cam.cam; cam.updateMatrixWorld();
+    if (this.dirty || moving) {
+      this.dirty = false; if (moving) { this.slow = this.slow * 0.8 + dt * 0.2; if (this.slow > 0.045 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.85); this.slow = 0.03; } else if (this.slow < 0.018 && this.q < 1) this.q = Math.min(1, this.q * 1.08); } const lw = Math.max(2, Math.round(w * this.q)), lh = Math.max(2, Math.round(h * this.q));
+      if (!this.live || this.live.width !== lw || this.live.height !== lh) { this.live?.dispose(); this.live = new THREE.WebGLRenderTarget(lw, lh, { type: THREE.HalfFloatType, samples: this.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); } S.live(); S.frame(cam, this.live); if (this.A) this.A.n = 0; this.status.samples = 0; this.out(this.live.texture, 1, lw, lh, cam); return;
+    }
+    if (S.mode !== 'final' && S.mode !== 'argila') { if (this.maskStale()) this.dirty = true; else this.A && (this.A.n = this.maxN); if (!this.A) { this.A = S.accum(w, h); this.A.n = this.maxN; } return; }
+    this.A ??= S.accum(w, h); if (this.A.n < this.maxN) { const c = this.cam.s; S.sample(cam, this.A, this.lens(c)); this.status.samples = this.A.n; if (this.A.n === this.maxN) this.emit(); } const k = Math.min(1, Math.max(0, (this.A.n - 5) / 14)); this.out(this.A.a.texture, this.A.n, w, h, cam, { live: this.live?.texture, mix: k });
+  };
+  private maskStale() { return this.sel.length > 0 ? this.maskKey === '' : this.maskKey !== 'off'; }
+  private out(src: THREE.Texture, n: number, w: number, h: number, cam: THREE.Camera, o: { live?: THREE.Texture; mix?: number } = {}) {
+    let mask: THREE.Texture | null = null; if (this.sel.length) { if (this.maskKey === '') { if (!this.maskRT) this.maskRT = new THREE.WebGLRenderTarget(this.w, this.h, { samples: 4 }); this.stage.mask(cam, this.sel.map((i) => this.nodes.get(i)?.g).filter(Boolean) as any, this.maskRT); this.maskKey = 'on'; } mask = this.maskRT!.texture; } else this.maskKey = 'off';
+    this.stage.present(src, n, w, h, null, { ...o, mask }); if (this.onOverlay) { this.r.setRenderTarget(null); this.r.autoClear = false; this.onOverlay(cam); this.r.autoClear = true; }
+  }
+
+  /* ---------- toque ---------- */
+  ray(x: number, y: number): { o: THREE.Vector3; d: THREE.Vector3 } { const b = this.canvas.getBoundingClientRect(), v = new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, -((y - b.top) / b.height) * 2 + 1), rc = new THREE.Raycaster(); this.cam.apply(this.w / this.h, this.stage.radius); this.cam.cam.updateMatrixWorld(); rc.setFromCamera(v, this.cam.cam); return { o: rc.ray.origin, d: rc.ray.direction }; }
+  /** peça sob o ponto da tela, lida da própria GPU */
+  pick(x: number, y: number): string | null {
+    const b = this.canvas.getBoundingClientRect(), px = Math.floor(((x - b.left) / b.width) * this.w), py = Math.floor(((y - b.top) / b.height) * this.h); if (px < 0 || py < 0 || px >= this.w || py >= this.h) return null; this.cam.apply(this.w / this.h, this.stage.radius); const c = this.cam.cam.clone(); c.setViewOffset(this.w, this.h, px, py, 1, 1); c.updateProjectionMatrix(); c.updateMatrixWorld(); const old = new Map<THREE.Mesh, any>(), ids: string[] = [], vis2: THREE.Object3D[] = [];
+    this.stage.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.userData.id) { if (m.visible) { vis2.push(m); m.visible = false; } return; } old.set(m, m.material); ids.push(m.userData.id); const k = ids.length, mt = new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide, fog: false }); mt.color.setRGB((k & 255) / 255, ((k >> 8) & 255) / 255, ((k >> 16) & 255) / 255, THREE.LinearSRGBColorSpace); m.material = Array.isArray(m.material) ? m.material.map(() => mt) : mt; });
+    const e = this.stage.scene.environment; this.stage.scene.environment = null; const ac = this.r.shadowMap.needsUpdate; this.r.shadowMap.needsUpdate = false; this.r.setRenderTarget(this.pickRT); this.r.setClearColor(0, 0); this.r.render(this.stage.scene, c); const p = new Uint8Array(4); this.r.readRenderTargetPixels(this.pickRT, 0, 0, 1, 1, p); this.r.setRenderTarget(null); this.stage.scene.environment = e; this.r.shadowMap.needsUpdate = ac; vis2.forEach((m) => (m.visible = true)); for (const [m, t] of old) { const x = m.material as any; (Array.isArray(x) ? x[0] : x).dispose(); m.material = t; } const k = p[0] + (p[1] << 8) + (p[2] << 16); return k ? ids[k - 1] ?? null : null;
+  }
+
+  /* ---------- fotos ---------- */
+  /** renderiza uma ou mais vistas fora da tela e devolve pixels (sRGB, linha de cima primeiro) */
+  async shots(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
+    this.paused++; const out: ImageData[] = [], S = this.stage, md = S.mode, N = o.samples ?? 32; try {
+      await this.baking.catch(() => { }); S.mode = o.mode ?? 'final'; const flat = S.mode !== 'final' && S.mode !== 'argila', fl = S.floor.visible; const w = o.w, h = o.h, A = S.accum(w, h), F = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); F.texture.colorSpace = THREE.NoColorSpace; const cam = new THREE.PerspectiveCamera();
+      try { for (let i = 0; i < views.length; i++) {
+        const v = views[i], hid: THREE.Object3D[] = []; if (v.only) { const keep = new Set<string>(); for (const n of this.nodes.values()) { let q: Node | undefined = n; while (q) { if (v.only.includes(q.o.id)) { keep.add(n.o.id); break; } q = q.o.parent ? this.nodes.get(q.o.parent) : undefined; } } for (const n of this.nodes.values()) if (n.m && !keep.has(n.o.id)) { n.m.visible = false; hid.push(n.m); } } if (o.alpha) S.floor.visible = false; S.fit();
+        const base = this.cam.state, fov = v.fov ?? o.cam?.fov ?? 30, f = frame(this.points(v.focus ?? v.only), v.az, v.el, fov, w / h, v.margin ?? 1.1), c: CamState = { az: v.az, el: v.el, fov, dist: v.dist ?? f.dist, target: v.target ?? f.target, blur: o.cam?.blur, focus: o.cam?.focus }; void base; applyCam(cam, c, w / h, S.radius); cam.updateMatrixWorld(); A.n = 0;
+        if (flat) { S.sample(cam, A); for (let k = 1; k < 4; k++) S.sample(cam, A); } else for (let k = 0; k < N; k++) { S.sample(cam, A, this.lens(c)); if (k % 4 === 3) { this.r.getContext().flush(); await new Promise((z) => setTimeout(z, 0)); } } S.present(A.a.texture, A.n, w, h, F, { alpha: o.alpha }); const px = new Uint8Array(w * h * 4); this.r.readRenderTargetPixels(F, 0, 0, w, h, px); const im = new ImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); out.push(im); hid.forEach((m) => (m.visible = true)); step?.(i + 1, views.length);
+      } } finally { A.dispose(); F.dispose(); S.floor.visible = fl; }
+    } finally { S.mode = md; S.fit(); this.paused--; this.invalidate(); } return out;
+  }
+  dispose() { cancelAnimationFrame(this.raf); this.r.dispose(); }
+}
+const vis = (o: THREE.Object3D | null): boolean => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };

@@ -43,23 +43,23 @@ class EdgeField {
 }
 
 /** Quebra as arestas em pedaços de no máximo `step`, com peso = ângulo diedro × comprimento / 2. */
-function pieces(m: Mesh, step: number): { a: Float32Array; n: number; l: number[] } {
-  const t = m.topo, FN = m.faceNormals(), { P } = m; let cap = Math.max(1024, t.nE), a = new Float32Array(cap * 7), n = 0; const l: number[] = [];
+function pieces(m: Mesh, step: number): { a: Float32Array; n: number; l: number[]; rho: number[] } {
+  const t = m.topo, FN = m.faceNormals(), { P } = m; let cap = Math.max(1024, t.nE), a = new Float32Array(cap * 7), n = 0; const l: number[] = [], rho: number[] = [], K = new Float32Array(m.nF * 3); for (let f = 0; f < m.nF; f++) { const s = m.S[f], z = m.S[f + 1]; for (let c = s; c < z; c++) for (let k = 0; k < 3; k++) K[3 * f + k] += P[3 * m.C[c] + k] / (z - s); }
   for (let e = 0; e < t.nE; e++) {
-    const f = t.f0[e], g = t.f1[e], u = 3 * t.ea[e], v = 3 * t.eb[e]; let ang: number, nx = FN[4 * f], ny = FN[4 * f + 1], nz = FN[4 * f + 2];
+    const f = t.f0[e], g = t.f1[e], u = 3 * t.ea[e], v = 3 * t.eb[e]; let ang: number, wide = 0, nx = FN[4 * f], ny = FN[4 * f + 1], nz = FN[4 * f + 2];
     if (t.cnt[e] === 1) ang = Math.PI / 2;
     else {
       const d = nx * FN[4 * g] + ny * FN[4 * g + 1] + nz * FN[4 * g + 2]; if (d > 0.99998) continue; ang = Math.acos(d < -1 ? -1 : d);
       // convexa se o centro da outra face fica abaixo deste plano
-      let cx = 0, cy = 0, cz = 0; const s = m.S[g], z = m.S[g + 1]; for (let c = s; c < z; c++) { const q = 3 * m.C[c]; cx += P[q]; cy += P[q + 1]; cz += P[q + 2]; } const k = z - s;
-      if ((cx / k - P[u]) * nx + (cy / k - P[u + 1]) * ny + (cz / k - P[u + 2]) * nz > 0) ang = -ang;
+      wide = Math.hypot(K[3 * g] - K[3 * f], K[3 * g + 1] - K[3 * f + 1], K[3 * g + 2] - K[3 * f + 2]);
+      if ((K[3 * g] - P[u]) * nx + (K[3 * g + 1] - P[u + 1]) * ny + (K[3 * g + 2] - P[u + 2]) * nz > 0) ang = -ang;
       nx += FN[4 * g]; ny += FN[4 * g + 1]; nz += FN[4 * g + 2]; const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
     }
-    const ex = P[v] - P[u], ey = P[v + 1] - P[u + 1], ez = P[v + 2] - P[u + 2], len = Math.hypot(ex, ey, ez), k = Math.max(1, Math.min(4000, Math.ceil(len / step))), w = (ang * len) / k / 2;
+    const ex = P[v] - P[u], ey = P[v + 1] - P[u + 1], ez = P[v + 2] - P[u + 2], len = Math.hypot(ex, ey, ez), k = Math.max(1, Math.min(4000, Math.ceil(len / step))), w = (ang * len) / k / 2, ra = wide / Math.max(1e-6, Math.abs(ang));
     while (n + k > cap) { cap *= 2; const b = new Float32Array(cap * 7); b.set(a); a = b; }
-    for (let i = 0; i < k; i++) { const s = (i + 0.5) / k, q = 7 * n++; a[q] = P[u] + ex * s; a[q + 1] = P[u + 1] + ey * s; a[q + 2] = P[u + 2] + ez * s; a[q + 3] = nx; a[q + 4] = ny; a[q + 5] = nz; a[q + 6] = w; l.push(len / k); }
+    for (let i = 0; i < k; i++) { const s = (i + 0.5) / k, q = 7 * n++; a[q] = P[u] + ex * s; a[q + 1] = P[u + 1] + ey * s; a[q + 2] = P[u + 2] + ez * s; a[q + 3] = nx; a[q + 4] = ny; a[q + 5] = nz; a[q + 6] = w; l.push(len / k); rho.push(ra); }
   }
-  return { a, n, l };
+  return { a, n, l, rho };
 }
 /** Junta pedaços vizinhos para a escala grande não custar caro. */
 function cluster(a: Float32Array, n: number, cell: number, min: number[]): { a: Float32Array; n: number } {
@@ -82,9 +82,11 @@ export function geoMaps(m: Mesh, o: { res?: number; radius?: number; density?: n
   const { P, C, uv } = m, { tri, face } = triangulateCorners(m), nT = face.length, { N } = cornerNormals(m), VN = m.vertNormals();
   const raw = pieces(m, r1 * 0.34), hard = new Float32Array(raw.n * 7); let nh = 0;
   // a escala fina só enxerga quinas de verdade, não as facetas de uma curva
-  for (let i = 0; i < raw.n; i++) if (Math.abs(raw.a[7 * i + 6]) > 0.17 * raw.l[i]) hard.set(raw.a.subarray(7 * i, 7 * i + 7), 7 * nh++);
+  for (let i = 0; i < raw.n; i++) if (Math.abs(raw.a[7 * i + 6]) > 0.17 * raw.l[i] && raw.rho[i] < r1 * 0.7) hard.set(raw.a.subarray(7 * i, 7 * i + 7), 7 * nh++);
   const min = b.min.map((x) => x - r1 * 0.01), size = b.size.map((x) => x + r1 * 0.02), big = cluster(raw.a, raw.n, r1 * 1.3, min);
-  const F1 = new EdgeField(raw.a, raw.n, r1, min, size), F0 = new EdgeField(hard, nh, r1 * 0.36, min, size), F2 = new EdgeField(big.a, big.n, r1 * 4, min, size);
+  // curvas largas (cabos, bordas roliças) não contam como quina: só dobras de raio próximo ao da medida
+  const fine = raw.a.slice(0, 7 * raw.n); for (let i = 0; i < raw.n; i++) { const k = Math.max(0, Math.min(1, (2.0 - raw.rho[i] / r1) / 1.2)); fine[7 * i + 6] *= 0.06 + 0.94 * k * k * (3 - 2 * k); }
+  const F1 = new EdgeField(fine, raw.n, r1, min, size), F0 = new EdgeField(hard, nh, r1 * 0.36, min, size), F2 = new EdgeField(big.a, big.n, r1 * 4, min, size);
   const near = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => { const a = F1.at(x, y, z, nx, ny, nz), c = F0.at(x, y, z, nx, ny, nz) * 0.85; return Math.abs(c) > Math.abs(a) ? c : a; };
   // faces pequenas interpolam os vértices; faces grandes são avaliadas texel a texel
   const smallF = new Uint8Array(m.nF), lim = r1 * r1 * 1.2; let nBig = 0;

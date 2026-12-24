@@ -1,0 +1,52 @@
+import { render } from 'preact';
+import { signal, useSignalEffect } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Studio } from '../doc/studio.ts';
+import { QUALITY } from '../render/assets.ts';
+import type { Mode } from '../render/stage.ts';
+import { View } from '../render/view.ts';
+import { ClaudePanel } from './claude.tsx';
+import { pickFile, saveFile } from './controls.tsx';
+import { Gizmo } from './gizmo.ts';
+import { Icon, Mark } from './icons.tsx';
+import { Pieces, Piece, Recipe, Scene } from './panels.tsx';
+import { ExportDialog, Projects } from './dialogs.tsx';
+import { openAny } from '../io/import.ts';
+import './style.css';
+
+export const base = new URL('.', document.baseURI).href;
+export const studio = new Studio({ human: new URL('human.txt', base).href });
+type Tab = 'claude' | 'pecas' | 'peca' | 'cena' | 'receita';
+export const tab = signal<Tab | null>(null), dialog = signal<null | 'projetos' | 'exportar'>(null), tool = signal<string>(''), mode = signal<Mode>('final');
+const TABS: [Tab, string, string][] = [['claude', 'Claude', 'claude'], ['pecas', 'Peças', 'pieces'], ['peca', 'Material', 'material'], ['cena', 'Cena', 'scene'], ['receita', 'Receita', 'recipe']];
+const MODES: [Mode, string][] = [['final', 'Final'], ['argila', 'Argila'], ['cor', 'Cor'], ['normais', 'Relevo'], ['rugosidade', 'Rugosidade'], ['metal', 'Metal'], ['oclusao', 'Oclusão'], ['uv', 'UV'], ['grupos', 'Grupos']];
+const wide = () => matchMedia('(min-width: 900px)').matches;
+
+function Viewport() {
+  const box = useRef<HTMLDivElement>(null), giz = useRef<Gizmo | null>(null);
+  useEffect(() => { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Modelo 3D. Arraste para girar.'); c.tabIndex = 0; box.current!.prepend(c); const small = Math.min(screen.width, screen.height) < 600; let v: View; try { v = new View(c, studio.rt, { lights: small ? 2 : 4, shadow: small ? 1024 : 2048, samples: small ? 64 : 96, quality: small ? QUALITY.leve : QUALITY.alta }); } catch (e: any) { studio.say('Este navegador não abriu o WebGL 2, necessário para o 3D.', 'erro'); return; } studio.view = v; (window as any).argila = { studio, view: v }; v.onStatus = (s) => (studio.status.value = s); giz.current = new Gizmo(v, studio); v.onPick = (id, e) => { if (tool.value) return; const cur = studio.sel.value; studio.sel.value = id ? (e.shiftKey ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id]) : []; if (id && wide() && tab.value !== 'claude') tab.value = 'peca'; }; void studio.refresh(); return () => { v.dispose(); studio.view = null; }; }, []);
+  useSignalEffect(() => { studio.view?.select(studio.sel.value); }); useSignalEffect(() => { studio.view?.setMode(mode.value); });
+  const st = studio.status.value, b = studio.busy.value, t = b ?? (st.cooking ? 'Preparando peças' : st.baking ? `Texturas ${st.baking[0]} de ${st.baking[1]}` : '');
+  return <main class="view" ref={box} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void openAny(studio, [...(e.dataTransfer?.files ?? [])]); }}>
+    {t && <div class="busy" role="status"><i class="spin" />{t}{b && <button class="ic s" aria-label="Parar" onClick={() => studio.stop()}><Icon n="stop" s={16} /></button>}</div>}
+    <GizmoBar g={giz} /><div class="viewbar"><label class="select"><span class="sr">Modo de exibição</span><select value={mode.value} onChange={(e) => (mode.value = e.currentTarget.value as Mode)}>{MODES.map(([k, l]) => <option value={k}>{l}</option>)}</select><Icon n="down" s={14} /></label><button class="ic" aria-label="Enquadrar" title="Enquadrar (F)" onClick={() => studio.view?.focus(studio.sel.value.length ? studio.sel.value : undefined)}><Icon n="frame" /></button></div>
+    {st.errors.length > 0 && !b && <div class="err float" role="alert">{st.errors[0]}</div>}</main>;
+}
+function GizmoBar({ g }: { g: { current: Gizmo | null } }) { const [m, setM] = useState('mover'); if (!studio.sel.value.length || tool.value) return null; const set = (k: string) => { setM(k); g.current?.setMode(k as any); }; return <div class="gbar" role="radiogroup" aria-label="Alça">{([['mover', 'move', 'Mover (G)'], ['girar', 'turn', 'Girar (R)'], ['escalar', 'size', 'Escalar (S)']] as const).map(([k, i, l]) => <button class="ic" role="radio" aria-checked={m === k} aria-label={l} title={l} onClick={() => set(k)}><Icon n={i} /></button>)}</div>; }
+function Top() {
+  const d = studio.doc.value, sv = studio.saved.value; return <header class="top"><button class="brand" onClick={() => (dialog.value = 'projetos')} aria-label="Modelos e projetos"><Mark /><span>Argila</span></button>
+    <input class="pname" aria-label="Nome do projeto" value={d.name} onFocus={(e) => e.currentTarget.select()} onChange={(e) => studio.commit({ ...studio.doc.value, name: e.currentTarget.value.trim() || 'Sem título' })} /><span class="sv" title={sv === 'off' ? 'Este navegador não deixou salvar' : ''}>{studio.id.value ? (sv === 'sim' ? 'Salvo' : sv === 'off' ? 'Só nesta sessão' : 'Salvando') : ''}</span><i class="grow" />
+    <button class="ic" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!studio.canUndo.value} onClick={() => studio.undo()}><Icon n="undo" /></button><button class="ic" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={!studio.canRedo.value} onClick={() => studio.redo()}><Icon n="redo" /></button>
+    <button class="btn" onClick={() => (dialog.value = 'projetos')}><Icon n="folder" s={17} /><span>Modelos</span></button><button class="btn main" onClick={() => (dialog.value = 'exportar')}><Icon n="export" s={17} /><span>Exportar</span></button></header>;
+}
+const Body = ({ t }: { t: Tab }) => t === 'claude' ? <ClaudePanel s={studio} /> : t === 'pecas' ? <Pieces s={studio} /> : t === 'peca' ? <Piece s={studio} tool={(x) => (tool.value = x)} /> : t === 'cena' ? <Scene s={studio} /> : <Recipe s={studio} />;
+function App() {
+  const [w, setW] = useState(wide()), t = tab.value, [tall, setTall] = useState(false); useEffect(() => { const m = matchMedia('(min-width: 900px)'), f = () => { setW(m.matches); if (m.matches && !tab.value) tab.value = 'claude'; }; f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { const el = e.target as HTMLElement, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'range'; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void studio.save(); return; } if (typing || dialog.value) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? studio.redo() : studio.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); studio.duplicate(); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); studio.remove(); } else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) studio.view?.focus(studio.sel.value.length ? studio.sel.value : undefined); else if (e.key === 'Escape') { if (tool.value) tool.value = ''; else studio.sel.value = []; } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  const side = t ?? 'claude', toast = studio.toast.value; const [seen, setSeen] = useState(0); useEffect(() => { if (!toast) return; const x = setTimeout(() => setSeen(toast.n), 4200); return () => clearTimeout(x); }, [toast?.n]);
+  return <div class={'app ' + (w ? 'wide' : 'slim') + (t && !w ? ' open' : '') + (tall ? ' tall' : '')}><Top />{w && <aside class="left"><h2>Peças</h2><Pieces s={studio} /></aside>}<Viewport />
+    {w ? <aside class="right"><nav class="tabs" role="tablist">{TABS.filter((x) => x[0] !== 'pecas').map(([k, l]) => <button role="tab" aria-selected={side === k || (side === 'pecas' && k === 'claude')} onClick={() => (tab.value = k)}>{l}</button>)}</nav><div class="scroll"><Body t={side === 'pecas' ? 'claude' : side} /></div></aside> : <>{t && <section class="sheet" aria-label={TABS.find((x) => x[0] === t)![1]}><button class="grip" aria-label={tall ? 'Diminuir painel' : 'Aumentar painel'} onClick={() => setTall(!tall)}><i /></button><div class="scroll"><Body t={t} /></div></section>}<nav class="dock" role="tablist">{TABS.map(([k, l, i]) => <button role="tab" aria-selected={t === k} onClick={() => { tab.value = t === k ? null : k; setTall(false); }}><Icon n={i} s={22} />{l}</button>)}</nav></>}
+    {dialog.value === 'projetos' && <Projects s={studio} onClose={() => (dialog.value = null)} />}{dialog.value === 'exportar' && <ExportDialog s={studio} onClose={() => (dialog.value = null)} />}{toast && toast.n !== seen && <div class={'toast ' + toast.kind} role="status">{toast.text}</div>}</div>;
+}
+export function mount(el: HTMLElement) { render(<App />, el); }
+export { pickFile, saveFile };
