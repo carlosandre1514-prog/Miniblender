@@ -3,7 +3,9 @@ const g = gun('AK-47 Dragão Supremo', { finish: 'Oxidado', stock: 'Preto', wear
 /* ---------- ouro e preto ---------- */
 const brilho = param('brilho', 1, { min: 0, max: 3, label: 'Brilho dos olhos' });
 const ouro = mat({ color: '#ffb52e', rough: 0.2, metal: 1 }).glsl('float a=fbm(P*160.0,4), b=noise(P*2600.0); s.rough=sat(s.rough+0.07*a+0.03*b); s.color*=1.0+0.05*a;', {}, { label: 'Ouro escovado' })
-  .layer('cavitycolor', { color: '#2a1203', amount: 0.95 }).name('Ouro');
+  .layer('cavitycolor', { color: '#2a1203', amount: 0.95 })
+  // a frente do queixo é lisa: a ondulação suave dela não pode escurecer como se fosse fresta
+  .glsl('vec3 q=P*1000.0; float w=smoothstep(40.0,48.0,q.x)*smoothstep(-24.0,-30.0,q.y)*smoothstep(13.0,9.0,abs(q.z)); s.color=mix(s.color,vec3(1.0,0.462,0.027),w);', {}, { label: 'Queixo limpo' }).name('Ouro');
 const liga = mat({ color: '#ffb52e', rough: 0.17, metal: 1 }).glsl('float a=fbm(P*120.0,4); s.rough=sat(s.rough+0.06*a);', {}, { label: 'Ouro liso' }).layer('cavitycolor', { color: '#2a1203', amount: 0.6 }).name('Ouro liso');
 const base = mat({ color: '#2b2b2e', rough: 0.24, metal: 0.92 });
 const liso = base.glsl('float a=fbm(P*90.0,4); s.rough=sat(s.rough+0.08*a);', {}, { label: 'Preto brilhante' }).layer('cavitycolor', { color: '#020202', amount: 0.6 }).name('Preto brilhante');
