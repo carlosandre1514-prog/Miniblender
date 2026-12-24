@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { V3 } from '../kernel/math.ts';
+import { copies, copyKey } from '../doc/copies.ts';
 import { type Obj, dress } from '../doc/types.ts';
 import type { Runtime } from '../runtime/client.ts';
 import { type Cooked, type Packed, digest } from '../runtime/pack.ts';
@@ -29,6 +30,8 @@ interface Node {
   next: Asset | null;
   seq: number;
   pts: Float32Array | null;
+  /** cópias, já contando grupos repetidos por cima */ inst: Float32Array | null;
+  ck: string;
 }
 export interface ShotView {
   az: number;
@@ -188,13 +191,16 @@ export class View {
     const seq = ++this.seq,
       seen = new Set<string>(),
       jobs: Promise<void>[] = [];
-    const E = this.status;
+    const E = this.status,
+      by = new Map(objs.map((q) => [q.id, q])),
+      get = (id: string) => by.get(id),
+      blob = (id: string) => bank.blobs.get(id);
     E.errors = [];
     for (const b of objs) {
       seen.add(b.id);
       let n = this.nodes.get(b.id);
       if (!n) {
-        n = { o: b, g: new THREE.Group(), m: null, a: null, next: null, seq, pts: null };
+        n = { o: b, g: new THREE.Group(), m: null, a: null, next: null, seq, pts: null, inst: null, ck: '-' };
         n.g.name = b.id;
         n.g.matrixAutoUpdate = false;
         this.nodes.set(b.id, n);
@@ -213,7 +219,13 @@ export class View {
         n.a = n.next = null;
         continue;
       }
-      if (!fresh && old.mesh === b.mesh && old.mats === b.mats && old.inst === b.inst && old.paint === b.paint && n.a) continue;
+      const ck = copyKey(get, b),
+        moved = ck !== n.ck;
+      if (moved) {
+        n.ck = ck;
+        n.inst = copies(get, blob, b);
+      }
+      if (!fresh && old.mesh === b.mesh && old.mats === b.mats && !moved && old.paint === b.paint && n.a) continue;
       const p = bank.meshes.get(b.mesh);
       if (!p) {
         E.errors.push(`${b.id}: malha perdida`);
@@ -269,6 +281,22 @@ export class View {
     if (!n) return;
     n.o = { ...n.o, at, rot, scale };
     this.place(n);
+    // dentro de um grupo repetido, mexer numa peça muda todas as cópias dela
+    const get = (k: string) => this.nodes.get(k)?.o;
+    for (const q of this.nodes.values()) {
+      if (!q.inst || !q.o.parent) continue;
+      const ck = copyKey(get, q.o);
+      if (ck === q.ck) continue;
+      q.ck = ck;
+      q.inst = copies(get, (k) => this.bank.blobs.get(k), q.o);
+      if (q.m instanceof THREE.InstancedMesh && q.inst && q.inst.length === q.m.instanceMatrix.array.length) {
+        q.m.instanceMatrix.array.set(q.inst);
+        q.m.instanceMatrix.needsUpdate = true;
+      } else if (q.a) {
+        q.next ??= q.a;
+        this.show(q);
+      }
+    }
     this.invalidate(true);
   }
   private attach(n: Node, c: Cooked) {
@@ -282,12 +310,9 @@ export class View {
     const s = new THREE.Vector3().setFromMatrixScale(n.g.matrixWorld),
       sc = Math.max(s.x, s.y, s.z);
     let is = 1;
-    if (b.inst) {
-      const A = this.bank.blobs.get(b.inst);
-      if (A) {
-        is = 0;
-        for (let i = 0; i < A.length; i += 16) is = Math.max(is, Math.hypot(A[i], A[i + 1], A[i + 2]));
-      }
+    if (n.inst) {
+      is = 0;
+      for (let i = 0; i < n.inst.length; i += 16) is = Math.max(is, Math.hypot(n.inst[i], n.inst[i + 1], n.inst[i + 2]));
     }
     const key = b.mesh + '|' + digest([JSON.stringify(mats), b.paint]),
       a = this.assets.ensure({ key, geo: c, mats, scale: sc * is, paintKey: b.paint });
@@ -302,7 +327,7 @@ export class View {
     n.a = a;
     n.next = null;
     const b = n.o,
-      A = b.inst ? this.bank.blobs.get(b.inst) : null;
+      A = n.inst;
     if (n.m) n.g.remove(n.m);
     if (A) {
       const im = new THREE.InstancedMesh(a.geometry, a.materials, A.length / 16);
@@ -421,7 +446,7 @@ export class View {
     };
     for (const n of this.nodes.values()) {
       if (!n.pts || !inSel(n) || !vis(n.g)) continue;
-      const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null,
+      const A = n.inst,
         m = new THREE.Matrix4();
       if (A) {
         const st = Math.max(1, Math.floor(A.length / 16 / 200));
@@ -783,7 +808,7 @@ export class View {
         if (!M || !n.a) continue;
         let w = M.children.find((c) => c.userData.wire) as THREE.LineSegments | undefined;
         if (on && !w && (n.a.src.geo as Cooked).edges) {
-          const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null,
+          const A = n.inst,
             g = new THREE.InstancedBufferGeometry();
           g.setAttribute('position', M.geometry.getAttribute('position'));
           g.setIndex(new THREE.BufferAttribute(Uint32Array.from((n.a.src.geo as Cooked).edges!), 1));

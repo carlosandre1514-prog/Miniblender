@@ -583,7 +583,12 @@ export class Mesh {
       P[i + 1] = M[1] * x + M[5] * y + M[9] * z + M[13];
       P[i + 2] = M[2] * x + M[6] * y + M[10] * z + M[14];
     }
-    const m = this.share({ P, last: this.last });
+    const own = this.attrs.normal;
+    const m = this.share({
+      P,
+      last: this.last,
+      ...(own ? { attrs: { ...this.attrs, normal: { size: 3, data: turn(own.data, M) } } } : {}),
+    });
     return det3(M) < 0 ? flipFaces(m) : m;
   }
   /** nomeia faces: group(faces, nome), ou group(nome) para a malha toda. São as regiões usadas por materiais e seleções futuras */
@@ -620,6 +625,30 @@ export class Mesh {
   }
 }
 
+/** gira normais guardadas na malha pela inversa transposta */
+function turn(N: Float32Array, M: M4): Float32Array {
+  const s = Math.sign(det3(M)) || 1,
+    a = M[5] * M[10] - M[6] * M[9],
+    b = M[6] * M[8] - M[4] * M[10],
+    c = M[4] * M[9] - M[5] * M[8],
+    d = M[2] * M[9] - M[1] * M[10],
+    e = M[0] * M[10] - M[2] * M[8],
+    f = M[1] * M[8] - M[0] * M[9],
+    g = M[1] * M[6] - M[2] * M[5],
+    h = M[2] * M[4] - M[0] * M[6],
+    i = M[0] * M[5] - M[1] * M[4],
+    o = new Float32Array(N.length);
+  for (let k = 0; k < N.length; k += 3) {
+    const x = (a * N[k] + d * N[k + 1] + g * N[k + 2]) * s,
+      y = (b * N[k] + e * N[k + 1] + h * N[k + 2]) * s,
+      z = (c * N[k] + f * N[k + 1] + i * N[k + 2]) * s,
+      l = Math.sqrt(x * x + y * y + z * z) || 1;
+    o[k] = x / l;
+    o[k + 1] = y / l;
+    o[k + 2] = z / l;
+  }
+  return o;
+}
 /** Inverte o sentido das faces. */
 export function flipFaces(m: Mesh, sel?: FaceSel): Mesh {
   const C = m.C.slice(),

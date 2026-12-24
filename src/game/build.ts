@@ -44,13 +44,10 @@ export interface GameModel {
   };
   dispose(): void;
 }
-const classOf = (m: MatSpec): Class => (m.phys.transmission || m.phys.alpha === 'blend' ? 2 : m.phys.alpha === 'cutout' || m.phys.double ? 1 : 0);
+const classOf = (m: MatSpec): Class =>
+  m.phys.transmission || m.phys.alpha === 'blend' ? 2 : m.phys.alpha === 'cutout' || m.phys.double ? 1 : 0;
 const scaleOf = (M: ArrayLike<number>) =>
-  Math.cbrt(
-    Math.abs(
-      M[0] * (M[5] * M[10] - M[6] * M[9]) - M[1] * (M[4] * M[10] - M[6] * M[8]) + M[2] * (M[4] * M[9] - M[5] * M[8]),
-    ),
-  ) || 1;
+  Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[1] * (M[4] * M[10] - M[6] * M[8]) + M[2] * (M[4] * M[9] - M[5] * M[8]))) || 1;
 let serial = 0;
 
 /** peças visíveis da cena, com cópias iguais juntas */
@@ -70,7 +67,7 @@ export function collect(v: View, piece: (id: string) => PieceGame = () => ({})) 
     if (g.skip) continue;
     const c = n.a.src.geo as any,
       W = n.g.matrixWorld,
-      I = n.o.inst ? v.bank.blobs.get(n.o.inst) : null,
+      I = n.inst,
       m: number[] = [],
       t = new THREE.Matrix4();
     if (I) for (let i = 0; i < I.length; i += 16) m.push(...t.fromArray(I, i).premultiply(W).elements);
@@ -249,5 +246,8 @@ function material(v: View, cls: Class, low: Low, tex: TexSet) {
 }
 const WIRES = new THREE.MeshBasicMaterial({ color: 0x05080a, wireframe: true });
 WIRES.onBeforeCompile = (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z -= 0.0003 * gl_Position.w;');
+  s.vertexShader = s.vertexShader.replace(
+    '#include <project_vertex>',
+    '#include <project_vertex>\n gl_Position.z -= 0.0003 * gl_Position.w;',
+  );
 };

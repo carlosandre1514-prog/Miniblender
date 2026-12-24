@@ -257,7 +257,8 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         const h = t.f0[e] === f ? t.f1[e] : t.f0[e],
           d = chart[h];
         if (d === c || d < first || m.G[h] !== m.G[f]) continue;
-        if (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2] < hardCos - 0.15 && !o.ease?.[e]) continue;
+        if (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2] < hardCos - 0.15 && !o.ease?.[e])
+          continue;
         const a = 3 * t.ea[e],
           b = 3 * t.eb[e];
         bl.set(d, (bl.get(d) ?? 0) + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]));
@@ -371,7 +372,10 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         const h = t.f0[e] === f ? t.f1[e] : t.f0[e];
         if (chart[h] !== c || side.has(h)) continue;
         const bend = 1 - (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2]);
-        hp.push(k + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2]) * (1 + 2 * bend), 2 * h + (q & 1));
+        hp.push(
+          k + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2]) * (1 + 2 * bend),
+          2 * h + (q & 1),
+        );
       }
     }
     const A = F.filter((f) => side.get(f) === 0),

@@ -306,17 +306,7 @@ export class Tree {
     return true;
   }
   /** ponto mais próximo até a distância max; com n, só triângulos virados para o mesmo lado */
-  near(
-    x: number,
-    y: number,
-    z: number,
-    max: number,
-    ok: Uint8Array | null = null,
-    nx = 0,
-    ny = 0,
-    nz = 0,
-    minDot = -2,
-  ): boolean {
+  near(x: number, y: number, z: number, max: number, ok: Uint8Array | null = null, nx = 0, ny = 0, nz = 0, minDot = -2): boolean {
     const { B, L, N, I, P, tag, st, sd } = this;
     this.tri = -1;
     if (!this.order.length) return false;

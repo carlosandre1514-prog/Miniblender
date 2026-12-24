@@ -289,6 +289,7 @@ const PHYS = [
   'subsurfaceRadius',
   'emissiveIntensity',
   'double',
+  'foliage',
   'alpha',
   'dispersion',
 ];

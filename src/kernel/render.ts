@@ -152,6 +152,8 @@ export function buffers(m: Mesh): RenderBuffers {
     UV = new Float32Array(n * 2),
     src = new Uint32Array(n),
     ca = m.attrs.color,
+    // luz própria, como a da copa de uma árvore
+    own = m.attrs.normal?.size === 3 ? m.attrs.normal.data : null,
     color = ca ? new Float32Array(n * 3) : null,
     ST = st ? new Float32Array(n * 2) : null;
   for (let i = 0; i < n; i++) {
@@ -160,7 +162,7 @@ export function buffers(m: Mesh): RenderBuffers {
     src[i] = v;
     for (let k = 0; k < 3; k++) {
       position[3 * i + k] = P[3 * v + k];
-      normal[3 * i + k] = N[3 * c + k];
+      normal[3 * i + k] = own ? own[3 * v + k] : N[3 * c + k];
       if (color) color[3 * i + k] = ca.data[v * ca.size + k];
     }
     if (uv) {

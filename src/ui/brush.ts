@@ -6,6 +6,7 @@ import type { Mesh } from '../kernel/mesh.ts';
 import { BVH } from '../kernel/bvh.ts';
 import { type BrushKind, Clay } from '../kernel/sculpt.ts';
 import type { PaintData } from '../doc/file.ts';
+import { repeated } from '../doc/copies.ts';
 import type { Obj } from '../doc/types.ts';
 import type { Studio } from '../doc/studio.ts';
 import { type Cooked, type Packed, digest, meshId, pack, unpack } from '../runtime/pack.ts';
@@ -137,7 +138,8 @@ export class Session {
     let o = s.objs.value.find((q) => q.id === id);
     const v = s.view;
     if (!o?.mesh || !v) throw new Error('Escolha uma peça com forma.');
-    if (o.inst) throw new Error('Esta peça é feita de cópias repetidas. Para trabalhar à mão, escolha uma peça única.');
+    if (o.inst || repeated((k) => s.objs.value.find((q) => q.id === k), o))
+      throw new Error('Esta peça é feita de cópias repetidas. Para trabalhar à mão, escolha uma peça única.');
     let p = s.data.get(o.mesh) as Packed,
       prep: unknown = null;
     const even = async (edge: number) => {

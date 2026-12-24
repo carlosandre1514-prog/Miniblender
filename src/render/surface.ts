@@ -117,6 +117,12 @@ export function paintable(m: THREE.MeshPhysicalMaterial, u: Record<string, THREE
   Object.assign(m.userData.u, u);
   m.needsUpdate = true;
 }
+/** de longe a transparência média de um recorte cai e a folhagem some: compensa pelo nível de redução da textura */
+const CUT = /* glsl */ `
+	#if defined( ARGILA_CUT ) && defined( USE_MAP )
+	{ vec2 cx = vMapUv * vec2( textureSize( map, 0 ) ), ca = dFdx( cx ), cb = dFdy( cx ); diffuseColor.a *= 1.0 + 0.22 * max( 0.0, 0.5 * log2( max( dot( ca, ca ), dot( cb, cb ) ) ) ); }
+	#endif
+`;
 function build(): string {
   let f = THREE.ShaderLib.physical.fragmentShader;
   let beg = C.lights_fragment_begin,
@@ -220,6 +226,15 @@ function build(): string {
     `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${PAINT_HEAD}\n${MICRO_GLSL}\n${pars}`,
   );
   f = sub(f, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${VIS}`);
+  f = sub(
+    f,
+    '#include <normal_fragment_begin>',
+    sub(
+      C.normal_fragment_begin,
+      'float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;',
+      '#ifdef ARGILA_LEAF\n	float faceDirection = 1.0;\n#else\n	float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;\n#endif',
+    ),
+  );
   for (const [k, v] of [
     ['lights_fragment_begin', beg],
     ['lights_fragment_maps', maps],
@@ -231,7 +246,7 @@ function build(): string {
   f = sub(
     f,
     '#include <map_fragment>',
-    `#include <map_fragment>\n${PAINT_MAP}\n	if ( uClay > 0.5 ) diffuseColor.rgb = vec3( 0.52, 0.50, 0.47 );`,
+    `#include <map_fragment>\n${CUT}${PAINT_MAP}\n	if ( uClay > 0.5 ) diffuseColor.rgb = vec3( 0.52, 0.50, 0.47 );`,
   );
   f = sub(
     f,
@@ -318,7 +333,11 @@ export function surface(spec: MatSpec, U: Shared, diag: number, density: number,
   m.side = p.double || (p.transmission && !p.thickness) ? THREE.DoubleSide : THREE.FrontSide;
   m.shadowSide = THREE.DoubleSide;
   m.emissiveIntensity = p.emissiveIntensity ?? 1;
-  if (p.alpha === 'cutout') m.alphaTest = 0.5;
+  if (p.alpha === 'cutout') {
+    m.alphaTest = 0.45;
+    (m.defines as any).ARGILA_CUT = '';
+  }
+  if (p.foliage) (m.defines as any).ARGILA_LEAF = '';
   if (p.alpha === 'blend') {
     m.transparent = true;
     m.depthWrite = false;

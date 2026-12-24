@@ -123,8 +123,7 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
   if (o.tris) {
     await MeshoptSimplifier.ready;
     let n = 0;
-    for (const q of nodes)
-      if (q.a && wanted(q.o.id)) n += (q.a.src.geo.index.length / 3) * (q.o.inst ? (v.bank.blobs.get(q.o.inst)?.length ?? 16) / 16 : 1);
+    for (const q of nodes) if (q.a && wanted(q.o.id)) n += (q.a.src.geo.index.length / 3) * ((q.inst?.length ?? 16) / 16);
     ratio = Math.min(1, o.tris / Math.max(1, n));
   }
   const geo = (a: Asset) => {
@@ -255,7 +254,7 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
     if (!n.a.tex) continue;
     o.onStep?.(`Peça ${++done} de ${nodes.length}`);
     await new Promise((r) => setTimeout(r, 0));
-    const inst = n.o.inst ? v.bank.blobs.get(n.o.inst) : null;
+    const inst = n.inst;
     const gm = geo(n.a),
       mt = mats(n.a, n.o.id);
     if (!inst) {

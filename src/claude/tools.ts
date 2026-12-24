@@ -1,6 +1,7 @@
 /** O que cada ferramenta faz. O painel, o conector MCP e os testes chamam as mesmas funções. */
 import { type M4, type V3, mmul, rotationEuler, scaling, translation, xf } from '../kernel/math.ts';
 import { type RunInfo, Studio } from '../doc/studio.ts';
+import { copies } from '../doc/copies.ts';
 import type { Obj, ParamValue } from '../doc/types.ts';
 import { labelOf } from '../material/shader.ts';
 import type { MatSpec } from '../material/spec.ts';
@@ -227,9 +228,13 @@ function box(s: Studio, o: Obj, by: Map<string, Obj>) {
   }
   const lo: V3 = [Infinity, Infinity, Infinity],
     hi: V3 = [-Infinity, -Infinity, -Infinity],
-    A = o.inst ? (s.data.get(o.inst) as unknown as Float32Array | undefined) : undefined,
-    copies = A ? A.length / 16 : 1;
-  for (let c = 0; c < copies; c++) {
+    A = copies(
+      (id) => by.get(id),
+      (id) => s.data.get(id) as unknown as Float32Array | undefined,
+      o,
+    ),
+    many = A ? A.length / 16 : 1;
+  for (let c = 0; c < many; c += many > 400 ? 7 : 1) {
     const m = A ? mmul(M, Array.from(A.subarray(16 * c, 16 * c + 16)) as M4) : M;
     for (let i = 0; i < p.P.length; i += 3 * (A ? 7 : 1)) {
       const v = xf(m, [p.P[i], p.P[i + 1], p.P[i + 2]]);
@@ -241,7 +246,7 @@ function box(s: Studio, o: Obj, by: Map<string, Obj>) {
   }
   let tri = 0;
   for (let f = 0; f + 1 < p.S.length; f++) tri += p.S[f + 1] - p.S[f] - 2;
-  return { lo, hi, tris: tri * copies, copies };
+  return { lo, hi, tris: tri * many, copies: many };
 }
 /** uma linha com o que importa saber antes de responder */
 export function brief(s: Studio): string {

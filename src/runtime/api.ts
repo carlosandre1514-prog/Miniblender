@@ -16,11 +16,14 @@ import { Sdf, sdf } from '../kernel/sdf.ts';
 import { type TextOpts, textShape } from '../kernel/text.ts';
 import * as Hu from '../kernel/human.ts';
 import { type PersonOpts, person } from './person.ts';
+import { type LandAll, type PlantAll, type TreeAll, addLand, addPlant, addTree, card, rock, terrain, tree } from './nature.ts';
+import type { Terrain } from '../kernel/terrain.ts';
 import { cloth } from '../kernel/cloth.ts';
 import { groom } from '../kernel/hair.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
+import { copies } from '../doc/copies.ts';
 import { type Obj, type ParamDef, type ParamValue, SUIT, dress } from '../doc/types.ts';
 import { type Packed, digest, meshId, pack, unpack } from './pack.ts';
 
@@ -241,6 +244,12 @@ export class Piece {
     return o;
   }
 }
+const matrices = (spots: (Spot | V3)[], o?: InstOpts): Float32Array => {
+  const q = placements(spots, o),
+    A = new Float32Array(16 * q.length);
+  q.forEach((e, i) => A.set(e.M, 16 * i));
+  return A;
+};
 const toMesh = (x: any, w: string, detail?: number): Mesh => {
   if (Array.isArray(x)) x = join(x.map((q) => toMesh(q, w, detail)));
   if (x instanceof Sdf) x = x.mesh(detail ? { detail } : {});
@@ -330,22 +339,32 @@ export class Run {
     p.hidden = !!o.hidden;
     if (o.instances) {
       if (!o.instances.length) w.push('nenhuma cópia: a lista de pontos está vazia');
-      const q = placements(o.instances, o.inst),
-        A = new Float32Array(16 * q.length);
-      q.forEach((e, i) => A.set(e.M, 16 * i));
-      p.inst = A;
+      p.inst = matrices(o.instances, o.inst);
     }
     if (w.length) this.notes.set(p.name, w);
     return p;
   }
+  /** junta peças; com instances, o conjunto inteiro se repete em cada ponto (árvore numa floresta, poste numa rua) */
   group(name: string, o: AddOpts = {}): Piece {
     const p = this.fresh(name);
+    if (o.instances) {
+      if (!o.instances.length) this.notes.set(p.name, ['nenhuma cópia: a lista de pontos está vazia']);
+      p.inst = matrices(o.instances, o.inst);
+    }
     p.at = vec(o.at, 'group: at', [0, 0, 0]);
     p.rot = vec(o.rotate, 'group: rotate', [0, 0, 0]);
     p.scale = vec(o.scale, 'group: scale', [1, 1, 1]);
     if (o.parent) p.parent = typeof o.parent === 'string' ? o.parent : o.parent.name;
     p.hidden = !!o.hidden;
     return p;
+  }
+  /** cópias da peça contando os grupos repetidos em que ela está */
+  copies(p: Piece): Float32Array | null {
+    const get = (k: string) => {
+      const q = this.map.get(k);
+      return q && { at: q.at, rot: q.rot, scale: q.scale, parent: q.parent, inst: q.inst ? k : undefined };
+    };
+    return copies(get, (k) => this.map.get(k)?.inst ?? undefined, get(p.name)!);
   }
   get(name: string): Piece {
     const p = this.map.get(name);
@@ -454,6 +473,15 @@ export function scope(run: Run): Record<string, any> {
       return Hu.human(o);
     },
     person: (name: any, o?: PersonOpts) => (typeof name === 'string' || !name ? person(run, name, o) : person(run, 'Pessoa', name)),
+    /** árvore pronta na cena: tree('Carvalho',{kind:'oak'}); só com opções devolve as malhas */
+    tree: (name: any, o?: TreeAll) => (typeof name === 'string' ? addTree(run, name, o) : tree(name)),
+    plant: (name: string, o?: PlantAll) => addPlant(run, name, o),
+    rock,
+    card,
+    /** relevo de mapa: terrain({size,kind}).river(...).path(...).flatten(...) */
+    terrain,
+    /** põe o terreno na cena, com solo e água */
+    land: (name: string, t: Terrain, o?: LandAll) => addLand(run, name, t, o),
     cloth,
     groom,
     eyeball: Hu.eyeball,
@@ -613,13 +641,13 @@ export function friendly(e: any, names: string[]): string {
 /* ---------- verificação automática ---------- */
 const tris = (m: Mesh) => m.nT;
 /** limites de todas as cópias, pelos cantos da caixa da peça */
-function spread(p: Piece) {
+function spread(p: Piece, I: Float32Array) {
   const b = p.mesh.bounds(),
     W = p.matrix(),
     min: V3 = [Infinity, Infinity, Infinity],
     max: V3 = [-Infinity, -Infinity, -Infinity];
-  for (let c = 0; c < p.inst!.length; c += 16) {
-    const m = M.mmul(W, Array.from(p.inst!.subarray(c, c + 16)) as M.M4);
+  for (let c = 0; c < I.length; c += 16) {
+    const m = M.mmul(W, Array.from(I.subarray(c, c + 16)) as M.M4);
     for (let q = 0; q < 8; q++) {
       const v = M.xf(m, [q & 1 ? b.max[0] : b.min[0], q & 2 ? b.max[1] : b.min[1], q & 4 ? b.max[2] : b.min[2]]);
       for (let k = 0; k < 3; k++) {
@@ -656,7 +684,8 @@ export function inspect(run: Run, deep: boolean): Report[] {
     R: Report[] = [],
     W = L.map((p) => p.world()),
     U = W.map((m) => m.bounds()),
-    B = L.map((p, i) => (p.inst ? spread(p) : U[i]));
+    I = L.map((p) => run.copies(p)),
+    B = L.map((p, i) => (I[i] ? spread(p, I[i]!) : U[i]));
   const t0 = Date.now();
   L.forEach((p, i) => {
     const m = W[i],
@@ -677,8 +706,8 @@ export function inspect(run: Run, deep: boolean): Report[] {
       parts: c,
       closed,
       groups: m.groups.filter((_, k) => m.G.includes(k)),
-      copies: p.inst ? p.inst.length / 16 : 1,
-      ...(p.inst && p.inst.length > 16 ? { unit: U[i].size } : {}),
+      copies: I[i] ? I[i]!.length / 16 : 1,
+      ...(I[i] && I[i]!.length > 16 ? { unit: U[i].size } : {}),
       hard: deep ? sharpness(m) : 0,
       warn: (run.notes.get(p.name) ?? []).slice(),
     });
@@ -718,7 +747,7 @@ export function inspect(run: Run, deep: boolean): Report[] {
   for (let i = 0; i < L.length; i++)
     for (let j = i + 1; j < L.length; j++) {
       if (Date.now() - t0 > 2500) return R;
-      if (L[i].inst || L[j].inst || bbd(B[i], B[j]) > eps) continue;
+      if (I[i] || I[j] || bbd(B[i], B[j]) > eps) continue;
       const [a, b] = W[i].nV < W[j].nV ? [i, j] : [j, i];
       if (dst(a, b) <= eps || dst(b, a) <= eps) {
         touch[i].add(j);
@@ -728,7 +757,7 @@ export function inspect(run: Run, deep: boolean): Report[] {
   const seen = new Set<number>(),
     q: number[] = [];
   B.forEach((b, i) => {
-    if (b.min[1] <= lo + eps * 2 || Math.abs(b.min[1]) <= eps * 2 || L[i].inst) {
+    if (b.min[1] <= lo + eps * 2 || Math.abs(b.min[1]) <= eps * 2 || I[i]) {
       seen.add(i);
       q.push(i);
     }

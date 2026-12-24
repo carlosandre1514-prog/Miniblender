@@ -1,3 +1,4 @@
+import { LEAF_LIB } from './foliage.ts';
 import { LIB } from './glsl.ts';
 import { LAYERS } from './library.ts';
 import type { MatSpec, LayerSpec } from './spec.ts';
@@ -94,6 +95,7 @@ export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = [
         return nm;
       });
     if (/\.emit\b/.test(src)) emit = true;
+    if (/\bgSl\b/.test(src)) slope = true;
     const body = fixAttr(use(src)),
       mask = l.mask ? fixAttr(use(l.mask)) : '1.0',
       op = f(l.opacity ?? 1);
@@ -109,7 +111,7 @@ in vec3 vP; in vec3 vN; in vec2 vUv; in vec2 vSt; in vec3 vC; in vec4 vA0; in ve
 uniform sampler2D tGeo; uniform sampler2D tAO; uniform sampler2D tP0; uniform sampler2D tP1; uniform float uPaint; uniform vec3 uBmin; uniform vec3 uBsize; uniform float uSeed; uniform float uDensity; uniform int uSS;
 ${decl}
 vec3 P,N,BB,SZ,VC; vec2 ST,UVM; float AO,EDGE,CAV,CURV,SEED; vec4 gA0,gA1; vec3 gTs,gTt,gSl;
-${LIB}
+${LIB}${/\b(sprig|leafW)\(/.test(fns) ? LEAF_LIB : ''}
 vec2 boxUV(vec3 p, vec3 n){ vec3 a=abs(n); if(a.y>=a.x&&a.y>=a.z) return vec2(p.x,-p.z*sign(n.y)); if(a.x>=a.z) return vec2(-p.z*sign(n.x),p.y); return vec2(p.x*sign(n.z),p.y); }
 vec2 cylUV(vec3 p){ float r=length(vec2(uBsize.x,uBsize.z))*0.35355; return vec2(atan(p.x,p.z)*r,p.y); }
 ${fns}

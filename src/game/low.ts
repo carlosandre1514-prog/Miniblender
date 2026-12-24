@@ -91,7 +91,17 @@ const nrm = (M: ArrayLike<number>, o: number) => {
     g = M[o + 8],
     h = M[o + 9],
     i = M[o + 10],
-    n = [e * i - f * h, f * g - d * i, d * h - e * g, c * h - b * i, a * i - c * g, b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d],
+    n = [
+      e * i - f * h,
+      f * g - d * i,
+      d * h - e * g,
+      c * h - b * i,
+      a * i - c * g,
+      b * g - a * h,
+      b * f - c * e,
+      c * d - a * f,
+      a * e - b * d,
+    ],
     det = a * n[0] + b * n[1] + c * n[2],
     s = Math.sign(det) || 1;
   return { n: n.map((q) => q * s), s };
@@ -434,14 +444,25 @@ const HEMI = Array.from({ length: 48 }, (_, i) => {
   return [r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - r * r)];
 });
 /** marca os triângulos que nenhum raio liga ao lado de fora */
-function buried(P: Float32Array, I: Uint32Array, tag: ArrayLike<number>, solid: Uint8Array, bone: ArrayLike<number>, diag: number): Uint8Array {
+function buried(
+  P: Float32Array,
+  I: Uint32Array,
+  tag: ArrayLike<number>,
+  solid: Uint8Array,
+  bone: ArrayLike<number>,
+  diag: number,
+): Uint8Array {
   const n = I.length / 3,
     T = new Tree(P, I, tag),
     out = new Uint8Array(n),
     bones = new Set(Array.from(bone as any as number[])),
     // só esconde quem se mexe junto: a tampa não esconde o interior do baú
     ok = new Map<number, Uint8Array>();
-  for (const b of bones) ok.set(b, Uint8Array.from(solid, (s, i) => +(s && bone[i] === b)));
+  for (const b of bones)
+    ok.set(
+      b,
+      Uint8Array.from(solid, (s, i) => +(s && bone[i] === b)),
+    );
   const step = diag * 0.02,
     eps = diag * 2e-4;
   for (let t = 0; t < n; t++) {
@@ -783,7 +804,8 @@ function finish(
   }
   // triângulos por jeito de desenhar: próprios primeiro, cópias depois
   const tris: { a: number; b: number; c: number; p: number; k: Class; own: boolean }[] = [];
-  for (let t = 0; t < nT; t++) tris.push({ a: ix[3 * t], b: ix[3 * t + 1], c: ix[3 * t + 2], p: tagT[t], k: (G[t] % 3) as Class, own: true });
+  for (let t = 0; t < nT; t++)
+    tris.push({ a: ix[3 * t], b: ix[3 * t + 1], c: ix[3 * t + 2], p: tagT[t], k: (G[t] % 3) as Class, own: true });
   let v0 = n0;
   for (const p of count.keys()) {
     const at = parts[p].at,
@@ -843,7 +865,12 @@ const inverse = (M: ArrayLike<number>, o: number): number[] => {
     a = M[o],
     b = M[o + 1],
     c = M[o + 2],
-    s = Math.sign(a * (M[o + 5] * M[o + 10] - M[o + 6] * M[o + 9]) - b * (M[o + 4] * M[o + 10] - M[o + 6] * M[o + 8]) + c * (M[o + 4] * M[o + 9] - M[o + 5] * M[o + 8])) || 1,
+    s =
+      Math.sign(
+        a * (M[o + 5] * M[o + 10] - M[o + 6] * M[o + 9]) -
+          b * (M[o + 4] * M[o + 10] - M[o + 6] * M[o + 8]) +
+          c * (M[o + 4] * M[o + 9] - M[o + 5] * M[o + 8]),
+      ) || 1,
     q = n.map((x) => x * s),
     det = a * q[0] + b * q[1] + c * q[2],
     r = [q[0] / det, q[3] / det, q[6] / det, q[1] / det, q[4] / det, q[7] / det, q[2] / det, q[5] / det, q[8] / det],
@@ -871,6 +898,8 @@ const inverse = (M: ArrayLike<number>, o: number): number[] => {
 };
 const mul = (A: ArrayLike<number>, o: number, B: number[]): Float32Array => {
   const r = new Float32Array(16);
-  for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) r[4 * c + k] = A[o + k] * B[4 * c] + A[o + 4 + k] * B[4 * c + 1] + A[o + 8 + k] * B[4 * c + 2] + A[o + 12 + k] * B[4 * c + 3];
+  for (let c = 0; c < 4; c++)
+    for (let k = 0; k < 4; k++)
+      r[4 * c + k] = A[o + k] * B[4 * c] + A[o + 4 + k] * B[4 * c + 1] + A[o + 8 + k] * B[4 * c + 2] + A[o + 12 + k] * B[4 * c + 3];
   return r;
 };

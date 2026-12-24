@@ -1,4 +1,6 @@
 /** Biblioteca de materiais: cada item é uma camada GLSL. $nome vira uniform (controle deslizante na interface). */
+import { FOLIAGE } from './foliage.ts';
+
 export type PV = number | string | [number, number, number] | boolean;
 export interface PDef {
   v: PV;
@@ -27,6 +29,7 @@ export interface Phys {
   subsurfaceRadius?: number;
   emissiveIntensity?: number;
   double?: boolean;
+  /** folhagem em cartões: a luz segue a copa, sem inverter no verso */ foliage?: boolean;
   alpha?: 'opaque' | 'cutout' | 'blend';
   dispersion?: number;
 }
@@ -453,6 +456,7 @@ def(
   'Madeira',
   { color: c('#75614c'), dark: c('#231810', 'Fendas'), depth: n(0.5, 0, 1, 'Profundidade'), scale: SC, moss: n(0.2, 0, 1, 'Musgo') },
   `
+  vec3 P=attr('bk')>0.5?vec3(attr('bx'),attr('by'),attr('bz')):P;
   vec3 q=vec3(P.x,P.y*0.24,P.z)*$scale*34.0; q+=0.55*vec3(fbm(q*0.9,4),0.4*fbm(q*0.9+5.0,3),fbm(q*0.9+9.0,4)); vec4 v=cells(q); float pl=smoothstep(0.02,0.24,v.z), b=fbm(vec3(P.x,P.y*0.30,P.z)*$scale*95.0,5), f2=fbm(P*$scale*320.0,3), cr=pow(sat(1.0-abs(fbm(vec3(P.x,P.y*0.18,P.z)*$scale*70.0+7.0,4))*2.6),5.0);
   float top=pl*(1.0-0.75*cr); vec3 pc=mix($color*vec3(0.72,0.60,0.50),$color*(0.85+0.45*v.w),smoothstep(-0.35,0.45,b+0.25*f2)); s.color=mix($dark,pc,top)*(1.0+0.22*f2); s.rough=0.95; s.metal=0.0; s.height+=$depth*(0.011*pl-0.004*cr*pl+0.0034*b+0.0009*f2)/$scale; float mo=smoothstep(0.40,0.70,fbm(P*$scale*9.0,5)+0.40*N.y+0.32)*$moss*smoothstep(0.2,0.8,top); s.color=mix(s.color,vec3(0.10,0.15,0.03)*(0.8+0.8*sat(f2+0.4)),mo); s.height+=mo*0.0015;`,
 );
@@ -649,6 +653,21 @@ def(
   { sheen: 0.7, sheenColor: '#e6cfae', sheenRoughness: 0.6 },
 );
 
+/* ---------- folhagem em cartões ---------- */
+for (const f of FOLIAGE) {
+  const p: Record<string, PDef> = {};
+  for (const [k, [v, min, max, l]] of Object.entries(f.p)) p[k] = { v, min, max, l: l ?? 'Cor' };
+  def(
+    f.id,
+    f.l,
+    'Folhagem',
+    p,
+    f.g,
+    { alpha: 'cutout', double: true, foliage: true, subsurface: 0.6, subsurfaceColor: f.sss, subsurfaceRadius: 0.4 },
+    'st',
+  );
+}
+
 /* ---------- terreno ---------- */
 def(
   'ground',
@@ -672,6 +691,52 @@ def(
   'Terreno',
   { color: c('#4f7a2b'), dry: c('#a39a4c', 'Seca'), scale: SC },
   `float a=fbm(P*$scale*3.0,5), f=noise(vec3(P.x*260.0,P.y*60.0,P.z*260.0)*$scale), g=noise(P*$scale*90.0); s.color=mix($color,$dry,sat(0.25+0.8*a))*(0.7+0.45*f+0.25*g); s.rough=0.92; s.metal=0.0; s.height+=0.004*f+0.004*g;`,
+);
+def(
+  'land',
+  'Solo de mapa',
+  'Terreno',
+  {
+    grass: c('#56792f', 'Grama'),
+    grass2: c('#8a9a45', 'Grama clara'),
+    soil: c('#6e5138', 'Terra'),
+    rock: c('#8b867c', 'Rocha'),
+    sand: c('#c9b083', 'Areia'),
+    road: c('#a58a64', 'Caminho'),
+    steep: n(0.3, 0.02, 0.9, 'Inclinação da rocha'),
+    stones: n(0.6, 0, 1, 'Pedras no caminho'),
+    paved: n(0, 0, 1, 'Calçamento'),
+    snow: n(0, 0, 1, 'Neve'),
+    scale: SC,
+  },
+  `
+  vec3 Q=P*$scale; float a=fbm(Q*0.13+3.0,4), b=fbm(Q*0.62+7.0,5), f=fbm(Q*2.9,5), g=noise(Q*13.0), g2=noise(Q*31.0), sl=1.0-N.y;
+  vec3 gr=mix($grass,$grass2,sat(0.42+0.85*a+0.45*b)); gr=mix(gr,$soil*1.05,0.55*smoothstep(0.30,0.62,b-0.35*a+0.15*f)); gr*=0.90+0.22*f+0.16*g+0.10*g2; float h=0.012*g+0.008*g2+0.02*f;
+  float fl=attr('flow'), so=smoothstep($steep-0.17,$steep-0.04,sl+0.12*f+0.06*b); vec3 e=$soil*(0.92+0.36*f+0.16*g); e=mix(e,$soil*0.62,0.5*fl); float x=max(so,0.7*smoothstep(0.75,0.98,fl)*smoothstep(0.04,0.12,sl));
+  vec3 cr=warp(Q*vec3(0.55,1.0,0.55),0.5,0.8); float ly=noise(vec3(Q.x*0.25,Q.y*3.2+1.4*b,Q.z*0.25)), rg=ridge(cr*1.1,5), rk=smoothstep($steep-0.02,$steep+0.07,sl+0.10*f+0.08*b); vec4 vc=cells(cr*1.25);
+  vec3 ro=$rock*(0.78+0.26*f+0.24*ly+0.12*g+0.16*(vc.w-0.5)); ro=mix(ro,$rock*0.38,0.75*smoothstep(0.075,0.0,vc.z)); ro=mix(ro,mix($rock,$grass,0.5),0.45*smoothstep(0.25,0.6,b)*smoothstep(0.75,0.35,sl));
+  s.color=mix(gr,e,x); s.color=mix(s.color,ro,rk); s.height+=mix(h,0.02*f+0.01*g,x)*(1.0-rk)+rk*(0.16*ly+0.12*rg+0.13*smoothstep(0.0,0.16,vc.z)+0.05*f); s.rough=mix(0.94,0.84,rk);
+  float w=attr('wet'), sa=smoothstep(0.30,0.52,w+0.12*f+0.10*b)*(1.0-0.75*rk); vec3 sd=$sand*(0.95+0.14*f+0.10*g2); sd=mix(sd,$sand*0.50,smoothstep(0.72,0.95,w)); s.color=mix(s.color,sd,sa); s.rough=mix(s.rough,mix(0.92,0.42,smoothstep(0.72,0.95,w)),sa); s.height-=0.012*f*sa;
+  float dp=attr('deep'); s.color*=mix(vec3(1.0),vec3(0.42,0.52,0.50),smoothstep(0.0,1.2,dp));
+  float pt=attr('path'), pa=smoothstep(0.34,0.56,pt+0.22*f+0.10*b), core=smoothstep(0.55,0.95,pt); vec3 rd=$road*(0.88+0.24*f+0.12*g+0.08*g2)*(0.86+0.18*core); vec4 pb=cells(Q*4.2); float ps=step(1.0-0.55*$stones,pb.w)*smoothstep(0.34,0.26,pb.x+0.08*g); rd=mix(rd,mix($rock,$road,0.25)*(0.8+0.6*fract(pb.w*7.0)),ps); float ph=0.035*ps*sqrt(max(0.0,1.0-pb.x*pb.x*9.0));
+  if($paved>0.0){ vec4 pv=cells(warp(Q*vec3(2.1,0.6,2.1),0.18,1.0)); float j=smoothstep(0.03,0.10,pv.z); vec3 k=$rock*(0.86+0.42*(pv.w-0.5)+0.18*f+0.12*g); rd=mix(rd,mix($soil*0.7,k,j),$paved*step(0.10*(1.0-pt)*6.0,pv.w+0.35)); ph=mix(ph,0.045*j+0.012*f,$paved); }
+  s.color=mix(s.color,rd,pa*(1.0-rk*0.6)); s.height+=pa*(ph-0.02*core); s.rough=mix(s.rough,0.88,pa);
+  float sn=smoothstep(1.0-$snow*1.05,1.10-$snow*0.75,0.72*N.y+0.18*b+0.12*f+0.10)*step(0.001,$snow)*(1.0-0.45*pa)*(1.0-sa*0.8); s.color=mix(s.color,vec3(0.86,0.90,0.95)*(1.0+0.04*f),sn); s.rough=mix(s.rough,0.66,sn); s.height+=0.05*sn; s.metal=0.0;`,
+);
+def(
+  'water',
+  'Água de mapa',
+  'Terreno',
+  {
+    shallow: c('#5fa79a', 'Raso'),
+    deep: c('#123f4c', 'Fundo'),
+    clear: n(1.1, 0.1, 6, 'Turvação'),
+    foam: n(0.7, 0, 1, 'Espuma'),
+    waves: n(0.5, 0, 1, 'Ondas'),
+    scale: SC,
+  },
+  `vec3 Q=P*$scale; float d=max(0.0,attr('depth')), a=fbm(Q*0.35,4), b=fbm(warp(Q*vec3(1.3,1.0,1.3),0.6,0.7),5), k=1.0-exp(-d*$clear*1.6); s.color=mix($shallow,$deep,sat(k*1.08))*(1.0+0.10*a+0.07*b); float e=0.13+0.05*a, fo=$foam*smoothstep(e,e*0.35,d+0.06*b)*smoothstep(-0.25,0.35,noise(Q*4.6)+0.35); s.color=mix(s.color,vec3(0.86,0.91,0.90),fo); s.alpha=max(mix(0.30,0.94,sat(k*1.25)),fo*0.95)*smoothstep(-0.02,0.02,attr('depth')); s.rough=mix(0.07,0.55,fo); s.metal=0.0; s.height+=$waves*(0.05*b+0.012*noise(Q*5.5))+0.01*fo;`,
+  { alpha: 'blend' },
 );
 def(
   'snow',
