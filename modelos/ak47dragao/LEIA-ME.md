@@ -6,7 +6,7 @@ A AK preta com o dragão de ouro em relevo 3D dos dois lados: cabeça de boca ab
 | ---------------------- | ------------------------------------------------------ | ---------- |
 | `AK47_DRAGAO_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 150 mil    |
 | `AK47_DRAGAO_jogo.glb` | Godot, web e Blender: as mesmas peças e animações      | 150 mil    |
-| `AK47_DRAGAO.glb`      | Versão detalhada, para imagens de perto e capas        | 473 mil    |
+| `AK47_DRAGAO.glb`      | Versão detalhada, para imagens de perto e capas        | 497 mil    |
 | `texturas/`            | As imagens soltas da versão de jogo, 4096 px           |            |
 
 Tamanho real, em metros: 0,885 de comprimento por 0,260 de altura. O cano aponta para +X e o alto é +Y (no Blender, +Z).

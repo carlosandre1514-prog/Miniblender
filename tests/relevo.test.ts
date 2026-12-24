@@ -24,6 +24,15 @@ describe('relevo', () => {
       solid(relief(disco(12), { at, back: (x, y) => [x, y, -s] }), { euler: 2 });
       solid(relief(disco(12, 5), { at, back: (x, y) => [x, y, -s] }), { euler: 0 });
     });
+  it('com pé a borda desce lisa até a superfície e a malha fecha', () => {
+    solid(relief(disco(12, 5), { at: (x, y, h) => [x, y, 6 + h], foot: (x, y) => [x, y, 0], back: (x, y) => [x, y, 0] }), { euler: 0 });
+    const so = relief(disco(12, 5), { at: (x, y, h) => [x, y, 6 + h], foot: (x, y) => [x, y, 0] }),
+      frente = relief(disco(12, 5), { at: (x, y, h) => [x, y, 6 + h] });
+    // cada aresta da borda ganhou dois triângulos
+    const pe = Array.from({ length: so.nV }, (_, i) => so.P[3 * i + 2]).filter((z) => z === 0).length;
+    expect(pe).toBeGreaterThan(60);
+    expect(so.nF - frente.nF).toBe(2 * pe);
+  });
   it('sem costas olha para onde a altura cresce e segue o círculo', () => {
     const m = relief(disco(12), { at: (x, y, h) => [x, y, h] }),
       edge = Array.from({ length: m.nV }, (_, i) => [m.P[3 * i], m.P[3 * i + 1], m.P[3 * i + 2]]).filter((p) => p[2] === 0);

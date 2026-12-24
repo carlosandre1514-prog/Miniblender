@@ -54,6 +54,8 @@ export interface ReliefOpts {
   at: (x: number, y: number, h: number, edge: boolean) => V3;
   /** ponto das costas, ou null onde a peça de baixo já esconde as costas */
   back?: (x: number, y: number, h: number, edge: boolean) => V3 | null;
+  /** pé da parede embaixo de cada ponto do contorno, ou null onde não precisa. Deixa lisa a lateral de um relevo alto */
+  foot?: (x: number, y: number) => V3 | null;
   /** 1 usa todas as amostras; 2 pula uma sim, uma não */
   step?: number;
 }
@@ -154,16 +156,41 @@ export function relief(m: ReliefMap, o: ReliefOpts): Mesh {
     turn += Math.sign(dot(n, sub(o.at(x, y, 5, false), o.at(x, y, 0, false))));
   }
   if (turn < 0) for (const q of F) q.reverse();
+  const front = F.slice(),
+    feet = new Map<number, number | null>();
+  if (o.foot) {
+    const put = (k: number) => {
+        let id = feet.get(k);
+        if (id === undefined) {
+          const p = o.foot!(where[k][0], where[k][1]);
+          id = p ? P.push(p) - 1 : null;
+          feet.set(k, id);
+        }
+        return id;
+      },
+      pair = new Set<string>();
+    for (const q of front) for (let i = 0; i < q.length; i++) pair.add(q[i] + ' ' + q[(i + 1) % q.length]);
+    for (const q of front)
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i],
+          b = q[(i + 1) % q.length];
+        if (!where[a][3] || !where[b][3] || pair.has(b + ' ' + a)) continue;
+        const u = put(a),
+          v = put(b);
+        if (u !== null) F.push([b, a, u]);
+        if (v !== null) F.push(u !== null ? [b, u, v] : [b, a, v]);
+      }
+  }
   if (o.back) {
     const at = B.map(() => -1),
       put = (k: number) => {
-        // o contorno é o mesmo ponto na frente e nas costas
+        // o contorno, ou o pé dele, é o mesmo ponto na frente e nas costas
         if (at[k] < 0) at[k] = P.push(B[k]!) - 1;
         return at[k];
       },
       edge = new Set<number>();
     for (const [k, id] of ids) if (k % 3) edge.add(id);
-    for (const q of F.slice()) if (q.every((k) => B[k])) F.push(q.map((k) => (edge.has(k) ? k : put(k))).reverse());
+    for (const q of front) if (q.every((k) => B[k])) F.push(q.map((k) => (edge.has(k) ? (feet.get(k) ?? k) : put(k))).reverse());
   }
   return Mesh.from(P, F);
 }
@@ -182,7 +209,7 @@ function smoothBorder(Q: [number, number, number, number][], F: number[][], dx: 
         next.set(u, [...(next.get(u) ?? []), v]);
     }
   const from = new Map([...next.keys()].map((k) => [k, [Q[k][0], Q[k][1]]]));
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 10; it++) {
     const to: [number, number, number][] = [];
     for (const [k, L] of next) {
       if (L.length !== 2) continue;
