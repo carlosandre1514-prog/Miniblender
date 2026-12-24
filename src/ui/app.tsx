@@ -15,6 +15,7 @@ import { ExportDialog, Projects, openSample } from './dialogs.tsx';
 import { GALLERY } from '../gallery.ts';
 import { openAny } from '../io/import.ts';
 import { startBridge } from '../claude/bridge.ts';
+import { startApp } from './install.ts';
 import './style.css';
 
 export const base = new URL('.', document.baseURI).href;
@@ -43,7 +44,9 @@ const MODES: [Mode, string][] = [
   ['uv', 'UV'],
   ['grupos', 'Grupos'],
 ];
-const wide = () => matchMedia('(min-width: 900px)').matches;
+/** três colunas; um celular deitado, mesmo largo, fica com o painel ao lado do modelo */
+const WIDE = '(min-width: 900px) and (min-height: 520px)',
+  wide = () => matchMedia(WIDE).matches;
 
 /** abre o último projeto; na primeira visita, um modelo pronto */
 async function start() {
@@ -90,6 +93,7 @@ function Viewport() {
     };
     studio.ready = start().catch(() => {});
     startBridge(studio);
+    startApp((f) => void studio.ready.then(() => openAny(studio, f)));
     return () => {
       v.dispose();
       studio.view = null;
@@ -162,13 +166,14 @@ function Viewport() {
     </main>
   );
 }
+const handle = signal<'mover' | 'girar' | 'escalar'>('mover');
 function GizmoBar({ g }: { g: { current: Gizmo | null } }) {
-  const [m, setM] = useState('mover');
+  const m = handle.value;
+  useSignalEffect(() => {
+    const k = handle.value;
+    g.current?.setMode(k);
+  });
   if (!studio.sel.value.length || tool.value) return null;
-  const set = (k: string) => {
-    setM(k);
-    g.current?.setMode(k as any);
-  };
   return (
     <div class="gbar" role="radiogroup" aria-label="Alça">
       {(
@@ -178,7 +183,7 @@ function GizmoBar({ g }: { g: { current: Gizmo | null } }) {
           ['escalar', 'size', 'Escalar (S)'],
         ] as const
       ).map(([k, i, l]) => (
-        <button class="ic" role="radio" aria-checked={m === k} aria-label={l} title={l} onClick={() => set(k)}>
+        <button class="ic" role="radio" aria-checked={m === k} aria-label={l} title={l} onClick={() => (handle.value = k)}>
           <Icon n={i} />
         </button>
       ))}
@@ -245,7 +250,7 @@ function App() {
     t = tab.value,
     [tall, setTall] = useState(false);
   useEffect(() => {
-    const m = matchMedia('(min-width: 900px)'),
+    const m = matchMedia(WIDE),
       f = () => {
         setW(m.matches);
         if (m.matches && !tab.value) tab.value = 'claude';
@@ -277,6 +282,10 @@ function App() {
         studio.remove();
       } else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) studio.view?.focus(studio.sel.value.length ? studio.sel.value : undefined);
       else if (e.key === 'Escape') studio.sel.value = [];
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const h = ({ g: 'mover', r: 'girar', s: 'escalar' } as const)[e.key.toLowerCase() as 'g'];
+        if (h) handle.value = h;
+      }
     };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);

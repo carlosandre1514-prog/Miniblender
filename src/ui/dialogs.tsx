@@ -6,6 +6,7 @@ import { openAny } from '../io/import.ts';
 import { toBlob } from '../claude/sheet.ts';
 import { Choice, Dialog, Flag, Fold, pickFile, saveFile } from './controls.tsx';
 import { Icon } from './icons.tsx';
+import { appleHint, canInstall, install } from './install.ts';
 
 /** abre um modelo pronto rodando a receita dele */
 export async function openSample(s: Studio, g: Sample) {
@@ -57,7 +58,14 @@ export function Projects({ s, onClose }: { s: Studio; onClose: () => void }) {
           <Icon n="import" s={17} />
           Abrir arquivo
         </button>
+        {canInstall.value && (
+          <button class="btn" onClick={() => void install()}>
+            <Icon n="install" s={17} />
+            Instalar o app
+          </button>
+        )}
       </div>
+      {appleHint() && <p class="soft">Para instalar: toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}
       {cards.length > 0 && (
         <>
           <h3 class="gap">Seus projetos</h3>

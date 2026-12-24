@@ -213,6 +213,7 @@ export function frame(
   fov: number,
   aspect: number,
   margin = 1.1,
+  /** fração de baixo do quadro coberta por algo */ low = 0,
 ): { target: V3; dist: number } {
   const a = az * D,
     b = el * D,
@@ -222,8 +223,8 @@ export function frame(
     n = pts.length / 3;
   if (!n) return { target: [0, 0, 0], dist: 3 };
   const f = aspect < 1 ? Math.atan(Math.tan((fov * D) / 2) / Math.max(0.45, aspect)) : (fov * D) / 2,
-    ty = Math.tan(f) / margin,
-    tx = ty * aspect;
+    ty = (Math.tan(f) / margin) * (1 - low),
+    tx = (Math.tan(f) / margin) * aspect;
   let cx = 0,
     cy = 0,
     cz = 0,
@@ -261,5 +262,6 @@ export function frame(
   cx = ((r - l) / 2) * tx;
   cy = ((u - w) / 2) * ty;
   d = Math.max(1e-3, eye - cz);
+  cy -= d * Math.tan(f) * low;
   return { target: [x[0] * cx + y[0] * cy + z[0] * cz, x[1] * cx + y[1] * cy + z[1] * cz, x[2] * cx + y[2] * cy + z[2] * cz], dist: d };
 }

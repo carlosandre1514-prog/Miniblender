@@ -280,7 +280,7 @@ export class Studio {
       /* sem armazenamento */
     }
     const p = this.refresh();
-    void this.view?.cooked.then(() => this.frame(true));
+    this.frame(true);
     await p;
   }
   async openFile(u: Uint8Array) {
@@ -288,7 +288,7 @@ export class Studio {
     for (const [k, v] of data) this.data.set(k, v);
     this.reset(doc, this.keep ? newId() : '');
     const p = this.refresh();
-    void this.view?.cooked.then(() => this.frame(true));
+    this.frame(true);
     void this.save();
     await p;
   }
@@ -353,7 +353,7 @@ export class Studio {
         this.commit(d, o.tag, o.quiet);
         this.busy.value = null;
       });
-      if (!o.keepCam) void this.view?.cooked.then(() => this.frame(true));
+      if (!o.keepCam) this.frame(true);
       return { ok: true, logs: r.logs, report: r.report, ms: r.ms };
     } catch (e) {
       const x = e as RecipeError;
@@ -437,7 +437,7 @@ export class Studio {
         this.commit({ ...cur, over, extra, env: { ...cur.env, ...r.env }, cam: r.cam ? { ...cur.cam, ...r.cam } : cur.cam });
         this.busy.value = null;
       });
-      if (r.cam || !objs.some((q) => q.mesh)) void this.view?.cooked.then(() => this.frame(true));
+      if (r.cam || !objs.some((q) => q.mesh)) this.frame(true);
       return { ok: true, logs: r.logs, report: r.report, ms: r.ms };
     } catch (e) {
       const x = e as RecipeError;
@@ -518,7 +518,7 @@ export class Studio {
     const first = !this.objs.value.some((q) => q.mesh);
     this.commit({ ...d, extra: [...d.extra, b] });
     this.sel.value = [id];
-    if (first) void this.view?.cooked.then(() => this.frame(true));
+    if (first) this.frame(true);
     return id;
   }
   putPaint(id: string, p: PaintData | null) {

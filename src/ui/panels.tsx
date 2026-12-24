@@ -207,6 +207,19 @@ function Library({ onPick, onClose, base }: { onPick: (d: LayerDef) => void; onC
     </Dialog>
   );
 }
+/** nomes dos parâmetros de um material direto ou de shader próprio */
+const LABELS: Record<string, string> = {
+  color: 'Cor',
+  color2: 'Segunda cor',
+  rough: 'Rugosidade',
+  metal: 'Metal',
+  emit: 'Luz própria',
+  power: 'Força da luz',
+  alpha: 'Opacidade',
+  bump: 'Relevo',
+  size: 'Tamanho',
+  scale: 'Escala',
+};
 function Layer({
   l,
   i,
@@ -233,7 +246,7 @@ function Layer({
         k,
         {
           v,
-          l: k,
+          l: LABELS[k] ?? k,
           min: typeof v === 'number' ? Math.min(0, v * 2) : undefined,
           max: typeof v === 'number' ? Math.max(1, v * 2) : undefined,
         },

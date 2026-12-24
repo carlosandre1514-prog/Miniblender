@@ -245,6 +245,8 @@ const toMesh = (x: any, w: string, detail?: number): Mesh => {
   if (Array.isArray(x)) x = join(x.map((q) => toMesh(q, w, detail)));
   if (x instanceof Sdf) x = x.mesh(detail ? { detail } : {});
   if (x instanceof Sh.Shape) x = Su.fillShape(x);
+  if (x?.body instanceof Mesh && x.skin)
+    throw new Error(`add("${w}"): human() devolve várias malhas. Use person("${w}", {…}) para a pessoa pronta, ou uma delas, como .body.`);
   if (!(x instanceof Mesh))
     throw new Error(
       `add("${w}"): esperava uma malha ou um sólido sdf; veio ${x === undefined ? 'undefined' : x === null ? 'null' : typeof x === 'object' ? (x.constructor?.name ?? 'objeto') : typeof x}.`,

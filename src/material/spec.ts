@@ -89,6 +89,37 @@ function cleanParams(p: Record<string, any>, where: string): Record<string, PV> 
   }
   return o;
 }
+/** nomes que se tenta por hábito e o que existe de verdade */
+const ALIAS: Record<string, string> = {
+  ceramic: 'glaze',
+  enamel: 'glaze',
+  pottery: 'terracotta',
+  stone: 'rock',
+  cement: 'concrete',
+  stucco: 'plaster',
+  bricks: 'brick',
+  tile: 'tiles',
+  shingles: 'rooftile',
+  aluminum: 'anodized',
+  aluminium: 'anodized',
+  silver: 'metal',
+  bronze: 'brass',
+  cloth: 'fabric',
+  cotton: 'fabric',
+  linen: 'fabric',
+  wool: 'knit',
+  suede: 'velvet',
+  satin: 'silk',
+  jeans: 'denim',
+  emissive: 'glow',
+  neon: 'glow',
+  water: 'liquid',
+  dirtground: 'ground',
+  soil: 'ground',
+  oak: 'wood',
+  walnut: 'wood',
+  pine: 'wood',
+};
 /** Constrói materiais por camadas. Cada chamada devolve um material novo. */
 export class Mat {
   spec: MatSpec;
@@ -203,6 +234,7 @@ export function mat(
     return mat(base, rest).coords(coords);
   }
   if (typeof base === 'string') {
+    base = LAYERS[base] ? base : (ALIAS[base] ?? base);
     if (LAYERS[base]) {
       const own: Record<string, any> = {},
         ph: Record<string, any> = {};
@@ -210,13 +242,14 @@ export function mat(
       const m = e.layer(base, own);
       return Object.keys(ph).length ? m.phys(ph) : m;
     }
-    if (!COLOR.test(base))
-      throw new Error(`Material "${base}" não existe. Use: ${Object.keys(LAYERS).join(', ')}, uma cor ou {color,rough,metal}.`);
+    let color: string;
     try {
-      return mat({ color: base, ...p });
+      if (!COLOR.test(base)) throw 0;
+      color = toHex(srgb(base));
     } catch {
-      throw new Error(`Material "${base}" não existe. Bases: ${Object.keys(LAYERS).join(', ')}.`);
+      throw new Error(`Material "${base}" não existe. Use: ${Object.keys(LAYERS).join(', ')}, uma cor ou {color,rough,metal}.`);
     }
+    return mat({ color, ...p });
   }
   const { color = '#c8c8c8', rough = 0.5, metal = 0, emit, power = 1, alpha = 1, ...phys } = base;
   return e

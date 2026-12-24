@@ -97,12 +97,12 @@ export function BrushBar({ s, kind, end }: { s: Studio; kind: Kind; end: () => v
       }
     },
     finer = async () => {
-      const x = session.peek()!,
-        n = Math.max(26000, x.faces);
-      if (n > 200000) return s.say('Esta peça já está no máximo de detalhe.');
+      const x = session.peek()!;
+      if (x.faces > 320000) return s.say('Esta peça já está no máximo de detalhe.');
       session.value = null;
       await x.finish();
-      await open(x.id, n * 2.6);
+      // faces conta triângulos; o pedido é em quadrados
+      await open(x.id, Math.max(52000, x.faces * 1.15));
     };
   useEffect(() => {
     const id = s.sel.value[s.sel.value.length - 1];

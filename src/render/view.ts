@@ -12,6 +12,14 @@ export interface Bank {
   meshes: Map<string, Packed>;
   blobs: Map<string, Float32Array>;
 }
+/** até uns 400 vértices, o bastante para enquadrar antes de a malha ficar pronta */
+function sample(P: Float32Array): Float32Array {
+  const k = P.length / 3,
+    st = Math.max(1, Math.floor(k / 400)),
+    o = new Float32Array(3 * Math.ceil(k / st));
+  for (let i = 0, j = 0; i < k; i += st) for (let c = 0; c < 3; c++) o[j++] = P[3 * i + c];
+  return o;
+}
 interface Node {
   o: Obj;
   g: THREE.Group;
@@ -139,6 +147,7 @@ export class View {
     this.A = null;
     this.live?.dispose();
     this.live = null;
+    if (this.home && this.home.at === JSON.stringify(this.cam.state)) this.focus(this.home.ids, this.home.o);
     this.maskRT?.dispose();
     this.maskRT = null;
     this.maskKey = '';
@@ -206,6 +215,7 @@ export class View {
         E.errors.push(`${b.id}: malha perdida`);
         continue;
       }
+      n.pts = sample(p.P);
       E.cooking++;
       jobs.push(
         this.rt
@@ -279,13 +289,6 @@ export class View {
       a = this.assets.ensure({ key, geo: c, mats, scale: sc * is, paintKey: b.paint });
     a.src.scale = Math.max(a.src.scale, sc * is);
     n.next = a;
-    {
-      const k = c.position.length / 3,
-        st = Math.max(1, Math.floor(k / 400)),
-        P: number[] = [];
-      for (let i = 0; i < k; i += st) P.push(c.position[3 * i], c.position[3 * i + 1], c.position[3 * i + 2]);
-      n.pts = Float32Array.from(P);
-    }
     if (!n.a || a.tex || n.m === null) this.show(n);
   }
   /** coloca a versão mais nova da peça na cena */
@@ -420,22 +423,24 @@ export class View {
       az = c.az ?? s.az,
       el = c.el ?? s.el,
       fov = c.fov ?? s.fov,
-      f = frame(this.points(ids), az, el, fov, this.w / this.h, 1.14 * (fit ?? 1));
-    if (pad > 0) {
-      const a = this.w / this.h,
-        t = Math.tan((fov * D) / 2) / (a < 1 ? Math.max(0.45, a) : 1),
-        k = Math.min(0.6, pad / this.h),
-        [x, y] = [az * D, el * D];
-      f.dist /= 1 - k * (a < 1 ? 0.5 : 1);
-      const m = f.dist * t * k;
-      f.target = [f.target[0] + Math.sin(x) * Math.sin(y) * m, f.target[1] - Math.cos(y) * m, f.target[2] + Math.cos(x) * Math.sin(y) * m];
-    }
+      f = frame(
+        this.points(ids),
+        az,
+        el,
+        fov,
+        this.w / this.h,
+        1.14 * (fit ?? 1),
+        Math.min(0.6, pad / (this.canvas.parentElement ?? this.canvas).clientHeight),
+      );
     this.cam.set(
       { az, el, fov, target: c.target ?? f.target, dist: c.dist ?? f.dist, blur: c.blur ?? s.blur, focus: c.focus ?? s.focus },
       now,
     );
+    this.home = { ids, o: { ...o, now: true }, at: JSON.stringify(this.cam.state) };
     this.invalidate(true);
   }
+  /** último enquadramento: refeito quando a janela muda de tamanho e a pessoa ainda não girou */
+  private home: { ids?: string[]; o: Parameters<View['focus']>[1]; at: string } | null = null;
 
   /* ---------- laço de desenho ---------- */
   private lens(c: CamState) {

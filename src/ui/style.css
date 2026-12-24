@@ -1787,6 +1787,39 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
 }
+/* celular deitado: painel e abas ao lado, para o modelo ter altura */
+@media (max-height: 519px) and (orientation: landscape) {
+  .app.slim {
+    grid: 48px minmax(0, 1fr) / minmax(0, 1fr) auto auto;
+    padding-right: env(safe-area-inset-right);
+  }
+  .app.slim .top {
+    grid-column: 1 / -1;
+    height: 48px;
+  }
+  .app.slim .view {
+    grid-area: 2 / 1;
+  }
+  .app.slim .sheet {
+    grid-area: 2 / 2;
+    width: min(44vw, 400px);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .app.slim .grip {
+    display: none;
+  }
+  .app.slim .dock {
+    grid-area: 2 / 3;
+    grid-template: repeat(5, 1fr) / 72px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .app.slim .dock button {
+    height: auto;
+  }
+}
 @media (max-width: 520px) {
   .top {
     padding: 0 4px 0 10px;
