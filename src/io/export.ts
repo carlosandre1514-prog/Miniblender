@@ -15,6 +15,7 @@ export interface ExportOpts {
   image?: 'png' | 'jpeg' | 'webp';
   only?: string[];
   /** limite de triângulos do modelo inteiro, mantendo UV e texturas */ tris?: number;
+  /** versão de jogo: malha refeita, uma textura só e nada que nunca aparece; tris vale para o modelo inteiro */ jogo?: boolean;
   onStep?: (s: string) => void;
 }
 export interface OutFile {
@@ -50,7 +51,7 @@ const canvas = (d: Uint8ClampedArray, n: number, max: number) => {
 };
 
 /** lê as texturas assadas da GPU no formato que os outros programas esperam */
-export function readTextures(v: View, a: Asset, max = 4096): Pics {
+export function readTextures(v: View, a: Pick<Asset, 'tex' | 'src'>, max = 4096): Pics {
   const t = a.tex!,
     n = t.res,
     rd = (i: number) => {
@@ -442,8 +443,8 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
   if (!v) throw new Error('A janela 3D ainda não abriu.');
   o.onStep?.('Terminando as texturas');
   await s.settle();
-  const name = slug(s.doc.value.name),
-    { scene, pics, dispose } = await buildScene(v, o);
+  const name = slug(s.doc.value.name) + (o.jogo ? '_jogo' : ''),
+    { scene, pics, dispose } = o.jogo ? await (await import('./jogo.ts')).gameScene(s, o) : await buildScene(v, o);
   try {
     let any = false;
     scene.traverse((q) => {

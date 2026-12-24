@@ -168,6 +168,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
     [img, setImg] = useState('png'),
     [only, setOnly] = useState(false),
     [tris, setTris] = useState('0'),
+    [game, setGame] = useState(false),
     [step, setStep] = useState(''),
     [size, setSize] = useState('hd'),
     [clear, setClear] = useState(false),
@@ -182,6 +183,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
         image: img as any,
         only: only && sel.length ? sel : undefined,
         tris: +tris || undefined,
+        jogo: game && f !== 'texturas',
         onStep: setStep,
       });
       await saveFile(r.name, r.data, r.type);
@@ -253,12 +255,13 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
           onChange={setImg}
         />
       )}
+      {f !== 'texturas' && <Flag label="Versão para jogo: leve, uma textura só" value={game} onChange={setGame} />}
       {f !== 'texturas' && (
         <Choice
           label="Triângulos"
           value={tris}
           options={[
-            ['0', 'Todos'],
+            ['0', game ? 'Automático' : 'Todos'],
             ['100000', 'Até 100 mil'],
             ['40000', 'Até 40 mil'],
             ['15000', 'Até 15 mil'],

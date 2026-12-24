@@ -374,6 +374,10 @@
           "minimum": 200,
           "description": "Limite de triângulos do modelo inteiro"
         },
+        "jogo": {
+          "type": "boolean",
+          "description": "Versão para jogo: malha leve refeita, uma textura só, eixos e animações mantidos. Padrão de 15 mil triângulos"
+        },
         "pecas": {
           "type": "array",
           "items": {

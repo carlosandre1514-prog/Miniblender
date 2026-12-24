@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { makeClip, poseAt, sampleTimes } from '../src/doc/anim.ts';
 import { initManifold } from '../src/kernel/wasm.ts';
+import { jointsOf } from '../src/io/jogo.ts';
 import { execute } from '../src/runtime/api.ts';
 import { loadFonts } from './ajuda.ts';
 
@@ -86,4 +87,16 @@ describe('catálogo de armas', () => {
     },
     60000,
   );
+});
+
+describe('versão de jogo', () => {
+  test('eixos, encaixes vazios e quem está acima deles continuam como nós; o resto se funde', async () => {
+    const r =
+        await run(`const g = group('G'); add('A', box(1), 'steel', { parent: g }); add('B', box(1), 'steel', { at: [2, 0, 0], parent: g });
+        group('ponta', { at: [3, 0, 0], parent: g }); joint('eixo', [1, 0, 0], ['A']); anim('gira', {}, { eixo: [[0, { rot: [0, 0, 0] }], [1, { rot: [0, 90, 0] }]] })`),
+      { bones, bone } = jointsOf({ objs: { value: r.objs }, anims: { value: r.anims } } as any);
+    expect([...bones].sort()).toEqual(['G', 'eixo', 'ponta']);
+    expect(bones[bone('A') - 1]).toBe('eixo');
+    expect(bones[bone('B') - 1]).toBe('G');
+  });
 });

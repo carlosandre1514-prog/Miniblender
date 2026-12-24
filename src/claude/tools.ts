@@ -526,7 +526,14 @@ const RUN: Record<string, Run> = {
       };
     }
     const { exportModel } = await import('../io/export.ts'),
-      f = await exportModel(s, { format: a.formato as Format, tex: a.textura, tris: a.triangulos, only: a.pecas, onStep: o.onStep });
+      f = await exportModel(s, {
+        format: a.formato as Format,
+        tex: a.textura,
+        tris: a.triangulos,
+        jogo: a.jogo,
+        only: a.pecas,
+        onStep: o.onStep,
+      });
     return { text: `${f.name}, ${(f.data.length / 1048576).toFixed(1)} MB.`, files: [f] };
   },
   async desfazer(s, a) {

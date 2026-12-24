@@ -23,6 +23,7 @@ export interface PieceGame {
   /** vira só relevo na textura de quem está atrás */ relief?: boolean;
   /** prioridade de triângulos: 2 = o dobro */ detail?: number;
   /** nitidez da textura em relação às outras */ sharp?: number;
+  /** quem se mexe junto tem o mesmo número: não esconde nem funde com os outros */ bone?: number;
 }
 export interface GameModel {
   opts: GameOpts;
@@ -102,6 +103,7 @@ export function collect(v: View, piece: (id: string) => PieceGame = () => ({})) 
       density: g.sharp ?? Math.max(...mats.map((x) => x.res ?? 1)),
       flat: g.relief,
       keep: g.keep,
+      bone: g.bone,
     });
   }
   parts.forEach((p, i) => (p.at = Float32Array.from(at.get(i)!)));
