@@ -146,10 +146,62 @@ function stack(axis: 'x' | 'y', rows: Station[], o: BodyOpts = {}): Mesh {
   return r;
 }
 
+/**
+ * Friso fechado sobre uma superfície: percorre os pontos 2D de p, levados ao espaço por `at`. `side` dá a direção da largura
+ * (recebe a tangente 2D e o ponto) e `up` para onde o friso cresce. As pontas somem arredondadas.
+ */
+function relief(p: V2[], at: (q: V2) => V3, side: (t: V2, q: V2) => V3, up: (q: V2) => V3, half: number, h: number, flat = 0): Mesh {
+  const L = [0];
+  for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const len = L[L.length - 1] || 1e-6,
+    // mais anéis nas pontas, onde o contorno arredonda
+    T: number[] = [],
+    cap = Math.min(half, len / 2),
+    mid = Math.max(1, Math.round((len - 2 * cap) / Math.max(2, half)));
+  for (let i = 0; i <= 5; i++) T.push(cap * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  for (let i = 1; i < mid; i++) T.push(cap + ((len - 2 * cap) * i) / mid);
+  for (let i = 5; i >= 0; i--) T.push(len - cap * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  const rows = T.filter((v, i) => !i || v - T[i - 1] > 1e-6).map((d) => {
+      let i = 0;
+      while (i < p.length - 2 && L[i + 1] < d) i++;
+      const k = (d - L[i]) / (L[i + 1] - L[i] || 1),
+        q: V2 = [lerp(p[i][0], p[i + 1][0], k), lerp(p[i][1], p[i + 1][1], k)],
+        a = p[Math.max(0, i - (k < 0.5 ? 1 : 0))],
+        b = p[Math.min(p.length - 1, i + 1 + (k >= 0.5 ? 1 : 0))],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+        e = Math.min(d, len - d) / cap;
+      return { q, t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] as V2, e: e >= 1 ? 1 : Math.sqrt(Math.max(0, 1 - (1 - e) * (1 - e))) };
+    }),
+    U = 12,
+    n = U + 3,
+    V: V3[] = [];
+  for (const { q, t, e } of rows) {
+    const c = at(q),
+      d = side(t, q),
+      u = up(q),
+      w = half * Math.max(0.12, e);
+    for (let i = 0; i < n; i++) {
+      const a = i > U ? (i === U + 1 ? 1 : -1) : (i / U) * 2 - 1,
+        b = Math.max(0, (Math.abs(a) - flat) / (1 - flat)),
+        y = i > U ? -0.55 : (0.5 + 0.5 * Math.cos(b * Math.PI)) * h * e - 0.06;
+      V.push([c[0] + d[0] * a * w + u[0] * y, c[1] + d[1] * a * w + u[1] * y, c[2] + d[2] * a * w + u[2] * y]);
+    }
+  }
+  const F: number[][] = [],
+    m = rows.length;
+  for (let j = 0; j < m - 1; j++)
+    for (let i = 0; i < n; i++) F.push([j * n + i, j * n + ((i + 1) % n), (j + 1) * n + ((i + 1) % n), (j + 1) * n + i]);
+  F.push(
+    Array.from({ length: n }, (_, i) => n - 1 - i),
+    Array.from({ length: n }, (_, i) => (m - 1) * n + i),
+  );
+  return Mesh.from(V, F).fixNormals();
+}
+
 /* ---------- acabamentos ---------- */
 /** cor e brilho de cada acabamento de metal */
 export const FINISHES: Record<string, { color: string; rough: number; metal: number; wear: string; grain: number }> = {
-  Oxidado: { color: '#646a73', rough: 0.3, metal: 1, wear: '#b9bdc0', grain: 0.15 },
+  Oxidado: { color: '#646a73', rough: 0.3, metal: 1, wear: '#9ba0a4', grain: 0.2 },
   Fosfatizado: { color: '#606466', rough: 0.6, metal: 0.75, wear: '#b0b4b6', grain: 0.9 },
   Anodizado: { color: '#45494e', rough: 0.44, metal: 0.55, wear: '#bcc0c3', grain: 0.5 },
   Inox: { color: '#b4b7ba', rough: 0.27, metal: 1, wear: '#dcdee0', grain: 0.12 },
@@ -296,6 +348,37 @@ export class Gun {
       .subtract(extrudeShape(k.rotate(turn), d * 2).move(0, 0, h));
     return (s > 0 ? m : m.rotate(0, 180, 0)).move(x, y, z);
   }
+  /**
+   * Friso estampado em chapa, na face z: segue os pontos [x, y] com w de largura e h de altura.
+   * h negativo devolve o cortador do rebaixo, para usar em subtract(). flat 0..1 = parte plana do topo.
+   */
+  bead(p: V2[], z: number, o: { w?: number; h?: number; smooth?: number; flat?: number } = {}): Mesh {
+    const h = o.h ?? 0.8,
+      s = Math.sign(z) || 1;
+    return relief(
+      p.length > 2 && o.smooth !== 0 ? smooth2(p, o.smooth ?? 8) : p,
+      ([x, y]) => [x, y, z],
+      (t) => [-t[1], t[0], 0],
+      () => [0, 0, h < 0 ? -s : s],
+      (o.w ?? 4) / 2,
+      Math.abs(h),
+      o.flat ?? 0,
+    );
+  }
+  /** cabeça de rebite abaulada na face z, com raio r e altura h */
+  rivet(x: number, y: number, z: number, r = 3, h = r * 0.55): Mesh {
+    const s = Math.sign(z) || 1,
+      n = 6,
+      p: V2[] = [[0, -0.6]];
+    p.push([r * 0.97, -0.6], [r, 0]);
+    for (let i = 1; i <= n; i++) {
+      const a = (i / n) * (Math.PI / 2);
+      p.push([i === n ? 0 : r * Math.cos(a), h * Math.sin(a)]);
+    }
+    return lathe(p, { segments: 28 })
+      .rotate(s * 90, 0, 0)
+      .move(x, y, z);
+  }
   /** repete em +Z e −Z */
   both(f: (s: Side) => Mesh): Mesh {
     return join([f(1), f(-1)]);
@@ -424,6 +507,8 @@ export class Gun {
     foot?: [number, number];
     taper?: number;
     steps?: number;
+    /** seção própria: contorno [z, u] em milímetros, com u para a frente */ sec?: Pts;
+    /** frisos livres: pontos [s, u] ao longo do carregador, nas duas laterais */ lines?: { p: V2[]; w?: number; h?: number; flat?: number }[];
   }): { body: Mesh; foot: Mesh; at: (s: number, u?: number, z?: number) => V3 } {
     const R = o.radius ?? 0,
       a0 = ((o.lean ?? 0) * Math.PI) / 180,
@@ -443,7 +528,19 @@ export class Gun {
         return [x + Math.cos(a) * u, y + Math.sin(a) * u, z];
       },
       tp = o.taper ?? 0,
-      sec = rect(o.w, o.d, o.r ?? 3).outer,
+      sec = (o.sec ? S(o.sec) : rect(o.w, o.d, o.r ?? 3)).outer,
+      // meia largura da seção na posição u
+      half0 = (u: number) => {
+        if (!o.sec) return o.w / 2;
+        let m = 0;
+        for (let i = 0; i < sec.length; i++) {
+          const a = sec[i],
+            b = sec[(i + 1) % sec.length];
+          if (a[1] > u === b[1] > u) continue;
+          m = Math.max(m, Math.abs(a[0] + ((b[0] - a[0]) * (u - a[1])) / (b[1] - a[1])));
+        }
+        return m;
+      },
       N = 48,
       ring: V2[] = [];
     // contorno com pontos por igual
@@ -555,12 +652,35 @@ export class Gun {
           ),
         );
       }
+    for (const l of o.lines ?? [])
+      for (const s of [1, -1] as const)
+        B.push(
+          relief(
+            l.p,
+            ([v, u]) => at(v, u * (1 - (tp * v) / o.len), s * half0(u)),
+            (t, [v]) => {
+              const a = ax(v)[2],
+                e: V3 = [Math.cos(a), Math.sin(a), 0],
+                d: V3 = [Math.sin(a), -Math.cos(a), 0];
+              return [e[0] * t[0] - d[0] * t[1], e[1] * t[0] - d[1] * t[1], 0];
+            },
+            () => [0, 0, s],
+            (l.w ?? 5) / 2,
+            l.h ?? 0.9,
+            l.flat ?? 0,
+          ),
+        );
     if (B.length) L[0] = L[0].union(...B);
     const [fh, fo] = o.foot ?? [5, 1.5],
       [, , ae] = ax(o.len),
       e = at(o.len),
-      foot = boxOf(o.d * (1 - tp) + 2 * fo, fh, o.w + 2 * fo, { round: Math.min(1.4, fh * 0.35), roundSeg: 2 })
-        .move(0, -fh / 2 + 0.4, 0)
+      foot = (
+        o.sec
+          ? extrudeShape(Shape.of(sec.map(([z, u]) => [u * (1 - tp), z] as V2)).offset(fo), fh, { bevel: Math.min(0.9, fh * 0.3), bevelSegments: 2 })
+              .rotate(90, 0, 0)
+              .move(0, -fh / 2 + 0.4, 0)
+          : boxOf(o.d * (1 - tp) + 2 * fo, fh, o.w + 2 * fo, { round: Math.min(1.4, fh * 0.35), roundSeg: 2 }).move(0, -fh / 2 + 0.4, 0)
+      )
         .rotate(0, 0, (ae * 180) / Math.PI)
         .move(e[0], e[1], 0);
     return { body: join(L), foot, at };
@@ -1570,11 +1690,11 @@ export class Gun {
 
   /* ---------- materiais ---------- */
   /** metal com o acabamento escolhido na arma, ou um acabamento fixo */
-  metal(kind?: string): Mat {
+  metal(kind?: string, wear = this.wear): Mat {
     const k = kind ?? this.finish,
       f = FINISHES[k];
     if (!f) throw new Error(`metal("${k}") não existe. Use: ${Object.keys(FINISHES).join(', ')}.`);
-    const w = this.wear;
+    const w = wear;
     let m = mat({ color: f.color, rough: f.rough, metal: f.metal })
       .glsl(
         'float a=fbm(P*22.0,4), b=noise(P*2600.0), c=noise(P*900.0), d=fbm(vec3(P.x*30.0,P.y*900.0,P.z*900.0),3); s.color*=1.0+0.10*a+$grain*0.16*b; s.rough=sat(s.rough+0.07*a+$grain*0.07*b+(1.0-$grain)*0.05*d); s.height+=$grain*(0.000006*b+0.000005*c)+(1.0-$grain)*0.0000015*d;',
@@ -1584,8 +1704,8 @@ export class Gun {
       .layer('cavitycolor', { color: '#070708', amount: 0.42 });
     if (w > 0.01)
       m = m
-        .layer('edgewear', { color: f.wear, amount: 0.1 + w * 0.62, metal: 1, rough: 0.3, scale: 3 })
-        .layer('scratch', { amount: w * 0.42, scale: 1.6, depth: 0.2 })
+        .layer('edgewear', { color: f.wear, amount: 0.04 + w * 0.6, metal: 1, rough: 0.34, scale: 5 })
+        .layer('scratch', { amount: w * 0.3, scale: 3.2, depth: 0.12 })
         .layer('smudge', { amount: 0.18 + w * 0.3 });
     return m.name(k);
   }
@@ -1723,6 +1843,21 @@ export class Gun {
       `vec3 q=P*1000.0; float a=atan(q.z-${(o.z ?? 0).toFixed(2)},q.y-${(o.y ?? 0).toFixed(2)})*${r.toFixed(2)}, u=(a+q.x)/${p.toFixed(2)}, v=(a-q.x)/${p.toFixed(2)}; float h=min(1.0-abs(fract(u)-0.5)*2.0,1.0-abs(fract(v)-0.5)*2.0), k=smoothstep(${x0.toFixed(2)},${(x0 + 0.4).toFixed(2)},q.x)*smoothstep(${x1.toFixed(2)},${(x1 - 0.4).toFixed(2)},q.x)*smoothstep(0.7,0.4,abs(N.x)); s.height+=k*0.00035*h; s.color*=1.0+k*(0.5*h-0.35);`,
       {},
       { label: 'Recartilha' },
+    );
+  }
+  /**
+   * Marcas redondas na lateral: [x, y, raio, lado, tipo]. Tipo 0 = rebite embutido (só o contorno aparece),
+   * 1 = rebite martelado com quatro puncionadas. Uma camada só, sem gastar geometria nem decalques.
+   */
+  spots(m: Mat, list: [number, number, number, Side, (0 | 1)?][]): Mat {
+    const n = list.length;
+    if (!n) return m;
+    const f = (v: number) => v.toFixed(2),
+      V = list.map(([x, y, r, s, k]) => `vec4(${f(x)},${f(y)},${f(r)},${f(s * (k ? 2 : 1))})`).join(',');
+    return m.glsl(
+      `vec2 q=P.xy*1000.0; vec4 V[${n}]=vec4[${n}](${V}); for(int i=0;i<${n};i++){ vec4 c=V[i]; if(c.w*N.z<0.3) continue; vec2 e=q-c.xy; float d=length(e); if(d>c.z*1.8) continue; float ring=smoothstep(0.42,0.10,abs(d-c.z)); s.height-=0.00010*ring; s.color*=1.0-0.42*ring; float inn=smoothstep(c.z,c.z-0.5,d); s.rough=sat(s.rough+0.05*inn); if(abs(c.w)>1.5){ vec2 g=abs(vec2(e.x+e.y,e.x-e.y))*0.7071; float dm=min(length(g-vec2(c.z*0.72,0.0)),length(g-vec2(0.0,c.z*0.72))); float h=smoothstep(c.z*0.42,0.0,dm); s.height-=0.00022*h; s.color*=1.0-0.3*h; } }`,
+      {},
+      { label: 'Rebites embutidos' },
     );
   }
   /** gravação na lateral: texto com `w` milímetros de largura, centrado em (x, y) na face z */
