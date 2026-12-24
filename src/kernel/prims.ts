@@ -337,28 +337,42 @@ export const spring = (
 export const gear = (
   o: { teeth?: number; radius?: number; depth?: number; hole?: number; width?: number; thickness?: number; bevel?: number } = {},
 ): Mesh => extrudeShape(gearShape(o), o.thickness ?? 0.15, { bevel: o.bevel ?? 0.008, bevelSegments: 2, axis: 'y' });
-/** Rosca de parafuso em volta de Y. */
+/** Rosca de parafuso em volta de Y: um filete fechado, pronto para somar a um cilindro (parafuso) ou subtrair de um furo (porca). */
 export function thread(o: { radius?: number; pitch?: number; height?: number; depth?: number; segments?: number } = {}): Mesh {
   const { radius = 0.1, pitch = 0.03, height = 0.3, depth = pitch * 0.55, segments = 48 } = o,
-    turns = height / pitch,
+    turns = Math.max(0.5, height / pitch - 1),
     ns = Math.ceil(turns * segments),
-    nv = 4,
+    root = Math.min(depth * 0.6, radius * 0.4),
     prof: V2[] = [
-      [0, -0.5],
-      [0, -0.42],
-      [1, -0.08],
-      [1, 0.08],
-      [0, 0.42],
-    ];
-  const m = gridSurface(ns, nv, (i, j) => {
-    const a = (i / segments) * TAU,
-      y = (i / segments) * pitch - height / 2,
-      fade = clamp(Math.min(i / segments, (ns - i) / segments) * 1.5),
-      r = radius + prof[j][0] * depth * fade;
-    return [Math.sin(a) * r, clamp(y + prof[j][1] * pitch, -height / 2, height / 2), Math.cos(a) * r];
-  });
-  m.smooth = 35;
-  return m;
+      [-root, -0.44],
+      [0, -0.44],
+      [depth, -0.07],
+      [depth, 0.07],
+      [0, 0.44],
+      [-root, 0.44],
+    ],
+    nv = prof.length;
+  const m = gridSurface(
+    ns,
+    nv,
+    (i, j) => {
+      const a = (i / segments) * TAU,
+        y = (i / segments - turns / 2) * pitch,
+        // o filete nasce e morre aos poucos, como numa rosca usinada
+        fade = clamp((Math.min(i, ns - i) / segments) * 2.2),
+        [d, h] = prof[j % nv],
+        r = radius + (d > 0 ? d * Math.max(0.02, fade) : d);
+      return [Math.sin(a) * r, y + h * pitch, Math.cos(a) * r];
+    },
+    { wrapV: true },
+  );
+  // tampa as duas pontas
+  const rim = (i: number) => Array.from({ length: nv }, (_, j) => i + (ns + 1) * j),
+    faces: number[][] = [];
+  for (let f = 0; f < m.nF; f++) faces.push(m.face(f));
+  const r = Mesh.from(m.P, [...faces, rim(0), rim(ns).reverse()]);
+  r.smooth = 35;
+  return r;
 }
 /** Malha a partir de listas: vértices [[x,y,z],...] e faces [[a,b,c,d],...] (anti-horário visto de fora). */
 export const mesh = (verts: V3[], faces: number[][]): Mesh => Mesh.from(verts, faces);

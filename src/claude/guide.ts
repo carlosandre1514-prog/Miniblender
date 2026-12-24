@@ -46,7 +46,7 @@ tube(pontos,{radius}) sweep(curva,perfil) curva 3D com espessura: canos, alças,
 loft([{p:[x,y,z],w,d,n},…]) corpo suave por seções: cascos, garrafas, carros, troncos
 extrudeShape(forma2D,prof,{bevel}) placa recortada · text('ABC',{size,depth}) letras 3D
 Forma 2D: rect(w,h,r) circle(r) ellipse ngon star gearShape svgPath(d) textShape · métodos union subtract intersect offset round outline
-gear spring thread · sdf.* formas orgânicas que se fundem (guia "sdf")
+gear spring · thread({radius,pitch,height}) filete fechado: some a um cilindro (parafuso) ou subtraia de um furo · sdf.* formas orgânicas que se fundem (guia "sdf")
 
 ## Modificar malhas (guia "malha")
 .move .rotate .scale .align(direção) .ground() .center() .fit(tamanho)
@@ -63,14 +63,14 @@ As texturas são calculadas em 3D na superfície da peça, sem emenda e sem prec
 scatter(malha, n, {dist, density}) devolve pontos; add(nome, folha, material, { instances: pontos, inst: { scale:[0.7,1.2], tilt: 20 } }) repete sem custo; strands(pontos,{length}) faz pelo, cabelo e grama.
 
 ## Pessoas e bichos
-person(nome,{gender,age,pose,skin,hair,…}) monta gente completa e vestida; human(o) dá só as malhas (guia "pessoas"). Bichos e criaturas: sdf (guia "sdf").
+person(nome,{gender,age,height,pose,expression,skin,hair,clothes}) monta gente completa e vestida (guia "pessoas"). Pano que cai e dobra: malha.cloth({collide}) (guia "tecido"). Bichos e criaturas: sdf (guia "sdf").
 
 ## Cena
 scene({ light:'estudio|grafite|dia|dourado|nublado|janela|noite|neon', turn, power, exposure, bg, floor, look:'filme|natural|suave', bloom })
 camera({ az, el, fov, fit, target, dist, blur }) az 0 = de frente, 90 = lado direito da cena; fit 1 = justo, 1.3 = com respiro.
 
 ## Vocabulário útil
-TAU, DEG, lerp, clamp, smoothstep(a,b,x), mapRange, V.add/sub/mul/mix/norm/cross/dot/dist/rotate(v,eixo,graus), noise(x,y,z), fbm(x,y,z,oitavas), rng(semente) com .next() .range(a,b) .int(a,b) .pick(lista) .sign(), hsl(h,s,l), log(…), cache(chave, () => conta pesada).
+TAU, DEG, lerp, clamp, smoothstep(a,b,x), mapRange, V.add/sub/mul/mix/norm/cross/dot/dist/rotate(v,eixo,graus), mixColor(a,b,t), noise(x,y,z), fbm(x,y,z,oitavas), rng(semente) com .next() .range(a,b) .int(a,b) .pick(lista) .sign(), hsl(h,s,l), log(…), cache(chave, () => conta pesada).
 Math.random é sempre igual entre execuções.`;
 
 const FORMAS = `# Formas
@@ -139,6 +139,9 @@ Arestas: (e)=>bool com e.x e.y e.z e.dx e.dy e.dz (direção) e.angle e.length e
 .carve(curva,{width,depth,profile:'round'|'v'|'flat'|'ridge',mirror}) sulco que segue a curva; depth negativo levanta. Precisa de malha densa
 .emboss(forma2D,{at,normal,up,scale,depth}) carimbo em relevo · .remesh({detail}) refaz em quads iguais e funde partes · .decimate(0.5) · .weld() · .shade(graus) quinas acima do ângulo ficam vivas
 .group(faces,nome) marca faces para material · .color(cor | v=>cor) · .mask(nome, v=>0..1) lida no material como attr(nome)
+.clip(v=>valor) recorta deixando só onde o valor é positivo, com a borda exata na curva · .region(v=>valor,'nome') separa essa área como grupo de material, com aresta na divisa
+.extend({to:(v,t)=>[x,y,z], steps}) prolonga bordas abertas (aba, gola, cano) · .cloth({collide, pin, stiff}) solta como pano (guia "tecido")
+Em qualquer função de vértice, v.attr('nome') lê uma máscara guardada na malha.
 .bounds() → {min,max,size,center} · .shrinkwrap(alvo,{offset}) cola na superfície de outra malha
 
 Booleanas (malhas fechadas): .union(b,…) .subtract(b,…) .intersect(b). As faces do corte herdam o grupo da ferramenta: dê nome a ela para pintar o corte.
@@ -210,7 +213,7 @@ Um material é uma pilha de camadas assadas em texturas PBR (cor, relevo, rugosi
 
 mat('wood',{color:'#…'}) base pronta · mat({color,rough,metal,emit,power,alpha}) base lisa · mat('#aabbcc')
 .layer(id, params, {mask, opacity, coords}) soma uma camada · .glsl(código, params, {mask, opacity}) camada escrita por você (guia "glsl")
-.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at e normal nas coordenadas da peça
+.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at é um ponto na superfície e normal o lado de fora, nas coordenadas da peça; com wrap:'cyl' o rótulo dá a volta num cilindro de raio radius
 .phys({clearcoat, clearcoatRoughness, transmission, ior, thickness, attenuationColor, attenuationDistance, sheen, sheenColor, iridescence, anisotropy, subsurface, subsurfaceColor, double, alpha:'cutout'|'blend'})
 .res(k) nitidez da textura (0.25 a 4) · .seed(n) muda o desenho do acaso
 Um material por peça ou por grupo de faces: add('Taça', m, { '*': vidro, borda: ouro })
@@ -246,6 +249,7 @@ const GLSL = `# Textura escrita por você (GLSL)
 
 .glsl(código, {param: valor}, {mask, opacity}) roda para cada ponto da superfície e altera s:
 s.color (vec3 linear) s.rough s.metal s.height (metros, vira relevo) s.emit (vec3) s.alpha s.coat
+Curvas de detalhe: fine(tamanho em metros) vale 1 quando o detalhe cabe na textura e 0 quando viraria chuvisco; line(distância, meiaLargura) desenha uma linha lisa.
 Entradas: P posição em metros · N normal · S coordenada 2D em metros (coords: 'box' padrão, 'cyl', 'sph', 'uv', 'st') · ST coordenada natural da forma (tubos, torno, folhas) · BB 0..1 dentro da caixa da peça · SZ tamanho da peça · EDGE CAV AO CURV 0..1 · VC cor de vértice · SEED · attr(nome) máscara da malha · $param valor passado (cores chegam lineares)
 Funções: ${LIB_DOC}
 Números sempre com ponto (1.0). Não declare funções dentro; use só expressões e variáveis.
@@ -329,7 +333,7 @@ c.mat = mat('glaze', { color: '#7a3b2e' });
 get('Alça').attach('Caneca').mat = c.mat;
 \`\`\``;
 
-import { PESSOAS } from './people.ts';
+import { PESSOAS, TECIDO } from './people.ts';
 
 /** exemplos completos da galeria, preenchidos por quem carrega o guia */
 export const EXAMPLES: Record<string, { name: string; load: () => Promise<string> }> = {};
@@ -342,6 +346,7 @@ const T: Record<string, [string, () => string]> = {
   camadas: ['lista dos 86 materiais e efeitos com todos os parâmetros', CAMADAS],
   glsl: ['escrever texturas do zero', () => GLSL],
   espalhar: ['repetição, pelo, cabelo, grama, folhas', () => ESPALHAR],
+  tecido: ['simular pano: toalha, cortina, almofada, roupa sob medida', () => TECIDO],
   pessoas: ['corpo humano, rosto, poses, cabelo, roupa', () => PESSOAS],
   cena: ['luz, câmera, acabamento', () => CENA],
   editar: ['mudar modelos prontos e usar executar', () => EDITAR],

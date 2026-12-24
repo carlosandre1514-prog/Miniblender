@@ -206,7 +206,7 @@ export interface HumanOpts {
   pose?: string | Pose;
   subdiv?: number;
   look?: [number, number];
-  /** macacão liso cobrindo o tronco (grupo "suit"); sempre ligado abaixo de 18 anos */ suit?: boolean;
+  /** macacão liso cobrindo o tronco (grupo "suit"): ligado por padrão, e obrigatório abaixo de 18 anos */ suit?: boolean;
 }
 const down = (s: number): Record<string, V3> => ({
   ['upperarm_' + (s > 0 ? 'L' : 'R')]: [0.16 * s, -1, 0],
@@ -597,9 +597,9 @@ export function human(o: HumanOpts = {}): Human {
         }
       return compact(m);
     };
-  // menor de 18: o tronco sempre sai coberto por um macacão liso (grupo "suit")
+  // o tronco sai coberto por um macacão liso (grupo "suit"); abaixo de 18 anos não há como desligar
   const suit = (m: Mesh): Mesh => {
-    if (y >= 18 && !o.suit) return m;
+    if (y >= 18 && o.suit === false) return m;
     const cov = new Uint8Array(nR),
       si = arr('si') as Uint8Array,
       sw = arr('sw') as Uint8Array;

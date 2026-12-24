@@ -870,7 +870,7 @@ function shoeOf(h: Human, kind: 'sneakers' | 'boots' | 'shoes') {
       wide = (P: V3[], r: number[], e = 0) =>
         sdf.union(
           P.slice(0, -1).map((p, i) => sdf.capsule(p, P[i + 1], (r[i] + e) * u, (r[i + 1] + e) * u)),
-          { round: 0.018 * u },
+          { round: 0.006 * u },
         );
     const top: V3 = [ankle[0], shaft + 0.035 * s, ankle[2] - 0.004 * u],
       leg = (e: number) =>
@@ -887,11 +887,12 @@ function shoeOf(h: Human, kind: 'sneakers' | 'boots' | 'shoes') {
           .add(instep(e), { round: 0.02 * u })
           .add(leg(e), { round: 0.026 * u }),
       cutTop = sdf.plane([0, 1, 0.16], (top[1] - 0.006) * 0.987 + ankle[2] * 0.158),
-      sole0 = 0.011 * u;
+      // o cabedal termina dentro da sola, nunca por baixo dela
+      base0 = (kind === 'sneakers' ? 0.0066 : 0.0165) * u;
     let upper = volume(0.0)
-      .and(sdf.plane([0, -1, 0], -sole0 * 0.6), { round: 0.004 * u })
+      .and(sdf.plane([0, -1, 0], -base0), { round: 0.004 * u })
       .and(cutTop, { round: 0.003 })
-      .sub(volume(-0.0042).and(sdf.plane([0, -1, 0], -sole0 * 1.4)), { round: 0.0012 });
+      .sub(volume(-0.0042).and(sdf.plane([0, -1, 0], -base0 - 0.006 * u)), { round: 0.0012 });
     push('cabedal', upper.mesh({ res: 0.0031 * u }), M);
     // apoio das roupas: o calçado sem degrau na boca, afinando até a canela
     const pe = kind === 'shoes' ? 0.002 : 0.005,
@@ -987,11 +988,12 @@ function shoeOf(h: Human, kind: 'sneakers' | 'boots' | 'shoes') {
   const look = (c: string, c2?: string, over?: Mat) => ({
     cabedal:
       over ?? (kind === 'sneakers' ? mat('fabric', { color: c, color2: c, size: 0.0012, depth: 0.6 }) : mat('leather', { color: c })),
-    lingua: over ?? (kind === 'sneakers' ? cloths.jersey(shadeOf(c, 0.94)) : mat('leather', { color: shadeOf(c, 0.92) })),
+    ...(kind === 'shoes'
+      ? {}
+      : { lingua: over ?? (kind === 'sneakers' ? cloths.jersey(shadeOf(c, 0.94)) : mat('leather', { color: shadeOf(c, 0.92) })) }),
     sola: mat('rubber', { color: c2 ?? (kind === 'sneakers' ? '#f1efe9' : '#1c1613') }),
-    solado: mat('rubber', { color: '#b58a5a' }),
-    salto: mat('rubber', { color: c2 ?? '#1c1613' }),
-    cadarco: mat('fabric', { color: c2 ?? (kind === 'sneakers' ? '#f4f2ec' : '#2a1a10'), size: 0.0009 }),
+    ...(kind === 'sneakers' ? { solado: mat('rubber', { color: '#b58a5a' }) } : { salto: mat('rubber', { color: c2 ?? '#1c1613' }) }),
+    cadarco: cloths.twill(c2 ?? (kind === 'sneakers' ? '#f4f2ec' : '#2a1a10')),
   });
   return { mesh, look, hides, proxy };
 }

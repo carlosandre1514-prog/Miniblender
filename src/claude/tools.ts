@@ -130,7 +130,7 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
   await s.settle();
   const shots = await v.shots(
     views,
-    { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 48 : 28, ms: o.tamanho === 'grande' ? 6000 : 2200, mode: o.modo },
+    { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 96 : 64, ms: o.tamanho === 'grande' ? 7000 : 2600, mode: o.modo },
     (i, n) => onStep?.(`Vista ${i} de ${n}`),
   );
   const c = sheet(shots, labels, { cols: t.cols });
