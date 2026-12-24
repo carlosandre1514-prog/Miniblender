@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Phys } from '../material/library.ts';
+import { LAYERS, MICRO, type Micro, type Phys } from '../material/library.ts';
+import type { MatSpec } from '../material/spec.ts';
 import type { TexSet } from '../material/baker.ts';
 
 /** Uniforms compartilhados por todos os materiais da cena. */
@@ -63,6 +64,37 @@ float dirVis(sampler2D map, vec2 size, float bias, vec4 sc, vec3 nW, mat4 M, flo
     float r=sqrt(q.z)*gap*h/n, a=(q.x+q.y)*6.2831853; return hidden(map,p+(sx*cos(a)+sy*sin(a))*r)>0.0?0.0:1.0; }
   float s=0.0, a0=ign(gl_FragCoord.xy)*6.2831853; for(int i=0;i<8;i++){ float r=sqrt((float(i)+0.5)/8.0)*uSoft, a=float(i)*2.3999632+a0; float d=hidden(map,vec3(p.xy+vec2(cos(a),sin(a))*r/size,p.z)); if(d<=0.0) s+=1.0; else gThick+=d; } gThick/=8.0; return s/8.0; }
 #endif`;
+/** trama, sarja, tricô, grão e poros calculados no pixel: xy = inclinação por repetição, z = altura 0..1, w = fio */
+const MICRO_GLSL = /* glsl */ `
+#ifdef ARGILA_MICRO
+varying vec2 vMicro; uniform vec4 uMicro; uniform vec2 uMicroK; uniform vec3 uMicroA; uniform vec3 uMicroB;
+float sat01( float x ){ return clamp( x, 0.0, 1.0 ); }
+vec2 mcH( vec2 p ){ uvec3 v = uvec3( ivec3( ivec2( floor( p ) ), 9 ) ); v = v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; return vec2( v.xy>>8u )/16777215.0; }
+vec4 mcWeave( vec2 p ){ vec2 f = fract( p ) - 0.5; float o = mod( floor( p.x ) + floor( p.y ), 2.0 ); vec2 g = o > 0.5 ? f : f.yx; float r = sqrt( max( 0.04, 1.0 - 4.0*g.x*g.x ) ), c = 0.55 + 0.45*cos( g.y*3.14159 ); vec2 d = vec2( -4.0*g.x/r*c, -1.4137*r*sin( g.y*3.14159 ) ); return vec4( o > 0.5 ? d : d.yx, r*c, o ); }
+vec4 mcTwill( vec2 p ){ float t = fract( ( p.x + p.y*0.5 )/3.0 ), w = smoothstep( 0.58, 0.68, t )*( 1.0 - smoothstep( 0.94, 1.0, t ) ), y = fract( p.x ) - 0.5, r = cos( y*3.14159 ); return vec4( -3.14159*sin( y*3.14159 )*( 1.0 - 0.6*w ) + 2.2*( smoothstep( 0.52, 0.60, t ) - smoothstep( 0.60, 0.70, t ) ), -0.6*w, r*( 1.0 - 0.5*w ), w ); }
+float mcLoop( vec2 q ){ q.y *= 1.25; float cx = fract( q.x ) - 0.5, y = fract( q.y - abs( cx )*0.95 ), a = abs( abs( cx ) - 0.25 )/0.25; return sqrt( max( 0.0, 1.0 - a*a ) )*( 0.65 + 0.35*sin( y*3.14159 ) ); }
+vec4 mcCells( vec2 p ){ vec2 i = floor( p ), f = p - i, mr = vec2( 0 ), m2 = vec2( 0 ); float d = 9.0, d2 = 9.0; for( int y=-1; y<=1; y++ ) for( int x=-1; x<=1; x++ ){ vec2 g = vec2( x, y ), r = g + mcH( i + g + 0.5 ) - f; float q = dot( r, r ); if( q < d ){ d2 = d; m2 = mr; d = q; mr = r; } else if( q < d2 ){ d2 = q; m2 = r; } } float e = 0.5*( sqrt( d2 ) - sqrt( d ) ); vec2 n = m2 - mr; return vec4( -n/( length( n ) + 1e-4 )*( 1.0 - smoothstep( 0.0, 0.30, e ) ), smoothstep( 0.0, 0.26, e ), 0.0 ); }
+vec4 mcPits( vec2 p ){ vec2 i = floor( p ), f = p - i, g = vec2( 0 ); float h = 1.0; for( int y=-1; y<=1; y++ ) for( int x=-1; x<=1; x++ ){ vec2 o = vec2( x, y ), q = mcH( i + o + 0.5 ), r = o + 0.15 + 0.7*q - f; float d = length( r ), w = 0.55 + 0.45*fract( q.x*7.31 + q.y*3.7 ), t = 1.0 - smoothstep( 0.05, 0.42*w, d ); h -= t*w; g += -r/( d + 1e-3 )*t*( 1.0 - t )*4.0*w; } return vec4( -g, sat01( h ), 0.0 ); }
+vec4 mcStrand( vec2 p ){ float y = fract( p.x ) - 0.5, k = mcH( vec2( floor( p.x ), 7.5 ) ).x; return vec4( -3.4*y, 0.0, 1.0 - 2.4*y*y, k ); }
+vec4 mcAt( vec2 p ){ float k = uMicro.w; if( k > 4.5 ) return mcStrand( p ); if( k < 0.5 ) return mcWeave( p ); if( k < 1.5 ) return mcTwill( p ); if( k < 2.5 ){ float h = mcLoop( p ); vec2 e = vec2( 0.03, 0.0 ); return vec4( ( mcLoop( p + e.xy ) - h )/0.03, ( mcLoop( p + e.yx ) - h )/0.03, h, 0.0 ); } if( k < 3.5 ){ vec4 c = mcCells( p ); vec4 b = mcCells( p*0.43 + 7.0 ); return vec4( c.xy + 0.9*b.xy, c.z*( 0.5 + 0.5*b.z ), 0.0 ); } vec4 s = mcPits( p ), t = mcPits( p*1.9 + 5.0 ); return vec4( s.xy + 0.7*t.xy, 0.6*s.z + 0.4*t.z, 0.0 ); }
+vec3 mcBend( vec3 pos, vec3 n, vec2 d, float face ){ vec3 a = dFdx( pos ), b = dFdy( pos ), r1 = cross( b, n ), r2 = cross( n, a ); float det = dot( a, r1 )*face; vec3 g = sign( det )*( d.x*r1 + d.y*r2 ); return normalize( abs( det )*n - g ); }
+#endif`;
+const MICRO_VERT: [string, string][] = [
+  [
+    '#include <uv_pars_vertex>',
+    '#include <uv_pars_vertex>\n#ifdef ARGILA_MICRO\nattribute vec2 st; varying vec2 vMicro; uniform vec4 uMicro; uniform vec2 uMicroK;\n#endif',
+  ],
+  ['#include <uv_vertex>', '#include <uv_vertex>\n#ifdef ARGILA_MICRO\nvMicro = uMicroK.y > 0.5 ? st : uv * uMicro.x;\n#endif'],
+];
+/** aplica o detalhe: some conforme o pixel fica maior que o fio */
+const MICRO_APPLY = /* glsl */ `
+	#ifdef ARGILA_MICRO
+	if ( uClay < 0.5 && uMicroK.x > 0.01 ) {
+		vec2 mp = vMicro / uMicro.y, mx = dFdx( mp ), my = dFdy( mp ); float fp = max( length( mx ), length( my ) ), mk = ( 1.0 - smoothstep( 0.28, 0.85, fp ) ) * uMicroK.x;
+		if ( mk > 0.004 ) { vec4 mh = mcAt( mp ); float md = uMicro.z * uMicro.y * mk; normal = mcBend( - vViewPosition, normal, vec2( dot( mh.xy, mx ), dot( mh.xy, my ) ) * md, faceDirection );
+			float av = uMicro.w < 0.5 ? 0.657 : uMicro.w < 1.5 ? 0.53 : uMicro.w < 2.5 ? 0.52 : 0.8, ct = uMicro.w < 2.5 ? 0.62 : uMicro.w < 3.5 ? 0.28 : uMicro.w < 4.5 ? 0.10 : 0.45; diffuseColor.rgb *= mix( vec3( 1.0 ), ( 1.0 + ct * ( mh.z - av ) ) * mix( uMicroA, uMicroB, uMicro.w < 0.5 || uMicro.w > 4.5 ? mh.w : mh.w * 0.75 ), mk ); gDetail *= 1.0 - mk * 0.5 * ( 1.0 - mh.z ); }
+	}
+	#endif`;
 function build(): string {
   let f = THREE.ShaderLib.physical.fragmentShader;
   let beg = C.lights_fragment_begin,
@@ -159,10 +191,11 @@ function build(): string {
 		vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
 	#endif`,
   );
+  nm += MICRO_APPLY;
   f = sub(
     f,
     '#include <lights_physical_pars_fragment>',
-    `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${pars}`,
+    `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${MICRO_GLSL}\n${pars}`,
   );
   f = sub(f, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${VIS}`);
   for (const [k, v] of [
@@ -187,6 +220,7 @@ export function upgrade(m: THREE.MeshPhysicalMaterial, U: Shared, extra: Record<
   FRAG ||= build();
   m.onBeforeCompile = (s) => {
     s.fragmentShader = FRAG;
+    for (const [a, b] of MICRO_VERT) s.vertexShader = sub(s.vertexShader, a, b);
     Object.assign(s.uniforms, U, extra);
   };
   m.customProgramCacheKey = () => 'argila';
@@ -194,8 +228,42 @@ export function upgrade(m: THREE.MeshPhysicalMaterial, U: Shared, extra: Record<
   return m;
 }
 
+type MicroOn = Micro & { st: boolean };
+/** detalhe miúdo da última camada inteira que tem um */
+export function microOf(m: MatSpec): MicroOn | null {
+  let r: MicroOn | null = null;
+  for (const l of m.layers) {
+    if (l.on === false || l.mask || (l.opacity ?? 1) < 0.9 || l.decal) continue;
+    const f = l.id ? MICRO[l.id] : undefined;
+    if (l.id && !f) r = null;
+    if (!f) continue;
+    const d = LAYERS[l.id!],
+      P: Record<string, any> = {};
+    for (const k in d.p) P[k] = d.p[k].v;
+    r = { ...f({ ...P, ...l.p }), st: (l.coords ?? d.coords) === 'st' };
+  }
+  return r;
+}
+function microUniforms(q: MicroOn, density: number): Record<string, THREE.IUniform> {
+  const a = new THREE.Color(q.a ?? '#808080'),
+    b = new THREE.Color(q.b ?? q.a ?? '#808080'),
+    w = q.kind === 1 ? 0.255 : 0.5,
+    tone = (c: THREE.Color) => {
+      const f = (x: number, y: number, z: number) => Math.min(3, z / Math.max(0.004, x * (1 - w) + y * w));
+      return new THREE.Vector3(f(a.r, b.r, c.r), f(a.g, b.g, c.g), f(a.b, b.b, c.b));
+    };
+  const depth = q.depth * [0.42, 0.24, 0.42, 0.3, 0.1, 0.5][q.kind];
+  return {
+    uMicro: { value: new THREE.Vector4(1 / (density || 1), q.size, depth, q.kind) },
+    uMicroK: { value: new THREE.Vector2(0, q.st ? 1 : 0) },
+    uMicroA: { value: tone(a) },
+    uMicroB: { value: tone(b) },
+  };
+}
+
 /** Material final de um grupo: propriedades físicas + texturas assadas. */
-export function surface(p: Phys, U: Shared, diag: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {
+export function surface(spec: MatSpec, U: Shared, diag: number, density: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {
+  const p: Phys = spec.phys;
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, metalness: 0 }),
     set = (k: string, v: any) => v !== undefined && ((m as any)[k] = v);
   for (const k of [
@@ -233,13 +301,23 @@ export function surface(p: Phys, U: Shared, diag: number, color = '#b8b5ae'): TH
     mx = Math.max(c.r, c.g, c.b, 1e-3),
     ss = p.subsurface ?? 0;
   if (ss > 0) (m.defines as any).ARGILA_SSS = '';
+  const mi = microOf(spec);
+  if (mi) (m.defines as any).ARGILA_MICRO = '';
   return upgrade(m, U, {
     uSss: { value: ss },
     uSssTint: { value: new THREE.Vector3((c.r / mx) ** 0.5, Math.max(0.06, c.g / mx) ** 0.5, Math.max(0.06, c.b / mx) ** 0.5) },
     uSssDepth: { value: p.subsurfaceRadius ?? diag * 0.004 },
+    ...(mi ? microUniforms(mi, density) : {}),
   });
 }
 export function applyTextures(m: THREE.MeshPhysicalMaterial, t: TexSet) {
+  const u = m.userData.u;
+  if (u?.uMicro) {
+    // só entra o que a textura assada não conseguiu guardar
+    const x = (u.uMicro.value.y * t.res) / u.uMicro.value.x,
+      k = Math.max(0, Math.min(1, (x - 2.4) / 2.2));
+    u.uMicroK.value.x = 1 - k * k * (3 - 2 * k);
+  }
   m.map = t.map;
   m.roughnessMap = m.metalnessMap = t.orm;
   m.normalMap = t.normal;

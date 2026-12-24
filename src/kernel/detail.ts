@@ -212,6 +212,66 @@ export interface StrandOpts {
   flat?: boolean;
   vary?: number;
 }
+/** atlas próprio dos fios: cada um ocupa uma célula alta e estreita, da raiz à ponta. sides = lados do tubinho (0 = fita) */
+export function strandAtlas(m: Mesh, count: number, segments: number, sides: number, width = 0.001): Mesh {
+  let R = 256;
+  while (R < 2048 && R * R < count * 60) R *= 2;
+  const nx = Math.max(1, Math.min(count, Math.floor(R / Math.max(3, Math.sqrt((R * R) / count / 7))))),
+    ny = Math.ceil(count / nx),
+    uv = new Float32Array(m.C.length * 2),
+    st = new Float32Array(m.C.length * 2),
+    q = sides || 1,
+    per = segments * q;
+  let len = 0;
+  for (let f = 0; f < m.nF; f++) {
+    const k = Math.floor(f / per),
+      l = f - k * per,
+      i = Math.floor(l / q),
+      j = l % q,
+      cx = (k % nx) / nx,
+      cy = Math.floor(k / nx) / ny,
+      c = m.S[f],
+      u0 = cx + (0.14 + (0.72 * j) / q) / nx,
+      u1 = cx + (0.14 + (0.72 * (j + 1)) / q) / nx,
+      v0 = cy + (0.04 + (0.92 * i) / segments) / ny,
+      v1 = cy + (0.04 + (0.92 * (i + 1)) / segments) / ny;
+    uv.set([u0, v0, u1, v0, u1, v1, u0, v1], 2 * c);
+    // st em metros: atravessado e ao longo do fio
+    const s0 = (k % 997) * 0.0213 + j * width,
+      a = 3 * m.C[c],
+      b = 3 * m.C[c + 3],
+      dl = Math.hypot(m.P[a] - m.P[b], m.P[a + 1] - m.P[b + 1], m.P[a + 2] - m.P[b + 2]);
+    if (!l) len = 0;
+    st.set([s0, len, s0 + width, len, s0 + width, len + dl, s0, len + dl], 2 * c);
+    if (j === q - 1) len += dl;
+  }
+  m.uv = uv;
+  m.st = st;
+  m.uvKeep = R;
+  return m;
+}
+/** junta penteados mantendo o atlas dos fios: cada parte ganha uma faixa da textura */
+export function joinStrands(list: Mesh[]): Mesh {
+  list = list.filter((m) => m.nF);
+  if (list.length < 2 || !list.every((m) => m.uvKeep && m.uv)) return join(list);
+  const all = list.reduce((a, m) => a + m.nF, 0),
+    r = join(list);
+  let x = 0,
+    c = 0;
+  const uv = new Float32Array(r.C.length * 2);
+  for (const m of list) {
+    const w = m.nF / all;
+    for (let i = 0; i < m.C.length; i++) {
+      uv[2 * (c + i)] = x + w * m.uv![2 * i];
+      uv[2 * (c + i) + 1] = m.uv![2 * i + 1];
+    }
+    x += w;
+    c += m.C.length;
+  }
+  r.uv = uv;
+  r.uvKeep = Math.max(...list.map((m) => m.uvKeep));
+  return r;
+}
 /** Fios a partir de pontos de scatter(). sides 3+ = tubinho, flat = fita. Grupo "strand", atributo root (0 raiz, 1 ponta). */
 export function strands(spots: Spot[], o: StrandOpts = {}): Mesh {
   const R = new Rng(o.seed ?? 3),
@@ -223,6 +283,7 @@ export function strands(spots: Spot[], o: StrandOpts = {}): Mesh {
     guide = new Map<string, Spot>(),
     P = new Float32Array(spots.length * (n + 1) * q * 3),
     at = new Float32Array(spots.length * (n + 1) * q),
+    who = new Float32Array(spots.length * (n + 1) * q),
     F: number[] = [],
     lift = o.lift ?? 0.5;
   let v = 0;
@@ -292,6 +353,7 @@ export function strands(spots: Spot[], o: StrandOpts = {}): Mesh {
           z = o.flat ? 0 : Math.sin(a);
         for (let k = 0; k < 3; k++) P[3 * v + k] = pts[i][k] + (pn[k] * c + bn[k] * z) * w;
         at[v] = t;
+        who[v] = s.r;
         v++;
       }
     }
@@ -312,8 +374,9 @@ export function strands(spots: Spot[], o: StrandOpts = {}): Mesh {
   const m = new Mesh(P, S, F);
   m.groups = ['strand'];
   m.attrs.root = { size: 1, data: at };
+  m.attrs.strand = { size: 1, data: who };
   m.smooth = 80;
-  return m;
+  return nF ? strandAtlas(m, spots.length, n, o.flat ? 0 : q, o.flat ? w0 : (w0 * 3) / q) : m;
 }
 /** Folha/pétala/pena: lâmina com nervura. shape(t)=largura relativa. */
 export function blade(

@@ -17,6 +17,7 @@ export interface Packed {
   crease: Float64Array | null;
   smooth: number;
   stRaw?: boolean;
+  uvKeep?: number;
 }
 export function pack(m: Mesh): Packed {
   return {
@@ -31,6 +32,7 @@ export function pack(m: Mesh): Packed {
     crease: m.crease?.size ? Float64Array.from([...m.crease].flat()) : null,
     smooth: m.smooth,
     ...(m.stRaw ? { stRaw: true } : {}),
+    ...(m.uvKeep ? { uvKeep: m.uvKeep } : {}),
   };
 }
 export function unpack(p: Packed): Mesh {
@@ -41,6 +43,7 @@ export function unpack(p: Packed): Mesh {
   m.st = p.st;
   m.smooth = p.smooth;
   m.stRaw = !!p.stRaw;
+  m.uvKeep = p.uvKeep ?? 0;
   if (p.crease) {
     m.crease = new Map();
     for (let i = 0; i < p.crease.length; i += 2) m.crease.set(p.crease[i], p.crease[i + 1]);
@@ -114,7 +117,7 @@ export interface Cooked extends BakeGeo {
 /** abre UV, separa cantos, calcula tangentes e mapas de aresta/cavidade */
 export function cook(m: Mesh): Cooked {
   const t =
-      m.uv && (m as any).keepUv
+      m.uv && m.uvKeep
         ? { mesh: m, info: { density: density(m), charts: 0, coverage: 0, stretch: 1, flipped: 0 } }
         : unwrap(m, m.stRaw ? { useSt: false } : {}),
     b = buffers(t.mesh),
@@ -138,7 +141,8 @@ export function cook(m: Mesh): Cooked {
     index: b.index,
     groups: b.groups,
     attrs,
-    geo: geoMaps(t.mesh, { density: t.info.density }),
+    geo: m.uvKeep ? { data: new Uint8Array([0, 0, 128, 255]), res: 1, radius: 0.01 } : geoMaps(t.mesh, { density: t.info.density }),
+    ...(m.uvKeep ? { maxRes: m.uvKeep } : {}),
     density: t.info.density,
     min: bb.min,
     size: bb.size,

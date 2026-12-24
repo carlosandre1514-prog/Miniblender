@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Baker, type BakeGeo, type Paint, type TexSet } from '../material/baker.ts';
 import { LAYERS } from '../material/library.ts';
 import type { MatSpec } from '../material/spec.ts';
-import { applyTextures, surface, type Shared } from './surface.ts';
+import { applyTextures, microOf, surface, type Shared } from './surface.ts';
 
 export interface AssetIn {
   key: string;
@@ -79,13 +79,13 @@ export class Assets {
       a = new Asset(s.key, s, this.baker.geometry(s.geo));
       this.map.set(s.key, a);
     }
-    const pk = JSON.stringify(s.mats.map((m) => [m.phys, a!.tex ? 0 : flatColor(m)]));
+    const pk = JSON.stringify(s.mats.map((m) => [m.phys, microOf(m), a!.tex ? 0 : flatColor(m)]));
     const old = a.src;
     a.src = s;
     if (a.materials.length !== s.geo.groups.length || pk !== a.geometry.userData.pk) {
       const d = Math.hypot(...s.geo.size),
         prev = a.materials;
-      a.materials = s.geo.groups.map((_, i) => surface(s.mats[i].phys, this.U, d, flatColor(s.mats[i])));
+      a.materials = s.geo.groups.map((_, i) => surface(s.mats[i], this.U, d, s.geo.density, flatColor(s.mats[i])));
       if (a.tex) for (const m of a.materials) applyTextures(m, a.tex);
       prev.forEach((m) => m.dispose());
       a.geometry.userData.pk = pk;
@@ -113,7 +113,7 @@ export class Assets {
       side = (a: Asset, t: number) => {
         const r = Math.max(...a.src.mats.map((m) => m.res ?? 1)),
           w = (t / a.src.geo.density) * a.src.scale * r;
-        return Math.max(64, Math.min(this.q.max, 2 ** Math.round(Math.log2(Math.max(1, w)))));
+        return Math.max(64, Math.min(this.q.max, a.src.geo.maxRes ?? Infinity, 2 ** Math.round(Math.log2(Math.max(1, w)))));
       };
     let t = 2600 / Math.max(1e-4, radius);
     for (let i = 0; i < 60; i++) {

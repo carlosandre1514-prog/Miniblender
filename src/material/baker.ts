@@ -17,6 +17,7 @@ export interface BakeGeo {
   attrs: Record<string, Float32Array>;
   geo: GeoMap;
   density: number;
+  /** lado de textura que basta para esta peça */ maxRes?: number;
   min: [number, number, number];
   size: [number, number, number];
 }
@@ -216,6 +217,7 @@ export class Baker {
     A('uv', g.uv, 2);
     A('tangent', g.tangent, 4);
     A('color', g.color, 3);
+    A('st', g.st, 2);
     b.setIndex(new THREE.BufferAttribute(g.index, 1));
     g.groups.forEach((q, i) => b.addGroup(q.start, q.count, i));
     return b;

@@ -9,8 +9,13 @@ float hash(vec3 p){ return hash3(p).x; }
 vec2 hash2(vec2 p){ return hash3(vec3(p, 9.0)).xy; }
 vec2 hash2(float n){ return hash3(vec3(n, 31.0, 9.0)).xy; }
 float sat(float x){ return clamp(x, 0.0, 1.0); }
+/* metros por texel; fine(tamanho) vale 1 quando o detalhe cabe na textura e 0 quando viraria mancha */
+float TX=0.0005;
+float fine(float size){ return smoothstep(2.4, 4.6, size/max(TX,1e-7)); }
 float remap(float x, float a, float b){ return clamp((x-a)/(b-a), 0.0, 1.0); }
 float gdot(vec3 c, vec3 f){ return dot(hash3(c)*2.0-1.0, f); }
+/* linha de meia largura w (metros) a uma distância d, sem serrilhar quando é mais fina que o texel */
+float line(float d, float w){ float t=max(TX*0.7, w*0.3); return smoothstep(w+t, max(0.0,w-t), abs(d))*min(1.0, 2.0*w/max(TX,1e-7)); }
 /* ruído de gradiente, aprox. -1..1 */
 float noise(vec3 p){ vec3 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.0-15.0)+10.0); vec2 e=vec2(1,0);
   return 1.25*mix(mix(mix(gdot(i,f), gdot(i+e.xyy,f-e.xyy), u.x), mix(gdot(i+e.yxy,f-e.yxy), gdot(i+e.xxy,f-e.xxy), u.x), u.y), mix(mix(gdot(i+e.yyx,f-e.yyx), gdot(i+e.xyx,f-e.xyx), u.x), mix(gdot(i+e.yxx,f-e.yxx), gdot(i+e.xxx,f-e.xxx), u.x), u.y), u.z); }
@@ -44,4 +49,4 @@ vec2 rot2(vec2 p, float deg){ float a=radians(deg), c=cos(a), s=sin(a); return m
 Surf mixSurf(Surf a, Surf b, float t){ return Surf(mix(a.color,b.color,t), mix(a.rough,b.rough,t), mix(a.metal,b.metal,t), mix(a.height,b.height,t), mix(a.emit,b.emit,t), mix(a.alpha,b.alpha,t), mix(a.coat,b.coat,t)); }
 `;
 /** nomes para o guia */
-export const LIB_DOC = `noise(p) fbm(p[,oct]) -1..1 · ridge(p,oct) 0..1 · cells(p)->vec4(dist,dist2,borda,id) · warp(p,amt,freq) · scratches(vec2,dens,larg) · bricks(vec2,tam,junta)->(local.xy,dist junta,id) · hexes(vec2)->(local.xy,borda,id) · weave(vec2)->(altura,fio) · hash(x) hash2 hash3 · sat remap(x,a,b) tint(cor,hue,sat,val) hsv ramp3(a,b,c,t) rot2(p,graus) luma`;
+export const LIB_DOC = `noise(p) fbm(p[,oct]) -1..1 · ridge(p,oct) 0..1 · cells(p)->vec4(dist,dist2,borda,id) · warp(p,amt,freq) · scratches(vec2,dens,larg) · bricks(vec2,tam,junta)->(local.xy,dist junta,id) · hexes(vec2)->(local.xy,borda,id) · weave(vec2)->(altura,fio) · hash(x) hash2 hash3 · fine(tamanho)->0..1 apaga detalhe menor que o texel · line(dist,meia largura) 0..1 linha sem serrilhado · sat remap(x,a,b) tint(cor,hue,sat,val) hsv ramp3(a,b,c,t) rot2(p,graus) luma`;

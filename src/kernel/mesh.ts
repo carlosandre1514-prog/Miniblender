@@ -261,6 +261,8 @@ export class Mesh {
   crease: Map<number, number> | null = null;
   /** st veio de um arquivo (coordenadas de imagem), não está em metros */
   stRaw = false;
+  /** uv já é um atlas pronto (fios); o valor é o lado de textura que basta */
+  uvKeep = 0;
   /** ângulo (graus) acima do qual a aresta fica viva no sombreamento */
   smooth = 40;
   /** faces criadas pela última operação (topo, lados…) */
@@ -319,6 +321,7 @@ export class Mesh {
     m.crease = over.crease !== undefined ? over.crease : this.crease;
     m.smooth = over.smooth ?? this.smooth;
     m.stRaw = this.stRaw;
+    m.uvKeep = over.C || over.S || over.uv ? 0 : this.uvKeep;
     m.last = over.last ?? {};
     if (!over.S && !over.C) m._t = this._t && Object.assign(Object.create(Topo.prototype), this._t, { m });
     return m;

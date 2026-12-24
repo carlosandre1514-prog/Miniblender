@@ -158,6 +158,12 @@ export class Mat {
     });
   }
   /** propriedades físicas do material inteiro: clearcoat, transmission, ior, sheen, subsurface, iridescence, anisotropy, double… */
+  /** de onde vêm as coordenadas 2D da última camada: box, st (forma), uv, cyl, cylx, cylz, sph */
+  coords(c: Coords): Mat {
+    return this.with((s) => {
+      if (s.layers.length) s.layers[s.layers.length - 1] = { ...s.layers[s.layers.length - 1], coords: c };
+    });
+  }
   phys(p: Phys): Mat {
     return this.with((s) => {
       Object.assign(s.phys, p);
@@ -186,6 +192,10 @@ export function mat(
   p: Record<string, any> = {},
 ): Mat {
   const e = new Mat({ layers: [], phys: {} });
+  if (p?.coords) {
+    const { coords, ...rest } = p;
+    return mat(base, rest).coords(coords);
+  }
   if (typeof base === 'string') {
     if (LAYERS[base]) {
       const own: Record<string, any> = {},

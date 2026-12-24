@@ -39,6 +39,23 @@ export interface LayerDef {
   phys?: Phys;
   coords?: string;
 }
+/** detalhe miúdo que o sombreador desenha na hora, nítido em qualquer distância */
+export interface Micro {
+  /** 0 trama, 1 sarja, 2 tricô, 3 grão de couro, 4 poros, 5 fios */ kind: number;
+  /** metros por repetição */ size: number;
+  depth: number;
+  /** cores dos dois fios, para o contraste */ a?: string;
+  b?: string;
+}
+export const MICRO: Record<string, (p: Record<string, any>) => Micro> = {
+  fabric: (p) => ({ kind: 0, size: p.size, depth: p.depth, a: p.color, b: p.color2 }),
+  canvas: (p) => ({ kind: 0, size: p.size, depth: 0.9 }),
+  denim: (p) => ({ kind: 1, size: p.size, depth: 0.8, a: p.color, b: p.light }),
+  knit: (p) => ({ kind: 2, size: p.size, depth: p.depth }),
+  leather: (p) => ({ kind: 3, size: p.size * 0.42, depth: 0.55 }),
+  skin: (p) => ({ kind: 4, size: 0.0011 / p.scale, depth: p.pores }),
+  hair: (p) => ({ kind: 5, size: 0.00042, depth: 1, a: p.color, b: p.tip }),
+};
 export const LAYERS: Record<string, LayerDef> = {};
 const n = (v: number, min: number, max: number, l?: string): PDef => ({ v, min, max, l }),
   c = (v: string, l = 'Cor'): PDef => ({ v, l });
@@ -451,7 +468,7 @@ def(
     fuzz: n(0.4, 0, 1, 'Desfiado'),
   },
   `
-  vec2 q=S/$size+0.12*vec2(noise(P*90.0),noise(P*90.0+3.0)); vec2 w=weave(q); float fr=noise(vec3(q*vec2(7.0,1.5),1.0))*0.5+noise(vec3(q*vec2(1.5,7.0),4.0))*0.5; s.color=mix($color,$color2,w.y)*(0.72+0.28*(w.x*0.5+0.5))*(1.0+0.16*fr)*(1.0+0.08*fbm(P*14.0)); s.rough=0.92; s.metal=0.0; s.height+=$size*0.30*$depth*w.x+$size*0.05*$fuzz*fr;`,
+  vec2 q=S/$size+0.12*vec2(noise(P*90.0),noise(P*90.0+3.0)); float fk=fine($size); vec2 w=mix(vec2(0.313,0.5),weave(q),fk); float fr=fk*(noise(vec3(q*vec2(7.0,1.5),1.0))*0.5+noise(vec3(q*vec2(1.5,7.0),4.0))*0.5); s.color=mix($color,$color2,w.y)*(0.72+0.28*(w.x*0.5+0.5))*(1.0+0.16*fr)*(1.0+0.08*fbm(P*14.0)); s.rough=0.92; s.metal=0.0; s.height+=$size*0.30*$depth*w.x+$size*0.05*$fuzz*fr;`,
   { sheen: 0.5, sheenColor: '#8fa3c0', sheenRoughness: 0.6 },
   'uv',
 );
@@ -461,7 +478,7 @@ def(
   'Tecido',
   { color: c('#2e4a73'), light: c('#b9c4d4', 'Fio claro'), size: n(0.0014, 0.0003, 0.01, 'Fio'), wash: n(0.4, 0, 1, 'Lavagem') },
   `
-  vec2 q=S/$size; float t=fract((q.x+q.y*0.5)/3.0), tw=smoothstep(0.62,0.70,t), y=fract(q.x)-0.5, fr=noise(vec3(q.x*3.0,q.y*0.5,2.0)), sl=noise(vec3(floor(q.x)*0.7,q.y*0.05,1.0)); float h=cos(y*3.14159)*(1.0-tw*0.7); float w=$wash*sat(0.35+EDGE*1.4+0.7*fbm(P*7.0)-CAV); s.color=mix($color*(0.8+0.3*sl),$light,sat(tw*0.75+w*0.45))*(0.72+0.28*h)*(1.0+0.15*fr); s.rough=0.93; s.metal=0.0; s.height+=$size*0.32*h;`,
+  vec2 q=S/$size; float fk=fine($size), t=fract((q.x+q.y*0.5)/3.0), tw=mix(0.34,smoothstep(0.62,0.70,t),fk), y=fract(q.x)-0.5, fr=fk*noise(vec3(q.x*3.0,q.y*0.5,2.0)), sl=0.6*noise(vec3(floor(q.x*0.5)*0.7,q.y*0.012,1.0))+0.7*noise(vec3(q.x*0.09,q.y*0.006,4.0)); float h=mix(0.637,cos(y*3.14159),fk)*(1.0-tw*0.7); float w=$wash*sat(0.35+EDGE*1.4+0.7*fbm(P*7.0)-CAV); s.color=mix($color*(0.82+0.42*sl),$light,sat(tw*0.75+w*0.45))*(0.72+0.28*h)*(1.0+0.15*fr); s.rough=0.93; s.metal=0.0; s.height+=$size*0.32*h;`,
   { sheen: 0.3, sheenColor: '#8fa3c0', sheenRoughness: 0.7 },
   'uv',
 );
@@ -471,7 +488,7 @@ def(
   'Tecido',
   { color: c('#c9b79c'), size: n(0.008, 0.002, 0.04, 'Ponto'), depth: n(0.7, 0, 1, 'Relevo') },
   `
-  vec2 q=S/$size; q.y*=1.25; float cx=fract(q.x)-0.5, sg=sign(cx); float y=fract(q.y-abs(cx)*0.95); float a=abs(abs(cx)-0.25)/0.25, st=sqrt(max(0.0,1.0-a*a)); float loop=st*(0.65+0.35*sin(y*3.14159)); float fb=noise(vec3((q.x*sg+q.y*0.8)*9.0,(q.y-abs(cx))*3.0,1.0)); s.color=$color*(0.38+0.66*loop)*(1.0+0.14*fb)*(1.0+0.06*fbm(P*10.0)); s.rough=0.95; s.metal=0.0; s.height+=$size*0.34*$depth*loop+$size*0.03*fb;`,
+  vec2 q=S/$size; q.y*=1.25; float cx=fract(q.x)-0.5, sg=sign(cx); float y=fract(q.y-abs(cx)*0.95); float a=abs(abs(cx)-0.25)/0.25, st=sqrt(max(0.0,1.0-a*a)); float loop=st*(0.65+0.35*sin(y*3.14159)); float fb=noise(vec3((q.x*sg+q.y*0.8)*9.0,(q.y-abs(cx))*3.0,1.0)); float fk=fine($size*0.5); loop=mix(0.52,loop,fk); fb*=fk; s.color=$color*(0.38+0.66*loop)*(1.0+0.14*fb)*(1.0+0.06*fbm(P*10.0)); s.rough=0.95; s.metal=0.0; s.height+=$size*0.34*$depth*loop+$size*0.03*fb;`,
   { sheen: 0.8, sheenColor: '#e8dcc6', sheenRoughness: 0.55 },
   'uv',
 );
@@ -512,7 +529,7 @@ def(
   'Tecido',
   { color: c('#8a7f62'), size: n(0.0022, 0.0005, 0.02, 'Fio'), dirt: n(0.4, 0, 1, 'Sujeira') },
   `
-  vec2 w=weave(S/$size); float a=fbm(P*5.0,6); s.color=$color*(0.70+0.30*(w.x*0.5+0.5))*(1.0+0.12*noise(vec3(S/$size*4.0,1.0))); s.color=mix(s.color,s.color*vec3(0.5,0.42,0.32),$dirt*sat(a+0.6*(1.0-AO)+0.4*CAV)); s.rough=0.94; s.metal=0.0; s.height+=$size*0.28*w.x+0.0004*a;`,
+  float fk=fine($size); vec2 w=mix(vec2(0.313,0.5),weave(S/$size),fk); float a=fbm(P*5.0,6); s.color=$color*(0.70+0.30*(w.x*0.5+0.5))*(1.0+0.12*fk*noise(vec3(S/$size*4.0,1.0))); s.color=mix(s.color,s.color*vec3(0.5,0.42,0.32),$dirt*sat(a+0.6*(1.0-AO)+0.4*CAV)); s.rough=0.94; s.metal=0.0; s.height+=$size*0.28*w.x+0.0004*a;`,
   undefined,
   'uv',
 );
@@ -535,7 +552,7 @@ def(
   vec3 q=P*$scale; float a=fbm(q*18.0,4), m=fbm(q*70.0,4), blot=fbm(q*7.0+3.0,3); vec4 v=cells(q*900.0), v2=cells(q*420.0); float lip=attr('lip'), ck=attr('cheek'), ns=attr('nose'), er=attr('ear'), ey=attr('eye'), fl=sat(0.10+0.55*ck+0.55*ns+0.7*er+0.45*CAV+0.20*blot)*$flush;
   s.color=$color*(1.0+0.05*a+0.05*m); s.color=mix(s.color,s.color*($blood/max(luma($blood),0.05))*luma($color)*1.35,fl*0.55); s.color=tint(s.color,0.0,0.10*blot,0.0); s.color=mix(s.color,s.color*vec3(0.80,0.72,0.74),ey*0.35); s.color=mix(s.color,mix($blood*0.95,$color*vec3(0.92,0.55,0.50),0.55),smoothstep(0.12,0.42,lip)*0.85);
   vec4 fv=cells(q*210.0+3.0); float fk=smoothstep(0.34,0.12,fv.x)*step(0.55,fv.w)*smoothstep(-0.2,0.4,blot+0.8*(ck+ns))*$freckles; s.color=mix(s.color,s.color*vec3(0.62,0.42,0.30),fk*0.8); s.rough=sat(0.56-0.20*$oil*(0.3+ns+0.3*ck)+0.06*m-0.14*smoothstep(0.1,0.4,lip)); s.metal=0.0;
-  s.height+=$pores*(0.00008*smoothstep(0.0,0.45,v.x)+0.00007*smoothstep(0.0,0.28,v2.z))/$scale*(1.0-0.6*lip)+0.00006*m; s.height-=lip*0.00012*sat(noise(vec3(q.x*900.0,q.y*60.0,1.0)));`,
+  s.height+=$pores*(0.00008*mix(0.75,smoothstep(0.0,0.45,v.x),fine(0.0011/$scale))+0.00007*mix(0.6,smoothstep(0.0,0.28,v2.z),fine(0.0022/$scale)))/$scale*(1.0-0.6*lip)+0.00006*m; s.height-=lip*0.00012*sat(noise(vec3(q.x*900.0,q.y*60.0,1.0)));`,
   { subsurface: 0.5, subsurfaceColor: '#d0705a', sheen: 0.12, sheenColor: '#ffe6dc', sheenRoughness: 0.5 },
 );
 def(
@@ -554,7 +571,7 @@ def(
   vec3 d=vec3(attr('ex'),attr('ey'),attr('ez')); if(dot(d,d)<1e-4) d=(P-uBmin-uBsize*0.5)/(max(uBsize.x,uBsize.y)*0.5); d=normalize(d);
   float r=length(d.xy)/$size, a=atan(d.y,d.x), f=step(0.0,d.z), ir=smoothstep(1.04,0.93,r)*f, pr=length(vec2(d.x/mix(1.0,0.16,$slit),d.y/mix(1.0,1.9,$slit)))/$size, pu=smoothstep($pupil+0.05,$pupil-0.03,pr)*f;
   float fb=noise(vec3(cos(a)*7.0,sin(a)*7.0,r*1.6))*0.55+noise(vec3(cos(a)*21.0,sin(a)*21.0,r*2.2))*0.55, crypt=smoothstep(0.25,0.7,noise(vec3(cos(a)*5.0,sin(a)*5.0,r*4.0)+7.0));
-  vec3 ic=$iris*(0.95+0.95*fb)*(0.70+1.1*smoothstep(1.0,0.45,r)); ic=mix(ic,tint($iris,-0.05,0.15,0.45),smoothstep($pupil+0.30,$pupil+0.04,pr)*(0.55+0.4*fb)); ic*=1.0-0.35*crypt; ic=mix(ic,$iris*0.10,smoothstep(0.76,1.0,r)); ic*=0.75+0.45*smoothstep(0.5,-0.8,d.y/$size);
+  vec3 iris=tint($iris,0.0,-0.30,0.0), ic=iris*(0.95+0.95*fb)*(0.70+1.1*smoothstep(1.0,0.45,r)); ic=mix(ic,tint($iris,-0.05,0.15,0.45),smoothstep($pupil+0.30,$pupil+0.04,pr)*(0.55+0.4*fb)); ic*=1.0-0.35*crypt; ic=mix(ic,$iris*0.10,smoothstep(0.76,1.0,r)); ic*=0.75+0.45*smoothstep(0.5,-0.8,d.y/$size);
   float ve=pow(sat(1.0-abs(fbm(warp(d*3.1,0.55,1.4),5))*2.6),10.0)*smoothstep(1.25,2.0,r)*$veins; vec3 sc=$white*(1.0-0.10*smoothstep(1.35,1.0,r)); sc=mix(sc,vec3(0.52,0.09,0.06),ve*0.5); sc=mix(sc,$white*vec3(0.95,0.62,0.55),smoothstep(0.80,1.0,abs(d.x))*0.5+0.12*smoothstep(1.4,2.0,r));
   s.color=mix(sc,ic,ir); s.color=mix(s.color,vec3(0.003),pu); s.rough=mix(0.30,0.12,ir); s.metal=0.0; s.coat=1.0; s.height+=ve*0.00001;`,
   { clearcoat: 1, clearcoatRoughness: 0.02 },
@@ -619,8 +636,9 @@ def(
   'Cabelo',
   'Orgânico',
   { color: c('#3a2416'), tip: c('#6b4527', 'Pontas'), vary: n(0.5, 0, 1, 'Variação'), rough: n(0.42, 0.15, 0.9, 'Brilho') },
-  `float r=attr('root'), h=hash(floor(P*260.0)); s.color=mix($color,$tip,r*0.8)*(1.0+$vary*(h-0.5)*0.7)*(0.45+0.55*smoothstep(0.0,0.35,r)); s.rough=$rough; s.metal=0.0;`,
-  { double: true, sheen: 0.3, sheenColor: '#b08a66', sheenRoughness: 0.4 },
+  `float r=attr('root'), k=attr('strand')*917.0, h=hash(vec3(k+0.5,3.0,1.0)), h2=hash(vec3(k+0.5,8.0,2.0)); s.color=mix($color,$tip,sat(r*0.75+0.35*$vary*(h2-0.35))); s.color=tint(s.color,0.012*$vary*(h-0.5),0.25*$vary*(h2-0.5),0.0)*(1.0+$vary*(h-0.45)*0.85)*(0.72+0.28*smoothstep(0.0,0.25,r)); s.rough=sat($rough+0.10*(h2-0.5)); s.metal=0.0;`,
+  { double: true, anisotropy: 0.8, subsurface: 0.35, subsurfaceColor: '#d98a4a', subsurfaceRadius: 0.012 },
+  'st',
 );
 def(
   'fur',

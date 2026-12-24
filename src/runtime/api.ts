@@ -15,6 +15,9 @@ import { type InstOpts, type Spot, BVH, bvhOf, instance, placements, scatter, sh
 import { Sdf, sdf } from '../kernel/sdf.ts';
 import { type TextOpts, textShape } from '../kernel/text.ts';
 import * as Hu from '../kernel/human.ts';
+import { type PersonOpts, person } from './person.ts';
+import { cloth } from '../kernel/cloth.ts';
+import { groom } from '../kernel/hair.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
@@ -448,6 +451,9 @@ export function scope(run: Run): Record<string, any> {
       run.say('Corpo humano');
       return Hu.human(o);
     },
+    person: (name: any, o?: PersonOpts) => (typeof name === 'string' || !name ? person(run, name, o) : person(run, 'Pessoa', name)),
+    cloth,
+    groom,
     eyeball: Hu.eyeball,
     POSES: Hu.POSES,
     humanShapes: Hu.humanShapes,

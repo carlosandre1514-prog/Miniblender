@@ -116,7 +116,7 @@ void main(){
   vec4 g=texture(tGeo,vUv); EDGE=g.r; CAV=g.g; CURV=(g.b*255.0-128.0)/127.0; AO=texture(tAO,vUv).r; VC=vC; ST=vSt; UVM=vUv/uDensity; SZ=uBsize; SEED=uSeed; gA0=vA0; gA1=vA1;
   vec3 dx=dFdx(vP), dy=dFdy(vP), nx=dFdx(vN), ny=dFdy(vN); vec2 sx=dFdx(vSt), sy=dFdy(vSt), ux=dFdx(vUv)/uDensity, uy=dFdy(vUv)/uDensity; Surf r=Surf(vec3(0),0.0,0.0,0.0,vec3(0),0.0,0.0);
   if(length(sx)>8.0*length(dx)+1e-5) sx=vec2(0); if(length(sy)>8.0*length(dy)+1e-5) sy=vec2(0);
-  for(int i=0;i<uSS;i++){ vec2 j=uSS==1?vec2(0):vec2(i&1,i>>1)*0.5-0.25+vec2(i>>1,-(i&1))*0.12; P=vP+dx*j.x+dy*j.y; N=normalize(vN+nx*j.x+ny*j.y); ST=vSt+sx*j.x+sy*j.y; UVM=vUv/uDensity+ux*j.x+uy*j.y; BB=(P-uBmin)/max(uBsize,vec3(1e-6)); Surf s=evalAll(); r.color+=max(s.color,0.0); r.rough+=s.rough; r.metal+=s.metal; r.height+=s.height; r.emit+=s.emit; r.alpha+=s.alpha; r.coat+=s.coat; }
+  TX=max(length(dx),length(dy)); for(int i=0;i<uSS;i++){ vec2 j=uSS==1?vec2(0):vec2(i&1,i>>1)*0.5-0.25+vec2(i>>1,-(i&1))*0.12; P=vP+dx*j.x+dy*j.y; N=normalize(vN+nx*j.x+ny*j.y); ST=vSt+sx*j.x+sy*j.y; UVM=vUv/uDensity+ux*j.x+uy*j.y; BB=(P-uBmin)/max(uBsize,vec3(1e-6)); Surf s=evalAll(); r.color+=max(s.color,0.0); r.rough+=s.rough; r.metal+=s.metal; r.height+=s.height; r.emit+=s.emit; r.alpha+=s.alpha; r.coat+=s.coat; }
   float k=1.0/float(uSS); vec3 dth=(hash3(vec3(gl_FragCoord.xy,1.0))-0.5)/255.0; o0=vec4(clamp(r.color*k,0.0,1.0),sat(r.alpha*k)); o1=vec4(1.0,clamp(r.rough*k,0.02,1.0)+dth.x,sat(r.metal*k),sat(r.coat*k)); o2=r.height*k;${emit ? ' o3=vec4(max(r.emit*k,0.0),1.0);' : ''}
 }`;
   return { frag, uniforms, attrs, decals, tex, emit, labels, key: frag };

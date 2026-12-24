@@ -29,6 +29,7 @@ import { bevel, type BevelOpts } from '../kernel/bevel.ts';
 import * as X from '../kernel/csg.ts';
 import { type InstOpts, type Spot, instance, scatter, shrinkwrap } from '../kernel/bvh.ts';
 import * as D from '../kernel/detail.ts';
+import { cloth } from '../kernel/cloth.ts';
 import type { Shape } from '../kernel/shape2d.ts';
 import type { CPt, Curve } from '../kernel/curve.ts';
 
@@ -54,6 +55,9 @@ declare module '../kernel/mesh.ts' {
     fillHoles: Tail<typeof O.fillHoles>;
     bridge: Tail<typeof O.bridge>;
     cut: Tail<typeof O.cut>;
+    clip: Tail<typeof O.clip>;
+    region: Tail<typeof O.region>;
+    cloth: Tail<typeof cloth>;
     loopCut: Tail<typeof O.loopCut>;
     subdivide: Tail<typeof O.subdivide>;
     sharpen(sel: EdgeSel, value?: number): Mesh;
@@ -61,6 +65,7 @@ declare module '../kernel/mesh.ts' {
     array: Tail<typeof O.array>;
     radial: Tail<typeof O.radial>;
     solidify: Tail<typeof O.solidify>;
+    extend: Tail<typeof O.extend>;
     warp: Tail<typeof O.warp>;
     displace: Tail<typeof O.displace>;
     relax: Tail<typeof O.smoothVerts>;
@@ -157,6 +162,9 @@ def({
   fillHoles: tail(O.fillHoles),
   bridge: tail(O.bridge),
   cut: tail(O.cut),
+  clip: tail(O.clip),
+  region: tail(O.region),
+  cloth: tail(cloth),
   loopCut: tail(O.loopCut),
   subdivide: tail(O.subdivide),
   sharpen: tail(O.crease),
@@ -164,6 +172,7 @@ def({
   array: tail(O.array),
   radial: tail(O.radial),
   solidify: tail(O.solidify),
+  extend: tail(O.extend),
   warp: tail(O.warp),
   displace: tail(O.displace),
   relax: tail(O.smoothVerts),

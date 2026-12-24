@@ -423,28 +423,16 @@ export function bridge(
 }
 
 /* =============== cortes =============== */
-/** Corta por um plano (ponto + normal). keep: 'both' só adiciona o laço; 'above'/'below' descarta o outro lado e tampa. */
-export function cut(
-  m: Mesh,
-  o: { normal?: V3; point?: V3; offset?: number; keep?: 'both' | 'above' | 'below'; cap?: boolean; group?: string },
-): Mesh {
-  const n = norm(o.normal ?? [0, 1, 0]),
-    h = o.offset ?? (o.point ? dot(n, o.point) : 0),
-    D = new Float32Array(m.nV),
-    scale = len(m.bounds().size) || 1,
-    eps = scale * 1e-6;
-  for (let i = 0; i < m.nV; i++) {
-    const d = dot(n, m.p(i)) - h;
-    D[i] = Math.abs(d) < eps ? 0 : d;
-  }
+type Side = 'both' | 'above' | 'below';
+/** Divide as faces onde D troca de sinal e guarda o lado pedido. line dá a direção do corte em cada face. */
+function split(m: Mesh, D: Float32Array, keep: Side, line?: (f: number) => V3): { b: Builder; made: number[]; side: Int8Array } {
   const b = new Builder(m),
     t = m.topo,
     em = new Map<number, number>(),
-    keep = o.keep ?? 'both',
     used = (s: number) => keep === 'both' || (keep === 'above' ? s > 0 : s < 0),
-    cutE = new Map<number, number>();
-  const onNew: number[] = [];
-  const split = (a: number, c: number, e: number) => {
+    made: number[] = [],
+    side: number[] = [];
+  const at = (a: number, c: number, e: number) => {
     let v = em.get(e);
     if (v === undefined) {
       const w = D[a] / (D[a] - D[c]);
@@ -468,7 +456,10 @@ export function cut(
       if (D[m.C[c]] < 0) neg = true;
     }
     if (!(pos && neg)) {
-      if (pos ? used(1) : neg ? used(-1) : keep !== 'both' ? false : true) b.keep(f);
+      if (pos ? used(1) : neg ? used(-1) : keep === 'both') {
+        b.keep(f);
+        side.push(pos ? 1 : neg ? -1 : 0);
+      }
       continue;
     }
     // percorre inserindo os pontos de corte
@@ -482,14 +473,28 @@ export function cut(
       if (D[v] * D[w] < 0) {
         const k = D[v] / (D[v] - D[w]),
           l2 = (A: Float32Array | null) => (A ? [lerp(A[2 * c], A[2 * cn], k), lerp(A[2 * c + 1], A[2 * cn + 1], k)] : []);
-        L.push({ v: split(v, w, t.ce[c]), d: 0, uv: l2(m.uv), st: l2(m.st) });
+        L.push({ v: at(v, w, t.ce[c]), d: 0, uv: l2(m.uv), st: l2(m.st) });
       }
     }
-    // divide pelos pontos no plano, ordenados ao longo da linha de corte
-    const fn = m.faceNormals(),
-      line = norm(cross(n, [fn[4 * f], fn[4 * f + 1], fn[4 * f + 2]]));
+    // divide pelos pontos no corte, ordenados ao longo da linha
+    const zeros = L.filter((q) => q.d === 0);
     let polys = [L];
-    const zeros = L.filter((q) => q.d === 0).sort((x, y) => dot(b.pos(x.v), line) - dot(b.pos(y.v), line));
+    if (zeros.length > 1) {
+      let dir = line?.(f);
+      if (!dir) {
+        let far = -1;
+        for (const x of zeros)
+          for (const y of zeros) {
+            const q = sub(b.pos(y.v), b.pos(x.v)),
+              l = len(q);
+            if (l > far) {
+              far = l;
+              dir = q;
+            }
+          }
+      }
+      zeros.sort((x, y) => dot(b.pos(x.v), dir!) - dot(b.pos(y.v), dir!));
+    }
     for (let i = 0; i + 1 < zeros.length; i++) {
       const A = zeros[i],
         B = zeros[i + 1];
@@ -513,18 +518,94 @@ export function cut(
     for (const P of polys) {
       const sg = P.some((x) => x.d > 0) ? 1 : -1;
       if (used(sg)) {
-        const nf = b.face(
-          P.map((x) => x.v),
-          m.G[f],
-          P.flatMap((x) => x.uv),
-          P.flatMap((x) => x.st),
+        made.push(
+          b.face(
+            P.map((x) => x.v),
+            m.G[f],
+            P.flatMap((x) => x.uv),
+            P.flatMap((x) => x.st),
+          ),
         );
-        onNew.push(nf);
+        side.push(sg);
       }
     }
   }
-  void cutE;
-  let r = b.build({ cut: onNew });
+  return { b, made, side: Int8Array.from(side) };
+}
+/** valores do campo por vértice; quem está quase no corte desliza até ele, para a borda sair limpa */
+function field(m: Mesh, fn: (v: Vtx) => number): { m: Mesh; D: Float32Array } {
+  const N = m.vertNormals(),
+    n = m.nV,
+    D = new Float32Array(n),
+    t = m.topo,
+    best = new Float32Array(n).fill(0.3),
+    to = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const d = +fn(new Vtx(m, i, m.P, N));
+    if (!Number.isFinite(d)) throw new Error('clip/region: a função precisa devolver um número em todos os pontos.');
+    D[i] = Math.abs(d) < 1e-9 ? 0 : d;
+  }
+  for (let e = 0; e < t.nE; e++) {
+    const a = t.ea[e],
+      b = t.eb[e];
+    if (D[a] * D[b] >= 0) continue;
+    const w = D[a] / (D[a] - D[b]);
+    if (w < best[a]) {
+      best[a] = w;
+      to[a] = b;
+    }
+    if (1 - w < best[b]) {
+      best[b] = 1 - w;
+      to[b] = a;
+    }
+  }
+  const P = m.P.slice(),
+    attrs: Mesh['attrs'] = {};
+  for (const k in m.attrs) attrs[k] = { size: m.attrs[k].size, data: m.attrs[k].data.slice() };
+  for (let i = 0; i < n; i++) {
+    const j = to[i];
+    if (j < 0) continue;
+    // o vizinho pode ter deslizado também: usa sempre os valores originais
+    const w = best[i];
+    for (let k = 0; k < 3; k++) P[3 * i + k] = lerp(m.P[3 * i + k], m.P[3 * j + k], w);
+    for (const k in attrs) {
+      const { size, data } = m.attrs[k];
+      for (let q = 0; q < size; q++) attrs[k].data[i * size + q] = lerp(data[i * size + q], data[j * size + q], w);
+    }
+  }
+  for (let i = 0; i < n; i++) if (to[i] >= 0) D[i] = 0;
+  return { m: m.share({ P, attrs, last: m.last }), D };
+}
+/** Fica com a parte da superfície onde fn(v) > 0, com a borda exatamente em fn = 0 (barras, decotes, janelas curvas). */
+export function clip(m: Mesh, fn: (v: Vtx) => number): Mesh {
+  const q = field(m, fn),
+    { b, made } = split(q.m, q.D, 'above');
+  return b.build({ cut: made });
+}
+/** Dá nome à parte onde fn(v) > 0 e põe arestas exatamente na divisa: separa materiais em qualquer superfície. */
+export function region(m: Mesh, fn: (v: Vtx) => number, name: string): Mesh {
+  if (typeof name !== 'string') throw new Error("region espera a função e o nome do grupo: .region((v) => v.y - 0.1, 'faixa')");
+  const q = field(m, fn),
+    { b, made, side } = split(q.m, q.D, 'both'),
+    g = b.gid(name);
+  for (let f = 0; f < side.length; f++) if (side[f] > 0) b.g.a[f] = g;
+  return b.build({ cut: made });
+}
+/** Corta por um plano (ponto + normal). keep: 'both' só adiciona o laço; 'above'/'below' descarta o outro lado e tampa. */
+export function cut(m: Mesh, o: { normal?: V3; point?: V3; offset?: number; keep?: Side; cap?: boolean; group?: string }): Mesh {
+  const n = norm(o.normal ?? [0, 1, 0]),
+    h = o.offset ?? (o.point ? dot(n, o.point) : 0),
+    D = new Float32Array(m.nV),
+    scale = len(m.bounds().size) || 1,
+    eps = scale * 1e-6,
+    keep = o.keep ?? 'both';
+  for (let i = 0; i < m.nV; i++) {
+    const d = dot(n, m.p(i)) - h;
+    D[i] = Math.abs(d) < eps ? 0 : d;
+  }
+  const fn = m.faceNormals(),
+    { b, made } = split(m, D, keep, (f) => norm(cross(n, [fn[4 * f], fn[4 * f + 1], fn[4 * f + 2]])));
+  let r = b.build({ cut: made });
   if (keep !== 'both' && o.cap !== false) {
     // tampa só os laços que estão no plano
     const loops = boundaryLoops(r).filter((l) => l.every((v) => Math.abs(dot(n, r.p(v)) - h) < eps * 20));
@@ -937,6 +1018,57 @@ export function solidify(
         );
       }
   return b.build({ inner: ins, rim });
+}
+
+/**
+ * Prolonga as bordas abertas em fileiras de quads (barra, gola, cano, aba).
+ * `to(v, t)` recebe o ponto da borda e t de 0 a 1 e devolve a posição da fileira.
+ */
+export function extend(
+  m: Mesh,
+  o: {
+    to: (v: Vtx, t: number) => V3;
+    steps?: number;
+    /** só as bordas cujos pontos passam no teste */ edge?: VertSel;
+    /** atributos novos nas fileiras: (v, t) => ({ ry: … }) */ attrs?: (v: Vtx, t: number) => Record<string, number>;
+    group?: string;
+  },
+): Mesh {
+  const N = m.vertNormals(),
+    t = m.topo,
+    n = Math.max(1, Math.round(o.steps ?? 1)),
+    ok = o.edge ? new Set(m.selVerts(o.edge)) : null,
+    b = new Builder(m),
+    rows = new Map<number, number[]>(),
+    nw: number[] = [];
+  for (let f = 0; f < m.nF; f++) b.keep(f);
+  const row = (v: number): number[] => {
+    let r = rows.get(v);
+    if (r) return r;
+    r = [v];
+    const x = new Vtx(m, v, m.P, N);
+    for (let i = 1; i <= n; i++) {
+      const id = b.copy(v, o.to(x, i / n));
+      if (o.attrs) {
+        const a = o.attrs(x, i / n);
+        for (const k in a) if (b.at[k]) b.at[k].d.a[id * b.at[k].size] = a[k];
+      }
+      r.push(id);
+    }
+    rows.set(v, r);
+    return r;
+  };
+  const g = o.group !== undefined ? b.gid(o.group) : -1;
+  for (let c = 0; c < m.C.length; c++) {
+    if (t.cnt[t.ce[c]] !== 1) continue;
+    const v = m.C[c],
+      w = m.C[t.next(c)];
+    if (ok && !(ok.has(v) && ok.has(w))) continue;
+    const A = row(v),
+      B = row(w);
+    for (let i = 0; i < n; i++) nw.push(b.face([B[i], A[i], A[i + 1], B[i + 1]], g >= 0 ? g : m.G[t.cf[c]]));
+  }
+  return b.build({ new: nw });
 }
 
 /* =============== deformação =============== */
