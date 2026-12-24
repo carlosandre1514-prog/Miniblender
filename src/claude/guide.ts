@@ -82,7 +82,7 @@ plane(w,d,{seg,height:(x,z)=>y}) · disk(r,{hole,rings}) · mesh([[x,y,z]…],[[
 gear({teeth,radius,depth,hole,thickness}) deitada em Y · spring({radius,wire,height,turns}) · thread({radius,pitch,height}) rosca para somar num cilindro
 
 Forma 2D (Shape), plano XY, em metros:
-rect(w,h,raioCanto) circle(r) ellipse(rx,ry,exp) ngon(n,r) star(pontas,r,interno) gearShape({teeth,radius}) svgPath('M…',{scale,center}) textShape('Oi',{font:'sans|display|serif|script|mono',size}) shape([[x,y],…])
+rect(w,h,raioCanto) circle(r) ellipse(rx,ry,exp) ngon(n,r) star(pontas,r,interno) gearShape({teeth,radius}) svgPath('M…',{scale,center}) textShape('Oi',{font:'sans|display|serif|script|mono',size}) (arc:raio faz o texto seguir um círculo centrado na origem, negativo por baixo; uma lista com arc vira mostrador: textShape(['12',1,2…11],{arc:0.04,size})) shape([[x,y],…])
 métodos: .union .subtract .intersect .offset(d) .round(r) .outline(t) .move .scale .rotate .mirror .radial(n) .smooth(n) .resample(n)
 smooth2([[x,y]…], porTrecho, fechada) suaviza uma lista de pontos 2D
 
@@ -98,7 +98,7 @@ add('Placa', extrudeShape(placa, 0.006, { bevel: 0.001, bevelSegments: 3 }), mat
 add('Letras', text('ARGILA', { font: 'display', size: 0.04, depth: 0.004, bevel: 0.0006 }), mat('steel', { rough: 0.2 }), { at: [0, 0, 0.0045] });
 \`\`\`
 
-Torno: lathe([[raio,y],…],{segments:64, thickness, angle, smooth}) perfil de baixo para cima; começa ou termina em raio 0 para fechar. smooth:true arredonda (ponto repetido = quina). thickness cria parede.
+Torno: lathe([[raio,y],…],{segments:64, thickness, angle, smooth}) perfil de baixo para cima; começa ou termina em raio 0 para fechar. smooth:true arredonda (ponto repetido = quina). thickness cria parede. Perfil aberto fica virado para fora; inside:true vira para dentro (interior de cano, de lente).
 
 \`\`\`js
 const perfil = smooth2([[0, 0], [0.03, 0], [0.034, 0.004], [0.045, 0.03], [0.05, 0.06], [0.044, 0.095], [0.048, 0.11]], 8);
@@ -133,7 +133,7 @@ Arestas: (e)=>bool com e.x e.y e.z e.dx e.dy e.dz (direção) e.angle e.length e
 .extrude(faces, dist, {scale, steps, twist, individual, dir, group}) · .inset(faces, larg, {depth, individual, group}) · .delete(faces) · .keep(faces)
 .loopCut(arestas, {cuts, at}) · .cut({normal, point, keep:'above'|'below'|'both', cap}) · .poke(faces,h) · .bridge(a,b) · .fillHoles()
 .subdivide(n,{simple}) Catmull-Clark; segure formas com .sharpen(arestas) ou laços de apoio · .solidify(espessura,{offset}) offset 1 cresce para fora, -1 para dentro, 0 centrado
-.mirror('x') · .array(n,[dx,dy,dz]) · .radial(n,{axis:'y',angle}) · .join(b)
+.mirror('x') completa a metade positiva; {keep:false} devolve só a cópia refletida · .array(n,[dx,dy,dz]) · .radial(n,{axis:'y',angle}) · .join(b)
 .warp((v)=>[x,y,z]) livre · .displace((v)=>altura, verts) pela normal · .soft({at,radius,move,scale,rotate,inflate,falloff,mirror}) puxão suave tipo escultura
 .bend(graus,{along,toward}) .twist(graus) .taper((t)=>escala) .spherify(t) .lattice([a,b,c],fn) .relax(iterações,{strength,sel})
 .carve(curva,{width,depth,profile:'round'|'v'|'flat'|'ridge',mirror}) sulco que segue a curva; depth negativo levanta. Precisa de malha densa
@@ -237,7 +237,7 @@ Um material é uma pilha de camadas assadas em texturas PBR (cor, relevo, rugosi
 
 mat('wood',{color:'#…'}) base pronta · mat({color,rough,metal,emit,power,alpha}) base lisa · mat('#aabbcc')
 .layer(id, params, {mask, opacity, coords}) soma uma camada · .glsl(código, params, {mask, opacity}) camada escrita por você (guia "glsl")
-.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at é um ponto na superfície e normal o lado de fora, nas coordenadas da peça; com wrap:'cyl' o rótulo dá a volta num cilindro de raio radius
+.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at é um ponto na superfície e normal o lado de fora, nas coordenadas da peça; shape sem size entra nas próprias medidas, com a origem dela em at; com wrap:'cyl' o rótulo dá a volta num cilindro de raio radius
 .phys({clearcoat, clearcoatRoughness, transmission, ior, thickness, attenuationColor, attenuationDistance, sheen, sheenColor, iridescence, anisotropy, subsurface, subsurfaceColor, double, alpha:'cutout'|'blend'})
 .res(k) nitidez da textura (0.25 a 4) · .seed(n) muda o desenho do acaso
 Um material por peça ou por grupo de faces: add('Taça', m, { '*': vidro, borda: ouro })

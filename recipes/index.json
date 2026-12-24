@@ -1,1 +1,5 @@
-[{"id":"bule","name":"Bule celadon","note":"Porcelana craquelada, alça de bambu e couro"}]
+[
+  { "id": "camera", "name": "Câmera telemétrica", "note": "Metal, couro e vidro, com filme e alça" },
+  { "id": "guitarra", "name": "Guitarra e amplificador", "note": "Madeira flamejada, verniz e cromados" },
+  { "id": "bule", "name": "Bule celadon", "note": "Porcelana craquelada, alça de bambu e couro" }
+]

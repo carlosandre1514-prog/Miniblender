@@ -287,6 +287,7 @@ export interface LatheOpts {
   thickness?: number;
   autosmooth?: number;
   steps?: number;
+  /** perfil aberto visto por dentro: interior de cano, de lente, de copo */ inside?: boolean;
 }
 /** Torno: gira o perfil [[raio, y], ...] em torno de Y. `smooth: true` arredonda o perfil (ponto repetido = quina). `thickness` cria parede. */
 export function lathe(profile: V2[] | Shape, o: LatheOpts = {}): Mesh {
@@ -311,6 +312,7 @@ export function lathe(profile: V2[] | Shape, o: LatheOpts = {}): Mesh {
     for (let i = 0; i < n - 1; i++) a += (L[i + 1][1] - L[i][1]) * (L[i][0] + L[i + 1][0]);
     sgn = a >= 0 ? 1 : -1;
     if (Math.abs(a) < 1e-9) sgn = L[n - 1][0] >= L[0][0] ? -1 : 1;
+    if (o.inside) sgn = -sgn;
   }
   // ângulo cresce de +Z para +X (anti-horário visto de cima): dU x dV aponta para fora quando y cresce
   let m = gridSurface(
@@ -671,6 +673,8 @@ export function extrudeShape(shape: Shape | V2[], depth = 0.1, o: ExtrudeShapeOp
       }
     rings.push(R);
   }
+  // triangula pelo contorno original: o chanfro pode cruzar pontinhos vizinhos e confundir a triangulação
+  const tris = s.loops.length > 1 ? (mf().triangulate(s.loops as any) as any[]) : [];
   for (const [k, g, rev] of [
     [0, bot, true],
     [layers.length - 1, top, false],
@@ -683,7 +687,7 @@ export function extrudeShape(shape: Shape | V2[], depth = 0.1, o: ExtrudeShapeOp
         q = rev ? pts.slice().reverse() : pts;
       b.face(v, g, null, q.flat());
     } else
-      for (const t of mf().triangulate(flat as any)) {
+      for (const t of tris) {
         const v = rev ? [t[2], t[1], t[0]] : [t[0], t[1], t[2]];
         b.face(
           v.map((i) => ids[i]),

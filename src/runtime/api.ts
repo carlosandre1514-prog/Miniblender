@@ -94,7 +94,7 @@ Mat.shapeOf = (o: DecalOpts) => {
   if (!(w > 0 && h > 0)) throw new Error('decal(): a forma está vazia.');
   const cx = (b.min[0] + b.max[0]) / 2,
     cy = (b.min[1] + b.max[1]) / 2;
-  return { loops: s.loops.map((l) => l.map((p) => [(p[0] - cx) / w, (p[1] - cy) / h] as M.V2)), w, h };
+  return { loops: s.loops.map((l) => l.map((p) => [(p[0] - cx) / w, (p[1] - cy) / h] as M.V2)), w, h, c: [cx, cy] };
 };
 
 /** Uma peça na cena. */
@@ -397,9 +397,9 @@ const caches = new Map<string, any>();
 /** Nomes visíveis para a receita. */
 export function scope(run: Run): Record<string, any> {
   const { add: vadd, sub: vsub, mul: vmul, mulv, mad, dot, cross, len, dist, norm, mix: vmix, neg, rotateAround, perp, basis } = M;
-  const text = (s: string, o: TextOpts & { depth?: number; bevel?: number; bevelSeg?: number } = {}) => {
-    const { depth = 0.02, bevel: b, bevelSeg, ...q } = o;
-    return Su.extrudeShape(textShape(s, q), depth, b ? ({ bevel: b, bevelSeg: bevelSeg ?? 3 } as any) : {});
+  const text = (s: string | (string | number)[], o: TextOpts & { depth?: number; bevel?: number; bevelSegments?: number } = {}) => {
+    const { depth = 0.02, bevel, bevelSegments, ...q } = o;
+    return Su.extrudeShape(textShape(s, q), depth, { bevel, bevelSegments });
   };
   const S: Record<string, any> = {
     ...Pr,
@@ -427,7 +427,7 @@ export function scope(run: Run): Record<string, any> {
     svgPath: Sh.svgPath,
     textShape,
     text,
-    join,
+    join: (...L: (Mesh | Mesh[])[]) => join(L.flat() as Mesh[]),
     union: Cs.union,
     subtract: Cs.subtract,
     intersect: Cs.intersect,

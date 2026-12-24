@@ -1124,18 +1124,19 @@ export function crease(m: Mesh, sel: EdgeSel, value = 100): Mesh {
 
 /* =============== repetição e espelho =============== */
 const AX = { x: 0, y: 1, z: 2 } as const;
-/** Espelha e solda no plano. Vértices do lado negativo são descartados se clip (padrão). side:-1 conserva o lado negativo. */
+/** Espelha e solda no plano. Vértices do lado negativo são descartados se clip (padrão). side:-1 conserva o lado negativo; keep:false devolve só a cópia refletida, inteira. */
 export function mirror(
   m: Mesh,
   axis: 'x' | 'y' | 'z' = 'x',
-  o: { at?: number; weld?: number; clip?: boolean; side?: 1 | -1; keep?: 'both' | 'copy' } = {},
+  o: { at?: number; weld?: number; clip?: boolean; side?: 1 | -1; keep?: 'both' | 'copy' | false } = {},
 ): Mesh {
   const k = AX[axis],
     at = o.at ?? 0,
+    copy = o.keep === 'copy' || o.keep === false,
     nrm: V3 = [0, 0, 0];
   nrm[k] = o.side ?? 1;
   let h = m;
-  if (o.keep !== 'copy' && o.clip !== false) {
+  if (!copy && o.clip !== false) {
     const b = m.bounds();
     if (o.side === -1 ? b.max[k] > at + 1e-6 : b.min[k] < at - 1e-6)
       h = cut(m, { normal: nrm, offset: at * nrm[k], keep: 'above', cap: false });
@@ -1145,7 +1146,7 @@ export function mirror(
   const T: V3 = [0, 0, 0];
   T[k] = 2 * at;
   const c = h.transform(mmul(translation(T), scaling(s)));
-  if (o.keep === 'copy') return c;
+  if (copy) return c;
   const w = o.weld ?? Math.max(1e-5, len(h.bounds().size) * 1e-5);
   const j = join([h, c]),
     map = new Int32Array(j.nV);

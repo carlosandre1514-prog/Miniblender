@@ -82,7 +82,8 @@ function cleanParams(p: Record<string, any>, where: string): Record<string, PV> 
     if (typeof v === 'number' || typeof v === 'boolean') {
       if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${where}: parâmetro ${k} não é um número válido.`);
       o[k] = v;
-    } else if (typeof v === 'string' && COLOR.test(v)) o[k] = toHex(srgb(v));
+    } else if (k === 'axis' && /^[xyz]$/.test(v)) o[k] = 'xyz'.indexOf(v);
+    else if (typeof v === 'string' && COLOR.test(v)) o[k] = toHex(srgb(v));
     else if (Array.isArray(v) && v.length === 3) o[k] = [+v[0], +v[1], +v[2]];
     else if (v === undefined) continue;
     else throw new Error(`${where}: parâmetro ${k} deve ser número, cor ou [x,y,z].`);
@@ -123,7 +124,7 @@ const ALIAS: Record<string, string> = {
 /** Constrói materiais por camadas. Cada chamada devolve um material novo. */
 export class Mat {
   spec: MatSpec;
-  static shapeOf: ((o: DecalOpts) => { loops: V2[][]; w: number; h: number }) | null = null;
+  static shapeOf: ((o: DecalOpts) => { loops: V2[][]; w: number; h: number; c: V2 }) | null = null;
   constructor(spec: MatSpec) {
     this.spec = spec;
   }
@@ -136,6 +137,11 @@ export class Mat {
   layer(id: string, p: Record<string, any> = {}, o: LayerOpts = {}): Mat {
     const d = LAYERS[id];
     if (!d) throw new Error(`Camada "${id}" não existe. Use: ${Object.keys(LAYERS).join(', ')}`);
+    // toda base aceita rough, mesmo as que têm brilho próprio (cromo, folha, neve…)
+    if (p.rough !== undefined && !('rough' in d.p) && d.cat !== 'Efeito') {
+      const { rough, ...q } = p;
+      return this.layer(id, q, o).glsl('s.rough=mix(s.rough,$rough,0.85);', { rough }, { ...o, label: 'Rugosidade' });
+    }
     for (const k of Object.keys(p))
       if (!(k in d.p)) throw new Error(`A camada "${id}" não tem o parâmetro "${k}". Ela aceita: ${Object.keys(d.p).join(', ')}`);
     return this.with((s) => {
@@ -155,16 +161,19 @@ export class Mat {
     const n = norm(o.normal ?? [0, 0, 1]),
       up = o.up ?? ((Math.abs(n[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0]) as V3);
     let loops: V2[][] | undefined,
-      asp = 1;
+      asp = 1,
+      real: { w: number; h: number; c: V2 } | null = null;
     if (!o.image) {
       if (!Mat.shapeOf) throw new Error('decal(): formas indisponíveis aqui.');
       const r = Mat.shapeOf(o);
       loops = r.loops;
       asp = r.h / r.w;
+      // forma sem size: vale nas próprias medidas, com a origem dela em at
+      if (o.shape && o.size === undefined) real = r;
     }
-    const sz: V2 = Array.isArray(o.size) ? o.size : [o.size ?? 0.1, (o.size ?? 0.1) * asp];
-    const Y = basis(n, up)[1];
-    let at = o.at,
+    const sz: V2 = real ? [real.w, real.h] : Array.isArray(o.size) ? o.size : [o.size ?? 0.1, (o.size ?? 0.1) * asp];
+    const [X, Y] = basis(n, up);
+    let at = real ? mad(mad(o.at, X, real.c[0]), Y, real.c[1]) : o.at,
       radius = o.radius;
     if (o.wrap === 'cyl') {
       // at vem na superfície; o sombreador trabalha a partir do eixo do cilindro
@@ -194,7 +203,6 @@ export class Mat {
       s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: o.text ?? 'Decalque' });
     });
   }
-  /** propriedades físicas do material inteiro: clearcoat, transmission, ior, sheen, subsurface, iridescence, anisotropy, double… */
   /** de onde vêm as coordenadas 2D da última camada: box, st (forma), uv, cyl, cylx, cylz, sph */
   coords(c: Coords): Mat {
     return this.with((s) => {
