@@ -23,6 +23,7 @@ import {
   Mesh,
   Builder,
   Topo,
+  Vtx,
   ekey,
   type FaceSel,
   type EdgeSel,
@@ -940,11 +941,7 @@ export function solidify(
 
 /* =============== deformação =============== */
 /** Aplica fn a cada vértice: recebe {x,y,z,nx,ny,nz,i} e devolve [x,y,z]. */
-export function warp(
-  m: Mesh,
-  fn: (v: { x: number; y: number; z: number; nx: number; ny: number; nz: number; i: number }) => V3,
-  sel?: VertSel,
-): Mesh {
+export function warp(m: Mesh, fn: (v: Vtx) => V3, sel?: VertSel): Mesh {
   const N = m.vertNormals(),
     P = m.P.slice(),
     Q = m.P,
@@ -952,7 +949,7 @@ export function warp(
     n = L ? L.length : m.nV;
   for (let k = 0; k < n; k++) {
     const i = L ? L[k] : k,
-      r = fn({ x: Q[3 * i], y: Q[3 * i + 1], z: Q[3 * i + 2], nx: N[3 * i], ny: N[3 * i + 1], nz: N[3 * i + 2], i });
+      r = fn(new Vtx(m, i, Q, N));
     P[3 * i] = r[0];
     P[3 * i + 1] = r[1];
     P[3 * i + 2] = r[2];
@@ -960,7 +957,7 @@ export function warp(
   return m.share({ P, last: m.last });
 }
 /** Desloca pela normal: número ou função(v) => metros. */
-export function displace(m: Mesh, d: number | ((v: any) => number), sel?: VertSel): Mesh {
+export function displace(m: Mesh, d: number | ((v: Vtx) => number), sel?: VertSel): Mesh {
   return warp(
     m,
     (v) => {

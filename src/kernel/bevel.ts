@@ -328,7 +328,9 @@ export function bevel(m: Mesh, o: BevelOpts = {}): Mesh {
     else b.face([L[0] ?? 0, L[0] ?? 0, L[0] ?? 0], m.G[f], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]);
   }
   const nw: number[] = [],
-    grp = (f: number) => (g >= 0 ? g : m.G[f]);
+    // entre dois grupos vale o mais antigo: num corte, o chanfro fica com o material do corpo
+    grp = (...F: number[]) => (g >= 0 ? g : Math.min(...F.map((f) => m.G[f]))),
+    around = (v: number) => grp(...Array.from(vcc.subarray(vs[v], vs[v + 1]), (c) => m.topo.cf[c]));
   // faixas das arestas
   for (let e = 0; e < t.nE; e++) {
     if (!bev[e]) continue;
@@ -354,7 +356,7 @@ export function bevel(m: Mesh, o: BevelOpts = {}): Mesh {
       const q = [lb[j], la[j], la[j + 1], lb[j + 1]],
         d = dist(b.pos(la[j]), b.pos(la[j + 1]));
       const uq = q.filter((v, i) => v !== q[(i + 3) % 4]);
-      if (uq.length >= 3) nw.push(b.face(uq, grp(fL), null, uq.length === 4 ? [lenE, u, 0, u, 0, u + d, lenE, u + d] : null));
+      if (uq.length >= 3) nw.push(b.face(uq, grp(fL, fR), null, uq.length === 4 ? [lenE, u, 0, u, 0, u + d, lenE, u + d] : null));
       u += d;
     }
   }
@@ -362,7 +364,7 @@ export function bevel(m: Mesh, o: BevelOpts = {}): Mesh {
     nw.push(
       b.face(
         p.loop,
-        grp(m.topo.cf[vcc[vs[p.src]]]),
+        around(p.src),
         null,
         p.loop.flatMap((v) => {
           const q = b.pos(v);
@@ -374,7 +376,7 @@ export function bevel(m: Mesh, o: BevelOpts = {}): Mesh {
   for (const { sides, v } of patches) {
     const q = sides.length,
       h = s / 2,
-      gr = grp(m.topo.cf[vcc[vs[v]]]),
+      gr = around(v),
       pts = sides.flatMap((x) => x.slice(0, -1).map((i) => b.pos(i))),
       sph = fitSphere(pts),
       onS = (p: V3): V3 => (sph ? add(sph.o, mul(norm(sub(p, sph.o)), sph.r)) : p),

@@ -34,7 +34,7 @@ export interface EnvData {
   /** direção sorteada por importância e a irradiância que ela representa (já dividida pela pdf) */ sample(
     u: number,
     v: number,
-  ): { dir: V3; color: V3 };
+  ): { dir: V3; color: V3; /** ângulo sólido que a amostra representa, em esterradianos */ solid: number };
   /** ponto da luz principal */ keySample(u: number, v: number): V3;
 }
 
@@ -369,7 +369,7 @@ export function makeEnv(id: string, o: { turn?: number; key?: number; power?: nu
         q = 4 * (j * w + i),
         l = 0.2126 * data[q] + 0.7152 * data[q + 1] + 0.0722 * data[q + 2],
         k = tot / (l || 1);
-      return { dir: [Math.cos(ph) * s, Math.cos(th), Math.sin(ph) * s], color: [data[q] * k, data[q + 1] * k, data[q + 2] * k] };
+      return { dir: [Math.cos(ph) * s, Math.cos(th), Math.sin(ph) * s], color: [data[q] * k, data[q + 1] * k, data[q + 2] * k], solid: k };
     },
     keySample(u, v) {
       let a: number, b: number;

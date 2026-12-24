@@ -9,6 +9,7 @@ export interface BakeGeo {
   normal: Float32Array;
   uv: Float32Array;
   tangent: Float32Array;
+  /** metros por unidade de UV nas direções u e v */ metric: Float32Array;
   st: Float32Array | null;
   color: Float32Array | null;
   index: Uint32Array;
@@ -47,15 +48,17 @@ const FS_VERT =
   'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*0.5+0.5; gl_Position=vec4(position.xy,0.0,1.0); }';
 const UV_VERT =
   'precision highp float; in vec3 position; in vec3 normal; in vec2 uv; in vec4 tangent; out vec3 vP; out vec3 vN; out vec4 vT; out vec2 vUv; void main(){ vP=position; vN=normal; vT=tangent; vUv=uv; gl_Position=vec4(uv*2.0-1.0,0.0,1.0); }';
-const NORMAL_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; in vec4 vT; in vec2 vUv; uniform sampler2D tH; uniform sampler2D tO; uniform float uTexel; out vec4 o;
-float H(ivec2 p, ivec2 d, float h0){ ivec2 q=p+d, s=textureSize(tH,0); if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,s))) return h0; return texelFetch(tO,q,0).r>0.5?texelFetch(tH,q,0).r:h0; }
-void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float h=texelFetch(tH,p,0).r; vec3 N=normalize(vN);
-  float l=H(p,ivec2(-1,0),h), r=H(p,ivec2(1,0),h), d=H(p,ivec2(0,-1),h), u=H(p,ivec2(0,1),h);
-  float kx=(texelFetch(tO,clamp(p+ivec2(1,0),ivec2(0),textureSize(tO,0)-1),0).r>0.5&&texelFetch(tO,max(p-ivec2(1,0),ivec2(0)),0).r>0.5)?0.5:1.0, ky=(texelFetch(tO,clamp(p+ivec2(0,1),ivec2(0),textureSize(tO,0)-1),0).r>0.5&&texelFetch(tO,max(p-ivec2(0,1),ivec2(0)),0).r>0.5)?0.5:1.0;
-  float hx=(r-l)*kx, hy=(u-d)*ky; vec3 px=dFdx(vP), py=dFdy(vP), r1=cross(py,N), r2=cross(N,px); float det=dot(px,r1); vec3 g=abs(det)>1e-20?(hx*r1+hy*r2)/det:vec3(0); float gl=length(g); if(gl>2.5) g*=2.5/gl;
-  vec3 n=normalize(N-g), T=normalize(vT.xyz), B=normalize(cross(N,vT.xyz)*sign(vT.w)); mat3 M=mat3(T,B,N); vec3 t=normalize(inverse(M)*n);
+const NRM_VERT =
+  'precision highp float; in vec3 position; in vec2 uv; in vec2 metric; out vec2 vM; void main(){ vM=metric; gl_Position=vec4(uv*2.0-1.0,0.0,1.0); }';
+const NORMAL_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vM; uniform sampler2D tH; uniform sampler2D tO; uniform float uTexel; out vec4 o;
+bool has(ivec2 q){ ivec2 s=textureSize(tO,0); return all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,s))&&texelFetch(tO,q,0).r>0.5; }
+float H(ivec2 q, float h0){ return has(q)?texelFetch(tH,q,0).r:h0; }
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy), X=ivec2(1,0), Y=ivec2(0,1); float h=texelFetch(tH,p,0).r;
+  /* inclinação do relevo no plano tangente; o tamanho do texel vem da malha, estável mesmo em triângulos muito finos */
+  vec2 k=vec2(has(p+X)&&has(p-X)?0.5:1.0,has(p+Y)&&has(p-Y)?0.5:1.0), g=vec2(H(p+X,h)-H(p-X,h),H(p+Y,h)-H(p-Y,h))*k*float(textureSize(tH,0).x)/max(vM,vec2(1e-9)); float gl=length(g); if(gl>2.5) g*=2.5/gl;
+  vec3 t=normalize(vec3(-g,1.0));
   /* oclusão fina do próprio relevo */
-  float oc=0.0; for(int i=0;i<12;i++){ float a=float(i)*2.0943951+float(i/3)*0.7, R=float(1<<(i/3))*1.6; ivec2 q=ivec2(round(vec2(cos(a),sin(a))*R)); float e=(H(p,q,h)-h)/(length(vec2(q))*uTexel); oc+=clamp(e,0.0,1.4); }
+  float oc=0.0; for(int i=0;i<12;i++){ float a=float(i)*2.0943951+float(i/3)*0.7, R=float(1<<(i/3))*1.6; ivec2 q=ivec2(round(vec2(cos(a),sin(a))*R)); float e=(H(p+q,h)-h)/(length(vec2(q))*uTexel); oc+=clamp(e,0.0,1.4); }
   o=vec4(t*0.5+0.5, clamp(1.0-oc/12.0*0.95,0.0,1.0)); }`;
 const FINISH_FRAG = (
   emit: boolean,
@@ -105,6 +108,7 @@ export class Baker {
   private decals = new Map<string, Promise<THREE.Texture>>();
   private log = '';
   speed = 40;
+  /** erros de camadas viram mensagem na tela; os da cena vão para o console */ private baking = 0;
   private mats = new Map<string, THREE.RawShaderMaterial>();
   private white: THREE.DataTexture;
   private flat: THREE.DataTexture;
@@ -122,6 +126,7 @@ export class Baker {
     this.flat = px([0, 0, 128, 255]);
     r.debug.onShaderError = (gl, _p, vs, fs) => {
       this.log = (gl.getShaderInfoLog(fs) || '') + (gl.getShaderInfoLog(vs) || '');
+      if (!this.baking) console.error('Sombreador da cena: ' + this.log);
     };
   }
   private with<T>(rt: THREE.WebGLRenderTarget, f: () => T): T {
@@ -224,9 +229,9 @@ export class Baker {
     return b;
   }
   /** descarta a cópia sem apagar os dados da original */
-  private giveBack(b: THREE.BufferGeometry) {
+  private giveBack(b: THREE.BufferGeometry, geo: THREE.BufferGeometry) {
     b.setIndex(null);
-    for (const n of Object.keys(b.attributes)) b.deleteAttribute(n);
+    for (const n of Object.keys(b.attributes)) if (b.getAttribute(n) === geo.getAttribute(n)) b.deleteAttribute(n);
     b.dispose();
   }
   /** Oclusão ambiente e translucidez por centenas de direções, com atlas de profundidade. */
@@ -312,8 +317,8 @@ export class Baker {
       this.with(acc, () => this.r.render(s2, this.cam));
       if (b % 2) await this.sync();
     }
-    this.giveBack(pos);
-    this.giveBack(flat);
+    this.giveBack(pos, geo);
+    this.giveBack(flat, geo);
     const fin = raw(FS_VERT, AO_OUT, { tS: { value: acc.texture } });
     this.full(fin, out);
     depth.depthTexture?.dispose();
@@ -488,6 +493,7 @@ export class Baker {
       this.with(T, () => {
         this.clear();
       });
+      this.baking++;
       await this.r.compileAsync(sc, this.cam);
       abort();
       // ladrilhos adaptativos: nunca seguram a GPU por muito tempo
@@ -563,9 +569,10 @@ export class Baker {
         dispose: () => F.dispose(),
       };
     } finally {
+      this.baking = 0;
       ms.forEach((m) => m.dispose());
       if (gt !== this.flat) gt.dispose();
-      this.giveBack(bg);
+      this.giveBack(bg, geo);
     }
   }
   private explain(b: Built[]) {
@@ -589,12 +596,13 @@ export class Baker {
       });
       this.temps.set(k, t);
     }
-    const m = this.once('nrm', () => raw(UV_VERT, NORMAL_FRAG, { tH: { value: null }, tO: { value: null }, uTexel: { value: 1 } }));
+    const m = this.once('nrm', () => raw(NRM_VERT, NORMAL_FRAG, { tH: { value: null }, tO: { value: null }, uTexel: { value: 1 } }));
     m.uniforms.tH.value = T.textures[2];
     m.uniforms.tO.value = T.textures[1];
     m.uniforms.uTexel.value = 1 / (res * (g.density || 1));
-    const b = this.lend(geo, ['position', 'normal', 'uv', 'tangent']),
-      me = new THREE.Mesh(b, m),
+    const b = this.lend(geo, ['position', 'uv']);
+    b.setAttribute('metric', new THREE.BufferAttribute(g.metric, 2));
+    const me = new THREE.Mesh(b, m),
       s = new THREE.Scene();
     me.frustumCulled = false;
     s.add(me);
@@ -602,7 +610,7 @@ export class Baker {
       this.clear();
       this.r.render(s, this.cam);
     });
-    this.giveBack(b);
+    this.giveBack(b, geo);
     return t;
   }
   /** gera mips das texturas temporárias (usados para preencher as sobras entre ilhas) */

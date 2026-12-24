@@ -11,6 +11,8 @@ export interface Shared {
   uShRange: THREE.IUniform<number>;
   uSoft: THREE.IUniform<number>;
   uClay: THREE.IUniform<number>;
+  /** número do quadro no acúmulo */ uTick: THREE.IUniform<number>;
+  /** distância angular entre as amostras de cada luz, em radianos */ uGap: THREE.IUniform<number[]>;
   uGround: THREE.IUniform<THREE.Vector2>;
   [k: string]: THREE.IUniform;
 }
@@ -22,6 +24,8 @@ export const shared = (): Shared => ({
   uShRange: { value: 1 },
   uSoft: { value: 2 },
   uClay: { value: 0 },
+  uTick: { value: 0 },
+  uGap: { value: [0, 0, 0, 0, 0, 0, 0, 0] },
   uGround: { value: new THREE.Vector2(0, 0) },
 });
 
@@ -38,14 +42,26 @@ vec3 shIrr(vec3 n){ return max(vec3(0), uSH[0]*0.886227+2.0*0.511664*(uSH[1]*n.y
 /* a luz que vem de baixo é rebatida pelo chão, que escurece perto do contato */
 float fromGround(float y, float h){ return y<0.0&&uGround.y>0.0?mix(1.0,1.0-0.8*exp(-max(h-uGround.x,0.0)/uGround.y),min(1.0,-y*2.5)):1.0; }
 float gThick=0.0, gSpec=1.0, gCoatSpec=1.0;`;
-/** visibilidade de uma luz direcional: exata no acúmulo, suavizada durante o movimento */
+/**
+ * Visibilidade de uma luz direcional. No acúmulo cada luz é uma amostra de uma área: a direção varia de pixel para pixel
+ * dentro do vão até a amostra vizinha, na proporção da distância a quem faz sombra. Poucas amostras já dão penumbra contínua.
+ */
 export const VIS = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ]; uniform float uGap[ 8 ]; uniform float uTick;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
-float dirVis(sampler2D map, vec2 size, float bias, vec4 sc){
+vec3 pixRnd(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v>>8u)/16777216.0; }
+float hidden(sampler2D map, vec3 p){ float d=textureLod(map,p.xy,0.0).r; return d>0.99999||p.z<=d?0.0:(p.z-d)*uShRange; }
+float dirVis(sampler2D map, vec2 size, float bias, vec4 sc, vec3 nW, mat4 M, float gap, int id){
   vec3 p=sc.xyz/sc.w; p.z+=bias; gThick=0.0; if(p.x<0.0||p.y<0.0||p.x>1.0||p.y>1.0) return 1.0;
-  if(uAccum>0.5){ float d=textureLod(map,p.xy,0.0).r; if(d>0.99999||p.z<=d) return 1.0; gThick=(p.z-d)*uShRange; return 0.0; }
-  float s=0.0, a0=ign(gl_FragCoord.xy)*6.2831853; for(int i=0;i<8;i++){ float r=sqrt((float(i)+0.5)/8.0)*uSoft, a=float(i)*2.3999632+a0; float d=textureLod(map,p.xy+vec2(cos(a),sin(a))*r/size,0.0).r; if(d>0.99999||p.z<=d) s+=1.0; else gThick+=(p.z-d)*uShRange; } gThick/=8.0; return s/8.0; }
+  if(uAccum>0.5){
+    gThick=hidden(map,p); float reach=0.35*uShRange*gap; if(reach*size.x<0.8*uShRange) return gThick>0.0?0.0:1.0;
+    vec3 t=normalize(abs(nW.y)<0.9?cross(nW,vec3(0,1,0)):cross(nW,vec3(1,0,0))), sx=mat3(M)*t, sy=mat3(M)*cross(nW,t);
+    vec3 q=fract(pixRnd(uvec3(gl_FragCoord.xy,id))+uTick*vec3(0.7548777,0.5698403,0.4301597)); float h=gThick, n=h>0.0?1.0:0.0;
+    for(int k=0;k<3;k++){ float r=sqrt((float(k)+q.x)/3.0)*reach, a=(q.y+float(k)*0.381966)*6.2831853, d=hidden(map,p+(sx*cos(a)+sy*sin(a))*r); if(d>0.0&&r<gap*d*1.4){ h+=d; n+=1.0; } }
+    if(n<0.5) return 1.0;
+    float r=sqrt(q.z)*gap*h/n, a=(q.x+q.y)*6.2831853; return hidden(map,p+(sx*cos(a)+sy*sin(a))*r)>0.0?0.0:1.0; }
+  float s=0.0, a0=ign(gl_FragCoord.xy)*6.2831853; for(int i=0;i<8;i++){ float r=sqrt((float(i)+0.5)/8.0)*uSoft, a=float(i)*2.3999632+a0; float d=hidden(map,vec3(p.xy+vec2(cos(a),sin(a))*r/size,p.z)); if(d<=0.0) s+=1.0; else gThick+=d; } gThick/=8.0; return s/8.0; }
 #endif`;
 function build(): string {
   let f = THREE.ShaderLib.physical.fragmentShader;
@@ -59,7 +75,7 @@ function build(): string {
   beg = sub(
     beg,
     /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/,
-    'gVis = receiveShadow ? dirVis( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] ) : 1.0;',
+    'gVis = receiveShadow ? dirVis( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ], gFlat, directionalShadowMatrix[ i ], uGap[ i ], UNROLLED_LOOP_INDEX ) : 1.0;',
   );
   beg = sub(
     beg,
@@ -80,7 +96,7 @@ function build(): string {
   beg = sub(
     beg,
     '	DirectionalLight directionalLight;',
-    '	DirectionalLight directionalLight; float gHeight = cameraPosition.y + dot( vec3( viewMatrix[ 1 ] ), geometryPosition ), gVis = 1.0; vec3 gLit = vec3( 0.0 ); float gRough = uAccum * smoothstep( 0.42, 0.68, material.roughness );',
+    '	DirectionalLight directionalLight; float gHeight = cameraPosition.y + dot( vec3( viewMatrix[ 1 ] ), geometryPosition ), gVis = 1.0; vec3 gLit = vec3( 0.0 ), gFlat = transformNormalByInverseViewMatrix( nonPerturbedNormal, viewMatrix ); float gRough = uAccum * smoothstep( 0.42, 0.68, material.roughness );',
   );
   pars = sub(pars, 'clearcoatSpecularDirect += ccIrradiance * BRDF', 'clearcoatSpecularDirect += gCoatSpec * ccIrradiance * BRDF');
   pars = sub(

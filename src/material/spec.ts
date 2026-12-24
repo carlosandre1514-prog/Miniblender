@@ -1,4 +1,4 @@
-import { type V2, type V3, type ColorIn, toHex, srgb, norm, basis } from '../kernel/math.ts';
+import { type V2, type V3, type ColorIn, toHex, srgb, norm, basis, dot, len, mad, mul, sub } from '../kernel/math.ts';
 import { LAYERS, type PV, type Phys } from './library.ts';
 
 export type Coords = 'box' | 'st' | 'uv' | 'cyl' | 'cylx' | 'cylz' | 'sph';
@@ -126,12 +126,21 @@ export class Mat {
       asp = r.h / r.w;
     }
     const sz: V2 = Array.isArray(o.size) ? o.size : [o.size ?? 0.1, (o.size ?? 0.1) * asp];
+    const Y = basis(n, up)[1];
+    let at = o.at,
+      radius = o.radius;
+    if (o.wrap === 'cyl') {
+      // at vem na superfície; o sombreador trabalha a partir do eixo do cilindro
+      const r = len(sub(at, mul(Y, dot(at, Y))));
+      radius ??= r || 0.1;
+      if (r > radius * 0.5) at = mad(at, n, -radius);
+    }
     const d: DecalSpec = {
       loops,
       image: o.image,
-      at: o.at,
+      at,
       n,
-      up: basis(n, up)[1],
+      up: Y,
       size: sz,
       depth: o.depth ?? Math.max(...sz) * 0.5,
       color: o.color !== undefined ? toHex(srgb(o.color)) : undefined,
@@ -140,7 +149,7 @@ export class Mat {
       metal: o.metal,
       height: o.height,
       wrap: o.wrap,
-      radius: o.radius,
+      radius,
       facing: o.facing,
       soft: o.soft,
     };

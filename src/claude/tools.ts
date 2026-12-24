@@ -128,7 +128,11 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
     t = tiles(v, views, o.foco ?? o.so, o.tamanho ?? 'medio');
   onStep?.('Terminando as texturas');
   await s.settle();
-  const shots = await v.shots(views, { w: t.w, h: t.h, samples: 28, ms: 2200, mode: o.modo }, (i, n) => onStep?.(`Vista ${i} de ${n}`));
+  const shots = await v.shots(
+    views,
+    { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 48 : 28, ms: o.tamanho === 'grande' ? 6000 : 2200, mode: o.modo },
+    (i, n) => onStep?.(`Vista ${i} de ${n}`),
+  );
   const c = sheet(shots, labels, { cols: t.cols });
   return { blob: await toBlob(c, 'image/jpeg', 0.9), label: labels.join(', ') };
 }
@@ -280,6 +284,8 @@ function aside(s: Studio): Studio {
     const b = new Studio({ human: s.rt.human, rt: s.rt, keep: false }),
       v = new View(document.createElement('canvas'), s.rt, { loop: false, quality: s.view?.assets.q });
     b.connect(v);
+    // é um teste rápido: em placa fraca, menos resolução e resposta antes
+    v.assets.patience = 6000;
     bench = { s: b, v };
   }
   return bench.s;

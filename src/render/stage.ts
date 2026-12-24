@@ -182,7 +182,7 @@ void main(){ bool per=!isOrthographic; vec3 d=per?vW-cameraPosition:-vec3(viewMa
 for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
  L=transpose(mat3(viewMatrix))*directionalLights[ i ].direction; v=1.0;
  #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
- v=dirVis( directionalShadowMap[ i ], directionalLightShadows[ i ].shadowMapSize, directionalLightShadows[ i ].shadowBias, vDirectionalShadowCoord[ i ] );
+ v=dirVis( directionalShadowMap[ i ], directionalLightShadows[ i ].shadowMapSize, directionalLightShadows[ i ].shadowBias, vDirectionalShadowCoord[ i ], vec3( 0.0, 1.0, 0.0 ), directionalShadowMatrix[ i ], uGap[ i ], UNROLLED_LOOP_INDEX );
  #endif
  E+=directionalLights[ i ].color*max(L.y,0.0)*mix(uBounce*0.8*uAccum,1.0,v);
 }
@@ -346,8 +346,10 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
       const q = n * K + i + 1,
         s = e.sample((0.5 + q * 0.7548776662466927) % 1, (0.5 + q * 0.5698402909980532) % 1);
       this.aim(i, s.dir, [s.color[0] / K, s.color[1] / K, s.color[2] / K]);
+      this.U.uGap.value[i] = Math.min(0.5, Math.sqrt(s.solid / (Math.PI * K * Math.max(12, n + 1))));
     }
     this.U.uAccum.value = 1;
+    this.U.uTick.value = n % 4096;
     this.U.uProbe.value = 0;
     for (const o of this.thin) {
       const k = (n * 0.618034 + 0.3) % 1 < (o.userData.density ?? 0.35);

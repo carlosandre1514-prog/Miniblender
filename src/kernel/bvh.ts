@@ -392,7 +392,7 @@ export function scatter(
   o: {
     seed?: number;
     dist?: number;
-    density?: (v: { x: number; y: number; z: number; nx: number; ny: number; nz: number }) => number;
+    density?: (v: { x: number; y: number; z: number; nx: number; ny: number; nz: number; attr(name: string): number }) => number;
     sel?: FaceSel;
     group?: string;
   } = {},
@@ -445,7 +445,13 @@ export function scatter(
     const fn: V3 = [FN[4 * f], FN[4 * f + 1], FN[4 * f + 2]];
     n = norm(n);
     if (dot(n, fn) < Math.cos(m.smooth * DEG)) n = fn;
-    if (o.density && R.next() > o.density({ x: p[0], y: p[1], z: p[2], nx: n[0], ny: n[1], nz: n[2] })) continue;
+    if (o.density) {
+      const attr = (name: string) => {
+        const a = m.attrs[name];
+        return a ? w.reduce((s, x, k) => s + x * a.data[m.C[tri[3 * t + k]] * a.size], 0) : 0;
+      };
+      if (R.next() > o.density({ x: p[0], y: p[1], z: p[2], nx: n[0], ny: n[1], nz: n[2], attr })) continue;
+    }
     if (md) {
       const c = key(p);
       let bad = false;

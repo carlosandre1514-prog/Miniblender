@@ -132,6 +132,7 @@ export function cook(m: Mesh): Cooked {
     normal: b.normal,
     uv: b.uv,
     tangent: b.tangent,
+    metric: b.metric,
     st: b.st,
     color: b.color,
     index: b.index,

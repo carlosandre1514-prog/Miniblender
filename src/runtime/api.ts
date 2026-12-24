@@ -50,6 +50,8 @@ export interface Report {
   closed: boolean;
   groups: string[];
   copies: number;
+  /** tamanho de cada cópia, quando há várias */
+  unit?: V3;
   /** comprimento de quinas vivas dividido pela diagonal da peça */
   hard: number;
   warn: string[];
@@ -484,6 +486,8 @@ export function scope(run: Run): Record<string, any> {
     srgb: M.srgb,
     toHex: M.toHex,
     hsl: (h: number, s: number, l: number) => M.toHex(M.hsl2rgb(h, s, l)),
+    mixColor: (a: string, b: string, t: number) =>
+      M.toHex(vmix(M.srgb(a).map(M.s2l) as V3, M.srgb(b).map(M.s2l) as V3, M.clamp(t, 0, 1)).map(M.l2s) as V3),
     add: run.add.bind(run),
     group: run.group.bind(run),
     get: run.get.bind(run),
@@ -599,6 +603,24 @@ export function friendly(e: any, names: string[]): string {
 
 /* ---------- verificação automática ---------- */
 const tris = (m: Mesh) => m.nT;
+/** limites de todas as cópias, pelos cantos da caixa da peça */
+function spread(p: Piece) {
+  const b = p.mesh.bounds(),
+    W = p.matrix(),
+    min: V3 = [Infinity, Infinity, Infinity],
+    max: V3 = [-Infinity, -Infinity, -Infinity];
+  for (let c = 0; c < p.inst!.length; c += 16) {
+    const m = M.mmul(W, Array.from(p.inst!.subarray(c, c + 16)) as M.M4);
+    for (let q = 0; q < 8; q++) {
+      const v = M.xf(m, [q & 1 ? b.max[0] : b.min[0], q & 2 ? b.max[1] : b.min[1], q & 4 ? b.max[2] : b.min[2]]);
+      for (let k = 0; k < 3; k++) {
+        min[k] = Math.min(min[k], v[k]);
+        max[k] = Math.max(max[k], v[k]);
+      }
+    }
+  }
+  return { min, max, size: M.sub(max, min), center: M.mix(min, max, 0.5) };
+}
 /** arestas convexas acima de 55°, somadas e comparadas com a diagonal da peça */
 function sharpness(m: Mesh): number {
   const t = m.topo,
@@ -624,7 +646,8 @@ export function inspect(run: Run, deep: boolean): Report[] {
   const L = [...run.map.values()].filter((p) => !p.isGroup && !p.hidden),
     R: Report[] = [],
     W = L.map((p) => p.world()),
-    B = W.map((m) => m.bounds());
+    U = W.map((m) => m.bounds()),
+    B = L.map((p, i) => (p.inst ? spread(p) : U[i]));
   const t0 = Date.now();
   L.forEach((p, i) => {
     const m = W[i],
@@ -646,13 +669,14 @@ export function inspect(run: Run, deep: boolean): Report[] {
       closed,
       groups: m.groups.filter((_, k) => m.G.includes(k)),
       copies: p.inst ? p.inst.length / 16 : 1,
+      ...(p.inst && p.inst.length > 16 ? { unit: U[i].size } : {}),
       hard: deep ? sharpness(m) : 0,
       warn: (run.notes.get(p.name) ?? []).slice(),
     });
   });
   const all = Math.hypot(...[0, 1, 2].map((k) => Math.max(...B.map((b) => b.max[k])) - Math.min(...B.map((b) => b.min[k]))));
   // detalhe muito pequeno perto do conjunto não precisa de chanfro
-  for (const r of R) if (Math.hypot(...r.size) < all * 0.04) r.hard = 0;
+  for (const r of R) if (Math.hypot(...(r.unit ?? r.size)) < all * 0.04) r.hard = 0;
   if (!deep || L.length > 220) return R;
   let lo = Infinity,
     hi = 0;
@@ -695,7 +719,7 @@ export function inspect(run: Run, deep: boolean): Report[] {
   const seen = new Set<number>(),
     q: number[] = [];
   B.forEach((b, i) => {
-    if (b.min[1] <= lo + eps * 2 || L[i].inst) {
+    if (b.min[1] <= lo + eps * 2 || Math.abs(b.min[1]) <= eps * 2 || L[i].inst) {
       seen.add(i);
       q.push(i);
     }

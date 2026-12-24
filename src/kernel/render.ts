@@ -6,6 +6,7 @@ export interface RenderBuffers {
   normal: Float32Array;
   uv: Float32Array;
   tangent: Float32Array;
+  /** metros por unidade de UV nas direções u e v */ metric: Float32Array;
   /** coordenadas de construção em metros */ st: Float32Array | null;
   color: Float32Array | null;
   index: Uint32Array;
@@ -191,7 +192,9 @@ export function buffers(m: Mesh): RenderBuffers {
   }
   const T = new Float32Array(n * 3),
     B = new Float32Array(n * 3),
-    tangent = new Float32Array(n * 4);
+    W = new Float32Array(n),
+    tangent = new Float32Array(n * 4),
+    metric = new Float32Array(n * 2);
   if (uv)
     for (let t = 0; t < nT; t++) {
       const a = index[3 * t],
@@ -211,6 +214,7 @@ export function buffers(m: Mesh): RenderBuffers {
       if (Math.abs(d) < 1e-20) continue;
       const s = Math.sign(d);
       for (const i of [a, b, c]) {
+        W[i] += Math.abs(d);
         T[3 * i] += s * (x1 * v2 - x2 * v1);
         T[3 * i + 1] += s * (y1 * v2 - y2 * v1);
         T[3 * i + 2] += s * (z1 * v2 - z2 * v1);
@@ -249,6 +253,8 @@ export function buffers(m: Mesh): RenderBuffers {
     const cx = ny * z - nz * y,
       cy = nz * x - nx * z,
       cz = nx * y - ny * x;
+    metric[2 * i] = Math.hypot(T[3 * i], T[3 * i + 1], T[3 * i + 2]) / (W[i] || 1);
+    metric[2 * i + 1] = Math.hypot(B[3 * i], B[3 * i + 1], B[3 * i + 2]) / (W[i] || 1);
     tangent[4 * i] = x;
     tangent[4 * i + 1] = y;
     tangent[4 * i + 2] = z;
@@ -270,6 +276,7 @@ export function buffers(m: Mesh): RenderBuffers {
     normal,
     uv: UV,
     tangent,
+    metric,
     st: ST,
     color,
     index,

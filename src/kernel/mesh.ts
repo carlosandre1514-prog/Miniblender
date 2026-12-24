@@ -83,6 +83,7 @@ export interface VertInfo {
   ny: number;
   nz: number;
   boundary: boolean;
+  /** lê uma máscara da malha neste ponto, de 0 a 1 */ attr(name: string): number;
 }
 export interface EdgeInfo {
   i: number;
@@ -108,6 +109,33 @@ export type FaceSel = ArrayLike<number> | ((f: FaceInfo) => any) | string | null
 export type VertSel = ArrayLike<number> | ((v: VertInfo) => any) | null | undefined;
 export type EdgeSel = ArrayLike<number> | ((e: EdgeInfo) => any) | null | undefined;
 
+/** ponto da malha entregue às funções de seleção, cor, máscara e deslocamento */
+export class Vtx implements VertInfo {
+  i: number;
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  boundary: boolean;
+  private m: Mesh;
+  constructor(m: Mesh, i: number, P: Float32Array, N: Float32Array, boundary = false) {
+    this.m = m;
+    this.i = i;
+    this.x = P[3 * i];
+    this.y = P[3 * i + 1];
+    this.z = P[3 * i + 2];
+    this.nx = N[3 * i];
+    this.ny = N[3 * i + 1];
+    this.nz = N[3 * i + 2];
+    this.boundary = boundary;
+  }
+  attr(name: string): number {
+    const a = this.m.attrs[name];
+    return a ? a.data[this.i * a.size] : 0;
+  }
+}
 export const ekey = (a: number, b: number) => (a < b ? a * 134217728 + b : b * 134217728 + a);
 export const ekeyA = (k: number) => Math.floor(k / 134217728);
 export const ekeyB = (k: number) => k % 134217728;
@@ -484,9 +512,7 @@ export class Mesh {
         B = new Uint8Array(this.nV);
       for (let e = 0; e < t.nE; e++) if (t.cnt[e] === 1) B[t.ea[e]] = B[t.eb[e]] = 1;
       const o: number[] = [];
-      for (let i = 0; i < this.nV; i++)
-        if (sel({ i, x: P[3 * i], y: P[3 * i + 1], z: P[3 * i + 2], nx: N[3 * i], ny: N[3 * i + 1], nz: N[3 * i + 2], boundary: !!B[i] }))
-          o.push(i);
+      for (let i = 0; i < this.nV; i++) if (sel(new Vtx(this, i, P, N, !!B[i]))) o.push(i);
       return o;
     }
     return Array.from(sel).filter((v) => v >= 0 && v < this.nV);
@@ -557,8 +583,12 @@ export class Mesh {
     const m = this.share({ P, last: this.last });
     return det3(M) < 0 ? flipFaces(m) : m;
   }
-  /** nomeia as faces selecionadas (regiões usadas por materiais e seleções futuras) */
-  group(name: string, sel?: FaceSel): Mesh {
+  /** nomeia faces: group(faces, nome), ou group(nome) para a malha toda. São as regiões usadas por materiais e seleções futuras */
+  group(a: FaceSel | string, b?: FaceSel | string): Mesh {
+    const named = typeof b === 'string',
+      name = (named ? b : a) as string,
+      sel = (named ? a : b) as FaceSel;
+    if (typeof name !== 'string') throw new Error("group espera as faces e um nome: .group((f) => f.ny > 0.9, 'tampa')");
     const groups = this.groups.slice();
     let g = groups.indexOf(name);
     if (g < 0) {
@@ -579,10 +609,7 @@ export class Mesh {
     for (let i = 0; i < n; i++) {
       const o: number[] = [];
       for (let k = 0; k < size; k++) o.push(old && old.size === size ? old.data[i * size + k] : 0);
-      const r = fn(
-        { i, x: P[3 * i], y: P[3 * i + 1], z: P[3 * i + 2], nx: N[3 * i], ny: N[3 * i + 1], nz: N[3 * i + 2], boundary: false },
-        o,
-      );
+      const r = fn(new Vtx(this, i, P, N), o);
       if (typeof r === 'number') D[i * size] = r;
       else for (let k = 0; k < size; k++) D[i * size + k] = r[k];
     }

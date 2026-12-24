@@ -31,6 +31,7 @@ export function pack(m: Mesh): BakeGeo {
     normal: b.normal,
     uv: b.uv,
     tangent: b.tangent,
+    metric: b.metric,
     st: b.st,
     color: b.color,
     index: b.index,

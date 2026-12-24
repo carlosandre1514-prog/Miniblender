@@ -146,8 +146,8 @@ Booleanas (malhas fechadas): .union(b,…) .subtract(b,…) .intersect(b). As fa
 \`\`\`js
 // carcaça de aparelho: painel rebaixado, tela, grade de som e parafusos
 const corpo = box(0.18, 0.11, 0.045, { round: 0.012 });
-const tela = box(0.1, 0.066, 0.02, { round: 0.004 }).move(-0.03, 0.008, 0.0235).group(null, 'rebaixo');
-const furos = join(Array.from({ length: 35 }, (_, i) => cylinder(0.0021, 0.03, { segments: 20 }).rotate(90, 0, 0).move(0.045 + (i % 5) * 0.0075, 0.03 - Math.floor(i / 5) * 0.0075, 0.02))).group(null, 'furo');
+const tela = box(0.1, 0.066, 0.02, { round: 0.004 }).move(-0.03, 0.008, 0.0235).group('rebaixo');
+const furos = join(Array.from({ length: 35 }, (_, i) => cylinder(0.0021, 0.03, { segments: 20 }).rotate(90, 0, 0).move(0.045 + (i % 5) * 0.0075, 0.03 - Math.floor(i / 5) * 0.0075, 0.02))).group('furo');
 add('Carcaça', corpo.subtract(tela, furos).bevel({ width: 0.0007, segments: 2, angle: 50 }), { '*': mat('plastic', { color: '#d9d2c3', rough: 0.45 }).layer('dirt', { amount: 0.25 }), rebaixo: mat('plastic', { color: '#2b2d2e' }), furo: mat('plastic', { color: '#191a1b' }) });
 add('Tela', box(0.097, 0.063, 0.002, { round: 0.003 }).move(-0.03, 0.008, 0.0155), mat({ color: '#0c1512', rough: 0.08, clearcoat: 1 }));
 const cabeca = cylinder(0.0032, 0.0016, { segments: 32, bevel: 0.0004 }).subtract(box(0.0009, 0.002, 0.007).move(0, 0.0008, 0));
@@ -190,7 +190,12 @@ const cabeca = sdf.ellipsoid(0.056, 0.05, 0.052).at(0, 0.285, 0.055)
 const pata = sdf.limb([[0.036, 0.17, 0.045, 0.024], [0.04, 0.09, 0.062, 0.016], [0.04, 0.02, 0.066, 0.0145], [0.041, 0.012, 0.085, 0.0145]]).mirror('x');
 const coxa = sdf.ellipsoid(0.034, 0.052, 0.055).at(0.045, 0.06, -0.02).add(sdf.limb([[0.052, 0.018, -0.01, 0.018], [0.056, 0.013, 0.045, 0.014]]), 0.02).mirror('x');
 const cauda = sdf.limb([[0, 0.04, -0.1, 0.016], [0.05, 0.035, -0.16, 0.03], [0.12, 0.045, -0.14, 0.04], [0.15, 0.05, -0.06, 0.03], [0.145, 0.05, 0, 0.006]]);
-const pelo = (x, y, z) => y > 0.24 && z > 0.09 && y < 0.275 ? '#f4ead9' : x > 0.13 && z > -0.05 ? '#f4ead9' : y < 0.05 && z > 0.03 ? '#33211a' : '#c8622a';
+const pelo = (x, y, z) => {
+  const focinho = smoothstep(0.085, 0.1, z) * smoothstep(0.282, 0.27, y) * smoothstep(0.235, 0.25, y);
+  const ponta = smoothstep(0.128, 0.14, x) * smoothstep(-0.075, -0.05, z);
+  const meia = smoothstep(0.075, 0.055, y) * smoothstep(0.02, 0.04, z) * smoothstep(0.012, 0.02, Math.abs(x));
+  return mixColor(mixColor('#c8622a', '#33211a', meia), '#f4ead9', Math.max(focinho, ponta));
+};
 const bicho = corpo.add([cabeca, coxa], 0.03).add(pata, 0.02).add(cauda, 0.02).color(pelo).mesh({ detail: 190 })
   .displace((v) => fbm(v.x * 60, v.y * 28, v.z * 60, 3) * 0.0016);
 add('Raposa', bicho, mat({ color: '#ffffff', rough: 0.75, sheen: 0.5 }).layer('vertexcolor').layer('bump', { size: 0.0025, depth: 0.0004 }));
@@ -222,7 +227,7 @@ const metalUsado = mat('paint', { color: '#c6502c', rough: 0.42 }).layer('edgewe
 const madeiraVelha = mat('planks', { color: '#7d6147', wear: 0.7 }).layer('cavitycolor', { amount: 0.5 }).layer('moss', { amount: 0.25 }, { mask: 'smoothstep(0.35,0.0,P.y)' });
 const bronzeAntigo = mat('brass', { color: '#a9773f', amount: 0.55 }).layer('edgewear', { color: '#f0cd8b', amount: 0.35, metal: 1, rough: 0.2 });
 const rotulo = mat('glass', { color: '#e9f3ef' });
-add('Tanque', cylinder(0.2, 0.5, { bevel: 0.02, segments: 96 }), metalUsado.decal({ text: '07', font: 'display', at: [0, 0.05, 0.2], normal: [0, 0, 1], size: 0.16, color: '#f3ead6', wrap: 'cyl', radius: 0.2, at: [0, 0.05, 0] }), { at: [0, 0.25, 0] });
+add('Tanque', cylinder(0.2, 0.5, { bevel: 0.02, segments: 96 }), metalUsado.decal({ text: '07', font: 'display', at: [0, 0.05, 0.2], normal: [0, 0, 1], size: 0.16, color: '#f3ead6', wrap: 'cyl', radius: 0.2 }), { at: [0, 0.25, 0] });
 add('Caixote', box(0.4, 0.4, 0.4).bevel(0.006), madeiraVelha, { at: [0.45, 0.2, 0] });
 add('Sino', lathe(smooth2([[0.13, 0], [0.12, 0.01], [0.095, 0.06], [0.08, 0.13], [0.05, 0.17], [0, 0.18]], 8), { thickness: 0.006, segments: 96 }), bronzeAntigo, { at: [-0.42, 0, 0] });
 add('Vidro', sphere(0.08, { seg: 20 }), rotulo, { at: [-0.42, 0.08, 0.28] });
