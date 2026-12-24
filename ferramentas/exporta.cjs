@@ -1,9 +1,9 @@
-// com o vite na porta 5199: node exporta.cjs <id> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":20000}' : GLB completo e GLB de jogo
+// com o vite na porta 5199: node exporta.cjs <id> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":60000}' : GLB completo e GLB de jogo
 const { chromium } = require('playwright'),
   fs = require('fs');
 (async () => {
   const [id, dir, oj = '{}'] = process.argv.slice(2),
-    O = { q: 16e6, ms: 400000, tex: 4096, tris: 20000, completo: true, ...JSON.parse(oj) },
+    O = { q: 16e6, ms: 400000, tex: 4096, tris: 60000, completo: true, ...JSON.parse(oj) },
     code = fs.readFileSync(`${__dirname}/../recipes/armas/${id}.js`, 'utf8');
   fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),

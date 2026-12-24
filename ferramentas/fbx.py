@@ -88,14 +88,35 @@ def save(tag, a, srgb=False, pasta=texdir):
     i.pixels.foreach_set(a.astype(np.float32).ravel()); i.filepath_raw = os.path.join(pasta, f'{name}_{tag}.png'); i.file_format = 'PNG'; i.save(); return i
 c = pix(P['baseColorTexture']['index']); n = pix(g['normalTexture']['index']); r = pix(P['metallicRoughnessTexture']['index'])
 def gray(ch): q = np.ones_like(r); q[..., :3] = ch[..., None]; return q
-I = {'cor': save('cor', c, True), 'normal': save('normal', n), 'metal': save('metal', gray(r[..., 2]), pasta=so_fbx), 'rugosidade': save('rugosidade', gray(r[..., 1]), pasta=so_fbx)}
+save('cor', c, True); I = {'normal': save('normal', n)}
 save('orm', r); q = n.copy(); q[..., 1] = 1 - q[..., 1]; save('normal_directx', q)
 u = gray(r[..., 2]); u[..., 3] = 1 - r[..., 1]; save('unity_metal_suavidade', u)
 nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(bs.outputs[0], o.inputs[0])
+# O FBX só guarda materiais antigos (cor e brilho): metal cru vira cinza fosco em quase todo visualizador.
+# Por isso a cor que vai dentro dele já leva o reflexo suave do aço; as texturas de verdade ficam na pasta ao lado.
 def tex(k, to):
-    t = nt.nodes.new('ShaderNodeTexImage'); t.image = I[k]; nt.links.new(t.outputs[0], to)
-tex('cor', bs.inputs['Base Color']); tex('metal', bs.inputs['Metallic']); tex('rugosidade', bs.inputs['Roughness'])
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = I[k]; nt.links.new(t.outputs[0], to); return t
 nm = nt.nodes.new('ShaderNodeNormalMap'); tex('normal', nm.inputs['Color']); nt.links.new(nm.outputs[0], bs.inputs['Normal'])
+N0 = min(2048, c.shape[0]); alvo = bpy.data.images.new('alvo', N0, N0, float_buffer=True, is_data=True)
+ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = alvo; nt.nodes.active = ta; ta.select = True
+sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.render.bake.margin = 8
+bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT')
+q = np.empty(N0 * N0 * 4, np.float32); alvo.pixels.foreach_get(q); q = q.reshape(N0, N0, 4)[..., :3] * 2 - 1
+rep = c.shape[0] // N0; q = np.repeat(np.repeat(q, rep, 0), rep, 1); q /= np.maximum(1e-6, np.linalg.norm(q, axis=2, keepdims=True))
+up = q[..., 2]; de = lambda v, m, l: np.exp(-((v - m) / l) ** 2)
+# estúdio simples: teto claro, faixa de luz alta, lateral média, chão escuro; o aço reflete isso, a madeira quase nada
+luz = 0.55 + 0.35 * np.clip(up, 0, 1) + 1.5 * de(up, .55, .20) + 0.35 * de(up, -.05, .22) - 0.25 * np.clip(-up, 0, 1)
+lin = np.where(c[..., :3] <= .04045, c[..., :3] / 12.92, ((c[..., :3] + .055) / 1.055) ** 2.4)
+me = r[..., 2:3]; ru = r[..., 1:2]; ao = r[..., 0:1]
+brilho = luz[..., None] * (1 - ru) + (0.8 + 0.3 * np.clip(up, -1, 1)[..., None]) * ru
+cz = lin.mean(2, keepdims=True); base = lin * (1 - me) * .86 + cz * (1 - me) * .14 + lin * me
+o = base * (.35 + .65 * ao) * ((1 - me) * 1.35 + me * brilho * 1.45)
+L0 = c.copy(); L0[..., :3] = np.clip(np.where(o <= .0031308, o * 12.92, 1.055 * np.maximum(o, 1e-9) ** (1 / 2.4) - .055), 0, 1)
+I['pronta'] = save('cor_pronta', L0, True, so_fbx)
+es = np.ones_like(c); es[..., :3] = np.clip(.04 * (1 - me) + (.25 + .5 * me) * me * (1 - ru), 0, 1); I['especular'] = save('especular', es, False, so_fbx)
+nt.nodes.remove(ta)
+tex('pronta', bs.inputs['Base Color']); tex('especular', bs.inputs['Specular Tint']); bs.inputs['Metallic'].default_value = 0; bs.inputs['Roughness'].default_value = .42; bs.inputs['Specular IOR Level'].default_value = .5
 mat.name = name
 bpy.ops.export_scene.fbx(filepath=out, object_types={'ARMATURE', 'MESH'}, axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X',
     mesh_smooth_type='OFF', use_tspace=True, use_triangles=True, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0, path_mode='COPY', embed_textures=True)

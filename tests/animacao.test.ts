@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { makeClip, poseAt, sampleTimes } from '../src/doc/anim.ts';
 import { initManifold } from '../src/kernel/wasm.ts';
-import { jointsOf } from '../src/io/jogo.ts';
+import { studioTone } from '../src/io/export.ts';
+import { jointsOf, packSquares } from '../src/io/jogo.ts';
 import { execute } from '../src/runtime/api.ts';
 import { loadFonts } from './ajuda.ts';
 
@@ -98,5 +99,28 @@ describe('versão de jogo', () => {
     expect([...bones].sort()).toEqual(['G', 'eixo', 'ponta']);
     expect(bones[bone('A') - 1]).toBe('eixo');
     expect(bones[bone('B') - 1]).toBe('G');
+  });
+  test('texturas encaixam na folha sem se sobrepor, e avisa quando não cabem', () => {
+    const size = [512, 1024, 256, 256, 1024, 64, 128, 512],
+      at = packSquares(size, 2048)!;
+    size.forEach((a, i) => {
+      expect(at[i][0] + a <= 2048 && at[i][1] + a <= 2048).toBe(true);
+      size.forEach((b, j) => {
+        if (i < j)
+          expect(at[i][0] + a <= at[j][0] || at[j][0] + b <= at[i][0] || at[i][1] + a <= at[j][1] || at[j][1] + b <= at[i][1]).toBe(true);
+      });
+    });
+    expect(packSquares([2048, 1024], 2048)).toBeNull();
+  });
+  test('tom de exportação: escurece aço oxidado e madeira, preserva aço polido e latão', () => {
+    const map = new Uint8ClampedArray([96, 98, 102, 255, 190, 190, 192, 255, 200, 160, 80, 255, 170, 110, 60, 255]),
+      orm = new Uint8ClampedArray([255, 100, 255, 255, 255, 60, 255, 255, 255, 60, 255, 255, 255, 120, 0, 255]);
+    studioTone(map, orm);
+    expect(map[0]).toBeGreaterThan(45);
+    expect(map[0]).toBeLessThan(65);
+    expect(map[4]).toBeGreaterThan(180);
+    expect(map[8]).toBeGreaterThan(190);
+    expect(map[12]).toBeLessThan(140);
+    expect([map[3], map[7]]).toEqual([255, 255]);
   });
 });

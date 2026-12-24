@@ -23,7 +23,7 @@ export interface OutFile {
   data: Uint8Array;
   type: string;
 }
-interface Pics {
+export interface Pics {
   map: HTMLCanvasElement;
   orm: HTMLCanvasElement;
   normal: HTMLCanvasElement;
@@ -51,7 +51,30 @@ const canvas = (d: Uint8ClampedArray, n: number, max: number) => {
 };
 
 /** lê as texturas assadas da GPU no formato que os outros programas esperam */
-export function readTextures(v: View, a: Pick<Asset, 'tex' | 'src'>, max = 4096): Pics {
+/**
+ * O estúdio ilumina com pouca luz e muito contraste; outros programas abrem o arquivo num ambiente claro, onde aço oxidado
+ * vira cinza e madeira desbota. Escurece só isso: aço polido, quinas gastas e metais coloridos ficam como estão.
+ */
+export function studioTone(map: Uint8ClampedArray, orm: Uint8ClampedArray): void {
+  const lin = Float32Array.from({ length: 256 }, (_, i) => ((i /= 255) <= 0.04045 ? i / 12.92 : ((i + 0.055) / 1.055) ** 2.4)),
+    enc = (x: number) => (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055) * 255;
+  for (let i = 0; i < map.length; i += 4) {
+    const r = lin[map[i]],
+      g = lin[map[i + 1]],
+      b = lin[map[i + 2]],
+      me = orm[i + 2] / 255,
+      hi = Math.max(r, g, b),
+      t = Math.min(1, Math.max(0, (0.2126 * r + 0.7152 * g + 0.0722 * b - 0.17) / 0.25)),
+      // quanto de cor o metal tem: latão, cobre e ouro não escurecem
+      c = hi > 0 ? Math.min(1, Math.max(0, ((hi - Math.min(r, g, b)) / hi - 0.3) / 0.3)) : 0,
+      keep = Math.max(t * t * (3 - 2 * t), c),
+      f = (1 - me) * 0.55 + me * (0.3 + 0.7 * keep);
+    map[i] = enc(r * f);
+    map[i + 1] = enc(g * f);
+    map[i + 2] = enc(b * f);
+  }
+}
+export function readTextures(v: View, a: Pick<Asset, 'tex' | 'src'>, max = 4096, tone = false): Pics {
   const t = a.tex!,
     n = t.res,
     rd = (i: number) => {
@@ -75,6 +98,7 @@ export function readTextures(v: View, a: Pick<Asset, 'tex' | 'src'>, max = 4096)
     nm[i + 2] = (z * 0.5 + 0.5) * 255;
     nm[i + 3] = 255;
   }
+  if (tone) studioTone(map, orm);
   let emissive: HTMLCanvasElement | null = null,
     glow = 1;
   if (t.emissive) {
@@ -181,7 +205,7 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
   const mats = (a: Asset, name: string) => {
     let m = M.get(a);
     if (!m) {
-      const p = readTextures(v, a, max);
+      const p = readTextures(v, a, max, true);
       let k = slug(name),
         i = 2;
       while (pics.has(k)) k = slug(name) + '_' + i++;
