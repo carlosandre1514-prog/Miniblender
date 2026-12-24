@@ -58,5 +58,11 @@
     "name": "Carabina Rossi Puma .357",
     "tipo": "Fuzis",
     "note": "Brasil · .357 Magnum · 954 mm · ação de alavanca, 10 tiros"
+  },
+  {
+    "id": "ump45",
+    "name": "HK UMP45",
+    "tipo": "Submetralhadoras",
+    "note": "Alemanha · .45 ACP · 690 mm, 450 mm dobrada · 25 tiros"
   }
 ]

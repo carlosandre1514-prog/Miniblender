@@ -4,9 +4,9 @@ O fuzil de precisão de ferrolho, todo preto, com luneta 5-25x56, bipé que abre
 
 | Arquivo        | Para quê                                               | Triângulos |
 | -------------- | ------------------------------------------------------ | ---------- |
-| `AWM_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 109 mil    |
-| `AWM_jogo.glb` | Godot, web e Blender: as mesmas peças e animações      | 109 mil    |
-| `AWM.glb`      | Versão detalhada, para imagens de perto e capas        | 243 mil    |
+| `AWM_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 110 mil    |
+| `AWM_jogo.glb` | Godot, web e Blender: as mesmas peças e animações      | 110 mil    |
+| `AWM.glb`      | Versão detalhada, para imagens de perto e capas        | 126 mil    |
 | `texturas/`    | As imagens soltas da versão de jogo, 4096 px           |            |
 
 Tamanho real, em metros: 1,229 de comprimento por 0,249 de altura. O cano aponta para +X e o alto é +Y (no Blender, +Z).

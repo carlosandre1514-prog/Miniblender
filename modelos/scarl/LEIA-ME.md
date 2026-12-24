@@ -6,7 +6,7 @@ O fuzil belga da FN, todo preto, com coronha que dobra e regula, alavanca que co
 | ----------------- | ------------------------------------------------------ | ---------- |
 | `SCAR_L_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 110 mil    |
 | `SCAR_L_jogo.glb` | Godot, web e Blender: as mesmas peças e animações      | 110 mil    |
-| `SCAR_L.glb`      | Versão detalhada, para imagens de perto e capas        | 295 mil    |
+| `SCAR_L.glb`      | Versão detalhada, para imagens de perto e capas        | 247 mil    |
 | `texturas/`       | As imagens soltas da versão de jogo, 4096 px           |            |
 
 Tamanho real, em metros: 0,889 de comprimento por 0,289 de altura. O cano aponta para +X e o alto é +Y (no Blender, +Z).

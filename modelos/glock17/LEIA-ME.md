@@ -2,12 +2,12 @@
 
 Toda preta, com ferrolho oco, cano, mola, carregador de 17 tiros e a parte de dentro modelada: dá para desmontar.
 
-| Arquivo | Para quê | Triângulos |
-| --- | --- | --- |
-| `GLOCK_17_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 59 mil |
-| `GLOCK_17_jogo.glb` | Godot, web e Blender: as mesmas peças e animações | 59 mil |
-| `GLOCK_17.glb` | Versão detalhada, para imagens de perto e capas | 188 mil |
-| `texturas/` | As imagens soltas da versão de jogo, 4096 px | |
+| Arquivo             | Para quê                                               | Triângulos |
+| ------------------- | ------------------------------------------------------ | ---------- |
+| `GLOCK_17_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 60 mil     |
+| `GLOCK_17_jogo.glb` | Godot, web e Blender: as mesmas peças e animações      | 60 mil     |
+| `GLOCK_17.glb`      | Versão detalhada, para imagens de perto e capas        | 183 mil    |
+| `texturas/`         | As imagens soltas da versão de jogo, 4096 px           |            |
 
 Tamanho real, em metros: 0,203 de comprimento por 0,139 de altura. O cano aponta para +X e o alto é +Y (no Blender, +Z).
 

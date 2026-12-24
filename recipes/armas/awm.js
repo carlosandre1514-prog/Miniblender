@@ -41,11 +41,11 @@ const furo = smooth2([[-262, -44], [-282, -37], [-312, -34], [-340, -36], [-354,
 let co = liga(frente, 55, 7, 3).add(liga(traseira, 40, 9, 3), 10);
 co = co.sub(sdf.extrude(shape(furo), 90, 0), 6);
 // leito da ação, canal do cano, poço do carregador e alojamento do gatilho
-co = co.sub(sdf.box(372, 40, 35.6, 0).move(-184, 2, 0), 0.6).sub(sdf.box(270, 40, 34, 0).move(133, 7, 0), 0.6).sub(sdf.extrude(circle(17, 64), 270, 0).rotate(0, 90, 0).move(134, -4, 0), 0.4);
+co = co.sub(sdf.box(268, 40, 35.6, 0).move(-132, 2, 0), 0.6).sub(sdf.extrude(circle(14.4, 64), 134, 0).rotate(0, 90, 0).move(-313, 0.4, 0), 2).sub(sdf.box(270, 40, 34, 0).move(133, 7, 0), 0.6).sub(sdf.extrude(circle(17, 64), 270, 0).rotate(0, 90, 0).move(134, -4, 0), 0.4);
 co = co.sub(sdf.box(107, 90, 31, 0).move(-63.5, -50, 0), 0.6).sub(sdf.box(76, 60, 17, 0).move(-168, -46, 0), 0.8);
 // rebaixos longos dos lados e o encaixe do monopé
 co = co.sub(sdf.extrude(shape([[-104, -23], [226, -23], [214, -36], [-104, -36]]).round(4), 6, 0).move(0, 0, 28.6), 1.4).sub(sdf.extrude(shape([[-104, -23], [226, -23], [214, -36], [-104, -36]]).round(4), 6, 0).move(0, 0, -28.6), 1.4).sub(sdf.extrude(circle(5.9, 48), 60, 0).rotate(90, 0, 0).move(-458, -112, 0), 0.4);
-g.part('Coronha', co.mesh({ res: 1.5 }), g.grip(pol, 'stipple', [[-214, -62], [-262, -58], [-272, -90], [-284, -104], [-292, -130], [-246, -134]], { pitch: 1.4, depth: 0.28, border: false }));
+g.part('Coronha', g.sculpt(co, 1.5), g.grip(pol, 'stipple', [[-214, -62], [-262, -58], [-272, -90], [-284, -104], [-292, -130], [-246, -134]], { pitch: 1.4, depth: 0.28, border: false }));
 g.part('Chassi', [g.box(-233, 6, -24, -17.8, 30, { r: 1 }).subtract(g.box(-116, -12, -40, 0, 27.6), g.box(-204, -134, -40, 0, 14)), g.box(150, 236, -20, -13, 26, { r: 2 })], liso);
 const par = (x, y, z) => g.both((s) => [cylinder(5.2, 2.4, { segments: 40, bevel: 0.5 }).subtract(extrudeShape(shape(Array.from({ length: 6 }, (_, i) => [2.6 * Math.cos(i * Math.PI / 3), 2.6 * Math.sin(i * Math.PI / 3)])), 6, { axis: 'y' }).move(0, 2.4, 0)).rotate(90 * s, 0, 0).move(x, y, z * s)][0]);
 g.part('Parafusos da coronha', [par(232, -15, 27.4), par(20, -14.4, 27.4), par(-124, -28, 27.4), par(-216, -36, 27.4), par(-388, -48, 19.8), par(-486, -60, 19.8)], aco);
@@ -53,7 +53,7 @@ g.part('Parafusos da coronha', [par(232, -15, 27.4), par(20, -14.4, 27.4), par(-
 /* ---------- apoio de rosto, soleira e monopé ---------- */
 let bo = sdf.extrude(shape([[-384, -1], [-386, 8], [-392, 15], [-402, 18.6], [-478, 17], [-488, 12], [-491, 4], [-491, -1]]).round(2), 38, 9);
 bo = bo.add(sdf.extrude(shape([[-392, -22], [-392, 4], [-484, 4], [-484, -22], [-474, -28], [-402, -28]]).round(3), 45, 3), 1.5).sub(sdf.box(150, 60, 39.6, 0).move(-440, -28.6, 0), 0.3);
-g.part('Apoio de rosto', [bo.mesh({ res: 1.7 })], pol);
+g.part('Apoio de rosto', [g.sculpt(bo, 1.4)], pol);
 g.part('Hastes do apoio', [-408, -468].map((x) => g.turn([[-34, 4], [6, 4]], { seg: 32 }).rotate(0, 0, 90).move(x, 0, 0)), aco);
 g.part('Botão do apoio', g.both((s) => g.turn([[0, 7.4], [5, 7.4], [6, 6.6]], { seg: 48 }).rotate(0, s > 0 ? -90 : 90, 0).move(-438, -15, s * 22.2).subtract(...Array.from({ length: 14 }, (_, i) => cylinder(0.9, 12, { segments: 12 }).rotate(90, 0, 0).move(-438 + 7.8 * Math.cos(i * Math.PI / 7), -15 + 7.8 * Math.sin(i * Math.PI / 7), s * 25)))), F);
 g.part('Calços da soleira', [-508, -512].map((x) => g.plate([[x - 0.2, -1], [x + 4.4, -1], [x + 4.4, -119], [x - 0.2, -119]], 37, { r: 0.6, b: 0.6 })), F);

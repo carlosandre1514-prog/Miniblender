@@ -54,7 +54,7 @@ A = A.sub(sdf.extrude(vao, 60, 0), 1.4);
 // apoio do polegar nos dois lados
 for (const s of [1, -1]) A = A.sub(sdf.ellipsoid(19, 9.4, 4).rotate(0, 0, 12).move(-143, -38, s * 17.6), 1.6);
 A = A.and(sdf.box(260, 140, 60, 0).move(-100, -82.3, 0), 0.3);
-let a = A.mesh({ res: 0.75 });
+let a = g.sculpt(A, 0.75);
 // trilho de acessórios, encaixe da placa e a parte de dentro
 a = a.subtract(g.box(-30.4, -25.4, -30, -23.6, 40), g.both((s) => g.plate([[-49, -16.6], [2, -16.6], [2, -20.4], [-49, -20.4]], 6, { r: 0.4, b: 0, z: s * 15.4 })),
   g.box(-190, -6, -16, -10, 18.4), g.box(-72, -7, -21, -10, 14.4), g.box(-113, -66, -37, -14, 11),
