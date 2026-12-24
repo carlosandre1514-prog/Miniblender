@@ -2,37 +2,227 @@ import { type V2, type V3, type ColorIn, toHex, srgb, norm, basis } from '../ker
 import { LAYERS, type PV, type Phys } from './library.ts';
 
 export type Coords = 'box' | 'st' | 'uv' | 'cyl' | 'cylx' | 'cylz' | 'sph';
-export interface DecalSpec { /** contornos 2D (evenodd) já normalizados em -0.5..0.5 */ loops?: V2[][]; image?: string; at: V3; n: V3; up: V3; size: V2; depth: number; color?: string; back?: string; rough?: number; metal?: number; height?: number; wrap?: 'plane' | 'cyl'; radius?: number; facing?: number; soft?: number }
-export interface LayerSpec { id?: string; glsl?: string; p: Record<string, PV>; opacity?: number; mask?: string; coords?: Coords; on?: boolean; label?: string; decal?: DecalSpec; /** imagens guardadas no projeto, lidas nas coordenadas st */ tex?: { color?: string; orm?: string; emit?: string } }
-export interface MatSpec { name?: string; layers: LayerSpec[]; phys: Phys; res?: number; seed?: number }
-export interface LayerOpts { opacity?: number; mask?: string; coords?: Coords; label?: string }
-export interface DecalOpts { text?: string; font?: string; shape?: any; svg?: string; image?: string; at: V3; normal?: V3; up?: V3; size?: number | V2; depth?: number; color?: ColorIn; back?: ColorIn; rough?: number; metal?: number; height?: number; opacity?: number; wrap?: 'plane' | 'cyl'; radius?: number; facing?: number; mask?: string; soft?: number }
+export interface DecalSpec {
+  /** contornos 2D (evenodd) já normalizados em -0.5..0.5 */ loops?: V2[][];
+  image?: string;
+  at: V3;
+  n: V3;
+  up: V3;
+  size: V2;
+  depth: number;
+  color?: string;
+  back?: string;
+  rough?: number;
+  metal?: number;
+  height?: number;
+  wrap?: 'plane' | 'cyl';
+  radius?: number;
+  facing?: number;
+  soft?: number;
+}
+export interface LayerSpec {
+  id?: string;
+  glsl?: string;
+  p: Record<string, PV>;
+  opacity?: number;
+  mask?: string;
+  coords?: Coords;
+  on?: boolean;
+  label?: string;
+  decal?: DecalSpec;
+  /** imagens guardadas no projeto, lidas nas coordenadas st */ tex?: { color?: string; orm?: string; emit?: string };
+}
+export interface MatSpec {
+  name?: string;
+  layers: LayerSpec[];
+  phys: Phys;
+  res?: number;
+  seed?: number;
+}
+export interface LayerOpts {
+  opacity?: number;
+  mask?: string;
+  coords?: Coords;
+  label?: string;
+}
+export interface DecalOpts {
+  text?: string;
+  font?: string;
+  shape?: any;
+  svg?: string;
+  image?: string;
+  at: V3;
+  normal?: V3;
+  up?: V3;
+  size?: number | V2;
+  depth?: number;
+  color?: ColorIn;
+  back?: ColorIn;
+  rough?: number;
+  metal?: number;
+  height?: number;
+  opacity?: number;
+  wrap?: 'plane' | 'cyl';
+  radius?: number;
+  facing?: number;
+  mask?: string;
+  soft?: number;
+}
 
 const COLOR = /^(#|rgb|hsl|[a-z]+$)/i;
-function cleanParams(p: Record<string, any>, where: string): Record<string, PV> { const o: Record<string, PV> = {}; for (const [k, v] of Object.entries(p ?? {})) { if (typeof v === 'number' || typeof v === 'boolean') { if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${where}: parâmetro ${k} não é um número válido.`); o[k] = v; } else if (typeof v === 'string' && COLOR.test(v)) o[k] = toHex(srgb(v)); else if (Array.isArray(v) && v.length === 3) o[k] = [+v[0], +v[1], +v[2]]; else if (v === undefined) continue; else throw new Error(`${where}: parâmetro ${k} deve ser número, cor ou [x,y,z].`); } return o; }
+function cleanParams(p: Record<string, any>, where: string): Record<string, PV> {
+  const o: Record<string, PV> = {};
+  for (const [k, v] of Object.entries(p ?? {})) {
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${where}: parâmetro ${k} não é um número válido.`);
+      o[k] = v;
+    } else if (typeof v === 'string' && COLOR.test(v)) o[k] = toHex(srgb(v));
+    else if (Array.isArray(v) && v.length === 3) o[k] = [+v[0], +v[1], +v[2]];
+    else if (v === undefined) continue;
+    else throw new Error(`${where}: parâmetro ${k} deve ser número, cor ou [x,y,z].`);
+  }
+  return o;
+}
 /** Constrói materiais por camadas. Cada chamada devolve um material novo. */
 export class Mat {
-  spec: MatSpec; static shapeOf: ((o: DecalOpts) => { loops: V2[][]; w: number; h: number }) | null = null;
-  constructor(spec: MatSpec) { this.spec = spec; }
-  private with(f: (s: MatSpec) => void): Mat { const s: MatSpec = { ...this.spec, layers: this.spec.layers.slice(), phys: { ...this.spec.phys } }; f(s); return new Mat(s); }
+  spec: MatSpec;
+  static shapeOf: ((o: DecalOpts) => { loops: V2[][]; w: number; h: number }) | null = null;
+  constructor(spec: MatSpec) {
+    this.spec = spec;
+  }
+  private with(f: (s: MatSpec) => void): Mat {
+    const s: MatSpec = { ...this.spec, layers: this.spec.layers.slice(), phys: { ...this.spec.phys } };
+    f(s);
+    return new Mat(s);
+  }
   /** acrescenta uma camada pronta por cima */
-  layer(id: string, p: Record<string, any> = {}, o: LayerOpts = {}): Mat { const d = LAYERS[id]; if (!d) throw new Error(`Camada "${id}" não existe. Use: ${Object.keys(LAYERS).join(', ')}`); for (const k of Object.keys(p)) if (!(k in d.p)) throw new Error(`A camada "${id}" não tem o parâmetro "${k}". Ela aceita: ${Object.keys(d.p).join(', ')}`); return this.with((s) => { s.layers.push({ id, p: cleanParams(p, id), ...o }); if (d.phys && s.layers.length === 1) s.phys = { ...d.phys, ...s.phys }; }); }
+  layer(id: string, p: Record<string, any> = {}, o: LayerOpts = {}): Mat {
+    const d = LAYERS[id];
+    if (!d) throw new Error(`Camada "${id}" não existe. Use: ${Object.keys(LAYERS).join(', ')}`);
+    for (const k of Object.keys(p))
+      if (!(k in d.p)) throw new Error(`A camada "${id}" não tem o parâmetro "${k}". Ela aceita: ${Object.keys(d.p).join(', ')}`);
+    return this.with((s) => {
+      s.layers.push({ id, p: cleanParams(p, id), ...o });
+      if (d.phys && s.layers.length === 1) s.phys = { ...d.phys, ...s.phys };
+    });
+  }
   /** camada GLSL própria: altera s.color, s.rough, s.metal, s.height (metros), s.emit, s.alpha, s.coat; use $param */
-  glsl(code: string, p: Record<string, any> = {}, o: LayerOpts = {}): Mat { if (typeof code !== 'string' || !code.trim()) throw new Error('glsl(): código vazio.'); return this.with((s) => { s.layers.push({ glsl: code, p: cleanParams(p, 'glsl'), ...o }); }); }
+  glsl(code: string, p: Record<string, any> = {}, o: LayerOpts = {}): Mat {
+    if (typeof code !== 'string' || !code.trim()) throw new Error('glsl(): código vazio.');
+    return this.with((s) => {
+      s.layers.push({ glsl: code, p: cleanParams(p, 'glsl'), ...o });
+    });
+  }
   decal(o: DecalOpts): Mat {
-    if (!o?.at) throw new Error('decal(): informe at:[x,y,z].'); const n = norm(o.normal ?? [0, 0, 1]), up = o.up ?? (Math.abs(n[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0]) as V3; let loops: V2[][] | undefined, asp = 1; if (!o.image) { if (!Mat.shapeOf) throw new Error('decal(): formas indisponíveis aqui.'); const r = Mat.shapeOf(o); loops = r.loops; asp = r.h / r.w; } const sz: V2 = Array.isArray(o.size) ? o.size : [o.size ?? 0.1, (o.size ?? 0.1) * asp];
-    const d: DecalSpec = { loops, image: o.image, at: o.at, n, up: basis(n, up)[1], size: sz, depth: o.depth ?? Math.max(...sz) * 0.5, color: o.color !== undefined ? toHex(srgb(o.color)) : undefined, back: o.back !== undefined ? toHex(srgb(o.back)) : undefined, rough: o.rough, metal: o.metal, height: o.height, wrap: o.wrap, radius: o.radius, facing: o.facing, soft: o.soft }; return this.with((s) => { s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: o.text ?? 'Decalque' }); });
+    if (!o?.at) throw new Error('decal(): informe at:[x,y,z].');
+    const n = norm(o.normal ?? [0, 0, 1]),
+      up = o.up ?? ((Math.abs(n[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0]) as V3);
+    let loops: V2[][] | undefined,
+      asp = 1;
+    if (!o.image) {
+      if (!Mat.shapeOf) throw new Error('decal(): formas indisponíveis aqui.');
+      const r = Mat.shapeOf(o);
+      loops = r.loops;
+      asp = r.h / r.w;
+    }
+    const sz: V2 = Array.isArray(o.size) ? o.size : [o.size ?? 0.1, (o.size ?? 0.1) * asp];
+    const d: DecalSpec = {
+      loops,
+      image: o.image,
+      at: o.at,
+      n,
+      up: basis(n, up)[1],
+      size: sz,
+      depth: o.depth ?? Math.max(...sz) * 0.5,
+      color: o.color !== undefined ? toHex(srgb(o.color)) : undefined,
+      back: o.back !== undefined ? toHex(srgb(o.back)) : undefined,
+      rough: o.rough,
+      metal: o.metal,
+      height: o.height,
+      wrap: o.wrap,
+      radius: o.radius,
+      facing: o.facing,
+      soft: o.soft,
+    };
+    return this.with((s) => {
+      s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: o.text ?? 'Decalque' });
+    });
   }
   /** propriedades físicas do material inteiro: clearcoat, transmission, ior, sheen, subsurface, iridescence, anisotropy, double… */
-  phys(p: Phys): Mat { return this.with((s) => { Object.assign(s.phys, p); }); }
+  phys(p: Phys): Mat {
+    return this.with((s) => {
+      Object.assign(s.phys, p);
+    });
+  }
   /** multiplica a resolução da textura (0.25 a 4) */
-  res(k: number): Mat { return this.with((s) => { s.res = Math.max(0.125, Math.min(4, k)); }); }
-  name(n: string): Mat { return this.with((s) => { s.name = n; }); }
-  seed(n: number): Mat { return this.with((s) => { s.seed = n; }); }
+  res(k: number): Mat {
+    return this.with((s) => {
+      s.res = Math.max(0.125, Math.min(4, k));
+    });
+  }
+  name(n: string): Mat {
+    return this.with((s) => {
+      s.name = n;
+    });
+  }
+  seed(n: number): Mat {
+    return this.with((s) => {
+      s.seed = n;
+    });
+  }
 }
 /** mat('wood',{color:'#…'}) ou mat('#aabbcc') ou mat({color,rough,metal,emit}) */
-export function mat(base: string | { color?: ColorIn; rough?: number; metal?: number; emit?: ColorIn; power?: number; alpha?: number } & Phys = '#c8c8c8', p: Record<string, any> = {}): Mat {
-  const e = new Mat({ layers: [], phys: {} }); if (typeof base === 'string') { if (LAYERS[base]) { const own: Record<string, any> = {}, ph: Record<string, any> = {}; for (const k in p) (k in LAYERS[base].p || !PHYS.includes(k) ? own : ph)[k] = p[k]; const m = e.layer(base, own); return Object.keys(ph).length ? m.phys(ph) : m; } if (!COLOR.test(base)) throw new Error(`Material "${base}" não existe. Use: ${Object.keys(LAYERS).join(', ')}, uma cor ou {color,rough,metal}.`); try { return mat({ color: base, ...p }); } catch { throw new Error(`Material "${base}" não existe. Bases: ${Object.keys(LAYERS).join(', ')}.`); } }
-  const { color = '#c8c8c8', rough = 0.5, metal = 0, emit, power = 1, alpha = 1, ...phys } = base; return e.glsl('s.color=$color; s.rough=$rough; s.metal=$metal; s.alpha=$alpha;' + (emit !== undefined ? ' s.emit=$emit*$power;' : ''), { color: toHex(srgb(color)), rough, metal, alpha, ...(emit !== undefined ? { emit: toHex(srgb(emit)), power } : {}) }, { label: 'Base' }).phys({ ...(alpha < 1 ? { alpha: 'blend' as const } : {}), ...(phys as Phys) });
+export function mat(
+  base: string | ({ color?: ColorIn; rough?: number; metal?: number; emit?: ColorIn; power?: number; alpha?: number } & Phys) = '#c8c8c8',
+  p: Record<string, any> = {},
+): Mat {
+  const e = new Mat({ layers: [], phys: {} });
+  if (typeof base === 'string') {
+    if (LAYERS[base]) {
+      const own: Record<string, any> = {},
+        ph: Record<string, any> = {};
+      for (const k in p) (k in LAYERS[base].p || !PHYS.includes(k) ? own : ph)[k] = p[k];
+      const m = e.layer(base, own);
+      return Object.keys(ph).length ? m.phys(ph) : m;
+    }
+    if (!COLOR.test(base))
+      throw new Error(`Material "${base}" não existe. Use: ${Object.keys(LAYERS).join(', ')}, uma cor ou {color,rough,metal}.`);
+    try {
+      return mat({ color: base, ...p });
+    } catch {
+      throw new Error(`Material "${base}" não existe. Bases: ${Object.keys(LAYERS).join(', ')}.`);
+    }
+  }
+  const { color = '#c8c8c8', rough = 0.5, metal = 0, emit, power = 1, alpha = 1, ...phys } = base;
+  return e
+    .glsl(
+      's.color=$color; s.rough=$rough; s.metal=$metal; s.alpha=$alpha;' + (emit !== undefined ? ' s.emit=$emit*$power;' : ''),
+      { color: toHex(srgb(color)), rough, metal, alpha, ...(emit !== undefined ? { emit: toHex(srgb(emit)), power } : {}) },
+      { label: 'Base' },
+    )
+    .phys({ ...(alpha < 1 ? { alpha: 'blend' as const } : {}), ...(phys as Phys) });
 }
-const PHYS = ['clearcoat', 'clearcoatRoughness', 'sheen', 'sheenColor', 'sheenRoughness', 'transmission', 'ior', 'thickness', 'attenuationColor', 'attenuationDistance', 'iridescence', 'iridescenceIOR', 'anisotropy', 'anisotropyRotation', 'specularIntensity', 'subsurface', 'subsurfaceColor', 'subsurfaceRadius', 'emissiveIntensity', 'double', 'alpha', 'dispersion'];
+const PHYS = [
+  'clearcoat',
+  'clearcoatRoughness',
+  'sheen',
+  'sheenColor',
+  'sheenRoughness',
+  'transmission',
+  'ior',
+  'thickness',
+  'attenuationColor',
+  'attenuationDistance',
+  'iridescence',
+  'iridescenceIOR',
+  'anisotropy',
+  'anisotropyRotation',
+  'specularIntensity',
+  'subsurface',
+  'subsurfaceColor',
+  'subsurfaceRadius',
+  'emissiveIntensity',
+  'double',
+  'alpha',
+  'dispersion',
+];

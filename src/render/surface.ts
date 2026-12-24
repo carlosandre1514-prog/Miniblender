@@ -3,11 +3,34 @@ import type { Phys } from '../material/library.ts';
 import type { TexSet } from '../material/baker.ts';
 
 /** Uniforms compartilhados por todos os materiais da cena. */
-export interface Shared { uAccum: THREE.IUniform<number>; uProbe: THREE.IUniform<number>; uSH: THREE.IUniform<THREE.Vector3[]>; uBounce: THREE.IUniform<number>; uShRange: THREE.IUniform<number>; uSoft: THREE.IUniform<number>; uClay: THREE.IUniform<number>; uGround: THREE.IUniform<THREE.Vector2>; [k: string]: THREE.IUniform }
-export const shared = (): Shared => ({ uAccum: { value: 0 }, uProbe: { value: 1 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uBounce: { value: 0.16 }, uShRange: { value: 1 }, uSoft: { value: 2 }, uClay: { value: 0 }, uGround: { value: new THREE.Vector2(0, 0) } });
+export interface Shared {
+  uAccum: THREE.IUniform<number>;
+  uProbe: THREE.IUniform<number>;
+  uSH: THREE.IUniform<THREE.Vector3[]>;
+  uBounce: THREE.IUniform<number>;
+  uShRange: THREE.IUniform<number>;
+  uSoft: THREE.IUniform<number>;
+  uClay: THREE.IUniform<number>;
+  uGround: THREE.IUniform<THREE.Vector2>;
+  [k: string]: THREE.IUniform;
+}
+export const shared = (): Shared => ({
+  uAccum: { value: 0 },
+  uProbe: { value: 1 },
+  uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) },
+  uBounce: { value: 0.16 },
+  uShRange: { value: 1 },
+  uSoft: { value: 2 },
+  uClay: { value: 0 },
+  uGround: { value: new THREE.Vector2(0, 0) },
+});
 
 const C = THREE.ShaderChunk as Record<string, string>;
-const sub = (s: string, a: string | RegExp, b: string): string => { const r = s.replace(a as any, () => b); if (r === s) throw new Error('Trecho do three mudou: ' + String(a).slice(0, 60)); return r; };
+const sub = (s: string, a: string | RegExp, b: string): string => {
+  const r = s.replace(a as any, () => b);
+  if (r === s) throw new Error('Trecho do three mudou: ' + String(a).slice(0, 60));
+  return r;
+};
 /** iluminação por harmônicos e variáveis usadas pelos trechos alterados */
 export const HEAD = /* glsl */ `
 uniform float uAccum; uniform float uProbe; uniform vec3 uSH[9]; uniform float uBounce; uniform float uShRange; uniform float uSoft; uniform float uClay; uniform vec2 uGround;
@@ -26,24 +49,65 @@ float dirVis(sampler2D map, vec2 size, float bias, vec4 sc){
 #endif`;
 function build(): string {
   let f = THREE.ShaderLib.physical.fragmentShader;
-  let beg = C.lights_fragment_begin, pars = C.lights_physical_pars_fragment, maps = C.lights_fragment_maps, ao = C.aomap_fragment, phys = C.lights_physical_fragment, nm = C.normal_fragment_maps;
+  let beg = C.lights_fragment_begin,
+    pars = C.lights_physical_pars_fragment,
+    maps = C.lights_fragment_maps,
+    ao = C.aomap_fragment,
+    phys = C.lights_physical_fragment,
+    nm = C.normal_fragment_maps;
   // luzes do ambiente: visibilidade própria, rebatimento e difusão por dentro
-  beg = sub(beg, /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, 'gVis = receiveShadow ? dirVis( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] ) : 1.0;');
-  beg = sub(beg, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); gVis = 1.0; gThick = 0.0; gLit = directLight.color;');
-  beg = beg.replace(/(NUM_DIR_LIGHT_SHADOWS \)[\s\S]*?#endif\s*)RE_Direct\( ([^;]*)\);/, (_, a, b) => `${a}{ vec3 dW = transformNormalByInverseViewMatrix( directLight.direction, viewMatrix ); gVis *= fromGround( dW.y, gHeight ); } directLight.color *= mix( uBounce * uAccum, 1.0, gVis ); gSpec = gRough; gCoatSpec = 0.0; RE_Direct( ${b}); gSpec = 1.0; gCoatSpec = 1.0;
+  beg = sub(
+    beg,
+    /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/,
+    'gVis = receiveShadow ? dirVis( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] ) : 1.0;',
+  );
+  beg = sub(
+    beg,
+    'getDirectionalLightInfo( directionalLight, directLight );',
+    'getDirectionalLightInfo( directionalLight, directLight ); gVis = 1.0; gThick = 0.0; gLit = directLight.color;',
+  );
+  beg = beg.replace(
+    /(NUM_DIR_LIGHT_SHADOWS \)[\s\S]*?#endif\s*)RE_Direct\( ([^;]*)\);/,
+    (
+      _,
+      a,
+      b,
+    ) => `${a}{ vec3 dW = transformNormalByInverseViewMatrix( directLight.direction, viewMatrix ); gVis *= fromGround( dW.y, gHeight ); } directLight.color *= mix( uBounce * uAccum, 1.0, gVis ); gSpec = gRough; gCoatSpec = 0.0; RE_Direct( ${b}); gSpec = 1.0; gCoatSpec = 1.0;
 		#ifdef ARGILA_SSS
 		{ float nl = dot( geometryNormal, directLight.direction ); vec3 tr = exp( - gThick / ( uSssDepth * uSssTint ) ); reflectedLight.directDiffuse += uSss * 0.55 * gLit * tr * ( nl > 0.0 ? 0.16 + 0.34 * nl : 0.16 - 0.84 * nl ) * uSssTint * BRDF_Lambert( mix( material.diffuseContribution, vec3( 1.0 ), 0.12 ) ); }
-		#endif`);
-  beg = sub(beg, '	DirectionalLight directionalLight;', '	DirectionalLight directionalLight; float gHeight = cameraPosition.y + dot( vec3( viewMatrix[ 1 ] ), geometryPosition ), gVis = 1.0; vec3 gLit = vec3( 0.0 ); float gRough = uAccum * smoothstep( 0.42, 0.68, material.roughness );');
+		#endif`,
+  );
+  beg = sub(
+    beg,
+    '	DirectionalLight directionalLight;',
+    '	DirectionalLight directionalLight; float gHeight = cameraPosition.y + dot( vec3( viewMatrix[ 1 ] ), geometryPosition ), gVis = 1.0; vec3 gLit = vec3( 0.0 ); float gRough = uAccum * smoothstep( 0.42, 0.68, material.roughness );',
+  );
   pars = sub(pars, 'clearcoatSpecularDirect += ccIrradiance * BRDF', 'clearcoatSpecularDirect += gCoatSpec * ccIrradiance * BRDF');
-  pars = sub(pars, 'reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += gSpec * irradiance * specularBRDF');
-  pars = sub(pars, 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', '\n#ifdef ARGILA_SSS\n	irradiance *= 1.0 - 0.5 * uSss;\n#endif\n	reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );');
-  maps = sub(maps, 'irradiance += getIBLIrradiance( geometryNormal );', `vec3 gNw = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ); irradiance += uProbe * shIrr( gNw ) * fromGround( gNw.y, gHeight );
+  pars = sub(
+    pars,
+    'reflectedLight.directSpecular += irradiance * specularBRDF',
+    'reflectedLight.directSpecular += gSpec * irradiance * specularBRDF',
+  );
+  pars = sub(
+    pars,
+    'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+    '\n#ifdef ARGILA_SSS\n	irradiance *= 1.0 - 0.5 * uSss;\n#endif\n	reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+  );
+  maps = sub(
+    maps,
+    'irradiance += getIBLIrradiance( geometryNormal );',
+    `vec3 gNw = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ); irradiance += uProbe * shIrr( gNw ) * fromGround( gNw.y, gHeight );
 			#ifdef ARGILA_SSS
 			reflectedLight.indirectDiffuse += uProbe * uSss * 0.5 * gTrans * shIrr( - gNw ) * uSssTint * BRDF_Lambert( mix( material.diffuseContribution, vec3( 1.0 ), 0.12 ) );
-			#endif`);
-  maps = sub(maps, 'radiance += iblRadiance;', 'radiance += iblRadiance * ( 1.0 - uAccum * smoothstep( 0.42, 0.68, material.roughness ) );');
-  ao = `
+			#endif`,
+  );
+  maps = sub(
+    maps,
+    'radiance += iblRadiance;',
+    'radiance += iblRadiance * ( 1.0 - uAccum * smoothstep( 0.42, 0.68, material.roughness ) );',
+  );
+  ao =
+    `
 #ifdef ARGILA
 	float gAO = texelRoughness.r * gDetail;
 	reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion( gAO, material.diffuseContribution );
@@ -58,36 +122,121 @@ function build(): string {
 	reflectedLight.directSpecular *= mix( 1.0, gDetail, 0.7 );
 #endif
 ` + ao;
-  phys = sub(phys, 'material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat;\n#ifdef ARGILA\n	material.clearcoat *= texelRoughness.a;\n#endif');
+  phys = sub(
+    phys,
+    'material.clearcoat = clearcoat;',
+    'material.clearcoat = clearcoat;\n#ifdef ARGILA\n	material.clearcoat *= texelRoughness.a;\n#endif',
+  );
   // reduz cintilação do relevo fino
-  phys = sub(phys, 'material.roughness = min( material.roughness, 1.0 );', '#ifdef ARGILA\n	{ vec3 dn = fwidth( normal ); material.roughness = sqrt( sqrt( min( 1.0, pow2( pow2( material.roughness ) ) + min( 0.18, 0.25 * dot( dn, dn ) ) ) ) ); }\n#endif\n	material.roughness = min( material.roughness, 1.0 );');
-  nm = sub(nm, 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
+  phys = sub(
+    phys,
+    'material.roughness = min( material.roughness, 1.0 );',
+    '#ifdef ARGILA\n	{ vec3 dn = fwidth( normal ); material.roughness = sqrt( sqrt( min( 1.0, pow2( pow2( material.roughness ) ) + min( 0.18, 0.25 * dot( dn, dn ) ) ) ) ); }\n#endif\n	material.roughness = min( material.roughness, 1.0 );',
+  );
+  nm = sub(
+    nm,
+    'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+    `
 	#ifdef ARGILA
 		vec4 gN = texture2D( normalMap, vNormalMapUv ); vec3 mapN = vec3( gN.xy * 2.0 - 1.0, 0.0 ); mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) ); gDetail = gN.z; gTrans = gN.w;
 	#else
 		vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-	#endif`);
-  f = sub(f, '#include <lights_physical_pars_fragment>', `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${pars}`);
+	#endif`,
+  );
+  f = sub(
+    f,
+    '#include <lights_physical_pars_fragment>',
+    `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${pars}`,
+  );
   f = sub(f, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${VIS}`);
-  for (const [k, v] of [['lights_fragment_begin', beg], ['lights_fragment_maps', maps], ['aomap_fragment', ao], ['lights_physical_fragment', phys], ['normal_fragment_maps', nm]] as const) f = sub(f, `#include <${k}>`, v);
+  for (const [k, v] of [
+    ['lights_fragment_begin', beg],
+    ['lights_fragment_maps', maps],
+    ['aomap_fragment', ao],
+    ['lights_physical_fragment', phys],
+    ['normal_fragment_maps', nm],
+  ] as const)
+    f = sub(f, `#include <${k}>`, v);
   f = sub(f, '#include <map_fragment>', '#include <map_fragment>\n	if ( uClay > 0.5 ) diffuseColor.rgb = vec3( 0.52, 0.50, 0.47 );');
-  f = sub(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n	if ( uClay > 0.5 ) { metalnessFactor = 0.0; roughnessFactor = 0.62; totalEmissiveRadiance = vec3( 0.0 ); }');
+  f = sub(
+    f,
+    '#include <metalnessmap_fragment>',
+    '#include <metalnessmap_fragment>\n	if ( uClay > 0.5 ) { metalnessFactor = 0.0; roughnessFactor = 0.62; totalEmissiveRadiance = vec3( 0.0 ); }',
+  );
   return f;
 }
 let FRAG = '';
 /** Liga o sombreador próprio num MeshPhysicalMaterial. */
-export function upgrade(m: THREE.MeshPhysicalMaterial, U: Shared, extra: Record<string, THREE.IUniform>) { FRAG ||= build(); m.onBeforeCompile = (s) => { s.fragmentShader = FRAG; Object.assign(s.uniforms, U, extra); }; m.customProgramCacheKey = () => 'argila'; m.userData.u = extra; return m; }
+export function upgrade(m: THREE.MeshPhysicalMaterial, U: Shared, extra: Record<string, THREE.IUniform>) {
+  FRAG ||= build();
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = FRAG;
+    Object.assign(s.uniforms, U, extra);
+  };
+  m.customProgramCacheKey = () => 'argila';
+  m.userData.u = extra;
+  return m;
+}
 
 /** Material final de um grupo: propriedades físicas + texturas assadas. */
 export function surface(p: Phys, U: Shared, diag: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, metalness: 0 }), set = (k: string, v: any) => v !== undefined && ((m as any)[k] = v);
-  for (const k of ['clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'transmission', 'ior', 'thickness', 'attenuationDistance', 'iridescence', 'iridescenceIOR', 'anisotropy', 'anisotropyRotation', 'specularIntensity', 'dispersion'] as const) set(k, p[k]);
-  if (p.sheenColor) m.sheenColor.set(p.sheenColor); if (p.attenuationColor) m.attenuationColor.set(p.attenuationColor); if (p.iridescence) { (m as any).iridescenceThicknessMinimum = 180; (m as any).iridescenceThicknessMaximum = 520; }
-  m.side = p.double || (p.transmission && !p.thickness) ? THREE.DoubleSide : THREE.FrontSide; m.shadowSide = THREE.DoubleSide; m.emissiveIntensity = p.emissiveIntensity ?? 1;
-  if (p.alpha === 'cutout') m.alphaTest = 0.5; if (p.alpha === 'blend') { m.transparent = true; m.depthWrite = false; }
-  const c = new THREE.Color(p.subsurfaceColor ?? '#c9452a'), mx = Math.max(c.r, c.g, c.b, 1e-3), ss = p.subsurface ?? 0; if (ss > 0) (m.defines as any).ARGILA_SSS = '';
-  return upgrade(m, U, { uSss: { value: ss }, uSssTint: { value: new THREE.Vector3((c.r / mx) ** 0.5, Math.max(0.06, c.g / mx) ** 0.5, Math.max(0.06, c.b / mx) ** 0.5) }, uSssDepth: { value: p.subsurfaceRadius ?? diag * 0.004 } });
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, metalness: 0 }),
+    set = (k: string, v: any) => v !== undefined && ((m as any)[k] = v);
+  for (const k of [
+    'clearcoat',
+    'clearcoatRoughness',
+    'sheen',
+    'sheenRoughness',
+    'transmission',
+    'ior',
+    'thickness',
+    'attenuationDistance',
+    'iridescence',
+    'iridescenceIOR',
+    'anisotropy',
+    'anisotropyRotation',
+    'specularIntensity',
+    'dispersion',
+  ] as const)
+    set(k, p[k]);
+  if (p.sheenColor) m.sheenColor.set(p.sheenColor);
+  if (p.attenuationColor) m.attenuationColor.set(p.attenuationColor);
+  if (p.iridescence) {
+    (m as any).iridescenceThicknessMinimum = 180;
+    (m as any).iridescenceThicknessMaximum = 520;
+  }
+  m.side = p.double || (p.transmission && !p.thickness) ? THREE.DoubleSide : THREE.FrontSide;
+  m.shadowSide = THREE.DoubleSide;
+  m.emissiveIntensity = p.emissiveIntensity ?? 1;
+  if (p.alpha === 'cutout') m.alphaTest = 0.5;
+  if (p.alpha === 'blend') {
+    m.transparent = true;
+    m.depthWrite = false;
+  }
+  const c = new THREE.Color(p.subsurfaceColor ?? '#c9452a'),
+    mx = Math.max(c.r, c.g, c.b, 1e-3),
+    ss = p.subsurface ?? 0;
+  if (ss > 0) (m.defines as any).ARGILA_SSS = '';
+  return upgrade(m, U, {
+    uSss: { value: ss },
+    uSssTint: { value: new THREE.Vector3((c.r / mx) ** 0.5, Math.max(0.06, c.g / mx) ** 0.5, Math.max(0.06, c.b / mx) ** 0.5) },
+    uSssDepth: { value: p.subsurfaceRadius ?? diag * 0.004 },
+  });
 }
 export function applyTextures(m: THREE.MeshPhysicalMaterial, t: TexSet) {
-  m.map = t.map; m.roughnessMap = m.metalnessMap = t.orm; m.normalMap = t.normal; m.color.set(0xffffff); m.roughness = 1; m.metalness = 1; (m.defines as any).ARGILA = ''; if (t.emissive) { m.emissiveMap = t.emissive; m.emissive.set(0xffffff); } else { m.emissiveMap = null; m.emissive.set(0); } m.needsUpdate = true;
+  m.map = t.map;
+  m.roughnessMap = m.metalnessMap = t.orm;
+  m.normalMap = t.normal;
+  m.color.set(0xffffff);
+  m.roughness = 1;
+  m.metalness = 1;
+  (m.defines as any).ARGILA = '';
+  if (t.emissive) {
+    m.emissiveMap = t.emissive;
+    m.emissive.set(0xffffff);
+  } else {
+    m.emissiveMap = null;
+    m.emissive.set(0);
+  }
+  m.needsUpdate = true;
 }
