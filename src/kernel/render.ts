@@ -16,8 +16,8 @@ export interface RenderBuffers {
   /** face de cada triângulo */ triFace: Uint32Array;
 }
 
-/** Normais por canto: média ponderada por área×ângulo dentro do leque macio (como o "Weighted Normal"). */
-export function cornerNormals(m: Mesh): { N: Float32Array; fan: Uint32Array } {
+/** Normais por canto: média ponderada por área×ângulo dentro do leque macio (como o "Weighted Normal"). ease: arestas macias à força. */
+export function cornerNormals(m: Mesh, ease?: Uint8Array): { N: Float32Array; fan: Uint32Array } {
   const { P, S, C, nF } = m,
     t = m.topo,
     FN = m.faceNormals(),
@@ -37,7 +37,7 @@ export function cornerNormals(m: Mesh): { N: Float32Array; fan: Uint32Array } {
     if (t.cnt[e] === 2) {
       const a = 4 * t.f0[e],
         b = 4 * t.f1[e];
-      if (FN[a] * FN[b] + FN[a + 1] * FN[b + 1] + FN[a + 2] * FN[b + 2] >= cos) soft[e] = 1;
+      if (ease?.[e] || FN[a] * FN[b] + FN[a + 1] * FN[b + 1] + FN[a + 2] * FN[b + 2] >= cos) soft[e] = 1;
     }
   if (m.crease)
     for (const [k, v] of m.crease)

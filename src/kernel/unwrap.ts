@@ -1,5 +1,6 @@
 import { Mesh, triangulateCorners } from './mesh.ts';
 import { DEG } from './math.ts';
+import { packCharts } from './pack2d.ts';
 
 export interface UVInfo {
   charts: number;
@@ -14,6 +15,9 @@ export interface UnwrapOpts {
   useSt?: boolean;
   keep?: boolean;
   weights?: Record<string, number>;
+  /** lado da grade de encaixe; pad é sempre em 1/1024 da textura */ grid?: number;
+  /** arestas que uma ilha pode atravessar mesmo sendo vivas */ ease?: Uint8Array;
+  /** aceita tiras estreitas e peças pequenas com coordenadas de construção */ thin?: boolean;
 }
 
 /** Abre a malha em ilhas quase sem distorção e empacota num quadrado 0..1. Devolve UV por canto. */
@@ -99,7 +103,11 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
       }
       const box = (x1 - x0) * (y1 - y0),
         w = Math.min(x1 - x0, y1 - y0);
-      if (area < totA * 0.004 || tmp.length < 4 || Math.abs(sa) > box * 1.02 || w < Math.sqrt(totA) * 0.004) {
+      if (
+        o.thin
+          ? tmp.length < 2 || Math.abs(sa) > box * 1.02 || area < box * 0.3
+          : area < totA * 0.004 || tmp.length < 4 || Math.abs(sa) > box * 1.02 || w < Math.sqrt(totA) * 0.004
+      ) {
         for (const f of tmp) {
           chart[f] = -1;
           good[f] = 0;
@@ -241,7 +249,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         const h = t.f0[e] === f ? t.f1[e] : t.f0[e];
         if (chart[h] >= 0 || inq[h] === id || m.G[h] !== m.G[f]) continue;
         const dh = FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2];
-        if (dh < hardCos) continue;
+        if (dh < hardCos && !o.ease?.[e]) continue;
         const d = (N[3 * h] * sx + N[3 * h + 1] * sy + N[3 * h + 2] * sz) / l;
         if (d < cos) continue;
         inq[h] = id;
@@ -273,7 +281,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         const h = t.f0[e] === f ? t.f1[e] : t.f0[e],
           d = chart[h];
         if (d === c || d < first || m.G[h] !== m.G[f]) continue;
-        if (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2] < hardCos - 0.15) continue;
+        if (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2] < hardCos - 0.15 && !o.ease?.[e]) continue;
         const a = 3 * t.ea[e],
           b = 3 * t.eb[e];
         bl.set(d, (bl.get(d) ?? 0) + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]));
@@ -575,14 +583,16 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
     }
     boxes.push({ c, w: W, h: Hh, faces: F, x: 0, y: 0, r: false });
   }
-  const r = pack(m, uv, boxes, o.pad ?? 2, tri, triS);
+  // grade mais fina só quando há muitas ilhas: poucas ilhas cabem bem numa grade grossa, que é bem mais rápida
+  const nb = boxes.length,
+    r = pack(m, uv, boxes, o.pad ?? 2, tri, triS, o.grid ?? (nb <= 48 ? 256 : nb <= 400 ? 512 : 1024));
   return {
     mesh: m.share({ uv: r.uv }),
     info: { charts: boxes.length, density: r.scale, coverage: r.cover, flipped: flippedA / totA, stretch: 1 + (worst - 1) / (wA || 1) },
   };
 }
 
-/** Empacota pelas silhuetas (horizonte): cada ilha desce até encostar nas anteriores. */
+/** Encaixa as ilhas no quadrado 0..1 pelas formas de verdade. */
 function pack(
   m: Mesh,
   uv: Float32Array,
@@ -590,149 +600,41 @@ function pack(
   pad: number,
   tri: Uint32Array,
   triS: Int32Array,
+  grid: number,
 ): { uv: Float32Array; scale: number; cover: number } {
-  const W = B.length > 500 ? 512 : 1024,
-    { S } = m;
+  const { S } = m;
   let A = 0;
-  for (const b of B) {
-    let a = 0;
+  const C = B.map((b) => {
+    let n = 0;
+    for (const f of b.faces) n += triS[f + 1] - triS[f];
+    const T = new Float32Array(6 * n);
+    let k = 0;
     for (const f of b.faces)
       for (let q = triS[f]; q < triS[f + 1]; q++) {
-        const i = 2 * tri[3 * q],
-          j = 2 * tri[3 * q + 1],
-          k = 2 * tri[3 * q + 2];
-        a += Math.abs((uv[j] - uv[i]) * (uv[k + 1] - uv[i + 1]) - (uv[k] - uv[i]) * (uv[j + 1] - uv[i + 1])) / 2;
+        for (let j = 0; j < 3; j++) {
+          const c = 2 * tri[3 * q + j];
+          T[k + 2 * j] = uv[c];
+          T[k + 2 * j + 1] = uv[c + 1];
+        }
+        A += Math.abs((T[k + 2] - T[k]) * (T[k + 5] - T[k + 1]) - (T[k + 4] - T[k]) * (T[k + 3] - T[k + 1])) / 2;
+        k += 6;
       }
-    A += a;
-  }
-  const ord = B.map((_, i) => i).sort((a, b) => B[b].h - B[a].h || B[b].w - B[a].w),
-    per = B.reduce((s, b) => s + b.w + b.h, 0);
-  const prof = (b: (typeof B)[0], s: number) => {
-    const w = Math.max(1, Math.ceil(b.w * s)),
-      lo = new Float32Array(w).fill(1e9),
-      hi = new Float32Array(w).fill(-1e9);
-    for (const f of b.faces) {
-      const a = S[f],
-        e = S[f + 1];
-      for (let k = a; k < e; k++) {
-        const d = k + 1 < e ? k + 1 : a;
-        let x0 = uv[2 * k] * s,
-          y0 = uv[2 * k + 1] * s,
-          x1 = uv[2 * d] * s,
-          y1 = uv[2 * d + 1] * s;
-        if (x0 > x1) {
-          let q = x0;
-          x0 = x1;
-          x1 = q;
-          q = y0;
-          y0 = y1;
-          y1 = q;
-        }
-        const i0 = Math.max(0, Math.floor(x0)),
-          i1 = Math.min(w - 1, Math.floor(x1));
-        for (let i = i0; i <= i1; i++) {
-          const xa = Math.max(x0, i),
-            xb = Math.min(x1, i + 1),
-            g = (y1 - y0) / (x1 - x0 || 1),
-            ya = x1 - x0 < 1e-9 ? Math.min(y0, y1) : y0 + (xa - x0) * g,
-            yb = x1 - x0 < 1e-9 ? Math.max(y0, y1) : y0 + (xb - x0) * g;
-          if (Math.min(ya, yb) < lo[i]) lo[i] = Math.min(ya, yb);
-          if (Math.max(ya, yb) > hi[i]) hi[i] = Math.max(ya, yb);
-        }
-      }
-    }
-    return { w, lo, hi };
-  };
-  const tryPack = (s: number) => {
-    const hz = new Float32Array(W);
-    let top = 0;
-    const R: [number, number, number][] = [];
-    for (const i of ord) {
-      const b = B[i],
-        p = prof(b, s),
-        w = p.w + pad;
-      if (w > W) return null;
-      let bx = 0,
-        by = Infinity,
-        bs = Infinity;
-      const stp = w > 200 ? 4 : w > 40 ? 2 : 1;
-      for (let x = 0; x + w <= W; x += stp) {
-        let y = 0;
-        for (let j = 0; j < p.w; j++) {
-          if (p.hi[j] < -1e8) continue;
-          const q = hz[x + j] - p.lo[j];
-          if (q > y) y = q;
-          if (y >= bs) break;
-        }
-        if (y >= bs) continue;
-        let waste = 0;
-        for (let j = 0; j < p.w; j += 2) if (p.hi[j] > -1e8) waste += y + p.lo[j] - hz[x + j];
-        const sc = y + (waste / (p.w / 2 + 1)) * 0.35;
-        if (sc < bs) {
-          bs = sc;
-          by = y;
-          bx = x;
-        }
-      }
-      let h = 0;
-      for (let j = 0; j < p.w; j++) {
-        if (p.hi[j] < -1e8) continue;
-        const v = Math.ceil(by + p.hi[j]) + pad;
-        h = Math.max(h, v);
-        for (let d = -pad + 1; d < pad; d++) {
-          const x = bx + j + d;
-          if (x >= 0 && x < W) hz[x] = Math.max(hz[x], v);
-        }
-      }
-      top = Math.max(top, h);
-      R[i] = [bx, by, 0];
-    }
-    return { R, top };
-  };
-  let s = (W * 0.8) / Math.sqrt(A * 1.0 + 1e-30);
-  {
-    const p2 = (pad * per) / 2;
-    const a = A,
-      b = p2,
-      c = -0.72 * W * W;
-    s = Math.min(s, (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a + 1e-30));
-  }
-  let best: { R: [number, number, number][]; s: number } | null = null,
-    lo = 0,
-    hi = Infinity;
-  const big = B.length > 1500 ? 3 : 6;
-  for (let it = 0; it < 14; it++) {
-    const r = tryPack(s);
-    if (r && r.top <= W) {
-      if (!best || s > best.s) best = { R: r.R, s };
-      lo = s;
-      if (it >= big && best) break;
-      s = hi < Infinity ? (lo + hi) / 2 : s * Math.min(1.25, Math.sqrt(W / Math.max(r.top, 1)) * 1.01 + 0.005);
-    } else {
-      hi = s;
-      s = lo > 0 ? (lo + hi) / 2 : s * (r ? Math.max(0.6, Math.sqrt(W / r.top) * 0.985) : 0.72);
-      if (best && it >= big) break;
-    }
-    if (hi - lo < hi * 0.006) break;
-  }
-  if (!best) {
-    let q = s;
-    for (let i = 0; i < 20 && !best; i++) {
-      q *= 0.8;
-      const r = tryPack(q);
-      if (r && r.top <= W) best = { R: r.R, s: q };
-    }
-  }
-  if (!best) best = { R: B.map(() => [0, 0, 0]), s: 1 };
-  const out = new Float32Array(uv.length),
-    h = pad / 2;
+    return { tri: T, w: b.w, h: b.h };
+  });
+  const r = packCharts(C, Math.max(1, Math.round((pad * grid) / 1024)), grid),
+    out = new Float32Array(uv.length),
+    W = r.size;
   B.forEach((b, i) => {
-    const [x, y] = best!.R[i];
+    const x = r.at[3 * i],
+      y = r.at[3 * i + 1],
+      t = r.at[3 * i + 2];
     for (const f of b.faces)
       for (let k = S[f]; k < S[f + 1]; k++) {
-        out[2 * k] = Math.min(1, Math.max(0, (uv[2 * k] * best!.s + x + h) / W));
-        out[2 * k + 1] = Math.min(1, Math.max(0, (uv[2 * k + 1] * best!.s + y + h) / W));
+        const u = uv[2 * k],
+          v = uv[2 * k + 1];
+        out[2 * k] = Math.min(1, Math.max(0, ((t ? b.h - v : u) * r.scale + x) / W));
+        out[2 * k + 1] = Math.min(1, Math.max(0, ((t ? u : v) * r.scale + y) / W));
       }
   });
-  return { uv: out, scale: best.s / W, cover: (A * best.s * best.s) / (W * W) };
+  return { uv: out, scale: r.scale / W, cover: (A * r.scale * r.scale) / (W * W) };
 }
