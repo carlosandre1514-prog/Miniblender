@@ -45,7 +45,7 @@ export interface BakeOpts {
   aoRes?: number;
 }
 
-const FS_VERT =
+export const FS_VERT =
   'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*0.5+0.5; gl_Position=vec4(position.xy,0.0,1.0); }';
 const UV_VERT =
   'precision highp float; in vec3 position; in vec3 normal; in vec2 uv; in vec4 tangent; out vec3 vP; out vec3 vN; out vec4 vT; out vec2 vUv; void main(){ vP=position; vN=normal; vT=tangent; vUv=uv; gl_Position=vec4(uv*2.0-1.0,0.0,1.0); }';
@@ -79,7 +79,7 @@ void main(){ vec3 N=normalize(vN); vec4 s=vec4(0); float T=float(textureSize(tD,
 const AO_OUT = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; uniform sampler2D tS; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy), z=textureSize(tS,0); vec4 s=vec4(0); float w=0.0; for(int r=0;r<5&&w<=0.0;r+=(r==0?1:1)){ int R=r==0?1:r+1; for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){ ivec2 q=clamp(p+ivec2(x,y),ivec2(0),z-1); vec4 k=texelFetch(tS,q,0); if(k.y<=0.0) continue; float g=exp(-float(x*x+y*y)*(r==0?0.55:0.3)); s+=k*g; w+=g; } } if(w<=0.0){ o=vec4(1,0,0,1); return; } o=vec4(clamp(s.x/s.y,0.0,1.0),s.w>0.0?clamp(s.z/s.w,0.0,1.0):0.0,0.0,1.0); }`;
 
 export class BakeError extends Error {}
-const raw = (
+export const raw = (
   vertexShader: string,
   fragmentShader: string,
   uniforms: Record<string, THREE.IUniform>,
@@ -104,7 +104,7 @@ const tri = () => {
 /** Assa materiais em texturas no espaço UV usando a GPU do próprio visualizador. */
 export class Baker {
   r: THREE.WebGLRenderer;
-  private cam = new THREE.OrthographicCamera();
+  cam = new THREE.OrthographicCamera();
   private quad = new THREE.Mesh(tri());
   private qs = new THREE.Scene();
   private temps = new Map<string, THREE.WebGLRenderTarget>();
@@ -132,7 +132,7 @@ export class Baker {
       if (!this.baking) console.error('Sombreador da cena: ' + this.log);
     };
   }
-  private with<T>(rt: THREE.WebGLRenderTarget, f: () => T): T {
+  with<T>(rt: THREE.WebGLRenderTarget, f: () => T): T {
     const r = this.r,
       old = r.getRenderTarget(),
       ac = r.autoClear,
@@ -154,7 +154,7 @@ export class Baker {
       r.xr.enabled = xr;
     }
   }
-  private clear() {
+  clear() {
     const c = new THREE.Color(),
       a = this.r.getClearAlpha();
     this.r.getClearColor(c);
@@ -162,7 +162,7 @@ export class Baker {
     this.r.clear(true, true, false);
     this.r.setClearColor(c, a);
   }
-  private full(m: THREE.Material, rt: THREE.WebGLRenderTarget) {
+  full(m: THREE.Material, rt: THREE.WebGLRenderTarget) {
     this.quad.material = m;
     this.with(rt, () => this.r.render(this.qs, this.cam));
   }
@@ -172,7 +172,7 @@ export class Baker {
     return m;
   }
   /** espera a GPU terminar sem travar a página */
-  private async sync(): Promise<void> {
+  async sync(): Promise<void> {
     const gl = this.r.getContext() as WebGL2RenderingContext,
       s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
@@ -245,8 +245,12 @@ export class Baker {
     for (const n of Object.keys(b.attributes)) if (b.getAttribute(n) === geo.getAttribute(n)) b.deleteAttribute(n);
     b.dispose();
   }
-  /** Oclusão ambiente e translucidez por centenas de direções, com atlas de profundidade. */
-  async ambient(geo: THREE.BufferGeometry, g: BakeGeo, o: { res?: number; dirs?: number } = {}): Promise<THREE.WebGLRenderTarget> {
+  /** Oclusão ambiente e translucidez por centenas de direções, com atlas de profundidade. cast: quem faz sombra, se não for a própria peça. */
+  async ambient(
+    geo: THREE.BufferGeometry,
+    g: Pick<BakeGeo, 'min' | 'size'>,
+    o: { res?: number; dirs?: number; cast?: THREE.BufferGeometry } = {},
+  ): Promise<THREE.WebGLRenderTarget> {
     const res = o.res ?? 512,
       batches = Math.max(1, Math.round((o.dirs ?? 96) / 16)),
       S = 2048,
@@ -293,7 +297,8 @@ export class Baker {
           transparent: true,
         },
       );
-    const pos = this.lend(geo, ['position']),
+    const from = o.cast ?? geo,
+      pos = this.lend(from, ['position']),
       flat = this.lend(geo, ['position', 'normal', 'uv', 'tangent']),
       mesh = new THREE.Mesh(pos, dm),
       uvm = new THREE.Mesh(flat, am),
@@ -328,7 +333,7 @@ export class Baker {
       this.with(acc, () => this.r.render(s2, this.cam));
       if (b % 2) await this.sync();
     }
-    this.giveBack(pos, geo);
+    this.giveBack(pos, from);
     this.giveBack(flat, geo);
     const fin = raw(FS_VERT, AO_OUT, { tS: { value: acc.texture } });
     this.full(fin, out);
@@ -631,7 +636,7 @@ export class Baker {
     return t;
   }
   /** gera mips das texturas temporárias (usados para preencher as sobras entre ilhas) */
-  private mip(T: THREE.WebGLRenderTarget) {
+  mip(T: THREE.WebGLRenderTarget) {
     const gl = this.r.getContext() as WebGL2RenderingContext,
       p = this.r.properties as any;
     T.textures.forEach((t) => {

@@ -18,6 +18,7 @@ export interface UnwrapOpts {
   /** lado da grade de encaixe; pad é sempre em 1/1024 da textura */ grid?: number;
   /** arestas que uma ilha pode atravessar mesmo sendo vivas */ ease?: Uint8Array;
   /** aceita tiras estreitas e peças pequenas com coordenadas de construção */ thin?: boolean;
+  /** não tolera nenhuma dobra nem sobreposição: corta a ilha até ficar limpa */ strict?: boolean;
 }
 
 /** Abre a malha em ilhas quase sem distorção e empacota num quadrado 0..1. Devolve UV por canto. */
@@ -35,6 +36,10 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
   const kind: number[] = [];
   let totA = 0;
   for (let f = 0; f < nF; f++) totA += FN[4 * f + 3];
+  const { tri, face: tf } = triangulateCorners(m),
+    triS = new Int32Array(nF + 1).fill(0);
+  for (const f of tf) triS[f + 1]++;
+  for (let f = 0; f < nF; f++) triS[f + 1] += triS[f];
   // 1) regiões com coordenadas de construção métricas (tubos, tornos, extrusões)
   if (m.st && o.useSt !== false) {
     const st = m.st,
@@ -55,7 +60,14 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
       }
       const r = Math.abs(sum) / 2 / (FN[4 * f + 3] || 1e-30);
       if (r < 0.4 || r > 2.5) ok = 0;
-      good[f] = ok;
+      // nenhum pedaço da face pode virar do avesso
+      for (let q = triS[f]; ok && q < triS[f + 1]; q++) {
+        const a = 2 * tri[3 * q],
+          b = 2 * tri[3 * q + 1],
+          d = 2 * tri[3 * q + 2];
+        if (((st[b] - st[a]) * (st[d + 1] - st[a + 1]) - (st[d] - st[a]) * (st[b + 1] - st[a + 1])) * sum < 0) ok = 0;
+      }
+      good[f] = ok && (sum < 0 ? 2 : 1);
     }
     const size = 1e-4 * Math.sqrt(totA),
       tmp: number[] = [];
@@ -87,7 +99,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
           const g = t.ce[c];
           if (t.cnt[g] !== 2) continue;
           const h = t.f0[g] === f ? t.f1[g] : t.f0[g];
-          if (chart[h] >= 0 || !good[h] || m.G[h] !== m.G[f]) continue;
+          if (chart[h] >= 0 || good[h] !== good[f] || m.G[h] !== m.G[f]) continue;
           let k = S[h];
           while (t.ce[k] !== g) k++;
           const k1 = t.next(k),
@@ -170,8 +182,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
   const score = new Float32Array(nF);
   for (let f = 0; f < nF; f++) score[f] = FN[4 * f + 3] * Math.max(0.01, flat[f]) ** 8;
   const seeds = Uint32Array.from({ length: nF }, (_, i) => i).sort((a, b) => score[b] - score[a]);
-  const hk = new Float64Array(nF + 1),
-    hv = new Int32Array(nF + 1),
+  const hp = new Heap(nF + 1),
     inq = new Int32Array(nF).fill(-1),
     R = Math.sqrt(totA) * 0.6,
     nrm: number[][] = kind.map(() => [0, 0, 0]),
@@ -183,49 +194,15 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
     kind.push(0);
     let sx = 0,
       sy = 0,
-      sz = 0,
-      n = 0;
-    const push = (k: number, v: number) => {
-        let i = n++;
-        while (i > 0) {
-          const p = (i - 1) >> 1;
-          if (hk[p] <= k) break;
-          hk[i] = hk[p];
-          hv[i] = hv[p];
-          i = p;
-        }
-        hk[i] = k;
-        hv[i] = v;
-      },
-      pop = () => {
-        const r = hv[0];
-        n--;
-        if (n > 0) {
-          const k = hk[n],
-            v = hv[n];
-          let i = 0;
-          for (;;) {
-            let c = 2 * i + 1;
-            if (c >= n) break;
-            if (c + 1 < n && hk[c + 1] < hk[c]) c++;
-            if (hk[c] >= k) break;
-            hk[i] = hk[c];
-            hv[i] = hv[c];
-            i = c;
-          }
-          hk[i] = k;
-          hv[i] = v;
-        }
-        return r;
-      };
+      sz = 0;
     const nx0 = N[3 * s0],
       ny0 = N[3 * s0 + 1],
       nz0 = N[3 * s0 + 2];
-    push(0, s0);
+    hp.n = 0;
+    hp.push(0, s0);
     inq[s0] = id;
-    const mem: number[] = [];
-    while (n > 0) {
-      const f = pop();
+    while (hp.n > 0) {
+      const f = hp.pop();
       if (chart[f] >= 0) continue;
       let l = Math.hypot(sx, sy, sz);
       if (l > 0) {
@@ -237,7 +214,6 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         }
       }
       chart[f] = id;
-      mem.push(f);
       const a = FN[4 * f + 3] + 1e-14;
       sx += N[3 * f] * a;
       sy += N[3 * f + 1] * a;
@@ -254,14 +230,14 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
         if (d < cos) continue;
         inq[h] = id;
         const r = Math.hypot(cen[3 * h] - cen[3 * s0], cen[3 * h + 1] - cen[3 * s0 + 1], cen[3 * h + 2] - cen[3 * s0 + 2]) / R;
-        push(1 - d + r * 0.25, h);
+        hp.push(1 - d + r * 0.25, h);
       }
     }
     const l = Math.hypot(sx, sy, sz) || 1;
     nrm.push([sx / l, sy / l, sz / l]);
   }
   // 3) ilhas pequenas vão para a vizinha com maior fronteira, se couberem no cone dela
-  const cA = new Float64Array(nc),
+  const cA: number[] = new Array(nc).fill(0),
     cN = new Int32Array(nc);
   for (let f = 0; f < nF; f++) {
     cA[chart[f]] += FN[4 * f + 3];
@@ -306,14 +282,142 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
     wA = 0,
     flippedA = 0;
   const boxes: { c: number; w: number; h: number; faces: number[]; x: number; y: number; r: boolean }[] = [];
-  const { tri, face: tf } = triangulateCorners(m),
-    triS = new Int32Array(nF + 1).fill(0);
-  for (const f of tf) triS[f + 1]++;
-  for (let f = 0; f < nF; f++) triS[f + 1] += triS[f];
+  const grid = new Int32Array(384 * 384),
+    tol = o.strict ? 0 : 0.004;
+  /** par de faces da ilha que mais cai no mesmo lugar do plano */
+  const clash = (F: number[]): [number, number] | null => {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const f of F)
+      for (let k = S[f]; k < S[f + 1]; k++) {
+        const x = uv[2 * k],
+          y = uv[2 * k + 1];
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    if (!(x1 > x0 && y1 > y0)) return null;
+    const N = Math.max(96, Math.min(384, Math.ceil(Math.sqrt(F.length) * 12))),
+      qx = (N - 1) / (x1 - x0),
+      qy = (N - 1) / (y1 - y0),
+      hits = new Map<number, number>();
+    let hit = 0,
+      all = 0;
+    grid.fill(-1, 0, N * N);
+    for (let i = 0; i < F.length; i++) {
+      const f = F[i];
+      for (let j = triS[f]; j < triS[f + 1]; j++) {
+        const a = 2 * tri[3 * j],
+          b = 2 * tri[3 * j + 1],
+          d = 2 * tri[3 * j + 2],
+          ax = (uv[a] - x0) * qx,
+          ay = (uv[a + 1] - y0) * qy,
+          bx = (uv[b] - x0) * qx - ax,
+          by = (uv[b + 1] - y0) * qy - ay,
+          dx = (uv[d] - x0) * qx - ax,
+          dy = (uv[d + 1] - y0) * qy - ay,
+          det = bx * dy - dx * by;
+        if (Math.abs(det) < 1e-9) continue;
+        const u0 = Math.ceil(ax + Math.min(0, bx, dx)),
+          u1 = Math.floor(ax + Math.max(0, bx, dx)),
+          v0 = Math.ceil(ay + Math.min(0, by, dy)),
+          v1 = Math.floor(ay + Math.max(0, by, dy));
+        for (let y = v0; y <= v1; y++)
+          for (let x = u0; x <= u1; x++) {
+            const wb = ((x - ax) * dy - dx * (y - ay)) / det,
+              wd = (bx * (y - ay) - (x - ax) * by) / det;
+            if (wb < 0.01 || wd < 0.01 || wb + wd > 0.99) continue;
+            all++;
+            const p = y * N + x,
+              h = grid[p];
+            if (h < 0) grid[p] = i;
+            else if (h !== i) {
+              hit++;
+              const k = h * F.length + i;
+              hits.set(k, (hits.get(k) ?? 0) + 1);
+            }
+          }
+      }
+    }
+    if (hit <= all * tol) return null;
+    let bk = -1,
+      bn = 0;
+    for (const [k, n] of hits)
+      if (n > bn) {
+        bn = n;
+        bk = k;
+      }
+    return [F[Math.floor(bk / F.length)], F[bk % F.length]];
+  };
+  /** reparte a ilha em duas: cada face vai com a semente mais perto, andando pela superfície */
+  const split = (c: number, a: number, b: number) => {
+    const F = faces[c],
+      side = new Map<number, number>(),
+      hp = new Heap(F.length * 4 + 8);
+    hp.push(0, 2 * a);
+    hp.push(0, 2 * b + 1);
+    while (hp.n) {
+      const k = hp.k[0],
+        q = hp.pop(),
+        f = q >> 1;
+      if (side.has(f)) continue;
+      side.set(f, q & 1);
+      for (let i = S[f]; i < S[f + 1]; i++) {
+        const e = t.ce[i];
+        if (t.cnt[e] !== 2) continue;
+        const h = t.f0[e] === f ? t.f1[e] : t.f0[e];
+        if (chart[h] !== c || side.has(h)) continue;
+        const bend = 1 - (FN[4 * f] * FN[4 * h] + FN[4 * f + 1] * FN[4 * h + 1] + FN[4 * f + 2] * FN[4 * h + 2]);
+        hp.push(k + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2]) * (1 + 2 * bend), 2 * h + (q & 1));
+      }
+    }
+    const A = F.filter((f) => side.get(f) === 0),
+      B = F.filter((f) => side.get(f) === 1),
+      Z = F.filter((f) => !side.has(f));
+    for (const G of [A, B, Z]) {
+      if (!G.length) continue;
+      let area = 0;
+      for (const f of G) {
+        chart[f] = nc;
+        area += FN[4 * f + 3];
+      }
+      faces.push(G);
+      kind.push(kind[c]);
+      nrm.push([0, 0, 0]);
+      cA.push(area);
+      nc++;
+    }
+    faces[c] = [];
+  };
+  /** face mais longe de f, andando pela ilha */
+  const far = (c: number, f0: number): number => {
+    const seen = new Set<number>(),
+      hp = new Heap(faces[c].length * 3 + 8);
+    hp.push(0, f0);
+    let last = f0;
+    while (hp.n) {
+      const k = hp.k[0],
+        f = hp.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      last = f;
+      for (let i = S[f]; i < S[f + 1]; i++) {
+        const e = t.ce[i];
+        if (t.cnt[e] !== 2) continue;
+        const h = t.f0[e] === f ? t.f1[e] : t.f0[e];
+        if (chart[h] === c && !seen.has(h))
+          hp.push(k + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2]), h);
+      }
+    }
+    return last;
+  };
   for (let c = 0; c < nc; c++) {
     const F = faces[c];
     if (!F.length) continue;
-    if (c < first) {
+    if (kind[c]) {
       const s = kind[c] === 2 ? -1 : 1;
       let r = 0,
         q = 0;
@@ -331,6 +435,11 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
           uv[2 * i] *= k;
           uv[2 * i + 1] *= k;
         }
+      const z = F.length > 1 && clash(F);
+      if (z) {
+        split(c, z[0], z[1]);
+        continue;
+      }
     } else {
       const n = nrm[c];
       let sx = 0,
@@ -480,6 +589,31 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
           untangle();
         }
       }
+      // face solta e empenada: os dois triângulos se abrem em volta da diagonal
+      if (F.length === 1 && T.length === 6 && (area(0) <= 0 || area(3) <= 0)) {
+        const s = T.slice(0, 3).filter((v) => T.indexOf(v, 3) >= 3),
+          a = T.slice(0, 3).find((v) => !s.includes(v)),
+          b = T.slice(3).find((v) => !s.includes(v));
+        if (s.length === 2 && a !== undefined && b !== undefined) {
+          const D = (i: number, j: number) =>
+              Math.hypot(P[3 * V[i]] - P[3 * V[j]], P[3 * V[i] + 1] - P[3 * V[j] + 1], P[3 * V[i] + 2] - P[3 * V[j] + 2]),
+            L0 = D(s[0], s[1]) || 1e-9;
+          const lay = (v: number, up: number) => {
+            const p = D(s[0], v),
+              q = D(s[1], v),
+              x = (p * p - q * q + L0 * L0) / (2 * L0);
+            U[2 * v] = x;
+            U[2 * v + 1] = up * Math.sqrt(Math.max(1e-12 * L0 * L0, p * p - x * x));
+          };
+          U[2 * s[0]] = U[2 * s[0] + 1] = U[2 * s[1] + 1] = 0;
+          U[2 * s[1]] = L0;
+          lay(a, 1);
+          lay(b, -1);
+          if (area(0) < 0) for (let i = 0; i < nv; i++) U[2 * i + 1] *= -1;
+        }
+      }
+      let back = 0,
+        fold = -1;
       for (let i = 0; i < T.length; i += 3)
         if (area(i) <= 0) {
           const a = 3 * V[T[i]],
@@ -491,7 +625,9 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
             p = P[d] - P[a],
             q = P[d + 1] - P[a + 1],
             r = P[d + 2] - P[a + 2];
-          flippedA += Math.hypot(y * r - z * q, z * p - x * r, x * q - y * p) / 2;
+          const w = Math.hypot(y * r - z * q, z * p - x * r, x * q - y * p) / 2;
+          back += w;
+          if (w > 0 && fold < 0) fold = i / 3;
         }
       let er = 0;
       for (let i = 0; i < L.length; i++) {
@@ -500,14 +636,49 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
           d = Math.hypot(U[a] - U[b], U[a + 1] - U[b + 1]);
         if (L[i] > 1e-12) er += Math.abs(Math.log(Math.max(d, 1e-9) / L[i]));
       }
-      worst += (er / (L.length || 1)) * cA[c];
-      wA += cA[c];
       for (const f of F)
         for (let k = S[f]; k < S[f + 1]; k++) {
           const i = loc[C[k]];
           uv[2 * k] = U[2 * i];
           uv[2 * k + 1] = U[2 * i + 1];
         }
+      if (F.length > 1) {
+        let z: [number, number] | null = null;
+        if (back > cA[c] * tol) {
+          // dobra: corta entre a face virada e a vizinha mais encostada nela
+          let f = 0;
+          for (let q = 0, j = 0; j < F.length; j++) {
+            q += triS[F[j] + 1] - triS[F[j]];
+            if (q > fold) {
+              f = F[j];
+              break;
+            }
+          }
+          let bl = -1,
+            bh = -1;
+          for (let k = S[f]; k < S[f + 1]; k++) {
+            const e = t.ce[k];
+            if (t.cnt[e] !== 2) continue;
+            const h = t.f0[e] === f ? t.f1[e] : t.f0[e],
+              a = 3 * t.ea[e],
+              b = 3 * t.eb[e],
+              l = Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]);
+            if (h !== f && chart[h] === c && l > bl) {
+              bl = l;
+              bh = h;
+            }
+          }
+          if (bh >= 0) z = [f, bh];
+        }
+        z ??= clash(F);
+        if (z) {
+          split(c, z[0], z[1]);
+          continue;
+        }
+      }
+      flippedA += back;
+      worst += (er / (L.length || 1)) * cA[c];
+      wA += cA[c];
     }
     // peso de resolução por grupo e rotação para a menor caixa
     const w = o.weights?.[m.groups[m.G[F[0]]]] ?? 1,
@@ -522,7 +693,7 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
     for (let i = 0; i < F.length; i += stepK) for (let k = S[F[i]]; k < S[F[i] + 1]; k++) H.push(uv[2 * k], uv[2 * k + 1]);
     let ba = 0,
       bb = Infinity;
-    if (c >= first)
+    if (!kind[c])
       for (let a = 0; a < 90; a += 6) {
         const cs = Math.cos(a * DEG),
           sn = Math.sin(a * DEG);
@@ -563,6 +734,15 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
       }
     let W = x1 - x0,
       Hh = y1 - y0;
+    // argolas e tiras tortas deixam um vazio enorme em volta: em pedaços elas se encaixam
+    if (o.strict && F.length > 3 && cA[c] > totA * 4e-4 && cA[c] * w * w < W * Hh * 0.3) {
+      const a = far(c, F[0]),
+        b = far(c, a);
+      if (a !== b) {
+        split(c, a, b);
+        continue;
+      }
+    }
     const rot = W > Hh;
     for (const f of F)
       for (let k = S[f]; k < S[f + 1]; k++) {
@@ -590,6 +770,58 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
     mesh: m.share({ uv: r.uv }),
     info: { charts: boxes.length, density: r.scale, coverage: r.cover, flipped: flippedA / totA, stretch: 1 + (worst - 1) / (wA || 1) },
   };
+}
+
+/** fila de prioridade: menor chave primeiro */
+class Heap {
+  n = 0;
+  k: Float64Array;
+  v: Int32Array;
+  constructor(cap: number) {
+    this.k = new Float64Array(cap);
+    this.v = new Int32Array(cap);
+  }
+  push(k: number, v: number) {
+    if (this.n === this.k.length) {
+      const a = new Float64Array(2 * this.n),
+        b = new Int32Array(2 * this.n);
+      a.set(this.k);
+      b.set(this.v);
+      this.k = a;
+      this.v = b;
+    }
+    let i = this.n++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.k[p] <= k) break;
+      this.k[i] = this.k[p];
+      this.v[i] = this.v[p];
+      i = p;
+    }
+    this.k[i] = k;
+    this.v[i] = v;
+  }
+  pop(): number {
+    const r = this.v[0],
+      n = --this.n;
+    if (n > 0) {
+      const k = this.k[n],
+        v = this.v[n];
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= n) break;
+        if (c + 1 < n && this.k[c + 1] < this.k[c]) c++;
+        if (this.k[c] >= k) break;
+        this.k[i] = this.k[c];
+        this.v[i] = this.v[c];
+        i = c;
+      }
+      this.k[i] = k;
+      this.v[i] = v;
+    }
+    return r;
+  }
 }
 
 /** Encaixa as ilhas no quadrado 0..1 pelas formas de verdade. */

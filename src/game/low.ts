@@ -713,7 +713,7 @@ function finish(
   const ease = gentle(m, m.smooth, Math.sqrt(m.area() / 0.6) / (o.res ?? 2048));
   const weights: Record<string, number> = {};
   for (const g of used) weights[g] = parts[Math.floor(g / 3)].density ?? 1;
-  const w = unwrap(m, { pad: o.pad ?? 4, weights, grid: 1024, ease, thin: true }),
+  const w = unwrap(m, { pad: o.pad ?? 4, weights, grid: 1024, ease, thin: true, strict: true }),
     uv = w.mesh.uv!,
     { N } = cornerNormals(m, ease),
     pc = new Float32Array(9 * nT);

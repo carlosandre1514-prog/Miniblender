@@ -8,6 +8,7 @@ import { humanReady, setHumanData } from '../kernel/human.ts';
 import { initSimplifier } from '../kernel/detail.ts';
 import { type RunIn, ScriptError, execute } from './api.ts';
 import { cook, transfers, unpack } from './pack.ts';
+import type { Match } from '../game/match.ts';
 
 const net = self.fetch.bind(self),
   send = self.postMessage.bind(self),
@@ -34,6 +35,29 @@ async function run(inp: RunIn, say: (s: string) => void) {
   if (/\b(human|person|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);
   return execute(inp, say);
 }
+/** etapas do modelo de jogo; o casamento da textura fica guardado aqui entre uma faixa e outra */
+let match: { id: string; m: Match } | null = null;
+async function gameOp(op: string, d: any, say: (s: string) => void): Promise<any> {
+  if (op === 'low') {
+    const L = await import('../game/low.ts');
+    await L.ready();
+    return L.lowPoly(d.parts, d.opts, say);
+  }
+  if (op === 'match') {
+    const { Match: M } = await import('../game/match.ts');
+    match = { id: d.id, m: new M(d.low, d.high) };
+    return true;
+  }
+  if (op === 'band') {
+    if (match?.id !== d.id) throw new Error('A etapa anterior se perdeu.');
+    return match!.m.band(d.res, d.x, d.y, d.w, d.h);
+  }
+  if (op === 'free') {
+    match = null;
+    return true;
+  }
+  return null;
+}
 self.onmessage = async (e: MessageEvent) => {
   const { id, op, data } = e.data;
   let last = 0;
@@ -50,8 +74,8 @@ self.onmessage = async (e: MessageEvent) => {
       send({ id, ok: 1 });
       return;
     }
-    const r: any = op === 'run' ? await run(data, say) : op === 'cook' ? cook(unpack(data)) : null;
-    send({ id, ok: r }, op === 'cook' ? transfers(r) : []);
+    const r: any = op === 'run' ? await run(data, say) : op === 'cook' ? cook(unpack(data)) : await gameOp(op, data, say);
+    send({ id, ok: r }, op === 'run' ? [] : transfers(r));
   } catch (x: any) {
     send({
       id,

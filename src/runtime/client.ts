@@ -120,13 +120,28 @@ export class Runtime {
     this.busy = false;
     r?.kill(m);
   }
+  /** o processo mais livre */
+  private agent(): Agent {
+    let a = this.pool.find((q) => !q.jobs.size);
+    if (!a && this.pool.length < this.size) this.pool.push((a = new Agent(this.human)));
+    return a ?? this.pool.reduce((x, y) => (y.jobs.size < x.jobs.size ? y : x));
+  }
+  get workers() {
+    return this.size;
+  }
+  /** uma tarefa para quem estiver livre */
+  task<T>(op: string, data: any, say?: (s: string) => void): Promise<T> {
+    return this.agent().call(op, data, say);
+  }
+  /** a mesma tarefa para todos os processos */
+  all<T>(op: string, data: any): Promise<T[]> {
+    while (this.pool.length < this.size) this.pool.push(new Agent(this.human));
+    return Promise.all(this.pool.map((a) => a.call(op, data)));
+  }
   cook(id: string, p: Packed): Promise<Cooked> {
     let c = this.cooked.get(id);
     if (!c) {
-      let a = this.pool.find((q) => !q.jobs.size);
-      if (!a && this.pool.length < this.size) this.pool.push((a = new Agent(this.human)));
-      a ??= this.pool.reduce((x, y) => (y.jobs.size < x.jobs.size ? y : x));
-      c = a.call('cook', p);
+      c = this.agent().call('cook', p);
       this.cooked.set(id, c);
       c.catch(() => this.cooked.delete(id));
     }

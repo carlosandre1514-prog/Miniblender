@@ -63,6 +63,8 @@ export class View {
   cam: OrbitCam;
   rt: Runtime;
   nodes = new Map<string, Node>();
+  /** onde ficam as peças da cena; some quando a malha de jogo está à mostra */ private home0 = new THREE.Group();
+  /** malha de jogo no lugar da cena detalhada */ game: THREE.Object3D | null = null;
   bank!: Bank;
   sel: string[] = [];
   maxN = 96;
@@ -99,6 +101,8 @@ export class View {
     this.rt = rt;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
     this.stage = new Stage(this.r, { lights: o.lights ?? 4, shadow: o.shadow ?? 2048 });
+    this.home0.userData.top = true;
+    this.stage.root.add(this.home0);
     this.assets = new Assets(this.r, this.stage.U, o.quality ?? QUALITY.alta);
     this.cam = new OrbitCam(canvas);
     this.maxN = o.samples ?? 96;
@@ -239,7 +243,7 @@ export class View {
       }
     for (const n of this.nodes.values()) {
       const p = n.o.parent ? this.nodes.get(n.o.parent)?.g : null,
-        to = p ?? this.stage.root;
+        to = p ?? this.home0;
       if (n.g.parent !== to) to.add(n.g);
     }
     this.emit();
@@ -362,6 +366,26 @@ export class View {
       this.emit();
       this.invalidate();
     })());
+  }
+  /** espera as texturas do que está na cena */
+  async settle(): Promise<void> {
+    await this.cooked;
+    let b: Promise<void> | null = null;
+    while (b !== this.baking) await (b = this.baking).catch(() => {});
+  }
+  /** mostra a malha de jogo no lugar da cena detalhada; null volta */
+  showGame(g: THREE.Object3D | null) {
+    if (g === this.game) return;
+    this.game?.removeFromParent();
+    this.game = g;
+    this.home0.visible = !g;
+    this.stage.thin = [];
+    if (g) {
+      this.stage.root.add(g);
+      g.traverse((o) => o.userData.thin && this.stage.thin.push(o));
+    } else this.stage.thin = [...this.nodes.values()].filter((q) => q.m?.userData.thin).map((q) => q.m!);
+    if (this.stage.mode === 'malha') this.wires(true);
+    this.refit();
   }
   setQuality(q: Quality) {
     this.assets.q = q;
@@ -751,6 +775,9 @@ export class View {
   }
   /** linhas da malha por cima de cada peça */
   private wires(on: boolean) {
+    this.game?.traverse((o) => {
+      if (o.userData.wire) o.visible = on && o.userData.wire === true;
+    });
     for (const n of this.nodes.values())
       for (const M of [n.m, n.own]) {
         if (!M || !n.a) continue;
@@ -780,7 +807,7 @@ const WIRE = new THREE.ShaderMaterial({
   fragmentShader: 'void main(){ gl_FragColor=vec4(0.012,0.02,0.024,1.0); }',
 });
 const vis = (o: THREE.Object3D | null): boolean => {
-  while (o) {
+  while (o && !o.userData.top) {
     if (!o.visible) return false;
     o = o.parent;
   }

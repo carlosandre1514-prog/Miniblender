@@ -201,4 +201,10 @@ export class Assets {
   cancel() {
     this.job?.abort();
   }
+  /** assa uma peça à parte, em outra resolução, sem mexer na que está na tela */
+  async sharp(a: Asset, res: number): Promise<TexSet> {
+    const ao = a.ao ?? (a.ao = await this.baker.ambient(a.geometry, a.src.geo, { dirs: this.q.aoDirs, res: this.q.aoRes })),
+      paint = a.src.paint ?? (a.src.paintKey ? await this.paint(a.src.paintKey) : undefined);
+    return this.baker.bake(a.geometry, a.src.geo, a.src.mats, ao.texture, { res, ss: this.ss, paint });
+  }
 }
