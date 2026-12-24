@@ -16,7 +16,8 @@ export interface RenderBuffers {
   /** face de cada triângulo */ triFace: Uint32Array;
 }
 
-/** Normais por canto: média ponderada por área×ângulo dentro do leque macio (como o "Weighted Normal"). ease: arestas macias à força. */
+/** Normais por canto: média ponderada por área×ângulo dentro do leque macio (como o "Weighted Normal"). A área é a da região plana inteira,
+ *  para uma face lisa recortada em vários polígonos não ganhar sombra nos cantos. ease: arestas macias à força. */
 export function cornerNormals(m: Mesh, ease?: Uint8Array): { N: Float32Array; fan: Uint32Array } {
   const { P, S, C, nF } = m,
     t = m.topo,
@@ -24,21 +25,28 @@ export function cornerNormals(m: Mesh, ease?: Uint8Array): { N: Float32Array; fa
     nC = C.length,
     cos = Math.cos(m.smooth * DEG),
     soft = new Uint8Array(t.nE),
-    par = new Uint32Array(nC);
+    par = new Uint32Array(nC),
+    flat = new Uint32Array(nF),
+    area = new Float64Array(nF);
   for (let c = 0; c < nC; c++) par[c] = c;
-  const find = (x: number) => {
-    while (par[x] !== x) {
-      par[x] = par[par[x]];
-      x = par[x];
-    }
-    return x;
-  };
+  for (let f = 0; f < nF; f++) flat[f] = f;
+  const root = (p: Uint32Array, x: number) => {
+      while (p[x] !== x) {
+        p[x] = p[p[x]];
+        x = p[x];
+      }
+      return x;
+    },
+    find = (x: number) => root(par, x);
   for (let e = 0; e < t.nE; e++)
     if (t.cnt[e] === 2) {
       const a = 4 * t.f0[e],
-        b = 4 * t.f1[e];
-      if (ease?.[e] || FN[a] * FN[b] + FN[a + 1] * FN[b + 1] + FN[a + 2] * FN[b + 2] >= cos) soft[e] = 1;
+        b = 4 * t.f1[e],
+        d = FN[a] * FN[b] + FN[a + 1] * FN[b + 1] + FN[a + 2] * FN[b + 2];
+      if (ease?.[e] || d >= cos) soft[e] = 1;
+      if (d > 0.99999) flat[root(flat, t.f0[e])] = root(flat, t.f1[e]);
     }
+  for (let f = 0; f < nF; f++) area[root(flat, f)] += FN[4 * f + 3];
   if (m.crease)
     for (const [k, v] of m.crease)
       if (v >= 100) {
@@ -69,7 +77,7 @@ export function cornerNormals(m: Mesh, ease?: Uint8Array): { N: Float32Array; fa
   for (let f = 0; f < nF; f++) {
     const s = S[f],
       e = S[f + 1],
-      ar = FN[4 * f + 3];
+      ar = area[root(flat, f)];
     for (let c = s; c < e; c++) {
       const v = 3 * C[c],
         a = 3 * C[c > s ? c - 1 : e - 1],

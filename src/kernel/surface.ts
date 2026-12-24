@@ -22,7 +22,7 @@ import {
 import { Mesh, Builder, GrowF, remapVerts, triangulate } from './mesh.ts';
 import { Curve, toCurve, smooth2, type CPt } from './curve.ts';
 import { Shape, resampleLoop, area2 } from './shape2d.ts';
-import { mf } from './wasm.ts';
+import { manifoldReady, mf } from './wasm.ts';
 
 /** Grade (nu x nv) de pontos -> quads. Normal = dU x dV. st em metros. */
 export function gridSurface(
@@ -617,13 +617,33 @@ export function extrudeShape(shape: Shape | V2[], depth = 0.1, o: ExtrudeShapeOp
       return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
     });
   };
+  // recuo ponto a ponto só serve se nenhuma aresta vira do avesso e a área bate com a do recuo exato
+  const area = (L: V2[][]) =>
+    L.reduce((t, l) => t + l.reduce((q, p, i) => q + p[0] * l[(i + 1) % l.length][1] - p[1] * l[(i + 1) % l.length][0], 0) / 2, 0);
+  let clean = true;
+  if (bs) {
+    const L = s.loops.map((l) => off(l, bv));
+    clean = s.loops.every((l, k) =>
+      l.every((p, i) => {
+        const j = (i + 1) % l.length,
+          q = L[k];
+        return (l[j][0] - p[0]) * (q[j][0] - q[i][0]) + (l[j][1] - p[1]) * (q[j][1] - q[i][1]) > 0;
+      }),
+    );
+    if (clean && manifoldReady()) {
+      const a = area(L),
+        x = area(s.offset(-bv, 'miter').loops);
+      clean = Math.abs(a - x) < Math.max(x, 1e-12) * 0.02;
+    }
+    if (!manifoldReady()) clean = true;
+  }
   // camadas: [z, recuo, grupo da faixa até a próxima]
   const layers: [number, number, number][] = [],
     z0 = -depth / 2,
     z1 = depth / 2,
     bb = o.bevelBottom !== false,
     bt = o.bevelTop !== false;
-  if (bs && bb)
+  if (bs && bb && clean)
     for (let i = 0; i < bs; i++) {
       const a = (i / bs) * (Math.PI / 2);
       layers.push([z0 + bv * (1 - Math.cos(a)), bv * (1 - Math.sin(a)), bev]);
@@ -631,7 +651,7 @@ export function extrudeShape(shape: Shape | V2[], depth = 0.1, o: ExtrudeShapeOp
   const a0 = bs && bb ? z0 + bv : z0,
     a1 = bs && bt ? z1 - bv : z1;
   for (let i = 0; i <= st; i++) layers.push([lerp(a0, a1, i / st), 0, i < st ? side : bs && bt ? bev : side]);
-  if (bs && bt)
+  if (bs && bt && clean)
     for (let i = 1; i <= bs; i++) {
       const a = (i / bs) * (Math.PI / 2);
       layers.push([z1 - bv + bv * Math.sin(a), bv * (1 - Math.cos(a)), bev]);
@@ -672,6 +692,69 @@ export function extrudeShape(shape: Shape | V2[], depth = 0.1, o: ExtrudeShapeOp
         ]);
       }
     rings.push(R);
+  }
+  // chanfro por faixas: recuos exatos do contorno, triangulados entre um e outro. Aguenta pontas finas e recortes que se fecham.
+  if (!clean) {
+    const id = new Map<string, number>();
+    rings.forEach((R, k) =>
+      s.loops[k].forEach((p, i) => (id.set(`0|${p[0]}|${p[1]}`, R[0][i]), id.set(`1|${p[0]}|${p[1]}`, R[layers.length - 1][i]))),
+    );
+    for (const [t, use] of [
+      [0, bb],
+      [1, bt],
+    ] as [number, boolean][]) {
+      const V = (p: V2, z: number, first: boolean) => {
+          const k = `${first ? t : `${t}~${z}`}|${p[0]}|${p[1]}`;
+          let v = id.get(k);
+          if (v === undefined) {
+            const q = xform(p, z);
+            id.set(k, (v = b.vert(q[0], q[1], q[2])));
+          }
+          return v;
+        },
+        emit = (L: V2[][], z: number[], first: boolean[], g: number) => {
+          const P = L.flat(),
+            at = L.flatMap((l, k) => l.map(() => k));
+          if (!P.length) return;
+          for (const q of mf().triangulate(L as any) as any[]) {
+            const v = t ? [q[0], q[1], q[2]] : [q[2], q[1], q[0]],
+              w = v.map((i) => V(P[i], z[at[i]], first[at[i]]));
+            if (w[0] !== w[1] && w[1] !== w[2] && w[2] !== w[0])
+              b.face(
+                w,
+                g,
+                null,
+                v.flatMap((i) => P[i]),
+              );
+          }
+        };
+      let A: V2[][] = s.loops,
+        za = t ? a1 : a0;
+      const n0 = za;
+      if (use)
+        for (let i = 1; i <= bs; i++) {
+          const a = (i / bs) * (Math.PI / 2),
+            B = s.offset(-bv * (1 - Math.cos(a)), 'miter').loops.filter((l) => l.length > 2),
+            zb = t ? z1 - bv + bv * Math.sin(a) : z0 + bv - bv * Math.sin(a);
+          emit(
+            [...A, ...B.map((l) => l.slice().reverse())],
+            [...A.map(() => za), ...B.map(() => zb)],
+            [...A.map(() => za === n0), ...B.map(() => false)],
+            bev,
+          );
+          A = B;
+          za = zb;
+        }
+      emit(
+        A,
+        A.map(() => za),
+        A.map(() => za === n0),
+        t ? top : bot,
+      );
+    }
+    const m = b.build();
+    m.smooth = o.smooth ?? 35;
+    return m;
   }
   // triangula pelo contorno original: o chanfro pode cruzar pontinhos vizinhos e confundir a triangulação
   const tris = s.loops.length > 1 ? (mf().triangulate(s.loops as any) as any[]) : [];

@@ -73,6 +73,28 @@ export const ENVS: Record<string, EnvDef> = {
       { az: -140, el: 26, w: 0.22, h: 0.6, i: 3.2, c: N },
     ],
   },
+  vitrine: {
+    l: 'Mesa de produto',
+    bg: ['#d6d5d1', '#c2c0bb', '#a5a29c'],
+    // rebatedor claro na frente e embaixo: é o que mostra a lateral de metal escuro
+    sky: grad([
+      [-1, g(0.42, WARM)],
+      [-0.45, g(0.85)],
+      [-0.05, g(1.15)],
+      [0.12, g(0.62)],
+      [0.5, g(0.4)],
+      [1, g(0.7)],
+    ]),
+    level: 0.94,
+    lamps: [
+      { az: -40, el: 50, w: 0.62, h: 0.5, i: 9.5, c: WARM, key: true },
+      { az: 24, el: 30, w: 0.9, h: 0.16, i: 2.2, c: N },
+      { az: 82, el: 20, w: 0.2, h: 0.95, i: 5.5, c: COOL },
+      { az: 0, el: 86, w: 1.1, h: 0.4, i: 2.4, c: N },
+      { az: 160, el: 34, w: 0.3, h: 0.7, i: 6.5, c: COOL },
+      { az: -136, el: 26, w: 0.22, h: 0.6, i: 3.4, c: N },
+    ],
+  },
   grafite: {
     l: 'Estúdio escuro',
     bg: ['#2c2f34', '#1d1f23', '#121316'],

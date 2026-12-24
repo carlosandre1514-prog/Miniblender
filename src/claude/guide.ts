@@ -321,7 +321,7 @@ add('Pedrinhas', icosphere(0.006, 2).displace((v) => noise(v.x * 300, v.y * 300,
 const CENA = `# Luz, câmera e acabamento
 
 scene({ light, turn, power, exposure, look, bloom, vignette, bg, floor, grid, gloss })
-light: 'estudio' claro e neutro, bom para produto · 'grafite' escuro com recortes de luz, bom para metal e joia · 'dia' sol e céu · 'dourado' fim de tarde · 'nublado' suave · 'janela' luz lateral de interior · 'noite' azulado · 'neon' duas cores fortes
+light: 'estudio' claro e neutro · 'vitrine' mesa de produto com rebatedores, a melhor para metal escuro e armas · 'grafite' escuro com recortes de luz, bom para metal e joia · 'dia' sol e céu · 'dourado' fim de tarde · 'nublado' suave · 'janela' luz lateral de interior · 'noite' azulado · 'neon' duas cores fortes
 turn gira a luz (graus) · power força · exposure exposição · bg cor de fundo ('#…') · floor:false tira o chão · look 'filme' (padrão), 'natural' ou 'suave' · bloom 0 a 0.3 para brilho de luz · gloss 0..1 chão espelhado
 camera({ az, el, fov, fit, target, dist, blur, focus }) fov 20 a 30 = fotografia de produto, 35 a 50 = ambiente. blur 0.3 a 1.5 desfoca o fundo. Sem dist e target ela enquadra tudo sozinha.
 Peça que emite luz: mat('glow',{color,power}) ou s.emit; some bloom 0.12.

@@ -1,0 +1,25 @@
+// Smith & Wesson Modelo 29 (1955), .44 Magnum, cano de 6½ polegadas. 305 mm de comprimento. A boca do cano fica em x = -7.
+const g = gun('S&W Model 29', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.25, stockColor: '#7a4226' });
+const M = g.metal(), aco = g.steel('#9a9da0', 0.24);
+let cano = g.barrel([[-166, 11.2], [-160, 10.8], [-9, 9.4], [-7, 9]], 10.9);
+cano = join([cano, g.plate([[-166, 6], [-166, 15], [-13, 15], [-10, 12], [-10, 6]], 7, { r: 0.8, b: 0.6 }).subtract(...Array.from({ length: 38 }, (_, i) => g.box(-162 + i * 3.6, -161 + i * 3.6, 14.6, 16, 5))), g.plate([[-166, -4], [-166, -17], [-160, -19], [-114, -19], [-106, -14], [-104, -8]], 11, { r: 2, b: 2.4, seg: 3 })]);
+g.part('Cano', cano, g.mark(g.mark(M, 'SMITH & WESSON', -70, -1, -9.8, 48, { font: 'serif' }), '44 MAGNUM', -66, -1, 9.8, 32, { font: 'serif' }));
+g.part('Massa de mira', [g.plate([[-41, 14.6], [-19, 23], [-14, 23], [-14, 14.6]], 3.2, { r: 0.6, b: 0.4 })], M);
+g.part('Rampa vermelha', g.plate([[-30, 18.4], [-19.4, 22.6], [-18.6, 18.4]], 3.3, { b: 0 }), mat({ color: '#c2281c', rough: 0.4 }));
+g.part('Vareta do extrator', g.turn([[-162, 2.8], [-116, 2.8], [-115, 3.8], [-106, 3.8], [-105, 3]], { y: -13, seg: 24 }), g.knurl(aco, -116, -104, 3.8, { y: -13 }));
+let a = shape([[-165, 14], [-178, 18.4], [-236, 18.4], [-247, 13], [-250, 2], [-246, -8], [-252, -22], [-254, -34], [-246, -46], [-238, -40], [-232, -36], [-188, -37], [-172, -36], [-165, -26]]).round(3);
+a = a.subtract(shape([[-170, 11], [-217, 11], [-217, -33], [-170, -33]]).round(2));
+let am = g.plate(a, 16, { b: 2, seg: 3 });
+am = am.union(g.strip([[-174, -34], [-177, -48], [-187, -60], [-202, -64], [-218, -61], [-229, -51], [-234, -40]], 3.8, 8.6, { smooth: 7, b: 1.4 }));
+g.part('Armação', am.subtract(g.box(-217, -188, -42, -32, 6.6)).bevel({ width: 0.4, segments: 2, angle: 46 }), M);
+g.part('Placa lateral', g.plate([[-220, 8], [-242, 6], [-245, -8], [-246, -30], [-221, -33]], 2, { r: 4, b: 0.4, z: 7.6 }), M);
+g.drum(-216, -172, -11, 21.8, 6, 11, { ang: 90, pitch: 13.6, flute: 4.8 });
+g.part('Eixo do tambor', g.turn([[-221, 5], [-216, 6.4], [-172, 5], [-164, 5]], { y: -11, seg: 28 }), aco);
+g.part('Botão do tambor', g.plate([[-222, -1], [-238, 0], [-241, -5], [-236, -10], [-222, -8]], 4.4, { r: 2, b: 1.2, z: -9.4 }), g.knurl(M, -300, -100, 2));
+g.part('Empunhadura', g.plate(shape([[-232, -34], [-244, -22], [-252, -24], [-262, -48], [-279, -78], [-307, -108], [-312, -117], [-306, -123], [-270, -129], [-254, -121], [-245, -99], [-243, -79], [-244, -65], [-232, -52], [-228, -42]]).smooth(4), 36, { b: 12, seg: 6 }), g.grip(g.furniture(undefined, 1), 'checker', [[-252, -50], [-245, -59], [-249, -80], [-252, -100], [-268, -113], [-292, -104], [-270, -72]], { pitch: 1.3 }));
+g.part('Medalhão', g.both((s) => cylinder(4.2, 1, { segments: 40, bevel: 0.3 }).rotate(90, 0, 0).move(-246, -38, s * 14.6)), g.steel('#d9dbdc', 0.15));
+g.part('Parafuso do punho', g.both((s) => g.screw(-268, -88, s * 16.6, 3, 'slot', 30)), g.brass());
+g.part('Cão', g.plate([[-236, -6], [-236, 14], [-243, 22], [-256, 26], [-262, 23], [-254, 16], [-248, 7], [-250, -8]], 9, { r: 1.8, b: 1.4 }), g.grip(aco, 'lines', [[-264, 29], [-246, 29], [-246, 18], [-264, 18]], { pitch: 1.2, border: false }));
+g.part('Gatilho', g.trigger(-198, -35, { h: 23, w: 10, curve: 6.4, d: 5.6 }), g.grip(aco, 'lines', [[-208, -38], [-194, -38], [-194, -58], [-208, -58]], { pitch: 1.2, border: false }));
+g.part('Alça de mira', [g.plate([[-198, 17.6], [-242, 16.6], [-245, 20], [-242, 26], [-237, 26], [-233, 21.6], [-198, 20]], 13, { r: 0.8, b: 0.8 }).subtract(g.box(-250, -230, 23, 30, 3)), g.screw(-226, 18.4, 6.6, 1.8, 'slot')], M);
+g.part('Parafusos', [g.screw(-176, -30, 8.4, 2.4, 'slot', 10), g.screw(-242, 0, 9, 2.2, 'slot', 60), g.screw(-224, -29, 9, 2.2, 'slot', 100), g.screw(-243, -26, 9, 2.2, 'slot', 140)], M);

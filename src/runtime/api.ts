@@ -18,6 +18,8 @@ import * as Hu from '../kernel/human.ts';
 import { type PersonOpts, person } from './person.ts';
 import { type LandAll, type PlantAll, type TreeAll, addLand, addPlant, addTree, card, rock, terrain, tree } from './nature.ts';
 import type { Terrain } from '../kernel/terrain.ts';
+import * as Arch from '../kernel/arch.ts';
+import { Gun, type GunOpts } from './gun.ts';
 import { cloth } from '../kernel/cloth.ts';
 import { groom } from '../kernel/hair.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
@@ -478,6 +480,10 @@ export function scope(run: Run): Record<string, any> {
     plant: (name: string, o?: PlantAll) => addPlant(run, name, o),
     rock,
     card,
+    /** bancada de armas (forma externa), em milímetros, cano para +X */
+    gun: (name: string, o?: GunOpts) => new Gun(run, name, o),
+    /** paredes, janelas, portas, telhados, escadas, cercas e pontes */
+    arch: Arch,
     /** relevo de mapa: terrain({size,kind}).river(...).path(...).flatten(...) */
     terrain,
     /** põe o terreno na cena, com solo e água */
