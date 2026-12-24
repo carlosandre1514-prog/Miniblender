@@ -13,6 +13,7 @@ import { Pieces, Piece, Recipe, Scene } from './panels.tsx';
 import { ExportDialog, Projects, openSample } from './dialogs.tsx';
 import { GALLERY } from '../gallery.ts';
 import { openAny } from '../io/import.ts';
+import { startBridge } from '../claude/bridge.ts';
 import './style.css';
 
 export const base = new URL('.', document.baseURI).href;
@@ -32,6 +33,7 @@ const TABS: [Tab, string, string][] = [
 const MODES: [Mode, string][] = [
   ['final', 'Final'],
   ['argila', 'Argila'],
+  ['malha', 'Malha'],
   ['cor', 'Cor'],
   ['normais', 'Relevo'],
   ['rugosidade', 'Rugosidade'],
@@ -85,7 +87,7 @@ function Viewport() {
       studio.sel.value = id ? (e.shiftKey ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id]) : [];
       if (id && wide() && tab.value !== 'claude') tab.value = 'peca';
     };
-    void start();
+    startBridge(studio, start());
     return () => {
       v.dispose();
       studio.view = null;

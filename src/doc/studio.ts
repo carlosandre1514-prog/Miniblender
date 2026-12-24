@@ -56,6 +56,10 @@ export class Studio {
   status = signal({ cooking: 0, baking: null as [number, number] | null, samples: 0, errors: [] as string[] });
   toast = signal<{ text: string; kind: 'ok' | 'erro'; n: number } | null>(null);
   cards = signal<Card[]>([]);
+  /** imagens que a pessoa deu como referência, para comparar com o render */
+  refs = signal<{ name: string; blob: Blob }[]>([]);
+  /** último código executado, com ou sem sucesso */
+  tried = '';
   objs = computed(() => resolve(this.doc.value));
   env = computed<EnvState>(() => ({ ...ENV0, ...this.doc.value.env }));
   canUndo = signal(false);
@@ -315,6 +319,7 @@ export class Studio {
   async run(code = this.doc.value.code, params = this.doc.value.params, o: RunOpts = {}): Promise<RunInfo> {
     const check = o.check !== false,
       old = this.doc.value;
+    this.tried = code;
     this.busy.value = 'Preparando';
     this.error.value = null;
     try {
@@ -379,6 +384,7 @@ export class Studio {
   }
   /** roda um trecho sobre a cena atual; as mudanças ficam como edição manual */
   async edit(code: string, o: { check?: boolean; signal?: AbortSignal; label?: string } = {}): Promise<RunInfo> {
+    this.tried = code;
     this.busy.value = o.label ?? 'Editando';
     this.error.value = null;
     try {

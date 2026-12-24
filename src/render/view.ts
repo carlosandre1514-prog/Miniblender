@@ -6,7 +6,7 @@ import { type Cooked, type Packed, digest } from '../runtime/pack.ts';
 import type { MatSpec } from '../material/spec.ts';
 import { type Asset, Assets, QUALITY, type Quality } from './assets.ts';
 import { type CamState, OrbitCam, applyCam, frame } from './camera.ts';
-import { type Accum, type EnvState, type Mode, Stage } from './stage.ts';
+import { type Accum, type EnvState, type Mode, Stage, lit } from './stage.ts';
 
 export interface Bank {
   meshes: Map<string, Packed>;
@@ -36,6 +36,8 @@ export interface ShotOpts {
   w: number;
   h: number;
   samples?: number;
+  /** tempo máximo por vista: aparelhos lentos param antes de completar as amostras */
+  ms?: number;
   mode?: Mode;
   alpha?: boolean;
   cam?: Partial<CamState>;
@@ -153,6 +155,7 @@ export class View {
   }
   setMode(m: Mode) {
     this.stage.mode = m;
+    this.wires(m === 'malha');
     this.invalidate();
   }
   select(ids: string[]) {
@@ -310,6 +313,7 @@ export class View {
     if (A) (M as THREE.InstancedMesh).computeBoundingBox();
     n.g.add(M);
     this.stage.thin = [...this.nodes.values()].filter((q) => q.m?.userData.thin).map((q) => q.m!);
+    if (this.stage.mode === 'malha') this.wires(true);
   }
   private swap() {
     for (const n of this.nodes.values()) if (n.next && (n.next.tex || n.next.error)) this.show(n);
@@ -486,7 +490,7 @@ export class View {
       this.send('live');
       return;
     }
-    const flat = S.mode !== 'final' && S.mode !== 'argila';
+    const flat = !lit(S.mode);
     if (!this.A || this.A.n === 0) {
       const full = this.cost.full || (this.cost.live / Math.max(0.1, this.q * this.q)) * 1.4,
         z = full > 140 ? Math.max(0.5, Math.sqrt(140 / full)) : 1;
@@ -563,6 +567,10 @@ export class View {
       vis2: THREE.Object3D[] = [];
     this.stage.scene.traverse((o) => {
       const m = o as THREE.Mesh;
+      if (o.userData.wire && o.visible) {
+        vis2.push(o);
+        o.visible = false;
+      }
       if (!m.isMesh) return;
       if (!m.userData.id) {
         if (m.visible) {
@@ -618,7 +626,8 @@ export class View {
     try {
       await this.baking.catch(() => {});
       S.mode = o.mode ?? 'final';
-      const flat = S.mode !== 'final' && S.mode !== 'argila',
+      this.wires(S.mode === 'malha');
+      const flat = !lit(S.mode),
         fl = S.floor.visible;
       const w = o.w,
         h = o.h,
@@ -648,10 +657,9 @@ export class View {
                 hid.push(n.m);
               }
           }
-          if (o.alpha) S.floor.visible = false;
+          S.floor.visible = fl && !o.alpha && v.el > -1;
           S.fit();
-          const base = this.cam.state,
-            fov = v.fov ?? o.cam?.fov ?? 30,
+          const fov = v.fov ?? o.cam?.fov ?? 30,
             f = frame(this.points(v.focus ?? v.only), v.az, v.el, fov, w / h, v.margin ?? 1.1),
             c: CamState = {
               az: v.az,
@@ -662,21 +670,17 @@ export class View {
               blur: o.cam?.blur,
               focus: o.cam?.focus,
             };
-          void base;
           applyCam(cam, c, w / h, S.radius);
           cam.updateMatrixWorld();
           A.n = 0;
-          if (flat) {
-            S.sample(cam, A);
-            for (let k = 1; k < 4; k++) S.sample(cam, A);
-          } else
-            for (let k = 0; k < N; k++) {
-              S.sample(cam, A, this.lens(c));
-              if (k % 4 === 3) {
-                this.r.getContext().flush();
-                await new Promise((z) => setTimeout(z, 0));
-              }
-            }
+          const t0 = performance.now();
+          for (let k = 0; k < (flat ? 4 : N); k++) {
+            S.sample(cam, A, flat ? undefined : this.lens(c));
+            if (k % 4 !== 3) continue;
+            await this.idle();
+            // sem placa de vídeo cada amostra pesa: para quando a imagem já está boa
+            if (o.ms && k > 6 && performance.now() - t0 > o.ms) break;
+          }
           S.present(A.a.texture, A.n, w, h, F, { alpha: o.alpha });
           const px = new Uint8Array(w * h * 4);
           this.r.readRenderTargetPixels(F, 0, 0, w, h, px);
@@ -693,17 +697,52 @@ export class View {
       }
     } finally {
       S.mode = md;
+      this.wires(md === 'malha');
       S.fit();
       this.paused--;
       this.invalidate();
     }
     return out;
   }
+  /** espera a placa terminar o que recebeu, sem travar a página */
+  private async idle() {
+    const gl = this.r.getContext() as WebGL2RenderingContext,
+      f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (!f) return;
+    do await new Promise((z) => setTimeout(z, 0));
+    while (gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED);
+    gl.deleteSync(f);
+  }
+  /** linhas da malha por cima de cada peça */
+  private wires(on: boolean) {
+    for (const n of this.nodes.values()) {
+      if (!n.m || !n.a) continue;
+      let w = n.m.children.find((c) => c.userData.wire) as THREE.LineSegments | undefined;
+      if (on && !w && (n.a.src.geo as Cooked).edges) {
+        const A = n.o.inst ? this.bank.blobs.get(n.o.inst) : null,
+          g = new THREE.InstancedBufferGeometry();
+        g.setAttribute('position', n.a.geometry.getAttribute('position'));
+        g.setIndex(new THREE.BufferAttribute(Uint32Array.from((n.a.src.geo as Cooked).edges!), 1));
+        g.setAttribute('im', new THREE.InstancedBufferAttribute(A ?? new Float32Array(new THREE.Matrix4().elements), 16));
+        g.instanceCount = A ? A.length / 16 : 1;
+        w = new THREE.LineSegments(g, WIRE);
+        w.frustumCulled = false;
+        w.userData.wire = w.userData.helper = true;
+        n.m.add(w);
+      }
+      if (w) w.visible = on;
+    }
+  }
   dispose() {
     cancelAnimationFrame(this.raf);
     this.r.dispose();
   }
 }
+const WIRE = new THREE.ShaderMaterial({
+  vertexShader: `attribute mat4 im; void main(){ gl_Position=projectionMatrix*modelViewMatrix*im*vec4(position,1.0); gl_Position.z-=0.0002*gl_Position.w; }`,
+  fragmentShader: 'void main(){ gl_FragColor=vec4(0.012,0.02,0.024,1.0); }',
+});
 const vis = (o: THREE.Object3D | null): boolean => {
   while (o) {
     if (!o.visible) return false;

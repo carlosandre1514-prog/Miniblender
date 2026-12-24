@@ -30,7 +30,9 @@ export const ENV0: EnvState = {
   grid: false,
   gloss: 0,
 };
-export type Mode = 'final' | 'argila' | 'normais' | 'cor' | 'rugosidade' | 'metal' | 'oclusao' | 'uv' | 'grupos';
+export type Mode = 'final' | 'argila' | 'malha' | 'normais' | 'cor' | 'rugosidade' | 'metal' | 'oclusao' | 'uv' | 'grupos';
+/** modos com luz e sombra; os outros mostram um canal puro */
+export const lit = (m: Mode) => m === 'final' || m === 'argila' || m === 'malha';
 
 const FS =
   'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*0.5+0.5; gl_Position=vec4(position.xy,0.0,1.0); }';
@@ -358,11 +360,11 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
     r.setRenderTarget(rt);
     r.setClearColor(0, 0);
     r.autoClear = true;
-    if (this.mode !== 'final' && this.mode !== 'argila') {
+    if (!lit(this.mode)) {
       this.flatMode(cam);
       return;
     }
-    this.U.uClay.value = this.mode === 'argila' ? 1 : 0;
+    this.U.uClay.value = this.mode === 'final' ? 0 : 1;
     r.render(this.scene, cam);
   }
   /** desenha um quadro interativo (com antisserrilhado) */
@@ -478,7 +480,7 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
   ) {
     const u = this.comp.uniforms,
       e = this.es,
-      plain = this.mode !== 'final' && this.mode !== 'argila';
+      plain = !lit(this.mode);
     u.uBloom.value = 0;
     if (e.bloom > 0 && !plain && !o.alpha) {
       u.tB.value = this.bloom(src, 1 / n, w, h);

@@ -50,6 +50,8 @@ export interface Report {
   closed: boolean;
   groups: string[];
   copies: number;
+  /** comprimento de quinas vivas dividido pela diagonal da peça */
+  hard: number;
   warn: string[];
 }
 export interface RunOut {
@@ -597,6 +599,27 @@ export function friendly(e: any, names: string[]): string {
 
 /* ---------- verificação automática ---------- */
 const tris = (m: Mesh) => m.nT;
+/** arestas convexas acima de 55°, somadas e comparadas com a diagonal da peça */
+function sharpness(m: Mesh): number {
+  const t = m.topo,
+    N = m.faceNormals(),
+    P = m.P,
+    lim = Math.cos(55 * M.DEG);
+  if (t.nE > 300000) return 0;
+  let s = 0;
+  for (let e = 0; e < t.nE; e++) {
+    if (t.cnt[e] !== 2) continue;
+    const a = 4 * t.f0[e],
+      b = 4 * t.f1[e];
+    if (N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2] > lim) continue;
+    const u = 3 * t.ea[e],
+      v = 3 * t.eb[e],
+      c = m.faceCenter(t.f1[e]);
+    if ((c[0] - P[u]) * N[a] + (c[1] - P[u + 1]) * N[a + 1] + (c[2] - P[u + 2]) * N[a + 2] > 0) continue;
+    s += Math.hypot(P[u] - P[v], P[u + 1] - P[v + 1], P[u + 2] - P[v + 2]);
+  }
+  return s / (Math.hypot(...m.bounds().size) || 1);
+}
 export function inspect(run: Run, deep: boolean): Report[] {
   const L = [...run.map.values()].filter((p) => !p.isGroup && !p.hidden),
     R: Report[] = [],
@@ -623,9 +646,13 @@ export function inspect(run: Run, deep: boolean): Report[] {
       closed,
       groups: m.groups.filter((_, k) => m.G.includes(k)),
       copies: p.inst ? p.inst.length / 16 : 1,
+      hard: deep ? sharpness(m) : 0,
       warn: (run.notes.get(p.name) ?? []).slice(),
     });
   });
+  const all = Math.hypot(...[0, 1, 2].map((k) => Math.max(...B.map((b) => b.max[k])) - Math.min(...B.map((b) => b.min[k]))));
+  // detalhe muito pequeno perto do conjunto não precisa de chanfro
+  for (const r of R) if (Math.hypot(...r.size) < all * 0.04) r.hard = 0;
   if (!deep || L.length > 220) return R;
   let lo = Infinity,
     hi = 0;
