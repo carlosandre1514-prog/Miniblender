@@ -1,3 +1,7 @@
 node_modules/
-.DS_Store
 dist/
+dist-*/
+.DS_Store
+*.log
+.wrangler/
+.argila/
