@@ -14,7 +14,7 @@ const VISTE = { ouro: ['Botão da mola', 'Freio de boca', 'Vareta', 'Trava do tu
   placas: ['Caixa', 'Tampa', 'Guarda-mão', 'Telha', 'Coronha', 'Punho'], escamas: ['Carregador'], liso: ['Pino do guarda-mão', 'Seletor', 'Munhão', 'Cano', 'Bloco da alça', 'Alça de mira', 'Guarda-mato', 'Gatilho', 'Transportador do ferrolho'] };
 const BASE = {}, posta = g.part.bind(g), vista = (n) => (VISTE.ouro.includes(n) ? liga : VISTE.placas.includes(n) ? placas : VISTE.escamas.includes(n) ? escamas : VISTE.liso.includes(n) ? liso : null);
 g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], n === 'Caixa' ? g.hollow(placas, -258, -19, -28, 14, 14.9) : (vista(n) ?? k), o); };
-const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => m.mesh({ res }), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
+const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => g.sculpt(m, res), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
 
 /* ---------- caixa em chapa estampada de 1,5 mm ---------- */
 const perfil = [[-268, -38.5], [8, -27], [8, 12], [-268, 12]];
@@ -241,31 +241,33 @@ const leve = (m, q) => decimate(m, q, { error: 0.02 }).shade(75);
 // tira ilhas menores que `min` mm² (lascas soltas depois de um corte)
 const semLascas = (m, min = 40) => { const n = m.w * m.h, id = new Int32Array(n), mask = m.mask.slice(), cel = Math.abs(m.dx * m.dy); let k = 0; for (let a = 0; a < n; a++) { if (id[a] || mask[a] <= 0.5) continue; const L = [a]; id[a] = ++k; for (let q = 0; q < L.length; q++) { const p = L[q], x = p % m.w; for (const b of [x ? p - 1 : -1, x < m.w - 1 ? p + 1 : -1, p - m.w, p + m.w]) if (b >= 0 && b < n && !id[b] && mask[b] > 0.5) { id[b] = k; L.push(b); } } if (L.length * cel < min) for (const p of L) mask[p] = Math.min(mask[p], 0.3); } return { ...m, mask }; };
 const amostra = (m) => (X, Y) => { const u = clamp((X - m.x) / m.dx, 0, m.w - 1.001), v = clamp((Y - m.y) / m.dy, 0, m.h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, H = m.height, k = i + j * m.w; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + m.w] * (1 - a) + H[k + m.w + 1] * a) * b; };
-const volume = amostra(D.cabecaV), meio = amostra(D.cabecaM);
+const volume = amostra(D.cabecaV), meioM = amostra(D.cabecaM), meio = (x, y) => { const m = meioM(x, y); return m * smoothstep(0.8, 2.2, m); };
 /** cabeça: relevo sobre a arma e volume cheio fora dela. O queixo dos dois lados se junta no meio; os chifres ficam um de cada lado da mira */
 // meia espessura da beirada do que fica solto no ar: nada acaba em lâmina
 const GUME = 1.1;
 const macio = (a, b, k) => { const t = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + t * t * k * 0.25; };
 const cabeca = (m, s, passo, peso, puxa = 0) => {
-  const pt = (X, Y, h) => {
-    const x = X + passo(X), y = Y, r = raio(x, y, s), w = peso(x, y), c = lerp(lado[s].justa(x, y), lado[s].cheia(x, y), w) + 0.2, livre = w * (1 - smoothstep(0.12, 0.8, lado[s].perto(x, y))), alta = smoothstep(-6, 12, y), Z = volume(X - puxa, Y) * lerp(1.35, 1, alta), mid = lerp(meio(X - puxa, Y), c * 0.9, alta);
-    const frente = lerp(c + h, mid + GUME + Z + h * lerp(0.5, 0.3, alta), livre), costas = lerp(c - 2.2 - 0.35 * h, Math.max(alta > 0.5 ? -99 : -GUME, mid - GUME - Z), livre);
-    return { x, y, r, c, mid, frente, costas };
+  const pt = (X, Y, h, sobe) => {
+    const x = X + passo(X), y = Y, r = raio(x, y, s), w = peso(x, y), c = lerp(lado[s].justa(x, y), lado[s].cheia(x, y), w) + 0.2, livre = w * (1 - smoothstep(0.12, 0.8, lado[s].perto(x, y))), alta = smoothstep(-6, 12, y), Z = volume(X - puxa, Y) * lerp(1.35, 1, alta) * sobe, mid = lerp(meio(X - puxa, Y), c * 0.9, alta);
+    // no queixo as duas metades acabam no mesmo plano do meio e são soldadas ali; no resto a beirada tem espessura própria
+    const g = GUME * smoothstep(0.05, 1.2, mid);
+    const frente = lerp(c + h, mid + g + Z + h * lerp(0.5, 0.3, alta), livre), costas = lerp(c - 2.2 - 0.35 * h, Math.max(alta > 0.5 ? -99 : -g, mid - g - Z), livre), junto = g < 0.02 && livre > 0.98 && (r === null || r < costas);
+    return { x, y, r, c, mid, frente, costas, junto };
   };
   return relief(m, {
-    at: (X, Y, h, borda) => { const p = pt(X, Y, h); return [p.x, p.y, s * (p.r === null ? p.frente : macio(p.frente, p.r + (borda ? 0.05 : 0.3 + h * 0.75), 2.5))]; },
-    foot: (X, Y) => { const p = pt(X, Y, 0); return [p.x, p.y, s * (p.r !== null && p.r > p.costas ? p.r - 0.3 : p.costas)]; },
-    back: (X, Y, h, borda) => { const p = pt(X, Y, h); return p.r === null || p.r <= p.costas ? [p.x, p.y, s * p.costas] : null; },
+    at: (X, Y, h, borda, sobe) => { const p = pt(X, Y, h, sobe); return [p.x, p.y, s * (p.r === null ? p.frente : macio(p.frente, p.r + (borda ? 0.05 : 0.3 + h * 0.75), 2.5))]; },
+    foot: (X, Y) => { const p = pt(X, Y, 0, 0); return p.junto ? [p.x, p.y, 0] : [p.x, p.y, s * (p.r !== null && p.r > p.costas ? p.r - 0.3 : p.costas)]; },
+    back: (X, Y, h, borda, sobe) => { const p = pt(X, Y, h, sobe); return !p.junto && (p.r === null || p.r <= p.costas) ? [p.x, p.y, s * p.costas] : null; },
   });
 };
 // as duas cabeças ficam na mesma altura do cano, para o queixo ser uma peça só; à esquerda o corpo estica um pouco para acompanhar
 const FRENTE = 24, anda = (X) => FRENTE * smoothstep(-190, -40, X);
 const eCab = (x, y) => Math.max(smoothstep(-30, -4, x), smoothstep(20, 27, y) * smoothstep(-66, -50, x));
-g.part('Dragão esquerdo', leve(cabeca(D.cabeca, -1, anda, eCab), 0.5), ouro);
 // à direita a juba termina em mechas antes da janela de ejeção; o corpo desvia por baixo da janela
 const mecha = (x, y) => { const f = (y + 0.45 * x) / 8.6; return Math.abs(2 * (f - Math.floor(f)) - 1); };
 const janela = (x, y) => -Math.min(6 - 14 * (1 - mecha(x, y)) ** 1.3 - x, macio(26.6, 42.4 - 1.02 * (x + 30.2), 9) - y, y + 9);
-g.part('Cabeça do dragão direito', leve(cabeca(semLascas(recorta({ ...D.cabecaD, x: D.cabecaD.x + FRENTE }, janela), 60), 1, () => 0, () => 1, FRENTE), 0.5), ouro);
+const metades = join(cabeca(D.cabeca, -1, anda, eCab), cabeca(semLascas(recorta({ ...D.cabecaD, x: D.cabecaD.x + FRENTE }, janela), 60), 1, () => 0, () => 1, FRENTE)).weld(0.02);
+g.part('Dragão', leve(metades.relax(6, { sel: (v) => v.y < -4 && Math.abs(v.z) < 3.5, shrink: true }), 0.5), ouro);
 const passagem = (x, y) => -Math.min(30 - x, x + 137, y - 5.2 + 0.9 * Math.sin(x * 0.42) + 0.9);
 const alto = { cabeca: () => 1, sobre: true };
 g.part('Corpo do dragão direito', leve(lateral(semLascas(recorta(D.corpoD, passagem), 80), 1, alto), 0.5), ouro);

@@ -7,6 +7,8 @@ import { Mesh, join } from '../kernel/mesh.ts';
 import { smooth2 } from '../kernel/curve.ts';
 import { Shape, circle, gear, ngon, rect } from '../kernel/shape2d.ts';
 import { box as boxOf, cylinder } from '../kernel/prims.ts';
+import { decimate } from '../kernel/detail.ts';
+import type { Sdf } from '../kernel/sdf.ts';
 import { extrudeShape, gridSurface, lathe, tube } from '../kernel/surface.ts';
 import { Mat, mat } from '../material/spec.ts';
 import type { Ease } from '../doc/anim.ts';
@@ -605,6 +607,13 @@ export class Gun {
   }
 
   /* ---------- formas ---------- */
+  /**
+   * Escultura (sdf) → malha com quinas limpas: amostra com menos da metade de `res` e depois tira os triângulos das partes
+   * planas. Use quando houver arredondamento menor que três células: na malha direta essas quinas saem em degraus.
+   */
+  sculpt(s: Sdf, res = 0.7): Mesh {
+    return decimate(s.mesh({ res: res * 0.42 }), 0.13, { error: 0.0005 }).shade(38);
+  }
   /** chapa ou bloco de perfil lateral [x, y], com espessura t centrada em z */
   plate(p: Pts, t: number, o: { r?: number; b?: number; seg?: number; z?: number } = {}): Mesh {
     const s = S(p);

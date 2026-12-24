@@ -1,6 +1,6 @@
 // AKM soviético (Izhevsk, 1959), 7,62×39 mm. 880 mm no total, cano de 415 mm. Milímetros, x = 0 na frente da caixa.
 const g = gun('AKM', { finish: 'Oxidado', stock: 'Laminado', wear: 0.35 });
-const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => m.mesh({ res }), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
+const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => g.sculpt(m, res), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
 
 /* ---------- caixa em chapa estampada de 1,5 mm ---------- */
 const perfil = [[-268, -38.5], [8, -27], [8, 12], [-268, 12]];

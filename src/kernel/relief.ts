@@ -50,10 +50,13 @@ export function reliefMaps(name: string): Record<string, ReliefMap> {
   return out;
 }
 export interface ReliefOpts {
-  /** ponto da frente para (x, y, altura); edge: ponto do contorno, que deve entrar na superfície */
-  at: (x: number, y: number, h: number, edge: boolean) => V3;
+  /**
+   * ponto da frente para (x, y, altura); edge: ponto do contorno, que deve entrar na superfície.
+   * rise vai de 0 no contorno a 1 logo adiante: multiplique por ele qualquer volume somado aqui, senão a borda serrilha
+   */
+  at: (x: number, y: number, h: number, edge: boolean, rise: number) => V3;
   /** ponto das costas, ou null onde a peça de baixo já esconde as costas */
-  back?: (x: number, y: number, h: number, edge: boolean) => V3 | null;
+  back?: (x: number, y: number, h: number, edge: boolean, rise: number) => V3 | null;
   /** pé da parede embaixo de cada ponto do contorno, ou null onde não precisa. Deixa lisa a lateral de um relevo alto */
   foot?: (x: number, y: number) => V3 | null;
   /** 1 usa todas as amostras; 2 pula uma sim, uma não */
@@ -65,32 +68,31 @@ export function relief(m: ReliefMap, o: ReliefOpts): Mesh {
     W = Math.floor((m.w - 1) / st) + 1,
     H = Math.floor((m.h - 1) / st) + 1,
     f = (i: number, j: number) => m.mask[i * st + j * st * m.w] - 0.5,
-    // a borda desce arredondada até o contorno, sem os degraus da grade
-    z = (i: number, j: number) => {
-      const e = Math.min(1, Math.max(0, f(i, j) * 2.1));
-      return m.height[i * st + j * st * m.w] * Math.sqrt(e * (2 - e));
-    },
+    // a borda desce arredondada até o contorno, pela distância de verdade: pela máscara ela sairia com os degraus da grade
+    far = depths(W, H, f),
+    rise = (d: number) => Math.min(1, d / 3) * (2 - Math.min(1, d / 3)),
+    z = (i: number, j: number) => m.height[i * st + j * st * m.w] * rise(far[i + j * W]),
     P: V3[] = [],
     B: (V3 | null)[] = [],
-    where: [number, number, number, number][] = [],
+    where: [number, number, number, number, number][] = [],
     ids = new Map<number, number>(),
-    add = (key: number, i: number, j: number, h: number, edge: boolean) => {
+    add = (key: number, i: number, j: number, h: number, edge: boolean, d: number) => {
       let id = ids.get(key);
       if (id === undefined) {
         const x = m.x + i * st * m.dx,
           y = m.y + j * st * m.dy;
         id = where.length;
         ids.set(key, id);
-        where.push([x, y, h, edge ? 1 : 0]);
+        where.push([x, y, h, edge ? 1 : 0, d]);
       }
       return id;
     },
-    node = (i: number, j: number) => add((i + j * W) * 3, i, j, z(i, j), false),
+    node = (i: number, j: number) => add((i + j * W) * 3, i, j, z(i, j), false, far[i + j * W]),
     cross = (i0: number, j0: number, i1: number, j1: number) => {
       const a = f(i0, j0),
         t = Math.min(0.88, Math.max(0.12, a / (a - f(i1, j1)))),
         lo = Math.min(i0, i1) + Math.min(j0, j1) * W;
-      return add(lo * 3 + (j0 === j1 ? 1 : 2), i0 + (i1 - i0) * t, j0 + (j1 - j0) * t, 0, true);
+      return add(lo * 3 + (j0 === j1 ? 1 : 2), i0 + (i1 - i0) * t, j0 + (j1 - j0) * t, 0, true, 0);
     },
     F: number[][] = [];
   for (let j = 0; j < H - 1; j++)
@@ -142,10 +144,11 @@ export function relief(m: ReliefMap, o: ReliefOpts): Mesh {
       }
     }
   smoothBorder(where, F, Math.abs(m.dx * st), Math.abs(m.dy * st));
-  for (const [x, y, h, e] of where) {
-    P.push(o.at(x, y, h, !!e));
-    B.push(o.back ? o.back(x, y, h, !!e) : null);
+  for (const [x, y, h, e, d] of where) {
+    P.push(o.at(x, y, h, !!e, rise(d)));
+    B.push(o.back ? o.back(x, y, h, !!e, rise(d)) : null);
   }
+  smoothBand(P, where, F);
   // a frente olha para o lado em que a altura cresce
   let turn = 0;
   for (let k = 0; k < F.length; k += Math.max(1, F.length >> 6)) {
@@ -153,7 +156,7 @@ export function relief(m: ReliefMap, o: ReliefOpts): Mesh {
       [a, b, c] = [P[q[0]], P[q[1]], P[q[2]]],
       n = cross3(sub(b, a), sub(c, a)),
       [x, y] = where[q[0]];
-    turn += Math.sign(dot(n, sub(o.at(x, y, 5, false), o.at(x, y, 0, false))));
+    turn += Math.sign(dot(n, sub(o.at(x, y, 5, false, 1), o.at(x, y, 0, false, 1))));
   }
   if (turn < 0) for (const q of F) q.reverse();
   const front = F.slice(),
@@ -194,8 +197,45 @@ export function relief(m: ReliefMap, o: ReliefOpts): Mesh {
   }
   return Mesh.from(P, F);
 }
+/** distância de cada nó de dentro até o contorno, em células */
+function depths(W: number, H: number, f: (i: number, j: number) => number) {
+  const D = new Float32Array(W * H).fill(1e9),
+    v = Float32Array.from(D, (_, k) => f(k % W, (k / W) | 0));
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const k = i + j * W;
+      if (v[k] <= 0) continue;
+      // distância até o corte em cada eixo, combinada como a de uma reta
+      const cut = (q: number, ok: boolean) => (ok && v[q] <= 0 ? Math.min(0.88, Math.max(0.12, v[k] / (v[k] - v[q]))) : 1e9),
+        a = Math.min(cut(k - 1, i > 0), cut(k + 1, i < W - 1)),
+        b = Math.min(cut(k - W, j > 0), cut(k + W, j < H - 1));
+      D[k] = Math.min(a, b) < 1e8 ? 1 / Math.hypot(1 / a, 1 / b) : 1e9;
+    }
+  const pull = (k: number, q: number, ok: boolean, d: number) => {
+    if (ok && v[q] > 0 && D[q] + d < D[k]) D[k] = D[q] + d;
+  };
+  for (let n = 0; n < W * H; n++) {
+    const i = n % W,
+      j = (n / W) | 0;
+    if (v[n] <= 0) continue;
+    pull(n, n - 1, i > 0, 1);
+    pull(n, n - W, j > 0, 1);
+    pull(n, n - W - 1, i > 0 && j > 0, Math.SQRT2);
+    pull(n, n - W + 1, i < W - 1 && j > 0, Math.SQRT2);
+  }
+  for (let n = W * H - 1; n >= 0; n--) {
+    const i = n % W,
+      j = (n / W) | 0;
+    if (v[n] <= 0) continue;
+    pull(n, n + 1, i < W - 1, 1);
+    pull(n, n + W, j < H - 1, 1);
+    pull(n, n + W + 1, i < W - 1 && j < H - 1, Math.SQRT2);
+    pull(n, n + W - 1, i > 0 && j < H - 1, Math.SQRT2);
+  }
+  return D;
+}
 /** alisa o contorno em degraus que a grade deixa, sem afastar cada ponto mais que uma fração da célula */
-function smoothBorder(Q: [number, number, number, number][], F: number[][], dx: number, dy: number) {
+function smoothBorder(Q: [number, number, number, number, number][], F: number[][], dx: number, dy: number) {
   const next = new Map<number, number[]>();
   for (const q of F)
     for (let i = 0; i < q.length; i++) {
@@ -225,5 +265,30 @@ function smoothBorder(Q: [number, number, number, number][], F: number[][], dx: 
       Q[k][0] = x;
       Q[k][1] = y;
     }
+  }
+}
+/** largura da faixa alisada, em células */
+const BAND = 7;
+/** alisa no espaço a faixa logo depois do contorno: num relevo alto ela sobe quase a prumo, e a grade apareceria em dentes */
+function smoothBand(P: V3[], Q: [number, number, number, number, number][], F: number[][]) {
+  const near = new Map<number, Set<number>>();
+  for (const q of F)
+    for (let i = 0; i < q.length; i++)
+      for (const j of [i + 1, i + q.length - 1]) {
+        const a = q[i];
+        if (Q[a][3] || Q[a][4] >= BAND) continue;
+        if (!near.has(a)) near.set(a, new Set());
+        near.get(a)!.add(q[j % q.length]);
+      }
+  for (let it = 0; it < 8; it++) {
+    const to: [number, V3][] = [];
+    for (const [k, L] of near) {
+      const c: V3 = [0, 0, 0],
+        // quanto mais perto do contorno, mais alisa
+        w = 0.7 * Math.min(1, 1.5 * (1 - Q[k][4] / BAND));
+      for (const n of L) for (const x of [0, 1, 2]) c[x] += P[n][x] / L.size;
+      to.push([k, [0, 1, 2].map((x) => P[k][x] * (1 - w) + c[x] * w) as V3]);
+    }
+    for (const [k, p] of to) P[k] = p;
   }
 }

@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `AKM_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro | 60 mil |
 | `AKM_jogo.glb` | Godot, web e Blender: as mesmas peças e animações | 60 mil |
-| `AKM.glb` | Versão detalhada, para imagens de perto e capas | 239 mil |
+| `AKM.glb` | Versão detalhada, para imagens de perto e capas | 211 mil |
 | `texturas/` | As imagens soltas da versão de jogo, 4096 px | |
 
 Tamanho real, em metros: 0,885 de comprimento. O cano aponta para +X e o alto é +Y (no Blender, +Z).
