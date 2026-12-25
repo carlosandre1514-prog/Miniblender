@@ -4,7 +4,7 @@ import { comLuz } from './mundo.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
-  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 24 },
+  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179], capa: '#ff9a4a', reticulo: 0 },
   { id: 'ak47dragao', nome: 'AK-47 Dragão', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
   { id: 'akm', nome: 'AKM', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
   { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', apoio: [0.255, 0.075], pente: [0.129, 0.06], cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada', atras: 0.23 },
@@ -13,7 +13,7 @@ export const ARMAS = [
   { id: 'ump45', nome: 'UMP45', calibre: '.45', apoio: [0.262, 0.073], pente: [0.154, 0.05], cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada', atras: 0.24 },
   { id: 'rem870', nome: 'Remington 870', calibre: 'calibre 12', apoio: [0.34, 0.026], pente: [0.2, 0.03], cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
   { id: 'puma', nome: 'Rossi Puma', calibre: '.38', apoio: [0.268, 0.045], pente: [0.12, 0.04], cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
-  { id: 'awm', nome: 'AWM', calibre: '.338', apoio: [0.27, 0.06], pente: [0.182, 0.036], cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 10 },
+  { id: 'awm', nome: 'AWM', calibre: '.338', apoio: [0.27, 0.06], pente: [0.182, 0.036], cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184], capa: '#8a6bff', reticulo: 1 },
   { id: 'glock17', nome: 'Glock 17', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4 },
 ];
 const M4 = ARMAS[0];
