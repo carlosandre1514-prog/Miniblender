@@ -14,7 +14,12 @@ const SHARED = {
           properties: {
             az: { type: 'number', description: '0 = frente, 90 = direita' },
             el: { type: 'number', description: 'Altura em graus' },
-            fov: { type: 'number', minimum: 4, maximum: 100 },
+            fov: {
+              type: 'number',
+              minimum: 1,
+              maximum: 100,
+              description: 'Padrão: 26. Perto de 1 quase não há perspectiva: serve para medir e comparar com um desenho técnico',
+            },
           },
           required: ['az', 'el'],
           additionalProperties: false,

@@ -1,0 +1,1 @@
+for (const s of [1]) { const C = joelho[s]; log('joelho volta', C.volta.toFixed(3)); for (const y of [-0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12]) log('y', y, [0, 0.04, 0.06, 0.08, 0.1, 0.13, 0.16, -0.04, -0.06, -0.08, -0.1, -0.13, -0.16].map((u) => C.p(u, y, FP).map((x) => (x * 100).toFixed(1)).join(',')).join(' | ')); }

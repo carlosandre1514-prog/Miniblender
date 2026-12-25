@@ -12,11 +12,11 @@ const ops = {
   gender: 'male', age: 33, height: 1.82, muscle: 0.88, weight: 0.56, proportions: 0.7, race: { caucasian: 0.55, african: 0.45 },
   // braços mais curtos e ombros caídos para trás, como na referência
   shape: { 'measure-lowerarm-length': -1.0, 'measure-upperarm-length': -0.55, 'hand-scale': -0.25 },
-  // braços soltos, joelhos um pouco à frente, sola plana no chão e mão em "C", com o polegar afastado dos dedos
-  pose: { dir: dosLados({ upperarm: [0.3, -0.952, -0.06], forearm: [0.31, -0.905, 0.29], hand: [0.27, -0.945, 0.17], thigh: [0.105, -0.99, 0.1], shin: [0.118, -0.979, -0.171],
+  // braços soltos, canelas inclinadas para trás, sola plana no chão e mão em "C", com o polegar afastado dos dedos
+  pose: { dir: dosLados({ upperarm: [0.3, -0.952, -0.06], forearm: [0.31, -0.905, 0.29], hand: [0.27, -0.945, 0.17], thigh: [0.105, -0.99, 0.016], shin: [0.118, -0.979, -0.171],
     index: [-0.17, -0.98, 0.05], index2: [-0.6, -0.79, -0.09], index3: [-0.77, -0.62, -0.14], middle: [-0.2, -0.98, -0.01], middle2: [-0.7, -0.69, -0.14], middle3: [-0.82, -0.52, -0.2],
     ring: [-0.2, -0.975, -0.07], ring2: [-0.72, -0.66, -0.17], ring3: [-0.85, -0.47, -0.2], pinky: [-0.2, -0.965, -0.16], pinky2: [-0.69, -0.68, -0.2], pinky3: [-0.83, -0.5, -0.22],
-    thumb: [-0.8, -0.5, 0.25], thumb2: [-0.44, -0.89, 0.08], thumb3: [-0.1, -0.99, 0.03] }), twist: { forearm_L: 12, forearm_R: 12, hand_L: 18, hand_R: 18 }, rot: { clavicle_L: [0, 11, -7], clavicle_R: [0, -11, 7], foot_L: [-8.04, 9.78, -1.93], foot_R: [-8.04, -9.78, 1.93] } },
+    thumb: [-0.8, -0.5, 0.25], thumb2: [-0.44, -0.89, 0.08], thumb3: [-0.1, -0.99, 0.03] }), twist: { forearm_L: 12, forearm_R: 12, hand_L: 18, hand_R: 18 }, rot: { clavicle_L: [0, 11, -7], clavicle_R: [0, -11, 7], foot_L: [-8.059, 9.908, -1.929], foot_R: [-8.059, -9.908, 1.929] } },
 };
 const h = cache('operador-corpo', ops, () => human({ ...ops, suit: false, subdiv: 1 }));
 const casca = cache('operador-casca', ops, () => human({ ...ops, suit: true, subdiv: 0 }).skin);

@@ -1,0 +1,3 @@
+for (const s of [-1, 1]) { const C = coxa[s], V = C.volta; log('coxa', s, 'volta', V.toFixed(3), 'J', J['thigh' + (s > 0 ? '_L' : '_R')].map((x) => +x.toFixed(3)), J['shin' + (s > 0 ? '_L' : '_R')].map((x) => +x.toFixed(3)));
+  for (const y of [0.1, 0.16, 0.22, 0.28, 0.34, 0.4]) log('y', y, [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375].map((k) => C.p(k * V, y, FP).map((x) => (x * 100).toFixed(1)).join(',')).join(' | ')); }
+log('tronco', VT.toFixed(3)); for (const y of [1.03, 1.06, 1.1]) log('y', y, [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375].map((k) => tronco.p(k * VT, y, 0.0085).map((x) => (x * 100).toFixed(1)).join(',')).join(' | '));
