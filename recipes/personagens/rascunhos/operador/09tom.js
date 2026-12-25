@@ -11,7 +11,7 @@ function tinge(n, g, m) {
   if (typeof m === 'string') m = mat(m);
   if (!m?.spec || SEM_TOM.test(n)) return m;
   const t = TOM[semLado(n) + '|' + g] ?? TOM[semLado(n) + '|*'] ?? [1, 1], k = JSON.stringify([t, m.spec]), ja = TONS_FEITOS.get(k); if (ja) return ja;
-  const [f0, a0, e0, v] = REALCE[familia(m)], ct = t[1], f = Math.min(0.92, f0 * ct ** 0.7), a = Math.min(0.88, a0 * ct ** 0.7), e = Math.min(2.2, e0 * ct);
+  const [f0, a0, e0, v] = REALCE[familia(m)], ct = t[1], f = Math.min(0.92, f0 * ct ** 0.7), a = Math.min(0.88, a0 * ct ** 0.7), e = Math.min(0.8, e0 * ct * 0.7) / Math.max(1, t[0]);
   const r = m.glsl('s.color *= $tom * (1.0 - $f * smoothstep(0.06, 0.6, CAV)) * mix(1.0 - $a, 1.0, smoothstep(0.35, 0.92, AO)) * (1.0 + $e * smoothstep(0.55, 0.98, EDGE)) * (1.0 + $v * fbm(P * 34.0 + 11.0, 3) + 0.6 * $v * fbm(P * 9.0, 2)); s.height += $w * (fbm(P * 42.0 + 3.0, 3) + 0.35 * fbm(P * 130.0, 2));', { tom: t[0], f, a, e, v, w: AMASSADO[familia(m)] ?? 0 });
   TONS_FEITOS.set(k, r); return r;
 }

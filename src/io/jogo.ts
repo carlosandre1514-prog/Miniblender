@@ -1,8 +1,11 @@
 /** Cena de exportação da versão de jogo: uma textura só, malha leve e os eixos das animações como nós de verdade. */
 import * as THREE from 'three';
+import { poseAt, type Pose } from '../doc/anim.ts';
 import type { Studio } from '../doc/studio.ts';
-import { MeshoptSimplifier } from 'meshoptimizer';
-import type { BakeGeo } from '../material/baker.ts';
+import { retangent, slim, type Shape, type Use } from '../game/leve.ts';
+import type { TexSet } from '../material/baker.ts';
+import type { MatSpec } from '../material/spec.ts';
+import type { Asset } from '../render/assets.ts';
 import type { ExportOpts, Pics } from './export.ts';
 import { readTextures } from './export.ts';
 
@@ -107,50 +110,80 @@ function orient(bones: string[], node: Map<string, THREE.Object3D>, limbs: Set<s
   return F;
 }
 
-interface Light {
-  geo: BakeGeo;
-  /** índices já reduzidos de cada grupo */ index: Uint32Array[];
-}
-/** reduz todas as peças com o mesmo desvio máximo, em metros, até caber no limite; os cortes da textura ficam no lugar */
-async function lighten(L: { geo: BakeGeo; copies: number }[], tris: number): Promise<Light[]> {
-  await MeshoptSimplifier.ready;
-  const attr = L.map(({ geo: s }) => {
-      const n = s.uv.length / 2,
-        A = new Float32Array(n * 5);
-      for (let i = 0; i < n; i++) A.set([s.normal[3 * i], s.normal[3 * i + 1], s.normal[3 * i + 2], s.uv[2 * i], s.uv[2 * i + 1]], 5 * i);
-      return A;
-    }),
-    cut = (e: number): Light[] =>
-      L.map(({ geo: s }, i) => ({
-        geo: s,
-        index: s.groups.map((q) => {
-          const I = s.index.slice(q.start, q.start + q.count);
-          return e
-            ? MeshoptSimplifier.simplifyWithAttributes(I, s.position, 3, attr[i], 5, [0.25, 0.25, 0.25, 0.5, 0.5], null, 0, e, [
-                'ErrorAbsolute',
-              ])[0]
-            : I;
-        }),
-      })),
-    total = (r: Light[]) => r.reduce((n, q, i) => n + (q.index.reduce((m, I) => m + I.length, 0) / 3) * L[i].copies, 0);
-  let best = cut(0);
-  if (total(best) <= tris) return best;
-  let lo = 1e-6,
-    hi = 3e-3;
-  for (let k = 0; k < 9; k++) {
-    const e = Math.sqrt(lo * hi),
-      r = cut(e);
-    if (total(r) <= tris) {
-      hi = e;
-      best = r;
-    } else lo = e;
+/** jeito de desenhar no motor: 0 fechado, 1 recorte ou duas faces, 2 vidro claro, 3 transparência desenhada na textura */
+const drawn = (m: MatSpec) => (m.phys.transmission ? 2 : m.phys.alpha === 'blend' ? 3 : m.phys.alpha === 'cutout' || m.phys.double ? 1 : 0);
+/** parte do corpo de um osso: cada uma ganha a própria folha de textura */
+const PARTS: [string, RegExp][] = [
+  ['cabeca', /(Head|Neck)$/],
+  ['bracos', /(Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Little)/],
+  ['pernas', /(Leg|Foot|Toes)$/],
+  ['tronco', /./],
+];
+const partOf = (bone: string) => PARTS.findIndex(([, r]) => r.test(bone));
+
+/** o repouso e momentos espalhados por todas as animações: onde procurar o que aparece */
+function moments(s: Studio, most: number): (Map<string, Pose> | null)[] {
+  const L = s.anims.value,
+    all = L.reduce((n, c) => n + c.seconds, 0) || 1,
+    out: (Map<string, Pose> | null)[] = [null];
+  for (const c of L) {
+    const n = Math.max(1, Math.min(6, Math.round((most * c.seconds) / all)));
+    for (let i = 0; i < n; i++) out.push(poseAt(c, (c.seconds * (i + 0.5)) / n));
   }
-  return total(best) <= tris ? best : cut(hi);
+  return out;
+}
+/** matriz de cada peça no modelo, numa pose; peça escondida vira um ponto */
+function placed(s: Studio, p: Map<string, Pose> | null): (id: string) => THREE.Matrix4 {
+  const by = new Map(s.objs.value.map((o) => [o.id, o])),
+    memo = new Map<string, THREE.Matrix4>(),
+    q = (r: readonly number[]) =>
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r.map((x) => (x * Math.PI) / 180) as [number, number, number]), 'ZYX')),
+    at = (id: string): THREE.Matrix4 => {
+      let m = memo.get(id);
+      if (m) return m;
+      const o = by.get(id)!,
+        k = p?.get(id),
+        r = q(o.rot);
+      m = new THREE.Matrix4().compose(
+        new THREE.Vector3(...o.at).add(new THREE.Vector3(...(k?.at ?? [0, 0, 0]))),
+        k ? r.multiply(q(k.rot)) : r,
+        k && !k.show ? new THREE.Vector3(1e-6, 1e-6, 1e-6) : new THREE.Vector3(...o.scale),
+      );
+      if (o.parent) m.premultiply(at(o.parent));
+      memo.set(id, m);
+      return m;
+    };
+  return at;
+}
+
+/** lado de cada textura numa folha: a mesma nitidez para todas e, com o que sobrar, o dobro para as menos nítidas */
+export function planSides(ideal: number[], most: number[], N: number): number[] {
+  const fit = (t: number) => ideal.map((d, i) => Math.max(16, Math.min(most[i], 2 ** Math.round(Math.log2(Math.max(1, t * d)))))),
+    area = (L: number[]) => L.reduce((a, b) => a + b * b, 0);
+  let lo = 1e-6,
+    hi = 1e9;
+  for (let i = 0; i < 80; i++) {
+    const m = Math.sqrt(lo * hi);
+    if (area(fit(m)) <= N * N) lo = m;
+    else hi = m;
+  }
+  const L = fit(lo);
+  let used = area(L);
+  for (;;) {
+    let b = -1;
+    L.forEach((q, i) => {
+      if (2 * q <= most[i] && used + 3 * q * q <= N * N && (b < 0 || q / ideal[i] < L[b] / ideal[b])) b = i;
+    });
+    if (b < 0 || L[b] / ideal[b] > 1.5 * lo) break;
+    used += 3 * L[b] ** 2;
+    L[b] *= 2;
+  }
+  return L;
 }
 
 /**
- * Versão para jogo: menos triângulos, um material só e os eixos como nós. A textura não é refeita: os pontos de cada peça
- * são copiados como estão para uma folha única, então cor, metal e brilho ficam idênticos aos do modelo detalhado.
+ * Versão para jogo: menos triângulos, poucos materiais e os eixos como nós. A textura não perde nada: cor, metal e brilho são os do
+ * modelo detalhado, e o relevo que a malha perdeu volta no mapa normal. Personagem com ossos sai em quatro folhas, uma por parte do corpo.
  */
 export async function gameScene(
   s: Studio,
@@ -158,7 +191,7 @@ export async function gameScene(
 ): Promise<{
   scene: THREE.Scene;
   pics: Map<string, Pics>;
-  stats: { tris: number; density: number };
+  stats: { tris: number; density: number; error: number };
   frames: Frames;
   dispose: () => void;
 }> {
@@ -171,95 +204,219 @@ export async function gameScene(
       return false;
     },
     N = o.tex ?? 4096,
+    pause = () => new Promise<void>((r) => setTimeout(r, 0)),
     nodes = [...v.nodes.values()].filter(
       (n) => n.a?.tex && !up(n.o.id, (q) => !!by.get(q)?.hidden) && (!only || up(n.o.id, (q) => only.has(q))),
     ),
-    assets = [...new Set(nodes.map((n) => n.a!))];
+    assets = [...new Set(nodes.map((n) => n.a!))],
+    limbs = new Set(nodes.flatMap((n) => n.o.skin?.joints ?? []));
   if (!assets.length) throw new Error('Não há nenhuma peça visível para exportar.');
-  o.onStep?.('Reduzindo os triângulos');
-  await new Promise((r) => setTimeout(r, 0));
-  const light = await lighten(
-    assets.map((a) => ({ geo: a.src.geo, copies: nodes.reduce((n, q) => n + (q.a === a ? (q.inst?.length ?? 16) / 16 : 0), 0) })),
-    o.tris ?? 60000,
-  );
-  // lugar de cada peça na folha; se faltar espaço, cede quem tem mais pontos por metro
-  o.onStep?.('Juntando as texturas');
-  const size = assets.map((a) => Math.min(N, a.tex!.res)),
-    dens = (i: number) => size[i] * assets[i].src.geo.density;
-  let at = packSquares(size, N);
-  while (!at) {
-    let b = -1;
-    size.forEach((q, i) => {
-      if (q > 32 && (b < 0 || dens(i) > dens(b))) b = i;
+  await pause();
+  // malha: um índice por jeito de desenhar, para não abrir fresta entre materiais da mesma peça
+  const kinds = (a: Asset) => a.src.mats.map(drawn),
+    shapes: Shape[] = assets.map((a) => {
+      const g = a.src.geo,
+        K = kinds(a),
+        index = [0, 1, 2, 3].map((c) => {
+          const L = g.groups.filter((_, i) => K[i] === c),
+            I = new Uint32Array(L.reduce((n, q) => n + q.count, 0));
+          let w = 0;
+          for (const q of L) {
+            I.set(g.index.subarray(q.start, q.start + q.count), w);
+            w += q.count;
+          }
+          return I;
+        });
+      return { position: g.position, normal: g.normal, uv: g.uv, index, joints: g.joints, weights: g.weights };
+    }),
+    hide = o.esconder ?? limbs.size > 0,
+    P = (hide ? moments(s, 34) : [null]).map((p) => placed(s, p)),
+    uses: Use[] = nodes.map((n) => {
+      const A = n.inst,
+        k = n.o.skin;
+      return {
+        shape: assets.indexOf(n.a!),
+        at: P.map((w) => {
+          const c = (A?.length ?? 16) / 16,
+            r = new Float32Array(16 * c),
+            m = new THREE.Matrix4();
+          for (let i = 0; i < c; i++) (A ? m.fromArray(A, 16 * i).premultiply(w(n.o.id)) : m.copy(w(n.o.id))).toArray(r, 16 * i);
+          return r;
+        }),
+        bones:
+          k &&
+          P.map((w) =>
+            Float32Array.from(
+              k.joints.flatMap((j, i) =>
+                new THREE.Matrix4()
+                  .fromArray(k.bind, 16 * i)
+                  .premultiply(w(j))
+                  .toArray(),
+              ),
+            ),
+          ),
+      };
+    }),
+    light = await slim(shapes, uses, { tris: o.tris ?? 60000, hide, say: o.onStep, pause }),
+    // tangentes novas, no padrão que os motores refazem
+    low = shapes.map((q, k) => {
+      const r = retangent(q, light.index[k]),
+        n = r.src.length,
+        take = <T extends Float32Array | Uint16Array>(a: T, w: number): T => {
+          const b = new (a.constructor as any)(w * n) as T;
+          for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) b[w * i + j] = a[w * r.src[i] + j];
+          return b;
+        };
+      return {
+        position: take(q.position, 3),
+        normal: take(q.normal, 3),
+        uv: take(q.uv, 2),
+        tangent: r.tangent,
+        joints: q.joints && take(q.joints, 4),
+        weights: q.weights && take(q.weights, 4),
+        index: r.index,
+      };
     });
-    if (b < 0) throw new Error('São peças demais para uma textura só.');
-    size[b] /= 2;
-    at = packSquares(size, N);
-  }
-  const sheet = () => {
-      const c = document.createElement('canvas');
-      c.width = c.height = N;
-      return c.getContext('2d')!;
-    },
-    glowing = assets.some((a) => a.tex!.emissive),
-    X = { map: sheet(), orm: sheet(), normal: sheet(), emissive: glowing ? sheet() : null };
-  let glow = 0;
-  X.normal.fillStyle = 'rgb(128,128,255)';
-  X.normal.fillRect(0, 0, N, N);
-  const pics = assets.map((a) => (a.tex!.emissive ? readTextures(v, a, size[assets.indexOf(a)], true) : null));
-  for (const p of pics) if (p) glow = Math.max(glow, p.glow);
-  for (let i = 0; i < assets.length; i++) {
-    const p = pics[i] ?? readTextures(v, assets[i], size[i], true),
-      [x, y] = at[i];
-    for (const k of ['map', 'orm', 'normal'] as const) {
-      X[k].clearRect(x, y, size[i], size[i]);
-      X[k].drawImage(p[k], x, y);
+  // folhas: uma só, ou uma por parte do corpo
+  o.onStep?.('Juntando as texturas');
+  const split = (o.folhas ?? (limbs.size ? 4 : 1)) > 1 && limbs.size > 0,
+    home = assets.map((a) => {
+      if (!split) return 0;
+      const w = new Float64Array(PARTS.length);
+      for (const n of nodes) {
+        if (n.a !== a) continue;
+        const g = a.src.geo;
+        if (n.o.skin && g.joints && g.weights)
+          for (let i = 0; i < g.joints.length; i++) w[partOf(n.o.skin.joints[g.joints[i]])] += g.weights[i];
+        else {
+          let q: string | null | undefined = n.o.id;
+          while (q && !limbs.has(q)) q = by.get(q)?.parent;
+          w[q ? partOf(q) : PARTS.length - 1] += 1;
+        }
+      }
+      return w.indexOf(Math.max(...w));
+    }),
+    sheets = [...new Set(home)].sort((a, b) => a - b),
+    size: number[] = assets.map(() => 0),
+    at: [number, number][] = [],
+    ideal = assets.map((a) => (a.src.scale * Math.max(...a.src.mats.map((m) => m.res ?? 1))) / a.src.geo.density);
+  for (const h of sheets) {
+    const L = assets.map((_, i) => i).filter((i) => home[i] === h),
+      S = o.refazer
+        ? planSides(
+            L.map((i) => ideal[i]),
+            L.map((i) => Math.min(N, 4096, assets[i].src.geo.maxRes ?? Infinity)),
+            N,
+          )
+        : L.map((i) => Math.min(N, assets[i].tex!.res));
+    // se faltar espaço, cede quem tem mais pontos por metro
+    let p = packSquares(S, N);
+    while (!p) {
+      let b = -1;
+      S.forEach((q, k) => {
+        if (q > 32 && (b < 0 || q * assets[L[k]].src.geo.density > S[b] * assets[L[b]].src.geo.density)) b = k;
+      });
+      if (b < 0) throw new Error('São peças demais para uma textura só.');
+      S[b] /= 2;
+      p = packSquares(S, N);
     }
-    if (p.emissive && X.emissive) {
-      X.emissive.globalAlpha = p.glow / glow;
-      X.emissive.drawImage(p.emissive, x, y);
-    }
-    if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));
+    L.forEach((i, k) => {
+      size[i] = S[k];
+      at[i] = p![k];
+    });
   }
   const name = s.doc.value.name || 'Modelo',
     scene = new THREE.Scene(),
     mime = 'image/' + (o.image ?? 'png'),
-    all: Pics = { map: X.map.canvas, orm: X.orm.canvas, normal: X.normal.canvas, emissive: X.emissive?.canvas ?? null, glow },
-    tx = (c: HTMLCanvasElement | null, k: string, srgb = false) => {
-      if (!c) return null;
-      const t = new THREE.CanvasTexture(c);
-      t.flipY = false;
-      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      t.name = `${name}_${k}`;
-      t.userData.mimeType = k === 'normal' && mime === 'image/jpeg' ? 'image/png' : mime;
-      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-      return t;
-    },
-    cor = tx(all.map, 'cor', true),
-    orm = tx(all.orm, 'orm'),
-    normal = tx(all.normal, 'normal'),
-    luz = tx(all.emissive, 'luz', true),
-    // 0 = fechado, 1 = recorte ou duas faces, 2 = vidro
-    mats = [0, 1, 2].map((cls) => {
+    all = new Map<string, Pics>(),
+    mats: THREE.Material[][] = [],
+    trash: { dispose(): void }[] = [],
+    page = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = N;
+      return c.getContext('2d')!;
+    };
+  let done = 0;
+  for (const h of sheets) {
+    const L = assets.map((_, i) => i).filter((i) => home[i] === h),
+      X = { map: page(), orm: page(), normal: page(), emissive: L.some((i) => assets[i].tex!.emissive) ? page() : null },
+      lit: [Pics, number][] = [];
+    X.normal.fillStyle = 'rgb(128,128,255)';
+    X.normal.fillRect(0, 0, N, N);
+    let glow = 0;
+    for (const i of L) {
+      const a = assets[i];
+      let T: TexSet = a.tex!;
+      if (o.refazer && T.res < size[i]) T = await v.assets.sharp(a, size[i]);
+      const q = low[i],
+        n = q.position.length
+          ? v.assets.baker.retarget(
+              a.geometry,
+              { ...q, index: Uint32Array.from(q.index.reduce<number[]>((l, I) => (I.forEach((x) => l.push(x)), l), [])) },
+              T,
+            )
+          : null,
+        p = readTextures(v, { tex: T, src: a.src }, size[i], true, n),
+        [x, y] = at[i];
+      n?.dispose();
+      if (T !== a.tex) T.dispose();
+      for (const k of ['map', 'orm', 'normal'] as const) {
+        X[k].clearRect(x, y, size[i], size[i]);
+        X[k].drawImage(p[k], x, y);
+      }
+      if (p.emissive) {
+        lit.push([p, i]);
+        glow = Math.max(glow, p.glow);
+      }
+      if (++done % 4 === 0) {
+        o.onStep?.(`Textura ${done} de ${assets.length}`);
+        await pause();
+      }
+    }
+    for (const [p, i] of lit) {
+      X.emissive!.globalAlpha = p.glow / glow;
+      X.emissive!.drawImage(p.emissive!, ...at[i]);
+    }
+    const tag = split ? `${name} ${PARTS[h][0]}` : name,
+      pic: Pics = { map: X.map.canvas, orm: X.orm.canvas, normal: X.normal.canvas, emissive: X.emissive?.canvas ?? null, glow },
+      tx = (c: HTMLCanvasElement | null, k: string, srgb = false) => {
+        if (!c) return null;
+        const t = new THREE.CanvasTexture(c);
+        t.flipY = false;
+        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.name = `${tag.replace(/ /g, '_')}_${k}`;
+        t.userData.mimeType = k === 'normal' && mime === 'image/jpeg' ? 'image/png' : mime;
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        trash.push(t);
+        return t;
+      },
+      cor = tx(pic.map, 'cor', true),
+      orm = tx(pic.orm, 'orm'),
+      normal = tx(pic.normal, 'normal'),
+      luz = tx(pic.emissive, 'luz', true);
+    all.set(tag, pic);
+    mats[h] = [0, 1, 2, 3].map((cls) => {
       const m = new THREE.MeshStandardMaterial({ map: cor, normalMap: normal, roughness: 1, metalness: 1 });
-      m.name = name + ['', ' recorte', ' vidro'][cls];
+      m.name = tag + ['', ' recorte', ' vidro', ' lente'][cls];
       m.roughnessMap = m.metalnessMap = m.aoMap = orm;
       if (cls === 1) {
         m.alphaTest = 0.5;
         m.side = THREE.DoubleSide;
       }
-      if (cls === 2) {
+      if (cls >= 2) {
         m.transparent = true;
-        m.opacity = 0.22;
+        m.opacity = cls === 2 ? 0.22 : 1;
       }
       if (luz) {
         m.emissiveMap = luz;
         m.emissive.set(0xffffff);
         m.emissiveIntensity = glow;
       }
+      trash.push(m);
       return m;
-    }),
-    node = new Map<string, THREE.Group>();
+    });
+  }
+  const node = new Map<string, THREE.Group>();
   for (const id of bones) {
     const q = new THREE.Group();
     q.name = id;
@@ -269,8 +426,7 @@ export async function gameScene(
   for (const id of bones) (node.get(by.get(id)!.parent ?? '') ?? scene).add(node.get(id)!);
   scene.updateMatrixWorld(true);
   v.stage.root.updateMatrixWorld(true);
-  const limbs = new Set(nodes.flatMap((n) => n.o.skin?.joints ?? [])),
-    frames: Frames = limbs.size ? orient(bones, node, limbs) : new Map();
+  const frames: Frames = limbs.size ? orient(bones, node, limbs) : new Map();
   if (frames.size) scene.updateMatrixWorld(true);
   let tris = 0;
   /** junta as peças num espaço só; com ossos, leva também os pesos */
@@ -281,16 +437,17 @@ export async function gameScene(
       T: number[] = [],
       J: number[] = [],
       W: number[] = [],
-      I: number[][] = [[], [], []],
+      I = new Map<number, number[]>(),
       t = new THREE.Vector3(),
       M = new THREE.Matrix4(),
       R = new THREE.Matrix3(),
       D = new THREE.Matrix3();
     for (const n of L) {
       const k = assets.indexOf(n.a!),
-        g = light[k].geo,
+        g = low[k],
         [x, y] = at[k],
         A = n.inst,
+        F = light.show[nodes.indexOf(n)],
         skin = rigged && g.joints && g.weights ? n.o.skin : undefined,
         own = Math.max(0, bone(n.o.id) - 1),
         // malha para a cena por osso: iguais no repouso, diferentes se alguém mexeu num osso
@@ -303,46 +460,51 @@ export async function gameScene(
         R.getNormalMatrix(M);
         D.setFromMatrix4(M);
         const flip = M.determinant() < 0,
-          map = new Map<number, number>();
-        light[k].index.forEach((X, gi) => {
-          const m = n.a!.src.mats[gi],
-            cls = m.phys.transmission || m.phys.alpha === 'blend' ? 2 : m.phys.alpha === 'cutout' || m.phys.double ? 1 : 0,
-            put = (w: number) => {
-              let q = map.get(w);
-              if (q === undefined) {
-                map.set(w, (q = P.length / 3));
-                if (bent) {
-                  const e = M.elements.fill(0);
-                  for (let z = 0; z < 4; z++) {
-                    const s = g.weights![4 * w + z],
-                      o = JM![g.joints![4 * w + z]].elements;
-                    if (s) for (let i = 0; i < 16; i++) e[i] += s * o[i];
-                  }
-                  M.premultiply(inv);
-                  R.getNormalMatrix(M);
-                  D.setFromMatrix4(M);
+          map = new Map<number, number>(),
+          put = (w: number) => {
+            let q = map.get(w);
+            if (q === undefined) {
+              map.set(w, (q = P.length / 3));
+              if (bent) {
+                const e = M.elements.fill(0);
+                for (let z = 0; z < 4; z++) {
+                  const s = g.weights![4 * w + z],
+                    o = JM![g.joints![4 * w + z]].elements;
+                  if (s) for (let i = 0; i < 16; i++) e[i] += s * o[i];
                 }
-                t.fromArray(g.position, 3 * w).applyMatrix4(M);
-                P.push(t.x, t.y, t.z);
-                t.fromArray(g.normal, 3 * w)
-                  .applyMatrix3(R)
-                  .normalize();
-                Q.push(t.x, t.y, t.z);
-                U.push((x + g.uv[2 * w] * size[k]) / N, (y + g.uv[2 * w + 1] * size[k]) / N);
-                t.fromArray(g.tangent, 4 * w)
-                  .applyMatrix3(D)
-                  .normalize();
-                T.push(t.x, t.y, t.z, -g.tangent[4 * w + 3] * (flip ? -1 : 1));
-                if (rigged)
-                  for (let z = 0; z < 4; z++) {
-                    const s = skin ? g.weights![4 * w + z] : z ? 0 : 1;
-                    J.push(s ? (skin ? JB![g.joints![4 * w + z]] : own) : 0);
-                    W.push(s);
-                  }
+                M.premultiply(inv);
+                R.getNormalMatrix(M);
+                D.setFromMatrix4(M);
               }
-              return q;
-            };
-          for (let i = 0; i < X.length; i += 3) I[cls].push(put(X[i]), put(X[i + (flip ? 2 : 1)]), put(X[i + (flip ? 1 : 2)]));
+              t.fromArray(g.position, 3 * w).applyMatrix4(M);
+              P.push(t.x, t.y, t.z);
+              t.fromArray(g.normal, 3 * w)
+                .applyMatrix3(R)
+                .normalize();
+              Q.push(t.x, t.y, t.z);
+              U.push((x + g.uv[2 * w] * size[k]) / N, (y + g.uv[2 * w + 1] * size[k]) / N);
+              t.fromArray(g.tangent, 4 * w)
+                .applyMatrix3(D)
+                .normalize();
+              T.push(t.x, t.y, t.z, -g.tangent[4 * w + 3] * (flip ? -1 : 1));
+              if (rigged)
+                for (let z = 0; z < 4; z++) {
+                  const s = skin ? g.weights![4 * w + z] : z ? 0 : 1;
+                  J.push(s ? (skin ? JB![g.joints![4 * w + z]] : own) : 0);
+                  W.push(s);
+                }
+            }
+            return q;
+          };
+        let f = 0;
+        g.index.forEach((X, cls) => {
+          for (let i = 0; i < X.length; i += 3, f++) {
+            if (F[c] && !F[c]![f]) continue;
+            const key = 4 * home[k] + cls,
+              B = I.get(key) ?? [];
+            I.set(key, B);
+            B.push(put(X[i]), put(X[i + (flip ? 2 : 1)]), put(X[i + (flip ? 1 : 2)]));
+          }
         });
       }
     }
@@ -358,11 +520,10 @@ export async function gameScene(
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4));
       geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4));
     }
-    I.forEach((L, cls) => {
-      if (!L.length) return;
-      geo.addGroup(F.length, L.length, used.push(mats[cls]) - 1);
+    for (const [key, L] of [...I].sort((a, b) => a[0] - b[0])) {
+      geo.addGroup(F.length, L.length, used.push(mats[key >> 2][key & 3]) - 1);
       for (const q of L) F.push(q);
-    });
+    }
     geo.setIndex(F);
     tris += F.length / 3;
     return { geo, mat: used.length === 1 ? used[0] : used };
@@ -392,16 +553,15 @@ export async function gameScene(
     m.name = b ? bones[b - 1] + '_malha' : name;
     host.add(m);
   }
-  const d = size.map((_, i) => dens(i)).sort((a, b) => a - b);
+  const d = size.map((q, i) => q * assets[i].src.geo.density).sort((a, b) => a - b);
   return {
     scene,
-    pics: new Map([[name, all]]),
-    stats: { tris, density: d[d.length >> 1] },
+    pics: all,
+    stats: { tris, density: d[d.length >> 1], error: light.error },
     frames,
     dispose() {
       scene.traverse((q) => (q as THREE.Mesh).geometry?.dispose());
-      for (const q of [cor, orm, normal, luz]) q?.dispose();
-      mats.forEach((m) => m.dispose());
+      for (const q of trash) q.dispose();
     },
   };
 }

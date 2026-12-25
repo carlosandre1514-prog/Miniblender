@@ -39,9 +39,11 @@ function colete() {
   f.push(np(plana(rect(0.2, 0.0545, 0.003).move(0, 1.3665), 0.0036, { edge: 0.009, b: 0.0013 })).group('base'), np(vivo(rect(0.1985, 0.053, 0.0025).move(0, 1.3665), 0.0034, 0.0009)).group('lisa'), np(plana(rect(0.0024, 0.049, 0.0004).move(-0.0118, 1.3665), 0.0008), 0.0036).group('sombra'));
   f.push(np(plana(rect(0.21, 0.0635, 0.003).move(-0.002, 1.4305), 0.0022, { edge: 0.009 })).group('velcro'), np(plana(rect(0.198, 0.0225, 0.0012).move(-0.0065, 1.4735), 0.0028, { edge: 0.0085 }), 0.0012).group('clara'), np(vivo(rect(0.196, 0.0205, 0.001).move(-0.0065, 1.4735), 0.0029, 0.0004), 0.0012).group('sombra'));
   for (const x of [-0.1015, 0.0975]) f.push(np(plana(rect(0.0095, 0.0625, 0.0012).move(x, 1.4305), 0.0024, { edge: 0.0085, vert: true }), 0.0016).group('lisa')); add('Frente do colete', join(f), M);
+  // letras da ficha: altas, grossas e juntas
+  const letrasSwat = (w, h) => { const L = textShape('S.W.A.T', { font: 'sans', size: h, spacing: -0.02, center: true }).offset(h * 0.018), b = L.bounds(), k = w / (b.max[0] - b.min[0]); return L.move(-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2).scale(k, 1); };
   // emblema do peito
   const e = emblema(0.17, 0.0605), pe2 = (m) => naPlaca(m.move(-0.004, 1.4332, 0), E1 + 0.0026);
-  add('Emblema S.W.A.T', pe2(e.fundo.refine({ edge: 0.01 })), mat('fabric', { color: '#121214', color2: '#121214', size: 0.0009 }).decal({ text: 'S.W.A.T', font: 'sans', at: baixa(peito.p(-0.004, 1.4335, E1 + 0.0048)), normal: [0, 0.3, 1], size: 0.1165, color: '#efefec', rough: 0.75, height: 0.0005 }).res(2));
+  add('Emblema S.W.A.T', pe2(e.fundo.refine({ edge: 0.01 })), mat('fabric', { color: '#2a282b', color2: '#242225', size: 0.0009 }).decal({ shape: letrasSwat(0.121, 0.0305), at: baixa(peito.p(-0.0035, 1.4345, E1 + 0.0048)), normal: [0, 0.3, 1], color: '#f4f4f1', rough: 0.75, height: 0.0006 }).res(2));
   add('Borda do emblema', pe2(e.borda.refine({ edge: 0.008 })), mat('fabric', { color: '#4a4a4f', color2: '#5c5c61', size: 0.0012 }));
   // ombreiras: faixa acolchoada larga com a fita por cima e um passador atrás
   for (const s of [1, -1]) { const n = s > 0 ? ' esquerda' : ' direita', T = alcaOmbro(s, ALCA_COLETE, 0.0105, { fala: 'ombreira' + n }), L = T.L, P = [], b = rect(L * 0.99, 0.054, 0.006).move(L / 2, 0);

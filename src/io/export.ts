@@ -17,7 +17,10 @@ export interface ExportOpts {
   image?: 'png' | 'jpeg' | 'webp';
   only?: string[];
   /** limite de triângulos do modelo inteiro, mantendo UV e texturas */ tris?: number;
-  /** versão de jogo: malha refeita, uma textura só e nada que nunca aparece; tris vale para o modelo inteiro */ jogo?: boolean;
+  /** versão de jogo: malha leve com o relevo no mapa normal e uma folha de textura (personagem: uma por parte do corpo); tris vale para o modelo inteiro */ jogo?: boolean;
+  /** tira o que nunca aparece em nenhuma animação; já vem ligado em personagem com ossos */ esconder?: boolean;
+  /** 1 = uma folha só, mesmo com ossos */ folhas?: number;
+  /** assa de novo cada peça na nitidez que a folha permite, em vez de copiar a da tela */ refazer?: boolean;
   onStep?: (s: string) => void;
 }
 export interface OutFile {
@@ -76,12 +79,19 @@ export function studioTone(map: Uint8ClampedArray, orm: Uint8ClampedArray): void
     map[i + 2] = enc(b * f);
   }
 }
-export function readTextures(v: View, a: Pick<Asset, 'tex' | 'src'>, max = 4096, tone = false): Pics {
+export function readTextures(
+  v: View,
+  a: Pick<Asset, 'tex' | 'src'>,
+  max = 4096,
+  tone = false,
+  relief?: THREE.WebGLRenderTarget | null,
+): Pics {
   const t = a.tex!,
     n = t.res,
     rd = (i: number) => {
       const b = new Uint8Array(n * n * 4);
-      v.r.readRenderTargetPixels(t.rt, 0, 0, n, n, b, undefined, i);
+      if (i === 2 && relief) v.r.readRenderTargetPixels(relief, 0, 0, n, n, b);
+      else v.r.readRenderTargetPixels(t.rt, 0, 0, n, n, b, undefined, i);
       return new Uint8ClampedArray(b.buffer);
     };
   const map = rd(0),
@@ -490,6 +500,24 @@ function clips(s: Studio, scene: THREE.Object3D, frames?: Frames): THREE.Animati
     return k;
   });
 }
+/** dá às imagens de um GLB o nome das texturas: é por ele que os motores chamam os arquivos que tiram de lá */
+export function nameImages(b: ArrayBuffer): Uint8Array {
+  const d = new DataView(b),
+    n = d.getUint32(12, true),
+    J = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n)));
+  for (const t of J.textures ?? []) if (t.name && J.images[t.source]) J.images[t.source].name ??= t.name;
+  const s = strToU8(JSON.stringify(J)),
+    m = Math.ceil(s.length / 4) * 4,
+    out = new Uint8Array(b.byteLength - n + m),
+    o = new DataView(out.buffer);
+  out.set(new Uint8Array(b, 0, 20));
+  out.fill(32, 20, 20 + m);
+  out.set(s, 20);
+  out.set(new Uint8Array(b, 20 + n), 20 + m);
+  o.setUint32(8, out.length, true);
+  o.setUint32(12, m, true);
+  return out;
+}
 export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
   const v = s.view;
   if (!v) throw new Error('A janela 3D ainda não abriu.');
@@ -515,7 +543,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
         onlyVisible: true,
         maxTextureSize: o.tex ?? 2048,
       } as any)) as ArrayBuffer;
-      return { name: name + '.glb', data: new Uint8Array(b), type: 'model/gltf-binary' };
+      return { name: name + '.glb', data: nameImages(b), type: 'model/gltf-binary' };
     }
     if (o.format === 'usdz') {
       scene.traverse((q) => {

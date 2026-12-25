@@ -80,6 +80,21 @@ void main(){ vec3 N=normalize(vN); vec4 s=vec4(0); float T=float(textureSize(tD,
   if(c>0.0){ float oc=k>uBias*0.6?1.0-smoothstep(0.15,1.0,k/uFar):0.0; s.xy+=vec2(c*(1.0-oc),c); } else s.zw+=vec2(-c*exp(-max(k,0.0)/uSig),-c); } o=s; }`;
 const AO_OUT = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; uniform sampler2D tS; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy), z=textureSize(tS,0); vec4 s=vec4(0); float w=0.0; for(int r=0;r<5&&w<=0.0;r+=(r==0?1:1)){ int R=r==0?1:r+1; for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){ ivec2 q=clamp(p+ivec2(x,y),ivec2(0),z-1); vec4 k=texelFetch(tS,q,0); if(k.y<=0.0) continue; float g=exp(-float(x*x+y*y)*(r==0?0.55:0.3)); s+=k*g; w+=g; } } if(w<=0.0){ o=vec4(1,0,0,1); return; } o=vec4(clamp(s.x/s.y,0.0,1.0),s.w>0.0?clamp(s.z/s.w,0.0,1.0):0.0,0.0,1.0); }`;
 
+/** normal do relevo detalhado no espaço da peça, para passar à malha leve */
+const HIGH_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; in vec4 vT; in vec2 vUv; uniform sampler2D tN; out vec4 o;
+void main(){ vec2 e=texture(tN,vUv).rg*2.0-1.0; vec3 N=normalize(vN),T=normalize(vT.xyz),B=normalize(cross(vN,vT.xyz)*vT.w); o=vec4(normalize(T*e.x+B*e.y+N*sqrt(max(0.0,1.0-dot(e,e)))),1.0); }`;
+/** ponto mais próximo com valor: vizinhos e, se preciso, os níveis menores da textura */
+const PICK = /* glsl */ `vec4 pick(sampler2D t, vec2 uv){ ivec2 p=ivec2(gl_FragCoord.xy), s=textureSize(t,0); vec4 k=texelFetch(t,p,0); if(k.a>0.5) return k/k.a;
+  for(int r=1;r<=3;r++) for(int y=-r;y<=r;y++) for(int x=-r;x<=r;x++){ if(max(abs(x),abs(y))!=r) continue; k=texelFetch(t,clamp(p+ivec2(x,y),ivec2(0),s-1),0); if(k.a>0.5) return k/k.a; }
+  for(float l=1.0;l<13.0;l+=1.0){ k=textureLod(t,uv,l); if(k.a>0.1) return k/k.a; } return vec4(0.0,0.0,1.0,1.0); }`;
+/** o mesmo relevo visto da malha leve, na base MikkTSpace que os motores usam (sem normalizar as interpolações) */
+const LOW_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; in vec4 vT; in vec2 vUv; uniform sampler2D tO; out vec4 o; ${PICK}
+void main(){ vec3 n=pick(tO,vUv).xyz, N=vN, T=vT.xyz, B=cross(vN,vT.xyz)*vT.w, a=cross(B,N), b=cross(N,T), c=cross(T,B); float d=dot(T,a);
+  vec3 t=abs(d)<1e-9?vec3(0.0,0.0,1.0):vec3(dot(n,a),dot(n,b),dot(n,c))/d; t=normalize(t); if(t.z<0.12) t=vec3(normalize(t.xy+vec2(1e-6))*0.9928,0.12); o=vec4(t.xy,0.0,1.0); }`;
+const FLAT_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; uniform sampler2D tO; uniform sampler2D tN; out vec4 o; ${PICK}
+float rnd(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+void main(){ vec4 k=texelFetch(tN,ivec2(gl_FragCoord.xy),0); o=vec4(pick(tO,vUv).xy*0.5+0.5+(rnd(gl_FragCoord.xy)-0.5)/255.0,k.b,k.a); }`;
+
 export class BakeError extends Error {}
 export const raw = (
   vertexShader: string,
@@ -614,6 +629,62 @@ export class Baker {
       if (gt !== this.flat) gt.dispose();
       this.giveBack(bg, geo);
     }
+  }
+  /**
+   * Mapa normal de uma malha leve que divide o UV com a detalhada: cada texel guarda a direção da superfície detalhada, vista da
+   * leve. Os outros canais (oclusão fina e translucidez) passam como estão.
+   */
+  retarget(
+    hi: THREE.BufferGeometry,
+    low: { position: Float32Array; normal: Float32Array; tangent: Float32Array; uv: Float32Array; index: Uint32Array },
+    t: TexSet,
+  ): THREE.WebGLRenderTarget {
+    const res = t.res,
+      half = () =>
+        new THREE.WebGLRenderTarget(res, res, {
+          type: THREE.HalfFloatType,
+          depthBuffer: false,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapNearestFilter,
+          magFilter: THREE.LinearFilter,
+        }),
+      A = half(),
+      B = half(),
+      out = new THREE.WebGLRenderTarget(res, res, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter }),
+      g = new THREE.BufferGeometry(),
+      h = this.lend(hi, ['position', 'normal', 'uv', 'tangent']),
+      s = new THREE.Scene(),
+      m = new THREE.Mesh();
+    g.setAttribute('position', new THREE.BufferAttribute(low.position, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(low.normal, 3));
+    g.setAttribute('tangent', new THREE.BufferAttribute(low.tangent, 4));
+    g.setAttribute('uv', new THREE.BufferAttribute(low.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(low.index, 1));
+    m.frustumCulled = false;
+    s.add(m);
+    const draw = (q: THREE.BufferGeometry, k: THREE.Material, rt: THREE.WebGLRenderTarget) => {
+        m.geometry = q;
+        m.material = k;
+        this.with(rt, () => {
+          this.clear();
+          this.r.render(s, this.cam);
+        });
+      },
+      a = this.once('alta', () => raw(UV_VERT, HIGH_FRAG, { tN: { value: null } })),
+      b = this.once('leve', () => raw(UV_VERT, LOW_FRAG, { tO: { value: null } })),
+      c = this.once('chata', () => raw(FS_VERT, FLAT_FRAG, { tO: { value: null }, tN: { value: null } }));
+    a.uniforms.tN.value = c.uniforms.tN.value = t.normal;
+    draw(h, a, A);
+    b.uniforms.tO.value = A.texture;
+    draw(g, b, B);
+    c.uniforms.tO.value = B.texture;
+    this.full(c, out);
+    a.uniforms.tN.value = b.uniforms.tO.value = c.uniforms.tO.value = c.uniforms.tN.value = null;
+    this.giveBack(h, hi);
+    g.dispose();
+    A.dispose();
+    B.dispose();
+    return out;
   }
   private explain(b: Built[]) {
     const l = this.log;

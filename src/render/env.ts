@@ -118,13 +118,13 @@ export const ENVS: Record<string, EnvDef> = {
     level: 0.92,
     // luz principal alta, recorte claro dos dois lados e quase nada de preenchimento: a silhueta escura salta do fundo
     sky: grad([
-      [-1, g(0.03)],
-      [0, g(0.045)],
-      [1, g(0.08, COOL)],
+      [-1, g(0.018)],
+      [0, g(0.028)],
+      [1, g(0.055, COOL)],
     ]),
     lamps: [
-      { az: -26, el: 56, w: 0.46, h: 0.42, i: 11, c: [1, 0.97, 0.93], key: true },
-      { az: 30, el: 38, w: 0.3, h: 0.5, i: 4, c: N },
+      { az: -26, el: 56, w: 0.46, h: 0.42, i: 12.5, c: [1, 0.97, 0.93], key: true },
+      { az: 30, el: 38, w: 0.3, h: 0.5, i: 3, c: N },
       { az: 112, el: 22, w: 0.18, h: 1.05, i: 14, c: [0.93, 0.97, 1.04] },
       { az: -112, el: 22, w: 0.18, h: 1.05, i: 14, c: [0.93, 0.97, 1.04] },
       { az: 180, el: 52, w: 0.6, h: 0.24, i: 6, c: COOL },

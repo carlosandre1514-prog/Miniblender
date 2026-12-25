@@ -11,7 +11,10 @@ for k,t in T.items():
         if not f: continue
         a=f
     elif f and f['n']>=60: w=min(.65,f['n']/(f['n']+.35*t['n'])+.15)
-    lg=math.log(max(lum(a['k']),1e-3)) if w==0 else (1-w)*math.log(max(lum(t['k']),1e-3))+w*math.log(max(lum(f['k']),1e-3))
+    lin=lambda v:(max(v,4)/255)**2.2
+    # metade pela média, metade pela mediana: brilho e reflexo pesam na média e enganam
+    r=lambda q:.5*math.log(max(lum(q['k']),1e-3))+.5*math.log(lin(q['pa'][1])/lin(q['pb'][1]))
+    lg=r(a) if w==0 else (1-w)*r(t)+w*r(f)
     n=a['n']; g=forca*min(1,n/220); g*=.8 if re.match(r'^(Calça|Barra da calça|Blusa|Manga|Punho|Gola|Pé da gola|Lenço)',k) else 1
     v=velho.get(k,[1,1]); m=min(4.5,max(.2,v[0]*math.exp(lg*g))); c=v[1]
     if n>=160: c=min(1.8,max(.6,c*math.exp(.55*g*max(-.8,min(.8,esp(a['pa'])-esp(a['pb']))))))
