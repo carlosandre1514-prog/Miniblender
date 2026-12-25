@@ -25,3 +25,4 @@ const blusaMat = () => { const L = `vec3 r = vec3(abs(attr(rx)), attr(ry), attr(
   const c = [costuraG('abs(am - 0.075) * 0.26', '1.0'), costuraG('abs(r.z - 0.012)', 'step(am, 0.075) * step(1.44, r.y) * step(0.05, r.x)'), costuraG('abs(r.z - 0.013)', 'step(0.075, am) * step(am, 0.98) * step(el, 0.0)'), costuraG('r.x', 'step(0.03, r.z) * step(am, 0.01)'),
     costuraG('abs(am - 0.72) * 0.26', 'step(r.z, 0.014)'), costuraG('abs(am - 1.3) * 0.24', 'step(r.z, 0.075)')].join('');
   return panoCamo(`{ ${L} ${c} ${vincoG('0.35 + 0.65 * exp(-pow((attr(arm) - 1.0) / 0.32, 2.0))')} }`); };
+const barraMat = () => panoCamo(`{ ${costuraG('attr(cost)', 'step(0.012, attr(bainha))')} ${costuraG('abs(attr(bainha) - 0.0125)')} ${vincoG('0.5')} float po = smoothstep(0.36, 0.2, P.y) * (0.5 + 0.6 * fbm(P * 22.0)); s.color = mix(s.color, vec3(0.088, 0.082, 0.076), sat(po) * 0.4); }`);

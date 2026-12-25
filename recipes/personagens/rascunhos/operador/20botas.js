@@ -1,4 +1,5 @@
-/* ---------- botas: modeladas no eixo do pé, com calcanhar em z=0, sola em y=0 e lado de fora em +x ---------- */
+/* ---------- botas táticas: forma em seções medidas, painéis de couro com vivo, cano de lona, faixa no alto, língua, argolas, ganchos e solado ----------
+   referencial da bota: calcanhar em z = 0, chão em y = 0, lado de fora em +x; medidas em milímetros nas tabelas */
 const pe = (() => { // medidas do pé descalço em repouso
   const T = h.tights, an = R.foot_L; let a = null, b = null;
   for (let i = 0; i < T.nV; i++) { const x = T.attrs.rx.data[i], y = T.attrs.ry.data[i], z = T.attrs.rz.data[i]; if (x < 0 || y > an[1] * 1.02) continue; if (!a || z < a[2]) a = [x, y, z]; if (!b || z > b[2]) b = [x, y, z]; }
@@ -6,64 +7,108 @@ const pe = (() => { // medidas do pé descalço em repouso
 })();
 const giroF = Math.atan2(F.foot_L[8], F.foot_L[10]) * 180 / PI, giroPe = pe.yaw * 180 / PI + giroF;
 const calc = (() => { const p = pe.a, M = F.foot_L; const q = [M[0] * p[0] + M[8] * p[2] + M[12], 0, M[2] * p[0] + M[10] * p[2] + M[14]]; const d = [Math.sin(giroPe * DEG), 0, Math.cos(giroPe * DEG)]; return va(q, vm(d, -0.013)); })();
-const tornozelo = (() => { const d = vs(J.foot_L, calc), a = giroPe * DEG; return [d[0] * Math.cos(a) - d[2] * Math.sin(a), J.foot_L[1], d[0] * Math.sin(a) + d[2] * Math.cos(a)]; })();
-const canela = (() => { const p = vmx(J.foot_L, J.shin_L, 0.36), d = vs(p, calc), a = giroPe * DEG; return [d[0] * Math.cos(a) - d[2] * Math.sin(a), p[1], d[0] * Math.sin(a) + d[2] * Math.cos(a)]; })();
-const LP = pe.L + 0.03, alt = bocaBota + 0.012;
-const botaV = cache('operador-bota', [pe, tornozelo, canela, alt, 5], () => {
-  const [ax, ay, az] = tornozelo, [cx, , cz] = canela, yT = alt;
-  const vol = (e) => sdf.capsule([0, 0.056, 0.04], [0.001, 0.056, 0.11], 0.036 + e, 0.038 + e)
-    .add(sdf.capsule([0.002, 0.05, 0.1], [0.004, 0.0475, 0.212], 0.038 + e, 0.0445 + e), 0.02)
-    .add(sdf.ellipsoid(0.043 + e, 0.0335 + e, 0.058 + e).at(-0.002, 0.0465, 0.2475), 0.02)
-    .add(sdf.capsule([ax * 0.6, 0.108, az + 0.012], [0.003, 0.058, 0.196], 0.04 + e, 0.033 + e), 0.028)
-    .add(sdf.limb([[ax, 0.075, az - 0.012, 0.0455 + e], [lerp(ax, cx, 0.45), 0.15, lerp(az, cz, 0.45) - 0.004, 0.05 + e], [cx, yT + 0.004, cz - 0.005, 0.062 + e], [cx - 0.003, yT + 0.05, cz - 0.006, 0.064 + e]]), 0.03);
-  const lat = (pts, w = 0.3) => sdf.extrude(shape(smooth2(pts, 5, true)), w, 0).rotate(0, -90, 0); // desenho visto de lado: [z, y]
-  const topo = (y) => sdf.plane([0, 1, 0.1], y * 0.995 + cz * 0.0995);
-  const chao = sdf.plane([0, -1, 0], -0.024);
-  const biqueira = lat([[0.236, -0.02], [0.226, 0.05], [0.222, 0.12], [0.35, 0.12], [0.35, -0.02]]);
-  const contra = lat([[-0.05, -0.02], [-0.05, 0.13], [0.03, 0.128], [0.052, 0.105], [0.085, 0.075], [0.1, 0.03], [0.1, -0.02]]);
-  const vista = lat([[0.2, 0.052], [0.165, 0.072], [0.128, 0.1], [0.104, 0.135], [0.1, 0.18], [0.104, yT + 0.03], [0.2, yT + 0.03], [0.2, 0.13], [0.235, 0.09], [0.228, 0.06]]);
-  const gola = lat([[-0.08, yT - 0.034], [0.04, yT - 0.036], [0.107, yT - 0.03], [0.107, yT + 0.05], [-0.08, yT + 0.05]]);
-  const frente = (dx) => sdf.box(2 * dx, 0.34, 0.13, 0.003).at(0, 0.232, 0.17).add(sdf.box(2 * dx, 0.1, 0.09, 0.003).rotate(-38, 0, 0).at(0, 0.115, 0.19), 0.004);
-  const D = (q) => (v) => -q.dist(v.x, v.y, v.z);
-  let cab = vol(0).and(chao).and(topo(yT), { round: 0.002 }).sub(frente(0.0115).and(sdf.plane([0, -1, 0], -0.079)), 0.0014).sub(vol(-0.0045).and(sdf.plane([0, -1, 0], -(yT - 0.045))), 0.0015).mesh({ res: 0.0024 });
-  const ext = (v) => (v.y > yT - 0.045 && vol(-0.002).dist(v.x, v.y, v.z) < 0 ? -1 : 1);
-  const baixo = (v) => Math.max(D(contra)(v), D(biqueira)(v), 0.071 + 0.006 * Math.sin(v.z * 30) - v.y);
-  cab = relevo(cab, (v) => Math.min(ext(v), D(vista)(v)), 0.0017, 0.0014, 'couro');
-  cab = relevo(cab, baixo, 0.0017, 0.0014, 'couro');
-  cab = relevo(cab, D(biqueira), 0.0015, 0.0014, 'couro'); cab = relevo(cab, D(contra), 0.0013, 0.0014, 'couro');
-  cab = relevo(cab, (v) => Math.min(ext(v), D(gola)(v)), 0.0034, 0.006, 'gola');
-  // língua, com a ponta dobrada para a frente
-  const ling = vol(-0.0006).sub(vol(-0.006)).and(sdf.box(0.072, 0.4, 0.2, 0.01).at(0, 0.27, az + 0.13), 0.003).and(topo(yT + 0.014), 0.003)
-    .add(vol(0.0105).sub(vol(0.0055)).and(sdf.box(0.064, 0.042, 0.1, 0.008).at(cx, yT - 0.002, cz + 0.08), 0.0022), 0.001)
-    .add(vol(0.0105).sub(vol(-0.004)).and(sdf.box(0.064, 0.0085, 0.1, 0.004).at(cx, yT + 0.0155, cz + 0.08), 0.004), 0.003);
-  const cost = (v) => { let m = 1; for (const q of [biqueira, contra, vista]) { const d = q.dist(v.x, v.y, v.z); m = Math.min(m, Math.abs(d + 0.0028), Math.abs(d + 0.0056)); } return m; };
-  cab = cab.mask('costura', cost); const lin = ling.mesh({ res: 0.0024 });
-  // sola
-  const meia = (z) => { const P = [[-0.002, 0.012], [0.008, 0.029], [0.03, 0.0385], [0.06, 0.0395], [0.11, 0.0385], [0.16, 0.0435], [0.205, 0.0495], [0.245, 0.0475], [0.275, 0.038], [0.293, 0.024], [LP - 0.003, 0.008]]; let i = 0; while (i < P.length - 2 && z > P[i + 1][0]) i++; const t = clamp((z - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1); return lerp(P[i][1], P[i + 1][1], t); };
-  const eixoX = (z) => 0.004 * bump(z, 0.21, 0.07) - 0.006 * S01(0.24, 0.31, z);
-  const planta = (e, z0 = -0.002, z1 = LP - 0.003) => { const n = 36, A = [], B = []; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n); A.push([eixoX(z) + meia(z) + e, -z]); B.push([eixoX(z) - meia(z) - e, -z]); } return shape(smooth2([...A, ...B.reverse()], 2, true)); };
-  const placa = (s, y0, y1, b) => extrudeShape(s, y1 - y0, { axis: 'y', bevel: b, bevelSegments: 2, smooth: 40 }).move(0, (y0 + y1) / 2, 0);
-  const dentes = []; for (let z = 0.004; z < LP - 0.006; z += 0.0185) if (z < 0.092 || z > 0.128) for (const s of [1, -1]) dentes.push(rect(0.03, 0.0062, 0.001).move(eixoX(z) + s * (meia(z) + 0.006), -z - 0.004));
-  const base = planta(0.0052).subtract(...dentes).subtract(rect(0.3, 0.034).move(0, -0.112));
-  const sola = join([placa(planta(0.0042), 0.0125, 0.0225, 0.0016).group('sola'), placa(planta(0.0058), 0.0225, 0.0305, 0.0022).group('vira'), placa(base, 0, 0.0128, 0.0012).group('sola')]);
-  // ilhoses, ganchos e cadarço assentados no couro
-  const b = bvhOf(cab), pouso = (x, t) => { const o = t < 0.52 ? [x, lerp(0.16, 0.24, t / 0.52), lerp(0.232, 0.165, t / 0.52)] : [x + (t - 0.52) * cx * 2, lerp(0.15, yT - 0.022, (t - 0.52) / 0.48), 0.3], d = t < 0.52 ? vn([0, -0.8, -0.6 + 0.3 * (1 - t)]) : [0, -0.12 * (1 - t), -1]; const q = b.raycast(o, vn(d)); return q ? { p: q.p, n: q.n } : { p: o, n: [0, 0, 1] }; };
-  const filas = 8, W = 0.0205, metal = [], fio = [], P = [];
-  for (let i = 0; i < filas; i++) for (const s of [1, -1]) { const q = pouso(s * W, i / (filas - 1)); P.push(q);
-    metal.push(i < 4 ? torus(0.0034, 0.00095, { segments: 20, sides: 10 }).align(q.n, va(q.p, vm(q.n, 0.0006))) : join([cylinder(0.0036, 0.0014, { segments: 20, bevel: 0.0004 }).align(q.n, va(q.p, vm(q.n, 0.0007))), tube([va(q.p, vm(q.n, 0.001)), va(va(q.p, vm(q.n, 0.0055)), [s * 0.0012, 0, 0]), va(va(q.p, vm(q.n, 0.0058)), [s * 0.0052, 0, 0]), va(va(q.p, vm(q.n, 0.003)), [s * 0.0066, 0, 0])], { radius: 0.0011, segments: 10, caps: 'round' })])); }
-  const corda = (pts, r = 0.0022) => tube(pts, { radius: r, segments: 10, caps: 'round' });
-  for (let i = 0; i < filas - 1; i++) for (const s of [0, 1]) { const A = P[2 * i + s], B = P[2 * i + 3 - s], m = vmx(A.p, B.p, 0.5), n = vn(va(A.n, B.n)); fio.push(corda([va(A.p, vm(A.n, 0.002)), va(vmx(A.p, B.p, 0.25), vm(n, 0.0035)), va(m, vm(n, s ? 0.0062 : 0.0025)), va(vmx(A.p, B.p, 0.75), vm(n, 0.0035)), va(B.p, vm(B.n, 0.002))])); }
-  fio.push(corda([va(P[0].p, vm(P[0].n, 0.002)), va(vmx(P[0].p, P[1].p, 0.5), [0, 0.003, 0.002]), va(P[1].p, vm(P[1].n, 0.002))]));
-  const no = va(vmx(P[2 * filas - 2].p, P[2 * filas - 1].p, 0.5), [0, 0.004, 0.008]);
-  for (const s of [1, -1]) { fio.push(corda([va(P[2 * filas - 2 + (s > 0 ? 0 : 1)].p, [0, 0, 0.002]), va(no, [s * 0.008, 0, 0]), no])); fio.push(corda([no, va(no, [s * 0.016, 0.007, 0.006]), va(no, [s * 0.036, -0.002, 0.004]), va(no, [s * 0.04, -0.016, -0.001]), va(no, [s * 0.022, -0.01, 0.004]), no])); fio.push(corda([no, va(no, [s * 0.008, -0.012, 0.007]), va(no, [s * 0.017, -0.034, 0.004]), va(no, [s * 0.02, -0.052, 0.003])])); }
-  fio.push(sdf.ellipsoid(0.0052, 0.0042, 0.0042).at(...no).mesh({ res: 0.0012 }));
-  const puxador = join([extrudeShape(rect(0.016, 0.046, 0.002), 0.0022, { bevel: 0.0006 }).move(cx, yT - 0.006, cz - 0.0625)]);
-  return { cab, lin, sola, metal: join(metal), fio: join(fio), puxador };
+const naBota = (p) => { const d = vs(p, calc), a = giroPe * DEG; return [d[0] * Math.cos(a) - d[2] * Math.sin(a), p[1], d[0] * Math.sin(a) + d[2] * Math.cos(a)]; };
+const tornozelo = naBota(J.foot_L), canela = naBota(vmx(J.foot_L, J.shin_L, 0.36));
+// seções da ponta do pé ao cano: frente [z, y], trás [z, y], meia largura de fora e de dentro, onde fica a parte mais larga, redondeza de cima e de baixo
+const SEC = [
+  [284.5, 46, 284.5, 46, 0, 0, 0.55, 2.2, 2.3], [282, 58, 282, 35, 15, 14.5, 0.55, 2.2, 2.3], [276, 68.5, 277, 28, 28, 26.5, 0.55, 2.2, 2.3], [266, 76, 266, 22, 38.5, 36, 0.56, 2.2, 2.4],
+  [252, 80, 250, 18, 46.5, 43, 0.58, 2.15, 2.5], [236, 81.5, 232, 15, 51, 46.5, 0.6, 2.15, 2.6], [219, 81.5, 212, 13.5, 53, 48.5, 0.62, 2.1, 2.6], [203, 82, 190, 13, 52.5, 48, 0.63, 2.05, 2.6],
+  [187, 88, 166, 13.5, 50.5, 46, 0.64, 1.95, 2.6], [170, 98.5, 142, 15.5, 47.5, 43.5, 0.65, 1.87, 2.6], [155, 111, 117, 19, 45, 41, 0.65, 1.85, 2.6], [143.5, 124.5, 90, 23, 43, 39.5, 0.64, 1.87, 2.5],
+  [135, 139, 62, 26, 41.5, 38.5, 0.6, 1.92, 2.4], [129.5, 154.5, 36, 28.5, 40, 38, 0.56, 2, 2.3], [127, 170, 15, 38, 38.5, 37, 0.53, 2, 2.25], [126, 182, 6.5, 60, 37.5, 36.5, 0.5, 2, 2.2],
+  [125.7, 192, 6.5, 84, 37.5, 36.5, 0.5, 2, 2.15], [125.8, 201, 12, 108, 38.5, 37.5, 0.5, 2, 2.1], [126, 209, 18.5, 131, 40.5, 39.5, 0.5, 2.02, 2.05], [126.4, 216, 22.5, 155, 42.5, 41.5, 0.5, 2.05, 2.05],
+  [126.8, 222, 24.5, 180, 44, 43, 0.5, 2.05, 2.05], [127.2, 228, 25, 205, 45, 44, 0.5, 2.05, 2.05], [127.6, 234, 25, 228, 46, 45, 0.5, 2.05, 2.05], [129, 270, 24, 266, 47, 46, 0.5, 2.05, 2.05] ];
+const secaoBota = (v) => { const n = SEC.length, row = (i) => { if (i < 0) { const r = SEC[1]; return [r[2], r[3], r[0], r[1], -r[4], -r[5], r[6], r[7], r[8]]; } if (i >= n) return SEC[n - 1].map((x, k) => 2 * x - SEC[n - 2][k]); return SEC[i]; };
+  const i = Math.min(n - 2, Math.floor(v)), f = v - i, [a, b, c, d] = [row(i - 1), row(i), row(i + 1), row(i + 2)]; return b.map((x, k) => 0.5 * (2 * x + (c[k] - a[k]) * f + (2 * a[k] - 5 * x + 4 * c[k] - d[k]) * f * f + (3 * x - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
+// o cano acompanha a inclinação da canela
+const inclina = (canela[0] - tornozelo[0]) / (canela[1] - tornozelo[1]), desvioX = (y) => 1000 * (tornozelo[0] * S01(45, 105, y) + inclina * Math.max(0, y / 1000 - tornozelo[1] - 0.01));
+const formaBota = (v, u) => { const [Az, Ay, Bz, By, wo, wi, m, nt, nb] = secaoBota(v), c = Math.cos(u), s = Math.sin(u), k = Math.abs(c), n = c >= 0 ? nt : nb, e = k ** (2 / n), w = s >= 0 ? wo : wi, Cz = lerp(Az, Bz, m), Cy = lerp(Ay, By, m);
+  const z = c >= 0 ? lerp(Cz, Az, e) : lerp(Cz, Bz, e), y = c >= 0 ? lerp(Cy, Ay, e) : lerp(Cy, By, e); return [(Math.sign(s) * w * Math.abs(s) ** (2 / n) + desvioX(y)) / 1000, y / 1000, z / 1000]; };
+// linha de cima do solado e linha de baixo (bico levantado), ao longo do pé
+const naTabela = (T) => (z) => { let i = 0; while (i < T.length - 2 && z > T[i + 1][0]) i++; const n = T.length, q = (k) => T[clamp(k, 0, n - 1)], [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)], f = clamp((z - b[0]) / (c[0] - b[0]), 0, 1), L = c[0] - b[0], m1 = (c[1] - a[1]) / (c[0] - a[0] || 1) * L, m2 = (d[1] - b[1]) / (d[0] - b[0] || 1) * L; return b[1] * (2 * f ** 3 - 3 * f * f + 1) + m1 * (f ** 3 - 2 * f * f + f) + c[1] * (3 * f * f - 2 * f ** 3) + m2 * (f ** 3 - f * f); };
+const yVira = naTabela([[-6, 51], [10, 48.5], [28, 42.5], [44, 42.5], [60, 45], [76, 42.5], [92, 35.5], [110, 29.5], [130, 25.5], [160, 23], [195, 24], [225, 28.5], [250, 35], [270, 41.5], [292, 48]]);
+const yChao = naTabela([[-6, 0.8], [8, 0], [200, 0], [215, 1], [235, 4.6], [255, 10.6], [272, 17.6], [292, 27]]);
+// distância com sinal até um desenho visto de lado (z, y); positiva dentro
+const desenho = (curva, fecho) => { const P = [...smooth2(curva, 6, false), ...fecho], n = P.length; return (z, y) => { let d = 1e9, dentro = false; for (let i = 0, j = n - 1; i < n; j = i++) { const a = P[j], b = P[i], ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((z - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, Math.hypot(z - a[0] - ex * t, y - a[1] - ey * t)); if (a[1] > y !== b[1] > y && z < (ex * (y - a[1])) / ey + a[0]) dentro = !dentro; } return dentro ? d : -d; }; };
+const PAINEL = {
+  couro: desenho([[-2, 129.5], [10, 129], [22, 127], [34, 117], [47, 106.5], [61, 100], [73, 99], [83, 104], [90.5, 114], [94.5, 127], [95.5, 142], [94.8, 160], [94, 180], [93.5, 205], [93.5, 250]], [[260, 250], [260, -40], [-60, -40], [-60, 129.5]]),
+  vista: desenho([[93.5, 250], [93.5, 205], [94, 180], [94.8, 160], [95.5, 142], [97.5, 128], [104, 117], [118, 106], [134, 94], [147, 84.5], [157, 79], [167, 76.5], [177, 78], [185, 84], [193, 95], [201, 116]], [[260, 116], [260, 250]]),
+  lateral: desenho([[156, 100], [148, 91], [141, 85.5], [133, 80.5], [121, 75.5], [108, 67], [98.5, 57], [93, 45], [90, 28]], [[90, -40], [-60, -40], [-60, 150], [156, 150]]),
+  contra: desenho([[-10, 129.5], [10, 129], [23, 124.5], [36, 112], [47.5, 95.5], [56.5, 77], [62.5, 58], [65, 40], [65.5, 25]], [[65.5, -40], [-60, -40], [-60, 129.5]]),
+  biqueira: desenho([[214, 118], [208.5, 98], [203, 81], [196, 64], [187, 48], [180, 34], [177, 15]], [[177, -40], [340, -40], [340, 118]]),
+  gola: (z, y) => y - 189.5 - 0.015 * z };
+const yBoca = (z) => 223.5 + 0.02 * z; // altura do cano, um pouco mais alta na frente
+// contornos onde f = 0 numa malha: listas de pontos com normal, em ordem
+const isolinha = (m, f, ok) => { const N = m.vertNormals(), n = m.nV, D = new Float64Array(n); for (let i = 0; i < n; i++) D[i] = f({ x: m.P[3 * i], y: m.P[3 * i + 1], z: m.P[3 * i + 2], i }) || 1e-12;
+  const t = m.topo, pt = new Map(), viz = new Map(), no = (e) => { if (!pt.has(e)) { const a = t.ea[e], b = t.eb[e], w = D[a] / (D[a] - D[b]), q = (A) => [0, 1, 2].map((k) => lerp(A[3 * a + k], A[3 * b + k], w)); pt.set(e, { p: q(m.P), n: vn(q(N)) }); } return e; };
+  for (let g = 0; g < m.nF; g++) { const X = []; for (let c = m.S[g]; c < m.S[g + 1]; c++) { const a = m.C[c], b = m.C[t.next(c)]; if (D[a] * D[b] < 0) X.push(no(t.ce[c])); } for (let k = 0; k + 1 < X.length; k += 2) for (const [a, b] of [[X[k], X[k + 1]], [X[k + 1], X[k]]]) viz.has(a) ? viz.get(a).push(b) : viz.set(a, [b]); }
+  const visto = new Set(), out = [], anda = (s) => { const L = [s]; visto.add(s); let v = s; for (;;) { const w = viz.get(v).find((q) => !visto.has(q)); if (w === undefined) break; visto.add(w); L.push(w); v = w; } return L; };
+  for (const [e, l] of viz) if (l.length === 1 && !visto.has(e)) out.push({ L: anda(e), fechado: false }); for (const [e] of viz) if (!visto.has(e)) out.push({ L: anda(e), fechado: true });
+  // separa onde o trecho não serve, alisa e refaz em passo regular
+  const r = []; for (const { L, fechado } of out) { let P = L.map((e) => pt.get(e)); if (ok) { const pedaços = [[]]; if (fechado) { const k = P.findIndex((q) => !ok(q.p, q.n)); if (k > 0) P = [...P.slice(k), ...P.slice(0, k)]; } for (const q of P) ok(q.p, q.n) ? pedaços.at(-1).push(q) : pedaços.at(-1).length && pedaços.push([]); for (const q of pedaços) if (q.length > 3) r.push({ P: q, fechado: fechado && q.length === L.length }); } else if (P.length > 3) r.push({ P, fechado }); }
+  return r.map(({ P, fechado }) => { const n2 = P.length, g = (k) => (fechado ? P[(k + n2) % n2] : P[clamp(k, 0, n2 - 1)]); for (let it = 0; it < 3; it++) P = P.map((q, i) => (!fechado && (i === 0 || i === n2 - 1) ? q : { p: va(vm(q.p, 0.5), vm(va(g(i - 1).p, g(i + 1).p), 0.25)), n: vn(va(q.n, vm(va(g(i - 1).n, g(i + 1).n), 0.5))) }));
+    const passo = 0.0026, A = [0]; for (let i = 1; i < n2; i++) A.push(A[i - 1] + vdist(P[i].p, P[i - 1].p)); const T = A.at(-1), q = Math.max(3, Math.round(T / passo)), O = []; let j = 0; for (let i = 0; i <= q - (fechado ? 1 : 0); i++) { const s = T * i / q; while (j < n2 - 2 && A[j + 1] < s) j++; const w = clamp((s - A[j]) / (A[j + 1] - A[j] || 1), 0, 1); O.push({ p: vmx(P[j].p, P[j + 1].p, w), n: vn(vmx(P[j].n, P[j + 1].n, w)) }); } return { P: O, fechado, comp: T }; }).filter((q) => q.comp > 0.008); };
+const vivoDe = (m, f, r, off, ok) => isolinha(m, f, ok).map(({ P, fechado }) => tube(P.map((q) => va(q.p, vm(q.n, off))), { radius: r, segments: 8, closed: fechado, ...(fechado ? {} : { caps: 'round' }) }));
+const botaV = cache('operador-bota', [pe, tornozelo, canela, SEC, facetas.toString(), 4], () => {
+  const mm = (f) => (v) => f(v.z * 1000, v.y * 1000) / 1000, nU = 156, V0 = []; for (let i = 0; i < SEC.length - 1; i++) { const k = i < 7 ? 8 : i < 13 ? 11 : i < 21 ? 7 : i === 21 ? 5 : 15; for (let q = 0; q < k; q++) V0.push(i + q / k); } V0.push(SEC.length - 1);
+  const casco = gridSurface(nU, V0.length - 1, (i, j) => formaBota(V0[j], i / nU * TAU), { wrapU: true, weldPoles: true }), b0 = bvhOf(casco);
+  // eixo do cano e linha do peito do pé
+  const cil = (g, y, off = 0) => { const o = [desvioX(y) / 1000, y / 1000, 0.076], q = b0.raycast(o, [Math.sin(g * DEG), 0, Math.cos(g * DEG)]); return q ? va(q.p, vm(q.n, off)) : o; };
+  const FR = [], S = [0]; for (let v = 7.2; v <= 22.95; v += 0.12) { const p = secaoBota(v); FR.push([desvioX(p[1]) / 1000, p[1] / 1000, p[0] / 1000]); if (FR.length > 1) S.push(S.at(-1) + 1000 * vdist(FR.at(-1), FR.at(-2))); }
+  const eixoF = (s) => { let i = 0; while (i < S.length - 2 && S[i + 1] < s) i++; const w = (s - S[i]) / (S[i + 1] - S[i]), a = FR[Math.max(0, i - 2)], c = FR[Math.min(FR.length - 1, i + 3)]; return { p: vmx(FR[i], FR[i + 1], w), t: vn(vs(c, a)) }; };
+  const cru = (s, x) => { const { p, t } = eixoF(s), n = vn(vx([1, 0, 0], t)), q = b0.raycast(va(va(p, [x / 1000, 0, 0]), vm(n, 0.045)), vm(n, -1)); return q ? q.p : va(p, [x / 1000, 0, 0]); };
+  const naFrente = (s, x) => { const e = 3, X = vs(cru(s, x + e), cru(s, x - e)), T = vs(cru(s + e, x), cru(s - e, x)), n = vn(vx(X, T)); return { p: cru(s, x), n, x: vn(X), t: vn(T) }; }, solto = (s, x, off) => { const q = naFrente(s, x); return va(q.p, vm(q.n, off / 1000)); };
+  const sBoca = (() => { for (let i = 0; i < FR.length; i++) if (FR[i][1] * 1000 > yBoca(127)) return S[i]; return S.at(-1); })();
+  const abre = (s) => (s < 14 ? 15.5 * Math.sqrt(Math.max(0, 1 - (1 - s / 14) ** 2)) : 15.5 + 4 * S01(14, 70, s) + 3 * S01(70, 170, s));
+  const abertura = (v) => { const y = v.y, z = v.z; let d = 1e9, s = 0; for (let i = 0; i < FR.length - 1; i++) { const a = FR[i], b = FR[i + 1], ey = b[1] - a[1], ez = b[2] - a[2], t = clamp(((y - a[1]) * ey + (z - a[2]) * ez) / (ey * ey + ez * ez), i ? 0 : -9, 1), q = Math.hypot(y - a[1] - ey * t, z - a[2] - ez * t); if (q < d) { d = q; s = lerp(S[i], S[i + 1], t); } } const x = Math.abs(v.x * 1000 - desvioX(y * 1000)); return (s <= 0 ? Math.hypot(x, s) : Math.max(x - abre(s), d * 1000 - 12)) / 1000; };
+  // pano do cano com as dobras da referência; o couro fica liso, com vincos leves onde o pé dobra
+  const kB = 0.805, gr = (L) => L.map(([g, y]) => [g * kB, y]), amasso = facetas([ ...prega(gr([[54, 174], [80, 167], [100, 156], [124, 143], [150, 133], [168, 129]]), 4.2, 3.2, 7), ...prega(gr([[60, 131], [90, 122], [114, 114], [136, 111]]), 3.8, 2.4, -7), ...prega(gr([[146, 182], [172, 170], [198, 157], [224, 149], [240, 147]]), 3.4, 2.6, 7), ...prega(gr([[156, 119], [184, 115], [214, 119]]), 3, 1.8, -6),
+    ...prega(gr([[306, 172], [282, 163], [258, 153], [238, 137], [216, 130]]), 4, 3, 7), ...prega(gr([[300, 130], [272, 121], [248, 114], [226, 110]]), 3.6, 2.2, -7), ...emGraus(kB, [[[96, 140, 1], [106, 131, 1.4], [120, 126, 1]], [[262, 141, 1], [252, 131, 1.2]], [[180, 139, 1.4], [196, 136, 1]], [[104, 178, -1.4], [128, 168, -1]], [[262, 176, -1.4], [246, 168, -1]],
+    [[0, 192, 0], [60, 189, -1.4], [120, 188, -1.6], [180, 187, -1.6], [240, 188, -1.6], [300, 189, -1.4], [355, 192, 0]], [[30, 200, 0], [120, 200, 0], [240, 200, 0], [330, 200, 0]], [[0, 90, 0], [90, 90, 0], [180, 90, 0], [270, 90, 0]], [[20, 150, 0], [22, 120, 0]], [[340, 150, 0], [338, 120, 0]]])], { volta: 360 * kB, suave: 0.8, malha: 6 });
+  const pisa = [186, 192.5, 199].map((z, k) => [[-34, -20, 0, 20, 34].map((x) => { const q = b0.raycast([x / 1000, 0.2, (z + 4 - 0.004 * x * x * (k - 0.4)) / 1000], [0, -1, 0]); return q.p; }), -0.0011, 0.0026, { ponta: 0.3 }]);
+  const NC = casco.vertNormals();
+  // só o pano recebe as dobras fundas: perto da divisa elas morrem
+  const P2 = casco.P.slice(); for (let i = 0; i < casco.nV; i++) { const z = casco.P[3 * i + 2] * 1000, y = casco.P[3 * i + 1] * 1000, k = S01(0.4, 5, -PAINEL.couro(z, y)) * S01(0.5, 5, 190 + 0.015 * z - y); if (k <= 0) continue; const d = 1.35 * k * amasso(Math.atan2(casco.P[3 * i] * 1000 - desvioX(y), z - 76) / DEG * kB, y); for (let c = 0; c < 3; c++) P2[3 * i + c] += NC[3 * i + c] * d / 1000; P2[3 * i + 1] -= 0.3 * Math.max(0, d) / 1000; }
+  let m = casco.share({ P: P2 }).clip((v) => Math.min(v.y - (yVira(v.z * 1000) - 9) / 1000, (yBoca(v.z * 1000) - v.y * 1000) / 1000)).clip(abertura);
+  const nomes = { couro: 'couro', contra: 'couro', lateral: 'couro', biqueira: 'couro', vista: 'couro' }; for (const k in nomes) m = m.region(k === 'lateral' ? (v) => Math.min(mm(PAINEL.lateral)(v), mm(PAINEL.couro)(v)) : mm(PAINEL[k]), nomes[k]); m = m.region((v) => Math.min(mm(PAINEL.gola)(v), -mm(PAINEL.vista)(v)), 'gola');
+  const liso = m, alt = { couro: 0.9, lateral: 0.5, contra: 1.3, biqueira: 1.3, vista: 1.0 }, sobe = (v) => { const z = v.z * 1000, y = v.y * 1000; let q = 0; for (const k in alt) q += alt[k] * S01(-0.3, 0.6, k === 'lateral' ? Math.min(PAINEL.lateral(z, y), PAINEL.couro(z, y)) : PAINEL[k](z, y)); return (q + 2.1 * S01(-0.3, 1.2, Math.min(PAINEL.gola(z, y), -PAINEL.vista(z, y))) * (1 - 0.35 * S01(8, 0, yBoca(z) - y))) / 1000; };
+  m = m.displace(sobe); m = risca(m, pisa);
+  const costura = (v) => { const z = v.z * 1000, y = v.y * 1000, d = (k) => PAINEL[k](z, y), a = Math.min(...[[d('biqueira'), 2.6], [d('biqueira'), 5], [d('lateral'), 3], [d('lateral'), 5.4], [d('contra'), 3], [d('vista'), 3], [PAINEL.gola(z, y) - (yBoca(z) - 193), 3]].map(([q, o]) => Math.abs(q - o))); return a / 1000; };
+  m = m.mask('costura', costura); const dentroF = (p) => p[1] * 1000 > yVira(p[2] * 1000) - 6;
+  // forro: a borda do cano vira para dentro
+  m = m.extend({ steps: 5, group: 'forro', edge: (v) => v.y * 1000 > yBoca(v.z * 1000) - 1.2, to: (v, t) => { const c = [desvioX(v.y * 1000) / 1000, v.y, 0.076], d = vn(vs(c, [v.x, v.y, v.z])); return va([v.x, v.y - 0.026 * t * t, v.z], vm(d, 0.0045 * Math.sin(Math.min(1, t * 1.6) * PI / 2))); } });
+  const F0 = (k) => mm(PAINEL[k]), viv = [ ...vivoDe(liso, F0('couro'), 0.00115, 0.0011, dentroF), ...vivoDe(liso, F0('contra'), 0.00105, 0.0014, (p) => dentroF(p) && p[1] < 0.128), ...vivoDe(liso, F0('lateral'), 0.00085, 0.0011, (p) => dentroF(p) && p[2] > 0.0885 && PAINEL.vista(p[2] * 1000, p[1] * 1000) < 0), ...vivoDe(liso, F0('biqueira'), 0.00085, 0.0014, dentroF), ...vivoDe(liso, F0('vista'), 0.00085, 0.0016, (p) => dentroF(p) && p[1] < 0.124), ...vivoDe(liso, (v) => abertura(v) - 0.0005, 0.00135, 0.0009), ...vivoDe(liso, F0('gola'), 0.00105, 0.0012, (p) => PAINEL.vista(p[2] * 1000, p[1] * 1000) < 0.5), ...vivoDe(liso, (v) => (yBoca(v.z * 1000) - 1.2 - v.y * 1000) / 1000, 0.0022, 0.0006) ];
+  // língua acolchoada por baixo do cadarço e a ponta de couro dobrada por cima do cano
+  const FIL = [9, 31, 53, 76, 99, 122, 145], lin = gridSurface(30, 104, (i, j) => { const s = lerp(-10, sBoca + 16, j / 104), k = i / 15 - 1, a = abre(clamp(s, 6, 400)) + 7, x = k * a; let d = 0; for (let q = 1; q < FIL.length; q++) d = Math.max(d, bump(s, FIL[q], 7.6)); return solto(s, x, -3.6 + 4.4 * d * Math.max(0, 1 - (x / (a - 5)) ** 2) + 0.7 * noise(x * 0.09, s * 0.12, 2)); }).solidify(0.0024);
+  const aba = box(0.05, 0.036, 0.0095, { seg: [22, 16, 5], round: 0.0042, roundSeg: 3 }).displace((v) => 0.0008 * noise(v.x * 90, v.y * 90, v.z * 90) + 0.0007 * bump(v.y, -0.004, 0.004)).warp((v) => { const s = sBoca + 12 + v.y * 1000, q = naFrente(s, v.x * 1000 * 0.98); return va(q.p, vm(q.n, 0.0052 + v.z + 0.0035 * S01(0, 0.018, v.y) + 0.0012 * (v.x / 0.025) ** 2)); });
+  // argolas nas quatro casas de baixo, ganchos nas três de cima
+  const metal = [], abinha = [], fio = [], Q = []; FIL.forEach((s, i) => { for (const l of [1, -1]) { const x = l * (abre(s) + 6.8), q = naFrente(s, x), c = vm(q.x, -l), M = (d, e, f) => va(q.p, va(vm(c, d / 1000), va(vm(q.t, e / 1000), vm(q.n, f / 1000)))), base = (d, f, g = 0) => { const cz = vn(va(vm(c, Math.cos(g)), vm(q.n, Math.sin(g)))), nz = vx(cz, q.t); const X = l > 0 ? vm(cz, -1) : cz, Z = vd(nz, q.n) >= 0 ? nz : vm(nz, -1); return [...X, 0, ...vx(Z, X), 0, ...Z, 0, ...M(d, 0, f), 1]; };
+    if (i < 4) { abinha.push(extrudeShape(shape([[-0.0085, -0.0048], [0.0062, -0.0066], [0.0062, 0.0066], [-0.0085, 0.0048]]).round(0.0026), 0.0017, { bevel: 0.0006 }).transform(base(-1.6, 2.4)), tube(shape([[-0.0085, -0.0048], [0.0062, -0.0066], [0.0062, 0.0066], [-0.0085, 0.0048]]).round(0.0026).offset(-0.0011).outer.map(([x, y]) => [x, y, 0.0016]), { radius: 0.00065, segments: 6, closed: true }).transform(base(-1.6, 2.4))); metal.push(torus(0.0052, 0.00125, { segments: 28, sides: 10 }).rotate(90, 0, 0).transform(base(4.8, 4.3, 0.46)), lathe([[0, 0.0011], [0.0016, 0.001], [0.0024, 0]], { segments: 18 }).rotate(90, 0, 0).transform(base(-4.4, 3.4))); Q.push({ p: M(8.2, 0, 6.2), n: q.n }); }
+    else { metal.push(lathe([[0, 0.0014], [0.003, 0.0014], [0.0042, 0.0006], [0.0044, 0], [0, 0]], { segments: 22 }).rotate(90, 0, 0).transform(base(0, 2.0)), tube([M(0.6, 0, 3), M(-0.4, 0, 6.2), M(-3.2, 0, 7.6), M(-6.2, 0, 7), M(-7.4, 0, 5)], { radius: 0.00125, segments: 10, caps: 'round' })); Q.push({ p: M(-1.6, 0, 5), n: q.n }); } } });
+  const corda = (P, r = 0.0019) => tube(curve(P, { kind: 'smooth' }).points(Math.max(18, P.length * 7)), { radius: r, segments: 9, caps: 'round' });
+  const laco = (s0, x0, s1, x1, A, B, alto) => corda([A, ...[0.12, 0.26, 0.4, 0.5, 0.6, 0.74, 0.88].map((w) => solto(lerp(s0, s1, w), lerp(x0, x1, w), 2.4 + alto * bump(w, 0.5, 0.2) + 1.6 * (bump(w, 0, 0.12) + bump(w, 1, 0.12)))), B]);
+  { const x = abre(FIL[0]) + 1; fio.push(laco(FIL[0], x, FIL[0], -x, Q[0].p, Q[1].p, 0.4)); }
+  for (let i = 0; i < FIL.length - 1; i++) for (const l of [0, 1]) { const g = l ? -1 : 1, xa = g * (abre(FIL[i]) + 1), xb = -g * (abre(FIL[i + 1]) + 1); fio.push(laco(FIL[i], xa, FIL[i + 1], xb, Q[2 * i + l].p, Q[2 * i + 3 - l].p, (i + l) % 2 ? 4.6 : 0.4)); }
+  const yn = FR.reduce((a, p, i) => (S[i] < 157 ? p[1] * 1000 : a), 0), L = (P) => P.map(([g, y, o]) => cil(g, yn + y, o / 1000)), no = [0, 0, 7.5], u = Q.slice(-2); for (const [l, q] of [[1, u[0]], [-1, u[1]]]) fio.push(corda([q.p, ...L([[l * 12, -2, 7.5], [l * 3, 1, 8.5], [-l * 3, 0, 7]])]));
+  fio.push(corda(L([no, [13, 5, 13], [33, 4, 14.5], [52, -8, 11.5], [62, -26, 9.5], [59, -39, 9], [51, -34, 10.5], [40, -14, 13.5], [18, -3, 13], [-2, 0, 9.5]])), corda(L([no, [-13, 4, 13], [-32, 1, 14], [-47, -12, 10.5], [-52, -26, 9], [-46, -33, 9.5], [-36, -18, 12.5], [-16, -4, 12.5], [2, 0, 9.5]])), corda(L([no, [10, -10, 12], [21, -27, 10.5], [27, -46, 9], [29, -57, 8.5]])), corda(L([no, [-9, -11, 12], [-18, -28, 10.5], [-22, -44, 9]])), sdf.ellipsoid(0.0062, 0.0046, 0.0046).at(...L([[0, 0, 9]])[0]).mesh({ res: 0.0011 }));
+  for (const P of [L([[28.4, -54, 8.6], [29.4, -61, 8.4]]), L([[-21.4, -41, 9.1], [-22.6, -48, 8.9]])]) metal.push(tube(P, { radius: 0.0022, segments: 12, caps: 'round' }));
+  // meia preta que aparece entre a bota e a calça
+  const meia = gridSurface(90, 26, (i, j) => { const y = lerp(196, 262, j / 26), g = i * 4, c = [desvioX(y) / 1000, y / 1000, 0.076], p = cil(g, Math.min(y, 262)); return va(vmx(c, p, 0.9), vm(vn(vs(p, c)), 0.0011 * Math.sin(y * 0.62 + Math.sin(g * DEG * 2)) + 0.0009 * noise(g * 0.05, y * 0.12, 5))); }, { wrapU: true });
+  // solado: contorno de fora e de dentro, vira, parede com friso, salto separado e gomos largos
+  const fora = [[-6, 0], [-4.4, 13], [2, 26], [16, 36.5], [40, 41.5], [70, 42.5], [100, 43.5], [130, 47], [160, 52.4], [190, 56.6], [215, 57.6], [240, 54.6], [262, 46], [278, 33], [287, 17]], dentro = [[290.4, 0], [287, -16.5], [278, -32], [262, -43], [240, -50], [215, -52.6], [190, -51], [160, -46.8], [130, -41.6], [100, -38.8], [70, -39], [40, -39.6], [16, -35.6], [2, -25.6], [-4.4, -13]];
+  const planta = shape(smooth2([...fora, ...dentro].map(([z, x]) => [x / 1000, -z / 1000]), 5, true)), camada = (s, y0, y1, b, H = 0.02, e = 0.0055) => extrudeShape(s, H, { axis: 'y', bevel: b, bevelSegments: 2, smooth: 40 }).refine({ edge: e }).warp((v) => { const z = v.z * 1000, t = clamp(v.y / H, 0, 1); return [v.x, lerp(y0(z), y1(z), t) / 1000, v.z]; });
+  const arco = (z) => S01(74, 83, z) * S01(124, 115, z), dente = (z, l, w = 5.6, c = 15) => { const P = l > 0 ? fora : [...dentro].reverse(); let i = 0; while (i < P.length - 2 && P[i + 1][0] < z) i++; const x = lerp(P[i][1], P[i + 1][1], clamp((z - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1)); return rect((c + 14) / 1000, w / 1000, 0.0012).move((x + l * (14 - c) / 2) / 1000, -z / 1000); };
+  const cortes = []; for (const l of [1, -1]) { for (const z of [24, 45, 64]) cortes.push(dente(z, l, 4.6, 11)); for (const z of [147, 173, 199, 224, 246]) cortes.push(dente(z, l, 5.6, 17)); } for (const x of [-15, 15]) cortes.push(rect(0.0052, 0.03, 0.0012).move(x / 1000, -0.287)); for (const x of [-20, 0, 20]) cortes.push(rect(0.0046, 0.022, 0.001).move(x / 1000, 0.004));
+  const gomos = planta.offset(0.0004).subtract(rect(0.2, 0.0405).move(0, -0.0985), ...cortes);
+  const sola = join([ camada(gomos, (z) => yChao(z), (z) => yChao(z) + 14.5, 0.0016, 0.0145).group('sola'), camada(planta.offset(-0.0062).subtract(rect(0.2, 0.0405).move(0, -0.0985)), (z) => yChao(z) + 3, (z) => yChao(z) + 15, 0.001, 0.012).group('sola'),
+    camada(planta.offset(-0.0016), (z) => Math.max(yChao(z) + 11.5, 25 * arco(z)), (z) => yVira(z) - 3.4, 0.0012).group('sola'), camada(planta.offset(-0.0002), (z) => lerp(yChao(z) + 14.5, yVira(z) - 4, 0.62), (z) => lerp(yChao(z) + 14.5, yVira(z) - 4, 0.8), 0.0007, 0.004).group('sola'), camada(planta.offset(0.0004), (z) => yVira(z) - 4.6, (z) => yVira(z), 0.0015, 0.0046).group('vira') ]);
+  const friso = tube(planta.offset(-0.0026).outer.map(([x, z]) => [x, (yVira(-z * 1000) + 0.3) / 1000, -z]), { radius: 0.0011, segments: 7, closed: true });
+  return { cab: m, viv: join([...viv, friso]), lin, aba, sola, metal: join(metal), abinha: join(abinha), fio: join(fio), meia };
 });
-const couro = (o = {}) => mat('leather', { color: '#1d1d20', dark: '#0b0b0c', size: 0.0022, wear: 0.5, ...o }).glsl('float l = line(attr(costura), 0.00042), d = smoothstep(0.35, 0.45, abs(fract((P.x * 0.6 + P.y + P.z) * 210.0) - 0.5) * 2.0); s.color = mix(s.color, vec3(0.075), l * d * 0.8); s.height += 0.00035 * l * d - 0.00025 * smoothstep(0.0011, 0.0004, attr(costura)); s.rough = mix(s.rough, 0.85, l);').layer('edgewear', { amount: 0.25, color: '#5d5e62' });
-const lona = (c = '#1b1c1f', size = 0.0011) => mat('fabric', { color: c, color2: c, size, depth: 0.8 });
-function botas(pai) {
-  const M = { '*': couro(), couro: couro(), lona: lona('#17181a', 0.0014), gola: mat('leather', { color: '#202124', dark: '#0e0e10', size: 0.0018 }) }, sol = { '*': mat('rubber', { color: '#141416' }).layer('dust', { amount: 0.25 }), vira: mat('rubber', { color: '#1c1c1e' }).glsl('float a = abs(P.y - 0.0275); s.color = mix(s.color, vec3(0.16), line(a, 0.0006) * step(0.3, fract((P.x + P.z) * 160.0)));') };
+const couro = (o = {}) => mat('leather', { color: '#38383b', dark: '#1d1d20', size: 0.0009, wear: 0.1, rough: 0.43, ...o });
+const couroBota = (o = {}) => couro(o).glsl('float l = line(attr(costura), 0.00036), d = smoothstep(0.32, 0.42, abs(fract((P.x * 0.7 + P.y + P.z * 0.9) * 230.0) - 0.5) * 2.0); s.color *= 0.9 + 0.2 * fbm(P * 26.0, 3); s.color = mix(s.color, s.color * 2.1 + 0.012, l * d); s.height += 0.0003 * l * d - 0.00022 * smoothstep(0.0010, 0.0004, attr(costura)); s.rough = mix(s.rough + 0.07 * fbm(P * 34.0, 3), 0.82, l * d);').layer('edgewear', { amount: 0.12, color: '#6a6a6e' });
+function botas() {
+  const lonaB = cordura({ color: '#3b3c40' }), M = { '*': lonaB, couro: couroBota(), gola: couroBota({ color: '#454549', dark: '#28282b', rough: 0.52 }), forro: mat('fabric', { color: '#17171a', color2: '#17171a', size: 0.0012 }) }, sol = { '*': mat('rubber', { color: '#29292c' }).layer('dust', { amount: 0.22, color: '#6a6865' }), vira: mat('rubber', { color: '#3a3a3e' }).layer('edgewear', { amount: 0.4, color: '#8b8b8f' }) };
   for (const s of [1, -1]) { const n = s > 0 ? ' esquerda' : ' direita', o = { at: [s * calc[0], 0, calc[2]], rotate: [0, s * giroPe, 0], scale: [s, 1, 1] };
-    add('Bota' + n, botaV.cab, M, o); add('Língua da bota' + n, botaV.lin, mat('leather', { color: '#1e1f22', dark: '#0d0d0f', size: 0.002 }), o); add('Sola' + n, botaV.sola, sol, o); add('Ilhoses' + n, botaV.metal, mat('steel', { rough: 0.35, color: '#3a3b3e' }), o); add('Cadarço' + n, botaV.fio, mat('fabric', { color: '#141416', color2: '#1f1f22', size: 0.0012 }), o); add('Puxador da bota' + n, botaV.puxador, lona('#222326', 0.0014), o); }
+    add('Bota' + n, botaV.cab, M, o); add('Vivos da bota' + n, botaV.viv, couro({ color: '#77777c', dark: '#454549', rough: 0.44 }), o); add('Língua da bota' + n, botaV.lin, couro({ color: '#3e3e42', dark: '#232326', rough: 0.55 }), o); add('Aba da língua' + n, botaV.aba, couro({ color: '#5a5a5f', dark: '#37373a', rough: 0.55 }), o); add('Sola' + n, botaV.sola, sol, o);
+    add('Ilhoses' + n, botaV.metal, mat('steel', { rough: 0.32, color: '#77787c' }), o); add('Abas das argolas' + n, botaV.abinha, couro({ color: '#55555a', dark: '#333336', rough: 0.5 }), o); add('Cadarço' + n, botaV.fio, mat('fabric', { color: '#1d1d20', color2: '#2b2b2f', size: 0.0011 }), o); add('Meia' + n, botaV.meia, mat('knit', { color: '#1a1a1c', size: 0.0022 }), o); }
 }

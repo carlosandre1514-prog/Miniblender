@@ -1,0 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+const R='/home/user/Miniblender/';
+const { initSimplifier } = await import(R+'src/kernel/detail.ts');
+const { initManifold } = await import(R+'src/kernel/wasm.ts');
+const { execute } = await import(R+'src/runtime/api.ts');
+const { setFonts } = await import(R+'src/kernel/text.ts');
+await Promise.all([initManifold(), initSimplifier()]);
+setFonts(JSON.parse(readFileSync(R+'src/assets/fonts.json','utf8')));
+const { loadHuman } = await import(R+'tests/ajuda.ts'); if (/human/.test(readFileSync(process.argv[2],'utf8'))) loadHuman();
+let last=Date.now(), nm='';
+const t0=Date.now();
+const r = await execute({ code: readFileSync(process.argv[2],'utf8'), params: {} }, (s:any)=>{ const d=Date.now()-last; if(d>700) console.log(d, 'ms', nm, '->', s); last=Date.now(); nm=JSON.stringify(s); });
+console.log((r.log ?? r.logs ?? []).join?.('\n') ?? JSON.stringify(Object.keys(r)));
+if (process.argv[3]) for (const p of (r as any).pieces ?? (r as any).objs ?? []) console.log(p.name, p.tris ?? '');

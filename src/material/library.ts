@@ -525,7 +525,7 @@ def(
     wear: n(0.4, 0, 1, 'Uso'),
   },
   `
-  vec3 q=warp(P/$size,0.45,0.7); vec4 v=cells(q), w=cells(q*0.31+7.0); float g=smoothstep(0.0,0.20,v.z), g2=smoothstep(0.0,0.07,w.z), a=fbm(P*9.0), h=g*(0.55+0.45*g2); s.color=mix(mix($color,$dark,0.62),$color*(0.94+0.12*v.w),h); s.color=mix(s.color,$color*1.55+0.025,$wear*sat(EDGE*1.3+0.30*a)*0.55); s.color*=(1.0+0.14*a)*mix(1.0,0.62,CAV*0.8); s.rough=sat($rough+0.16*(1.0-h)+0.08*a-0.12*$wear*EDGE); s.metal=0.0; s.height+=$size*(0.10*g+0.05*g2+0.018*noise(P/$size*5.0));`,
+  vec3 q=warp(P/$size,0.45,0.7); vec4 v=cells(q), w=cells(q*0.31+7.0); float k1=fine($size*1.2), k2=fine($size*3.2), g=mix(0.86,smoothstep(0.0,0.20,v.z),k1), g2=mix(0.93,smoothstep(0.0,0.07,w.z),k2), a=fbm(P*9.0), h=g*(0.55+0.45*g2); s.color=mix(mix($color,$dark,0.62),$color*(1.0+0.12*(v.w-0.5)*k1),h); s.color=mix(s.color,$color*1.55+0.025,$wear*sat(EDGE*1.3+0.30*a)*0.55); s.color*=(1.0+0.14*a)*mix(1.0,0.62,CAV*0.8); s.rough=sat($rough+0.16*(1.0-h)+0.08*a-0.12*$wear*EDGE); s.metal=0.0; s.height+=$size*(0.10*g+0.05*g2+0.018*noise(P/$size*5.0)*fine($size*0.4));`,
 );
 def(
   'canvas',
