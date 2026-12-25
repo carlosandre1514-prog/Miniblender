@@ -30,6 +30,27 @@ describe('corpo', () => {
   });
 });
 
+describe('giro do osso no próprio eixo', () => {
+  test('twist gira a mão sem tirar o punho nem a direção do lugar, igual nos dois lados', () => {
+    const dir = { hand_L: [0.2, -0.97, 0.1], hand_R: [-0.2, -0.97, 0.1] } as const,
+      de = (t: number) =>
+        human({
+          suit: true,
+          subdiv: 0,
+          pose: { dir: dir as any, twist: { hand_L: t, hand_R: t } },
+        }).joints,
+      a = de(0),
+      b = de(30),
+      dist = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    expect(dist(a.hand_L, b.hand_L)).toBeLessThan(1e-4);
+    // o eixo do osso vai do punho à base do dedo médio: ela não anda, a do indicador sim
+    expect(dist(a.middle_L, b.middle_L)).toBeLessThan(2e-3);
+    expect(dist(a.index_L, b.index_L)).toBeGreaterThan(5e-3);
+    for (const n of ['index', 'pinky', 'thumb'])
+      expect(dist(b[n + '_L'], [-b[n + '_R'][0], b[n + '_R'][1], b[n + '_R'][2]])).toBeLessThan(2e-3);
+  });
+});
+
 describe('person()', () => {
   test('pessoa vestida: peças separadas, com roupa por fora do corpo', async () => {
     const r = await run(

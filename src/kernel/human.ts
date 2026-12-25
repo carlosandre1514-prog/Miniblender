@@ -200,6 +200,10 @@ const BONE: Record<string, [string, string]> = {
 };
 export interface Pose {
   /** direção de cada membro no espaço do personagem: {upperarm_L:[.2,-1,0]} */ dir?: Record<string, V3>;
+  /** giro do osso em torno do próprio eixo, em graus (positivo vira o dorso da mão para a frente, igual nos dois lados): {hand_L:20} */ twist?: Record<
+    string,
+    number
+  >;
   /** rotação em graus [x,y,z]: {head:[10,20,0]} */ rot?: Record<string, V3>;
   /** dedos fechados 0..1 (ou por mão {L,R}) */ curl?: number | { L?: number; R?: number };
   spread?: number;
@@ -444,12 +448,13 @@ export function human(o: HumanOpts = {}): Human {
       typeof o.pose === 'string'
         ? (POSES[o.pose] ??
           (() => {
-            throw new Error(`human(): pose "${o.pose}" não existe. Use ${Object.keys(POSES).join(', ')} ou {dir,rot,curl}.`);
+            throw new Error(`human(): pose "${o.pose}" não existe. Use ${Object.keys(POSES).join(', ')} ou {dir,rot,twist,curl}.`);
           })())
         : (o.pose ?? POSES.a),
     nB = H.bones.length,
     R: (M4 | null)[] = new Array(nB).fill(null),
     D: (V3 | null)[] = new Array(nB).fill(null),
+    W: (M4 | null)[] = new Array(nB).fill(null),
     rest: V3[] = new Array(nB);
   const find = (n: string): [number, V3] => {
     const [b, s] = n.split('_'),
@@ -471,6 +476,10 @@ export function human(o: HumanOpts = {}): Human {
     rest[i] = r;
   }
   for (const [n, r] of Object.entries(pz.rot ?? {})) R[find(n)[0]] = rotationEuler(r);
+  for (const [n, t] of Object.entries(pz.twist ?? {})) {
+    const [i, r] = find(n);
+    W[i] = rotationAxis(r, (n.endsWith('_R') ? -t : t) * DEG);
+  }
   if (o.look) for (const s of ['.L', '.R']) R[bi('eye' + s)] = rotationEuler([-o.look[1], o.look[0], 0]);
   for (const s of ['L', 'R']) {
     const c = typeof pz.curl === 'number' ? pz.curl : (pz.curl?.[s as 'L' | 'R'] ?? 0);
@@ -509,6 +518,7 @@ export function human(o: HumanOpts = {}): Human {
       const al = s < 1e-6 ? (c > 0 ? ident() : rotationAxis(basis(q)[0], Math.PI)) : rotationAxis(ax, Math.atan2(s, c));
       r = r ? mmul(al, r) : al;
     }
+    if (W[b]) r = r ? mmul(r, W[b]!) : W[b]; // gira em torno do eixo antes de apontar
     G[b] = r ? mmul(M, mmul(translation(J0[b]), mmul(r, translation(mul(J0[b], -1))))) : M;
   }
   if (G.some((g) => g !== G[0] || g.some((x, i) => x !== (i % 5 ? 0 : 1)))) {
