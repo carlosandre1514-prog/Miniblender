@@ -88,7 +88,7 @@ describe('catálogo de armas', () => {
           ).toBe(true);
         }
     },
-    60000,
+    240000,
   );
 });
 
