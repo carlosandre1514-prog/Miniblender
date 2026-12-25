@@ -1,0 +1,92 @@
+// O operador: esqueleto, camadas de animação, mira do tronco, arma na mão e braço esquerdo ajustado a cada arma.
+import * as T from './lib/tres.js';
+import { comLuz } from './mundo.js';
+const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+/** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
+export const ARMAS = [
+  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], cad: 0.085, auto: true, tiros: 30, dano: 1, som: 1, tiro: 'Rajada' },
+  { id: 'ak47dragao', nome: 'AK-47 Dragão', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
+  { id: 'akm', nome: 'AKM', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
+  { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', apoio: [0.255, 0.075], pente: [0.129, 0.06], cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada' },
+  { id: 'parafal', nome: 'ParaFAL', calibre: '7,62 mm', apoio: [0.285, 0.085], pente: [0.196, 0.046], cad: 0.09, auto: true, tiros: 20, som: 0.74, tiro: 'Rajada' },
+  { id: 'mp5a3', nome: 'MP5A3', calibre: '9 mm', apoio: [0.25, 0.07], pente: [0.165, 0.05], cad: 0.075, auto: true, tiros: 30, som: 1.25, tiro: 'Rajada' },
+  { id: 'ump45', nome: 'UMP45', calibre: '.45', apoio: [0.262, 0.073], pente: [0.154, 0.05], cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada' },
+  { id: 'rem870', nome: 'Remington 870', calibre: 'calibre 12', apoio: [0.34, 0.026], pente: [0.2, 0.03], cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
+  { id: 'puma', nome: 'Rossi Puma', calibre: '.38', apoio: [0.268, 0.045], pente: [0.12, 0.04], cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
+  { id: 'awm', nome: 'AWM', calibre: '.338', apoio: [0.27, 0.06], pente: [0.182, 0.036], cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 14 },
+  { id: 'glock17', nome: 'Glock 17', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4 },
+];
+const M4 = ARMAS[0];
+/** uma metade do corpo: toca um clipe por vez, com passagem suave */
+class Camada {
+  constructor(mix, clipes, ok) { this.a = new Map(); for (const c of clipes) { const L = c.tracks.filter((t) => ok(t.name.split('.')[0])); if (!L.length) continue; const a = mix.clipAction(new T.AnimationClip(c.name + (ok('hips') ? ' baixo' : ok('head') ? ' cima' : ' noite'), c.duration, L)); a.enabled = true; a.setEffectiveWeight(0); this.a.set(c.name, a); } this.peso = new Map(); this.nome = ''; }
+  toca(nome, { some = 0.18, laco = true, vel = 1, do0 = false, junto } = {}) {
+    const a = this.a.get(nome); if (!a) { if (!nome) { this.nome = ''; this.velSome = 1 / (0.2); } return; } a.setEffectiveTimeScale(vel); if (nome === this.nome && !do0) return; if (nome !== this.nome || do0) { a.setLoop(laco ? T.LoopRepeat : T.LoopOnce, Infinity); a.clampWhenFinished = !laco; if (!a.isRunning() || do0 || !laco) { a.reset(); a.play(); } a.paused = false; if (junto && junto.nome === nome) a.time = junto.a.get(nome).time; if (!this.peso.has(a)) this.peso.set(a, 0); this.nome = nome; this.velSome = 1 / Math.max(0.001, some); }
+  }
+  anda(dt) { const at = this.a.get(this.nome); let s = 0; for (const [a, w] of this.peso) { const n = a === at ? Math.min(1, w + dt * this.velSome) : Math.max(0, w - dt * this.velSome); this.peso.set(a, n); s += n; } for (const [a, w] of this.peso) { a.setEffectiveWeight(s ? w / s : 0); if (!w && a !== at) { a.stop(); this.peso.delete(a); } } }
+  get acao() { return this.a.get(this.nome); }
+}
+export class Operador {
+  constructor(gltf, uni, cena) {
+    this.uni = uni; this.raiz = new T.Group(); this.corpo = gltf.scene; this.raiz.add(this.corpo); cena.add(this.raiz); this.cena = cena; this.o = {}; this.malhas = []; this.vivos = [];
+    this.corpo.traverse((o) => { this.o[o.name] = o; if (o.isMesh) { this.malhas.push(o); this.veste(o); } });
+    this.mix = new T.AnimationMixer(this.corpo); this.clipes = gltf.animations; const bx = (n) => BAIXO.test(n), nv = (n) => /^(Eixo_do_braço|Trilho_do_braço|Eixo_da_ponte)$/.test(n); this.camadaNoite = () => new Camada(this.mix, gltf.animations.filter((c) => /visão noturna/.test(c.name)), nv);
+    this.baixo = new Camada(this.mix, gltf.animations, bx); this.cima = new Camada(this.mix, gltf.animations, (n) => !bx(n) && !nv(n));
+    this.E = this.o['Encaixe_da_arma']; this.rep = {}; for (const n of ['eixo_carregador', 'eixo_carregador_novo', 'eixo_ferrolho', 'eixo_gatilho', 'eixo_retem', 'eixo_retem_ferrolho', 'eixo_alavanca', 'eixo_capsula']) { const o = this.o[n]; if (o) this.rep[n] = { o, p: o.position.clone(), q: o.quaternion.clone() }; }
+    this.arma = new T.Group(); this.arma.matrixAutoUpdate = false; cena.add(this.arma); this.armas = new Map(); this.mira = 0; this.alvo = { yaw: 0, pitch: 0 }; this.giroPernas = 0; this.recuo = 0; this.mE = new T.Matrix4(); this.passada = 0;
+  }
+  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { comLuz(m, this.uni, true); m.userData.luz = true; m.side = T.FrontSide; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
+  poeArma(info, gltf) {
+    let w = this.armas.get(info.id);
+    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) this.veste(o); }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])) }; for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.armas.set(info.id, w); }
+    if (!w) return false; this.arma.clear(); this.w = w; this.info = info; w.g.position.copy(w.d).negate(); this.arma.add(w.g); w.mix.stopAllAction(); this.solta(); return true;
+  }
+  /** volta as peças da arma ao lugar */
+  solta() { const w = this.w; for (const k in w.rep) { w.n[k].position.copy(w.rep[k].p); w.n[k].quaternion.copy(w.rep[k].q); w.n[k].scale.setScalar(1); } }
+  clipeArma(nome, vel = 1) { const c = this.w?.cl.get(nome); if (!c) return 0; this.w.mix.stopAllAction(); this.solta(); const a = this.w.mix.clipAction(c); a.setLoop(T.LoopOnce); a.clampWhenFinished = false; a.reset(); a.timeScale = vel; a.play(); this.propria = c.duration / vel; return c.duration / vel; }
+  mundo(o, v) { return v.setFromMatrixPosition(o.matrixWorld); }
+  /** gira um osso no mundo e atualiza os filhos */
+  gira(o, q) { const p = o.parent.getWorldQuaternion(Q()), a = p.clone().invert().multiply(q).multiply(p); o.quaternion.premultiply(a); o.updateWorldMatrix(false, true); }
+  /** dois ossos até um ponto, mantendo o lado do cotovelo ou joelho; a mão guarda o giro que tinha */
+  alcanca(a, b, c, alvo, giro) {
+    const A = this.mundo(a, V()), B = this.mundo(b, V()), C = this.mundo(c, V()), qc = c.getWorldQuaternion(Q()), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d0 = V().subVectors(alvo, A), D = Math.min(d0.length(), (l1 + l2) * 0.9985), dir = d0.normalize(), ac = V().subVectors(C, A).normalize();
+    const n = V().subVectors(B, A).cross(V().subVectors(C, A)); if (n.lengthSq() < 1e-10) n.set(0, 0, 1); n.normalize(); // plano do cotovelo
+    const q0 = Q().setFromUnitVectors(ac, dir); n.applyQuaternion(q0); const cosA = T.MathUtils.clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), pol = V().crossVectors(n, dir).normalize(), nb = V().copy(dir).multiplyScalar(cosA * l1).addScaledVector(pol, -Math.sqrt(1 - cosA * cosA) * l1); if (nb.dot(V().subVectors(B, A).applyQuaternion(q0).addScaledVector(dir, -V().subVectors(B, A).applyQuaternion(q0).dot(dir))) < 0) nb.addScaledVector(pol, 2 * Math.sqrt(1 - cosA * cosA) * l1);
+    const u0 = V().subVectors(B, A).applyQuaternion(q0).normalize(); this.gira(a, Q().setFromUnitVectors(u0, nb.clone().normalize()).multiply(q0)); this.mundo(b, B); this.mundo(c, C); this.gira(b, Q().setFromUnitVectors(V().subVectors(C, B).normalize(), V().copy(dir).multiplyScalar(D).add(A).sub(B).normalize()));
+    c.quaternion.copy(b.getWorldQuaternion(Q()).invert().multiply(giro ?? qc)); c.updateWorldMatrix(false, true);
+  }
+  /** um quadro: anima, vira as pernas para onde anda, aponta o tronco e encaixa a arma */
+  quadro(dt, e) {
+    this.baixo.anda(dt); this.cima.anda(dt); this.mix.update(dt); const w = this.w, o = this.o; this.corpo.updateWorldMatrix(true, true);
+    const Y = new T.Vector3(0, 1, 0); this.giroPernas += (e.giroPernas - this.giroPernas) * Math.min(1, dt * 9); if (Math.abs(this.giroPernas) > 0.01) { this.gira(o.hips, Q().setFromAxisAngle(Y, this.giroPernas)); this.gira(o.spine, Q().setFromAxisAngle(Y, -this.giroPernas)); }
+    if (e.passoAgachado > 0.01) this.andaAgachado(dt, e);
+    this.recuo = Math.max(0, this.recuo - dt * 7);
+    // tronco: leva o cano até a direção do olhar
+    this.mira += ((e.aponta ? 1 : 0) - this.mira) * Math.min(1, dt * 11); const pist = this.info?.pistola, S = pist ? this.o['Pistola'] : this.E;
+    if (S && this.mira > 0.01) for (const [osso, f] of [['spine', 0.5], ['chest', 1]]) { const X = this.cano(V()), dir = V().set(Math.sin(e.yaw) * Math.cos(e.pitch), Math.sin(e.pitch + this.recuo * 0.035), Math.cos(e.yaw) * Math.cos(e.pitch)); const q = Q().setFromUnitVectors(X, dir.normalize()); if (2 * Math.acos(Math.min(1, Math.abs(q.w))) < 1.6) this.gira(o[osso], Q().slerp(q, f * this.mira)); }
+    else if (o.neck) this.gira(o.neck, Q().setFromAxisAngle(V().set(1, 0, 0).applyAxisAngle(Y, e.yaw), -e.pitch * 0.55 * (1 - this.mira)));
+    if (!w) return; this.arma.visible = !pist && e.temArma !== false; if (pist) return;
+    // a arma fica onde a mão direita está; daqui em diante a mão pode sair dela sem levar a arma junto
+    this.mE.copy(this.E.matrixWorld); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);
+    if (this.propria > 0) { this.propria -= dt; w.mix.update(dt); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } } else this.copiaPecas(w);
+    this.arma.updateMatrixWorld(true); this.maos(w);
+  }
+  cano(v) { const S = this.info?.pistola ? this.o['Pistola'] : this.E; if (this.info?.pistola && this.eixoPist) return v.copy(this.eixoPist).transformDirection(S.matrixWorld); return v.set(1, 0, 0).transformDirection(S.matrixWorld); }
+  /** carregador, ferrolho e gatilho seguem a animação feita com a M4A1, no lugar de cada arma */
+  copiaPecas(w) { for (const k in this.rep) { const r = this.rep[k], d = w.rep[k], n = w.n[k]; if (!n || !d) continue; n.position.copy(d.p).add(V().subVectors(r.o.position, r.p)); n.quaternion.copy(d.q).multiply(r.q.clone().invert().multiply(r.o.quaternion)); n.scale.copy(r.o.scale); } }
+  maos(w) {
+    const I = this.info, o = this.o; if (I === M4) return; const inv = this.mE.clone().invert(), H = this.mundo(o.hand_L, V()).applyMatrix4(inv), dA = [I.apoio[0] - M4.apoio[0], I.apoio[1] - M4.apoio[1]], dP = [I.pente[0] - M4.pente[0], I.pente[1] - M4.pente[1]];
+    // perto do guarda-mão vale a diferença do guarda-mão; perto do carregador, a dele; longe da arma, nenhuma
+    const a = 1 / (0.0004 + (H.x - M4.apoio[0]) ** 2 + (H.y - M4.apoio[1] + 0.04) ** 2), m = this.rep.eixo_carregador?.o.position, p = m ? 1 / (0.0004 + (H.x - m.x) ** 2 + (H.y - m.y + 0.1) ** 2 * 0.4) : 0, s = a + p, longe = T.MathUtils.smoothstep(Math.hypot(H.x - 0.17, H.y - 0.02, H.z), 0.22, 0.45), k = 1 - longe, ex = ((a * dA[0] + p * dP[0]) / s) * k, ey = ((a * dA[1] + p * dP[1]) / s) * k; let cx = 0;
+    if (I.cicla && w.n[I.cicla]) cx = w.n[I.cicla].position.x - w.rep[I.cicla].p.x;
+    this.alcanca(o.upperarm_L, o.forearm_L, o.hand_L, H.add(V().set(ex + cx, ey, 0)).applyMatrix4(this.mE));
+    // ferrolho e alavanca são da mão direita
+    if (I.direita && this.propria > 0) { const n = w.n[I.direita], r = w.rep[I.direita]; if (n) { const M0 = new T.Matrix4().compose(r.p, r.q, new T.Vector3(1, 1, 1)), pai = n.parent.matrixWorld, R = this.mundo(o.hand_R, V()), qr = o.hand_R.getWorldQuaternion(Q()); if (I.puxa) { const c = w.cl.get(I.tiro), t = c.duration - this.propria, q = T.MathUtils.smoothstep(t, 0.45, 0.75) * (1 - T.MathUtils.smoothstep(t, 1.65, 1.95)); const bola = V().set(-0.012, -0.005, 0.062).applyMatrix4(n.matrixWorld), fora = V().set(-0.05, -0.02, 0.05).transformDirection(this.mE).multiplyScalar(0.085); R.lerp(bola.add(fora), q); this.alcanca(o.upperarm_R, o.forearm_R, o.hand_R, R, qr); } else { const D = pai.clone().multiply(n.matrix).multiply(M0.invert()).multiply(pai.clone().invert()), dq = Q().setFromRotationMatrix(D); R.applyMatrix4(D); this.alcanca(o.upperarm_R, o.forearm_R, o.hand_R, R, dq.multiply(qr)); } } }
+  }
+  /** agachado andando: os pés dão a passada por baixo do corpo parado */
+  andaAgachado(dt, e) { this.passada += dt * 1.25; const d = V().set(Math.sin(e.rumo), 0, Math.cos(e.rumo)); for (const [s, f] of [['L', 0], ['R', 0.5]]) { const t = (this.passada + f) % 1, F = this.mundo(this.o['foot_' + s], V()), g = t < 0.55 ? 1 - (2 * t) / 0.55 : -1 + (2 * (t - 0.55)) / 0.45, alto = t < 0.55 ? 0 : Math.sin(((t - 0.55) / 0.45) * Math.PI) * 0.075; F.addScaledVector(d, g * 0.17 * e.passoAgachado); F.y += alto * e.passoAgachado; this.alcanca(this.o['thigh_' + s], this.o['shin_' + s], this.o['foot_' + s], F); } }
+  boca(v) { if (this.info?.pistola) return this.cano(v).multiplyScalar(0.17).add(this.mundo(this.o['Pistola'], V())); const n = this.w?.n.soquete_boca; return n ? this.mundo(n, v) : this.mundo(this.E, v); }
+  /** linha de mira da arma: um ponto atrás dela, por onde o olho enxerga */
+  olhoMira(v, atras = 0.13) { const w = this.w, n = w?.n.soquete_mira; if (!n || this.info.pistola) return null; return v.set(n.position.x - w.d.x - atras, n.position.y - w.d.y + (this.info.alturaMira ?? 0), 0).applyMatrix4(this.mE); }
+}
+export { limpa };

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Doca 7</title>
+<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa para testar o mapa de PvP Doca 7, um porto fechado por muros com áreas de bomba A e B. A pessoa anda com um operador tático animado, troca entre onze armas, atira, recarrega e vê cada animação numa lista. Funciona com toque no celular e com teclado e mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="jogo.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Mapa Doca 7 em 3D"></canvas>
+<div id="noite" hidden></div><div id="luneta" hidden></div>
+<div id="hud" hidden>
+  <div id="canto"><canvas id="mini" width="300" height="250" aria-label="Minimapa"></canvas><b id="lugar">Base de ataque</b></div>
+  <i id="mira"><s></s><s></s><s></s><s></s></i>
+  <nav id="topo"><button id="bVista">3ª pessoa</button><button id="bArmas">Armas</button><button id="bAnim">Animações</button><button id="bMais">Ajustes</button></nav>
+  <div id="municao"><span id="nomeArma">M4A1 MK2</span><b id="tiros">30</b><small id="pente">/ 30</small></div>
+  <div id="placar"></div>
+  <div id="toque">
+    <div id="alav"><i></i></div>
+    <button id="tFogo" aria-label="Atirar"><svg viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="6"/></svg></button>
+    <button id="tMira" aria-label="Mirar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h5M15 12h5M12 15v5"/></svg></button>
+    <button id="tPula" aria-label="Pular"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button>
+    <button id="tAgacha" aria-label="Agachar"><svg viewBox="0 0 24 24"><path d="M12 4v11M6 9l6 6 6-6M5 20h14"/></svg></button>
+    <button id="tRecarrega" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg></button>
+    <button id="tNoite" aria-label="Visão noturna"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="13" r="4"/><circle cx="16.5" cy="13" r="4"/><path d="M11 11h2M12 11V5"/></svg></button>
+  </div>
+</div>
+<section id="folha" hidden><header><h2 id="fTit">Armas</h2><button id="fFecha">Fechar</button></header><div id="fCorpo"></div></section>
+<main id="abre">
+  <div>
+    <h1>Doca 7</h1>
+    <p id="fase">Baixando o mapa</p>
+    <div id="barra"><i></i></div>
+    <button id="entrar" disabled>Entrar no mapa</button>
+    <p id="ajuda"></p>
+  </div>
+</main>
+<script type="module" src="jogo.js"></script>
+</body>
+</html>

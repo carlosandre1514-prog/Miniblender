@@ -133,6 +133,7 @@ export class Assets {
     if (!a) {
       const geo = frame(w, h);
       a = new Asset(k, { key: k, geo, mats: [m], scale: 1 }, this.baker.geometry(geo));
+      a.materials = [surface(m, this.U, Math.hypot(w, h), 1 / w, flatColor(m))];
       a.frame = true;
       this.map.set(k, a);
     }
@@ -164,6 +165,8 @@ export class Assets {
   plan(radius: number) {
     const L = [...this.map.values()].filter((a) => !a.tiles),
       t0 = 2600 / Math.max(1e-4, radius),
+      // num cenário as peças de textura própria (manchas, plantas) seguem a nitidez dos quadros, e não o tamanho do mapa
+      base = L.some((a) => a.frame) ? (SHARP * 0.4) / t0 : 0,
       side = (a: Asset, t: number) => {
         if (a.frame) {
           // quadro de cenário: nitidez fixa por metro, seja qual for o tamanho da cena
@@ -172,8 +175,8 @@ export class Assets {
           return Math.max(64, Math.min(this.q.max / 2, 2 ** Math.round(Math.log2(q))));
         }
         const r = Math.max(...a.src.mats.map((m) => m.res ?? 1)),
-          w = (t / a.src.geo.density) * a.src.scale * r;
-        return Math.max(64, Math.min(this.q.max, a.src.geo.maxRes ?? Infinity, 2 ** Math.round(Math.log2(Math.max(1, w)))));
+          w = (Math.max(t, t * base) / a.src.geo.density) * a.src.scale * r;
+        return Math.max(64, Math.min(base ? this.q.max / 2 : this.q.max, a.src.geo.maxRes ?? Infinity, 2 ** Math.round(Math.log2(Math.max(1, w)))));
       };
     let t = t0;
     for (let i = 0; i < 60; i++) {

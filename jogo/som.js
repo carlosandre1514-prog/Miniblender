@@ -1,0 +1,14 @@
+// Sons feitos na hora, sem arquivo: estampido, cápsula, passo, carregador.
+let C, saida, ruido;
+export function ligaSom() { if (C) return C.resume?.(); try { C = new (window.AudioContext || window.webkitAudioContext)(); saida = C.createDynamicsCompressor(); const g = C.createGain(); g.gain.value = 0.7; saida.connect(g).connect(C.destination); ruido = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch { C = null; } }
+export let volume = { v: 1 };
+function sopro(freq, q, ganho, dur, tipo = 'lowpass', atraso = 0, ate = freq) { if (!C || !volume.v) return; const t = C.currentTime + atraso, s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = ruido; s.loop = true; f.type = tipo; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, ate), t + dur); f.Q.value = q; g.gain.setValueAtTime(ganho * volume.v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); s.connect(f).connect(g).connect(saida); s.start(t, Math.random()); s.stop(t + dur + 0.02); }
+function tom(f0, f1, ganho, dur, tipo = 'sine', atraso = 0) { if (!C || !volume.v) return; const t = C.currentTime + atraso, o = C.createOscillator(), g = C.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(ganho * volume.v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); o.connect(g).connect(saida); o.start(t); o.stop(t + dur + 0.02); }
+export const som = {
+  tiro(k = 1, dentro = false) { sopro(5200 * k, 0.6, 1.1, 0.09, 'lowpass', 0, 900 * k); sopro(900 * k, 0.8, 0.9, 0.22, 'lowpass', 0, 160); tom(170 * k, 42, 0.9, 0.13); sopro(1500 * k, 0.4, dentro ? 0.3 : 0.14, dentro ? 0.55 : 0.95, 'lowpass', 0.05, 260); },
+  seco() { sopro(3800, 3, 0.18, 0.03, 'bandpass'); },
+  clique(f = 2600, g = 0.22, a = 0) { sopro(f, 4, g, 0.045, 'bandpass', a); tom(f * 0.32, f * 0.2, g * 0.3, 0.03, 'square', a); },
+  capsula(a = 0.35) { for (let i = 0; i < 3; i++) tom(4300 + Math.random() * 1600, 3900, 0.035 / (i + 1), 0.07, 'triangle', a + i * 0.09); },
+  passo(tipo, forte) { const [f, q, g] = { metal: [900, 5, 0.2], madeira: [340, 2, 0.22], grade: [1300, 6, 0.16], saco: [500, 1, 0.12] }[tipo] ?? [620, 0.8, 0.15]; sopro(f * (0.9 + Math.random() * 0.2), q, g * forte, 0.09, 'bandpass'); if (tipo === 'metal' || tipo === 'grade') tom(210, 150, 0.05 * forte, 0.16, 'triangle'); },
+  bate(tipo, d) { const g = Math.min(0.3, 1.6 / (d + 3)); if (tipo === 'metal' || tipo === 'grade' || tipo === 'alvo') { tom(1500 + Math.random() * 900, 900, g * 0.6, tipo === 'alvo' ? 0.5 : 0.18, 'triangle', d / 340); } sopro(tipo === 'madeira' ? 700 : 2400, 1.4, g, 0.08, 'bandpass', d / 340); },
+};
