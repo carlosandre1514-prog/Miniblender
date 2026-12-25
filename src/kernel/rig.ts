@@ -67,16 +67,30 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
     N = m.vertNormals(),
     M = o.M,
     FN = body.faceNormals();
+  const X = new Float32Array(3 * nV),
+    Y = new Float32Array(3 * nV),
+    inside = new Uint8Array(nV);
+  let ins = 0;
   for (let v = 0; v < nV; v++) {
     const p0: V3 = [m.P[3 * v], m.P[3 * v + 1], m.P[3 * v + 2]],
       n0: V3 = [N[3 * v], N[3 * v + 1], N[3 * v + 2]],
-      p = M ? xf(M, p0) : p0;
-    // normal levada pela matriz: giro, escala uniforme e espelho bastam para peças de roupa
-    let n: V3 = M ? norm(sub(xf(M, [p0[0] + n0[0], p0[1] + n0[1], p0[2] + n0[2]]), p)) : n0;
+      p = M ? xf(M, p0) : p0,
+      // normal levada pela matriz: giro, escala uniforme e espelho bastam para peças de roupa
+      n: V3 = M ? norm(sub(xf(M, [p0[0] + n0[0], p0[1] + n0[1], p0[2] + n0[2]]), p)) : n0,
+      h = tree.closest(p);
+    X.set(p, 3 * v);
+    Y.set(n, 3 * v);
+    if (h && h.d > 1e-4 && dot(n, sub(p, h.p)) < 0) ins += inside[v] = 1;
+  }
+  // roupa com parede dupla tem o avesso virado para o corpo em perto de metade dos pontos. Bem menos que isso é pano de uma
+  // camada só passando rente a outro membro (a manga ao lado do tronco, uma perna da calça ao lado da outra): vale o lado de fora
+  const lined = ins > 0.3 * nV;
+  for (let v = 0; v < nV; v++) {
+    const p: V3 = [X[3 * v], X[3 * v + 1], X[3 * v + 2]],
+      k = lined && inside[v] ? -1 : 1,
+      n: V3 = [k * Y[3 * v], k * Y[3 * v + 1], k * Y[3 * v + 2]];
     let h = tree.closest(p);
     if (!h) continue;
-    // o avesso do pano olha para o corpo: vale o lado de fora
-    if (dot(n, sub(p, h.p)) < 0 && h.d > 1e-4) n = [-n[0], -n[1], -n[2]];
     if (dot(n, h.n) < 0.1)
       h = tree.closest(p, Math.max(0.06, h.d * 3), (f) => FN[4 * f] * n[0] + FN[4 * f + 1] * n[1] + FN[4 * f + 2] * n[2] > 0.1) ?? h;
     const c = [1 - h.u - h.v, h.u, h.v];

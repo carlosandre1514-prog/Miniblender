@@ -78,6 +78,8 @@ function Viewport() {
         shadow: small ? 1024 : 2048,
         samples: small ? 64 : 96,
         quality: small ? QUALITY.leve : QUALITY.alta,
+        // janela aberta pelo conector só para o Claude: ninguém olha a tela, e o processador fica livre para as fotos
+        loop: !new URLSearchParams(location.search).has('invisivel'),
       });
     } catch (e: any) {
       studio.say('Este navegador não abriu o WebGL 2, necessário para o 3D.', 'erro');

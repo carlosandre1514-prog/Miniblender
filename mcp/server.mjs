@@ -65,7 +65,7 @@ function page() {
         if (await until(12000)) return best();
       }
       closeHidden?.();
-      closeHidden = openHidden(URL_ + '/?vazio');
+      closeHidden = openHidden(URL_ + '/?vazio&invisivel');
       if (!closeHidden)
         throw new Error(
           `Nenhuma página do Argila está aberta e não achei um Chrome para abrir sozinho. Abra ${URL_} no navegador e tente de novo.`,

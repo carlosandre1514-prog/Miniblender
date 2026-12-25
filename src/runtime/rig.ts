@@ -4,6 +4,7 @@ import * as M from '../kernel/math.ts';
 import type { Mesh } from '../kernel/mesh.ts';
 import { type Body, type WeighOpts, tidy, weigh } from '../kernel/rig.ts';
 import type { Clip } from '../doc/anim.ts';
+import { addMove, Build, foot, type HandGoal, MOVES, type MoveOpts, planted, socketFrame, toGoal } from './moves.ts';
 import type { Piece, Run } from './api.ts';
 
 type V3 = M.V3;
@@ -38,6 +39,13 @@ const title = (n: string) => {
 };
 const other = (n: string) => n.replace(/_([LR])$/, (_, s) => (s === 'L' ? '_R' : '_L')),
   rot3 = (m: M4): M4 => [m[0], m[1], m[2], 0, m[4], m[5], m[6], 0, m[8], m[9], m[10], 0, 0, 0, 0, 1];
+/** só uma parte de um giro, em torno do mesmo eixo */
+export const part = (m: M4, k: number): M4 => {
+  const a = Math.acos(M.clamp((m[0] + m[5] + m[10] - 1) / 2, -1, 1)),
+    x: V3 = [m[6] - m[9], m[8] - m[2], m[1] - m[4]];
+  // sem giro, ou meia-volta exata, não há eixo a tirar da matriz
+  return a < 1e-6 || M.len(x) < 1e-6 ? M.ident() : M.rotationAxis(M.norm(x), a * k);
+};
 /** ângulos em graus na ordem ZYX, a do estúdio */
 export const eulerOf = (m: M4): V3 => {
   const y = Math.asin(M.clamp(-m[2], -1, 1)),
@@ -53,10 +61,13 @@ export class Rig {
   body: Body;
   root: Piece;
   /** peça que representa cada osso: hips, spine, chest, neck, head, upperarm_L… */ bones: Record<string, Piece> = {};
+  /** ossos de apoio: seguem uma junta e giram só parte do que ela gira */ aids: { name: string; bone: string; share: number }[] = [];
+  private size?: Build;
   private done = new Map<Mesh, { mesh: Mesh; bones: number[]; side: number }>();
   constructor(run: Run, name: string, h: Human, o: RigOpts = {}) {
     this.run = run;
-    this.body = h.rig;
+    // cópia: os ossos de apoio entram aqui sem mexer no corpo, que pode estar em cache
+    this.body = { ...h.rig, bones: [...h.rig.bones], parent: [...h.rig.parent], at: [...h.rig.at] };
     this.root = run.group(name);
     const { bones, parent, at } = h.rig;
     bones.forEach((n, i) => {
@@ -75,6 +86,22 @@ export class Rig {
   /** nome da peça de um osso, para usar em anim() */
   id(n: string): string {
     return this.bone(n).name;
+  }
+  /**
+   * Osso de apoio na junta de outro osso, que gira só uma parte do que ela gira (0,5 = metade): joelheira e cotoveleira ficam
+   * na frente da dobra em vez de seguir a canela ou o antebraço. Entra em hold() e nos pesos de wear({edit}) como os outros.
+   * Dê nomes terminados em _L e _R para as peças espelhadas. Nas animações de fora, sem trilha própria, ele segue o osso inteiro.
+   */
+  assist(name: string, bone: string, share = 0.5): this {
+    const i = this.body.bones.indexOf(bone);
+    this.bone(bone);
+    if (this.bones[name]) throw new Error(`esqueleto: já existe um osso "${name}".`);
+    this.body.bones.push(name);
+    this.body.parent.push(i);
+    this.body.at.push(this.body.at[i]);
+    this.bones[name] = this.run.group(name, { parent: this.bone(bone) });
+    this.aids.push({ name, bone, share });
+    return this;
   }
   private list(L: string | Piece | (string | Piece)[]): Piece[] {
     return (Array.isArray(L) ? L : [L]).map((q) => (typeof q === 'string' ? this.run.get(q) : q));
@@ -119,6 +146,28 @@ export class Rig {
     const B = this.bone(bone).matrix();
     return this.run.group(name, { parent: this.bone(bone), at: M.sub(at, [B[12], B[13], B[14]]), rotate });
   }
+  /** medidas do esqueleto que os movimentos prontos usam */
+  get build(): Build {
+    return (this.size ??= new Build(this));
+  }
+  /**
+   * Movimento pronto da biblioteca, com as medidas deste esqueleto: motion('Andar'), motion(['Parado', 'Correr', 'Mirar']),
+   * motion('Recarregar', {seconds: 2, support: [0.25, 0.04]}). Nomes: Parado, Andar, Correr, Pular, Agachado, Acenar, Sinal de parar,
+   * Sinal de avançar, Arma baixa, Andar com arma, Correr com arma, Mirar, Andar mirando, Agachado mirando, Atirar, Recarregar,
+   * Sacar pistola, Mirar pistola, Atirar pistola, Guardar pistola.
+   */
+  motion(name: string | string[], o: MoveOpts = {}): this {
+    for (const n of Array.isArray(name) ? name : [name]) addMove(this, n, o);
+    return this;
+  }
+  /**
+   * Encaixe na mão direita para arma longa, na posição em que os movimentos prontos a seguram: origem no centro da empunhadura,
+   * x = cano, y = para cima, z = lado direito (os eixos dos modelos de arma).
+   */
+  gunSocket(name = 'Encaixe da arma'): Piece {
+    const m = socketFrame(this.build, new Posing(this));
+    return this.socket(name, 'hand_R', [m[12], m[13], m[14]], eulerOf(m));
+  }
   /**
    * Animação do corpo escrita como pose em função do tempo: clip('Andar', {seconds, loop}, (p, t, k) => { p.turn('spine', [5,0,0]); … }).
    * k vai de 0 a 1 ao longo do clipe. extra leva trilhas de outras peças, como em anim().
@@ -130,21 +179,37 @@ export class Rig {
   ): Clip {
     const n = Math.max(1, Math.round(o.seconds * (o.fps ?? 30))),
       T: Record<string, any[]> = {},
-      last: Record<string, V3> = {};
-    for (let i = 0; i <= n; i++) {
-      const t = (o.seconds * i) / n,
-        p = new Posing(this);
-      f(p, o.loop && i === n ? 0 : t, o.loop && i === n ? 0 : i / n);
-      const r = p.keys();
-      for (const b in r) {
-        const k = r[b],
-          q = last[b];
+      last: Record<string, V3> = {},
+      C: Record<string, { rot: V3; at?: V3 }>[] = [],
+      R = Array.from({ length: n + 1 }, (_, i) => {
+        const p = new Posing(this),
+          end = o.loop && i === n;
+        f(p, end ? 0 : (o.seconds * i) / n, end ? 0 : i / n);
+        C.push(p.carried());
+        return p.keys();
+      });
+    // osso que só alguns quadros mexem fica no repouso nos outros, em vez de guardar o último giro
+    const used = new Set(R.flatMap((r) => Object.keys(r)));
+    R.forEach((r, i) => {
+      for (const b of used) {
+        const k = r[b] ?? { rot: [0, 0, 0] as V3 },
+          q = last[b],
+          moves = R.some((x) => x[b]?.at);
         // o giro continua do quadro anterior, sem dar a volta
         if (q) for (let c = 0; c < 3; c++) k.rot[c] += 360 * Math.round((q[c] - k.rot[c]) / 360);
         last[b] = k.rot;
-        (T[this.id(b)] ??= []).push([t, { rot: k.rot, ...(k.at && { at: k.at }), ease: 'linear' }]);
+        (T[this.id(b)] ??= []).push([(o.seconds * i) / n, { rot: k.rot, ...(moves && { at: k.at ?? [0, 0, 0] }), ease: 'linear' }]);
       }
-    }
+    });
+    // peça solta levada pela mão: parada no lugar dela nos quadros em que ninguém a segura
+    for (const b of new Set(C.flatMap((r) => Object.keys(r))))
+      C.forEach((r, i) => {
+        const k = r[b] ?? { rot: [0, 0, 0] as V3, at: [0, 0, 0] as V3 },
+          q = last[b];
+        if (q) for (let c = 0; c < 3; c++) k.rot[c] += 360 * Math.round((q[c] - k.rot[c]) / 360);
+        last[b] = k.rot;
+        (T[b] ??= []).push([(o.seconds * i) / n, { rot: k.rot, at: k.at, ease: 'linear' }]);
+      });
     for (const b in T) {
       const K = T[b],
         still = K.every(
@@ -161,13 +226,14 @@ export class Posing {
   private rig: Rig;
   private L: Record<string, M4> = {};
   private T: Record<string, V3> = {};
+  private held: Record<string, M4> = {};
   constructor(rig: Rig) {
     this.rig = rig;
   }
-  /** gira um osso em relação ao de cima, em graus; chamadas seguidas se somam */
-  turn(bone: string, r: V3): this {
+  /** gira um osso em relação ao de cima, em graus (ou por uma matriz de giro); chamadas seguidas se somam */
+  turn(bone: string, r: V3 | M4): this {
     this.rig.bone(bone);
-    this.L[bone] = M.mmul(this.L[bone] ?? M.ident(), M.rotationEuler(r));
+    this.L[bone] = M.mmul(this.L[bone] ?? M.ident(), r.length === 3 ? M.rotationEuler(r as V3) : rot3(r as M4));
     return this;
   }
   /** o mesmo nos dois lados, espelhado: both('upperarm', [x, y, z]) */
@@ -209,7 +275,7 @@ export class Posing {
    * Leva a ponta do membro até um alvo dobrando o joelho ou o cotovelo: reach('foot_L', [x,y,z], {pole:[0,0,1]}).
    * pole é o lado para onde a junta do meio aponta; face é o giro da ponta em relação ao mundo.
    */
-  reach(tip: string, target: V3, o: { pole?: V3; face?: V3 } = {}): this {
+  reach(tip: string, target: V3, o: { pole?: V3; face?: V3 | M4 } = {}): this {
     const mid = this.up(tip)!,
       top = this.up(mid)!,
       A0 = this.rest(top),
@@ -247,8 +313,86 @@ export class Posing {
     if (o.face) this.face(tip, o.face);
     return this;
   }
+  /** eixos da mão no repouso: para onde os dedos apontam e para onde a palma olha */
+  private palm0(s: 'L' | 'R'): [V3, V3] {
+    const q = (b: string) => this.rest(b + '_' + s),
+      f = M.norm(M.sub(q('middle'), q('hand'))),
+      n = M.norm(M.cross(f, M.sub(q('pinky'), q('index'))));
+    return [f, s === 'R' ? n : M.mul(n, -1)];
+  }
+  /** vira a mão no mundo: dedos apontados para fingers e palma virada para palm (acertada para ficar de través) */
+  hand(side: 'L' | 'R', fingers: V3, palm: V3): this {
+    const T = (f: V3, n: V3) => {
+        const a = M.norm(f),
+          b = M.norm(M.sub(n, M.mul(a, M.dot(a, n))));
+        return M.fromFrame(a, b, M.cross(a, b), [0, 0, 0]);
+      },
+      [f0, n0] = this.palm0(side);
+    return this.face('hand_' + side, M.mmul(T(fingers, palm), M.invert(T(f0, n0))));
+  }
+  /** dobra os dedos: curl('L', 0.8) ou curl('R', {index: 0, middle: 1, thumb: 0.5}); 0 = repouso, 1 = punho fechado, negativo estica */
+  curl(side: 'L' | 'R', k: number | Partial<Record<'thumb' | 'index' | 'middle' | 'ring' | 'pinky', number>>): this {
+    const [, n0] = this.palm0(side);
+    for (const d of ['thumb', 'index', 'middle', 'ring', 'pinky'] as const) {
+      const v = typeof k === 'number' ? k : (k[d] ?? 0);
+      if (!v) continue;
+      const [a, b, c] = ['', '2', '3'].map((i) => this.rest(d + i + '_' + side)),
+        u = M.norm(M.sub(b, a)),
+        // polegar fecha para a base do anelar; os outros, para a palma
+        q = M.norm(M.cross(u, d === 'thumb' ? M.sub(this.rest('ring_' + side), c) : n0)),
+        x = M.cross(u, M.norm(M.sub(c, b))),
+        // a dobra que o dedo já tem no repouso é a melhor pista do eixo, quando ele não está quase reto
+        axis = M.len(x) > 0.12 && M.dot(M.norm(x), q) > 0.7 ? M.norm(x) : q;
+      (d === 'thumb' ? [18, 34, 48] : [62, 82, 52]).forEach((g, i) =>
+        this.turn(d + (i ? i + 1 : '') + '_' + side, M.rotationAxis(axis, g * v * M.DEG)),
+      );
+    }
+    return this;
+  }
+  /** pés no lugar em que estão no repouso, enquanto o quadril e o tronco se mexem (chame depois de mexer o quadril) */
+  plant(): this {
+    planted(this, this.rig.build);
+    return this;
+  }
+  /** pé apoiado: x e z = lugar da sola; pitch > 0 levanta o calcanhar girando na ponta, < 0 a ponta girando no calcanhar; up = altura; toe = graus para fora */
+  foot(side: 'L' | 'R', o: Parameters<typeof foot>[3]): this {
+    foot(this, this.rig.build, side, o);
+    return this;
+  }
+  /** leva a mão da pose atual (w = 0) ao alvo (w = 1): {at: pulso, fingers: direção dos dedos, palm: lado da palma, pole: para onde o cotovelo aponta} */
+  goal(side: 'L' | 'R', w: number, g: HandGoal, arc?: V3): this {
+    toGoal(this, this.rig.build, side, w, g, arc);
+    return this;
+  }
+  /** aplica um movimento da biblioteca no instante t, para compor com outros */
+  play(name: string, t = 0, o: MoveOpts = {}): this {
+    const m = MOVES[name];
+    if (!m) throw new Error(`esqueleto: não existe o movimento "${name}". Use: ${Object.keys(MOVES).join(', ')}.`);
+    m.pose(this, t, this.rig, o);
+    return this;
+  }
+  /** leva uma peça solta (presa a um osso) para um lugar do mundo neste quadro: a pistola que sai do coldre com a mão */
+  carry(piece: string, world: M4): this {
+    this.held[piece] = world;
+    return this;
+  }
+  /** trilhas das peças levadas, em relação ao osso em que estão presas */
+  carried(): Record<string, { rot: V3; at?: V3 }> {
+    const r: Record<string, { rot: V3; at?: V3 }> = {};
+    for (const n in this.held) {
+      const q = this.rig.run.get(n),
+        b = Object.keys(this.rig.bones).find((k) => this.rig.bones[k].name === q.parent);
+      if (!b) throw new Error(`esqueleto: "${n}" precisa estar presa a um osso com hold() para ir para a mão.`);
+      const m = M.mmul(M.invert(this.world(b)), this.held[n]),
+        e = eulerOf(m);
+      r[n] = { rot: M.sub(e, q.rot), at: M.sub([m[12], m[13], m[14]], q.at) };
+    }
+    return r;
+  }
   /** chaves de cada osso mexido: giro local e deslocamento */
   keys(): Record<string, { rot: V3; at?: V3 }> {
+    // o apoio é filho da junta: desfaz a parte do giro que não lhe cabe
+    for (const { name, bone, share } of this.rig.aids) if (this.L[bone] && !this.L[name]) this.L[name] = part(this.L[bone], share - 1);
     const r: Record<string, { rot: V3; at?: V3 }> = {};
     for (const b of new Set([...Object.keys(this.L), ...Object.keys(this.T)]))
       r[b] = { rot: this.L[b] ? eulerOf(this.L[b]) : [0, 0, 0], ...(this.T[b] && { at: this.T[b] }) };

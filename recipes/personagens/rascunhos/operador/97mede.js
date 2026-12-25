@@ -1,0 +1,3 @@
+const REDE = ossos(), RB = REDE.r.body, at0 = (b) => RB.at[RB.bones.indexOf(b)], ff = (v) => v.map((x) => +x.toFixed(3));
+for (const s of ['L', 'R']) { const f = V.norm(V.sub(at0('middle_' + s), at0('hand_' + s))), k = V.norm(V.sub(at0('pinky_' + s), at0('index_' + s))); log(s, 'mao', ff(at0('hand_' + s)), 'dedos', ff(f), 'nos', ff(k), 'n', ff(V.norm(V.cross(f, k))));
+  for (const d of ['thumb', 'index', 'middle', 'ring', 'pinky']) { const [a, b, c] = ['', '2', '3'].map((i) => at0(d + i + '_' + s)), u = V.norm(V.sub(b, a)), w = V.norm(V.sub(c, b)); log(s, d, ff(a), 'u', ff(u), 'w', ff(w), 'x', ff(V.cross(u, w))); } }

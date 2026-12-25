@@ -2,7 +2,8 @@
    Corpo, farda e equipamento são montados num molde e descem por esta curva ao entrar na cena; a cabeça e a gola já nascem no lugar (addFixa) ---------- */
 const queda = (y) => { const t = Math.max(0, y - 0.95); return 0.0205 * Math.tanh(t / 0.36) + 0.006 * t; };
 const sobeY = (y) => { let a = y; for (let i = 0; i < 14; i++) a = y + queda(a); return a; }, baixa = (p) => [p[0], p[1] - queda(p[1]), p[2]];
-const toM = (m) => (m.nV === undefined ? join([m]) : m), addFixa = add, cruas = new Map();
+const toM = (m) => (m.nV === undefined ? join([m]) : m), cruas = new Map();
+let addFixa = add;
 // malha ainda no molde, para quem se apoia nela; peça fixa volta para o molde
 const malhaCrua = (n) => cruas.get(n) ?? get(n).mesh.warp((v) => [v.x, sobeY(v.y), v.z]);
 // desce a peça: o apoio desce inteiro e a malha só o que falta; peças espelhadas continuam dividindo a mesma malha

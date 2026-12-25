@@ -15,7 +15,7 @@ const TIRAS = {
     { nome: 'da coxa direita de baixo', larg: 0.034, c: voltaK([[-0.5, 0.222], [-0.4, 0.238], [-0.25, 0.252], [-0.12, 0.253], [0, 0.248], [0.075, 0.2385], [0.17, 0.227], [0.25, 0.217], [0.32, 0.212], [0.4, 0.213]]) }],
   1: [{ nome: 'da coxa esquerda de cima', larg: 0.032, c: voltaK([[-0.5, 0.298], [-0.4, 0.283], [-0.3, 0.268], [-0.2, 0.259], [-0.125, 0.264], [0, 0.278], [0.125, 0.295], [0.25, 0.308], [0.4, 0.31]]) },
     { nome: 'da coxa esquerda de baixo', larg: 0.034, c: voltaK([[-0.5, 0.225], [-0.4, 0.206], [-0.3, 0.187], [-0.2, 0.177], [-0.125, 0.183], [0, 0.203], [0.09, 0.219], [0.16, 0.232], [0.25, 0.241], [0.4, 0.239]]) }] };
-const yTira = (T, V) => (u) => T.c(u / V), JU = 0.009, JY = 0.0315, JE = 0.665, JB = 0.68; // centro da joelheira: girada para fora e um pouco acima do eixo do joelho
+const yTira = (T, V) => (u) => T.c(u / V), JU = 0.009, JY = 0.0315, JE = 0.565, JB = 0.68; // centro da joelheira: girada para fora e um pouco acima do eixo do joelho
 const yJoelho = (s, k, V) => (u) => { const a = (1 - Math.cos((u - s * JU) / V * TAU)) / 2; return JY + (k ? -0.055 + 0.012 * a : 0.026 + 0.002 * a); }; // altura das tiras da joelheira
 // referencial na cinta: x acompanha a inclinação da fita
 const naTira = (C, T, u, off) => { const y2 = yTira(T, C.volta); return deslocado(C.base(u, y2(u), off), 0, 0, 0, Math.atan((y2(u + 0.004) - y2(u - 0.004)) / 0.008) / DEG); };

@@ -6,6 +6,9 @@ D='/tmp/claude-0/s/887464718894/scratchpad/'; ids,pre,out,azs=sys.argv[1:5]; J=j
 R={0:('rf.png',353),-90:('rr.png',200),90:('rl.png',220),180:('rb.png',330)}; k=831.7
 lin=lambda v:np.where(v<=.04045,v/12.92,((v+.055)/1.055)**2.4); srg=lambda v:np.where(v<=.0031308,v*12.92,1.055*np.maximum(v,1e-9)**(1/2.4)-.055)*255
 lado=lambda n:re.sub(r' {2,}',' ',re.sub(r'\b(esquerd|direit)[oa]\b','',n)).replace(' |','|').strip()
+CS=J.get('casas',{})
+def chave(n):
+    a,g=n.split('|',1); c=CS.get(a); g2='*' if c is not None and g not in c else g; return lado(a+'|')[:-1].strip()+'|'+g2
 acc={}; F=[]
 for a in map(int,azs.split(',')):
     v=J['az'].index(a); I=A[v]; rf,cx=R[a]; r=Image.open(D+'op/'+rf).convert('RGB')
@@ -29,10 +32,10 @@ for a in map(int,azs.split(',')):
         m=q[(ok.ravel()&er.ravel())[q]]
         if len(m)<30: m=q[(ok.ravel()&er1.ravel())[q]]
         if len(m)<12: continue
-        a1,b1=lf.reshape(-1,3)[m],lo.reshape(-1,3)[m]; e=acc.setdefault(lado(N[i]),[0,np.zeros(3),np.zeros(3),[]]); e[0]+=len(m); e[1]+=a1.sum(0); e[2]+=b1.sum(0); w=np.array([.2126,.7152,.0722]); e[3].append((a,len(m),float(srg((a1@w).mean())),float(srg((b1@w).mean())),float(srg(np.percentile(a1@w,90))),float(srg(np.percentile(b1@w,90)))))
+        a1,b1=lf.reshape(-1,3)[m],lo.reshape(-1,3)[m]; e=acc.setdefault(chave(N[i]),[0,np.zeros(3),np.zeros(3),[],[],[]]); ww=np.array([.2126,.7152,.0722]); e[4].append(srg(a1@ww)); e[5].append(srg(b1@ww)); e[0]+=len(m); e[1]+=a1.sum(0); e[2]+=b1.sum(0); w=np.array([.2126,.7152,.0722]); e[3].append((a,len(m),float(srg((a1@w).mean())),float(srg((b1@w).mean())),float(srg(np.percentile(a1@w,90))),float(srg(np.percentile(b1@w,90)))))
 T={}; L=[]
-for n,(c,s1,s2,vs) in acc.items():
-    a,b=s1/c,s2/c; w=np.array([.2126,.7152,.0722]); T[n]=dict(n=c,k=[round(float(x),3) for x in a/np.maximum(b,1e-4)],f=[round(float(x)) for x in srg(a)],o=[round(float(x)) for x in srg(b)]); L.append((c,n,float(srg(a@w)),float(srg(b@w)),vs))
+for n,(c,s1,s2,vs,AA,BB) in acc.items():
+    a,b=s1/c,s2/c; w=np.array([.2126,.7152,.0722]); qa,qb=[np.percentile(np.concatenate(z),[10,50,90]) for z in (AA,BB)]; T[n]=dict(n=c,pa=[round(float(x),1) for x in qa],pb=[round(float(x),1) for x in qb],k=[round(float(x),3) for x in a/np.maximum(b,1e-4)],f=[round(float(x)) for x in srg(a)],o=[round(float(x)) for x in srg(b)]); L.append((c,n,float(srg(a@w)),float(srg(b@w)),vs))
 json.dump(T,open(D+out,'w'),ensure_ascii=False)
 L.sort(reverse=True); print(len(L),'grupos')
 for c,n,a,b,vs in L[:int(sys.argv[5]) if len(sys.argv)>5 else 70]: print(f"{c:6d} {n[:46]:46s} ficha {a:5.0f} nossa {b:5.0f} "+' '.join(f"[{v}: {x:.0f}/{y:.0f}]" for v,_,x,y,_,_ in vs))

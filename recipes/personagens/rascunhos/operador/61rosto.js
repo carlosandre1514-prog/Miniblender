@@ -10,7 +10,7 @@ function oculos() {
   addO('Corpo dos óculos', join([oc.veste(anel(-0.0008, -0.0068, 0.0165, 0.0016, 0.0065), -0.0108), oc.veste(anel(-0.0022, -0.0078, 0.0085, 0.0028, 0.0065), -0.0215)]), borr);
   // respiros em cima e embaixo do corpo
   const rs = []; for (let k = -5; k <= 5; k++) { const u = k * 0.0155; rs.push(oc.veste(box(0.0095, 0.0022, 0.0062, { seg: [3, 1, 2], round: 0.0008 }).move(u, OCT - 0.0007 - 0.00022 * k * k, -0.0105))); } addO('Respiros dos óculos', join(rs), mat({ color: '#0b0b0c', rough: 0.9 }));
-  const vidro = mat({ color: '#0b0806', rough: 0.05, alpha: 0.9 }).glsl('float y = (P.y - 1.6915) / 0.038, a = smoothstep(-0.9, 0.7, y) * smoothstep(0.085, 0.0, abs(P.x)); s.color = mix(vec3(0.0035, 0.0032, 0.0035), vec3(0.055, 0.021, 0.006), a * 0.8); s.alpha = mix(0.965, 0.86, a); s.rough = 0.045 + 0.05 * fbm(P * 60.0);').phys({ clearcoat: 1, clearcoatRoughness: 0.03, alpha: 'blend' });
+  const vidro = mat({ color: '#0b0806', rough: 0.05, alpha: 0.9 }).glsl('float y = (P.y - 1.6915) / 0.038, a = smoothstep(-0.9, 0.7, y) * smoothstep(0.085, 0.0, abs(P.x)); s.color = mix(vec3(0.0035, 0.0032, 0.0035), vec3(0.055, 0.021, 0.006), a * 0.8); s.alpha = mix(0.965, 0.86, a); s.rough = 0.2 + 0.05 * fbm(P * 60.0);').phys({ clearcoat: 0.25, clearcoatRoughness: 0.22, alpha: 'blend' });
   // lente: grade lisa entre o arco de cima e o de baixo (com o recorte do nariz), curva suave
   const lf = pontilha(ocF.offset(-0.0036).outer, 0.0012), xm = Math.max(...lf.map((p) => p[0])) - 0.0002, cort = (x, cimaL) => { let q = null; for (let i = 0; i < lf.length; i++) { const a = lf[i], b = lf[(i + 1) % lf.length]; if ((a[0] - x) * (b[0] - x) > 0 || a[0] === b[0]) continue; const y = lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); if (q === null || (cimaL ? y > q : y < q)) q = y; } return q; };
   const nu = 96, nv = 26, L0 = gridSurface(nu, nv, (i, j) => { const x = xm * Math.sin((i / nu - 0.5) * PI), y0 = cort(x, false) ?? 1.7, y1 = cort(x, true) ?? 1.7; return [x, lerp(y0, y1, j / nv), 0.0009 * Math.cos(x / xm * PI / 2)]; });
@@ -52,7 +52,7 @@ function balaclava() {
   const cc = curve(fila.filter((_, i) => i % 3 === 0), { closed: true, kind: 'smooth' }).points(160); addFixa('Bainha da balaclava', tube(cc.map((p) => va(p, vm(vn([p[0] * 2.5, 0, 0.14]), 0.0006))), { radius: 0.0016, segments: 10, closed: true }), g);
 }
 function rosto() { // só o que aparece: região dos olhos e do nariz
-  const pele = h.skin.clip((v) => Math.min(v.z - 0.045, v.y - 1.63, 1.762 - v.y)); addF('Rosto', pele, mat('skin', { color: '#a9764f', oil: 0.35 }));
+  const pele = h.skin.clip((v) => Math.min(v.z - 0.045, v.y - 1.63, 1.762 - v.y)); addF('Rosto', pele, mat('skin', { color: '#94694c', oil: 0.28 }));
   if (h.eyes) { const o = [0.031, 1.7016, 0.126], q = mapaF(o); addFixa('Olhos', h.eyes.warp((v) => [v.x, v.y + q[1] - o[1], v.z + q[2] - o[2]]), mat('eye', { iris: '#3a2415' })); }
 }
 /* jugular, tiras e microfone */

@@ -1,0 +1,26 @@
+// pinta modelo.pele poses.mat nNos cores.bin saida.ppm W H px alvoX alvoY dist "quadro,az,el;…" colunas : dobra a malha em cada pose e desenha em argila, uma vista por quadro da grade
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <stdint.h>
+static void *ler(FILE *f, size_t n) { void *p = malloc(n); if (!p || fread(p, 1, n, f) != n) { fprintf(stderr, "leitura\n"); exit(1); } return p; }
+int main(int c, char **a) {
+  FILE *f = fopen(a[1], "rb"); uint32_t h[2]; if (fread(h, 4, 2, f) != 2) return 1; size_t nV = h[0], nT = h[1]; float *P = ler(f, 12 * nV); uint16_t *J = ler(f, 8 * nV); float *Wt = ler(f, 16 * nV); uint32_t *T = ler(f, 12 * nT); uint16_t *Q = ler(f, 2 * nT); fclose(f);
+  int nN = atoi(a[3]), W = atoi(a[6]), H = atoi(a[7]), col = atoi(a[13]); float px = atof(a[8]), tx = atof(a[9]), ty = atof(a[10]), dist = atof(a[11]), cy = c > 14 ? atof(a[14]) : ty; // cy = altura da câmera; tx, ty = centro do recorte
+  f = fopen(a[4], "rb"); uint8_t *cor = ler(f, 4 * nN); fclose(f); f = fopen(a[2], "rb"); fseek(f, 0, SEEK_END); size_t mb = ftell(f); rewind(f); float *Mx = ler(f, mb); fclose(f);
+  int nq = 1; for (char *s = a[12]; *s; s++) nq += *s == ';'; int lin = (nq + col - 1) / col; size_t GW = W * col, GH = H * lin; uint8_t *im = malloc(3 * GW * GH); memset(im, 34, 3 * GW * GH);
+  float *X = malloc(12 * nV), *Y = malloc(12 * nV), *z = malloc(4 * W * H); int ult = -1; char *s = a[12];
+  for (int q = 0; q < nq; q++) { int k; float az, el; sscanf(s, "%d,%f,%f", &k, &az, &el); s = strchr(s, ';'); if (s) s++;
+    if (k != ult) { ult = k; float *M = Mx + (size_t)k * nN * 12; for (size_t i = 0; i < nV; i++) { float x = P[3 * i], y = P[3 * i + 1], w = P[3 * i + 2], o0 = 0, o1 = 0, o2 = 0; for (int b = 0; b < 4; b++) { float g = Wt[4 * i + b]; if (g == 0) continue; float *m = M + 12 * J[4 * i + b]; o0 += g * (m[0] * x + m[3] * y + m[6] * w + m[9]); o1 += g * (m[1] * x + m[4] * y + m[7] * w + m[10]); o2 += g * (m[2] * x + m[5] * y + m[8] * w + m[11]); } X[3 * i] = o0; X[3 * i + 1] = o1; X[3 * i + 2] = o2; } }
+    float ca = cosf(az * M_PI / 180), sa = sinf(az * M_PI / 180), ce = cosf(el * M_PI / 180), se = sinf(el * M_PI / 180); for (int i = 0; i < W * H; i++) z[i] = -1e9; int gx = (q % col) * W, gy = (q / col) * H;
+    for (size_t i = 0; i < nV; i++) { float x = X[3 * i] - 0, y = X[3 * i + 1] - cy, w = X[3 * i + 2], r = x * ca - w * sa, d = x * sa + w * ca, u = y * ce - d * se, e = y * se + d * ce, p = dist / (dist - e); Y[3 * i] = W * .5f + (r * p - tx) * px; Y[3 * i + 1] = H * .5f - (u * p + cy - ty) * px; Y[3 * i + 2] = e; }
+    for (size_t t = 0; t < nT; t++) { uint32_t *v = T + 3 * t; float *A = Y + 3 * (size_t)v[0], *B = Y + 3 * (size_t)v[1], *C = Y + 3 * (size_t)v[2]; if (!cor[4 * Q[t] + 3]) continue; float den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (fabsf(den) < 1e-7f) continue;
+      float x0 = fminf(A[0], fminf(B[0], C[0])), x1 = fmaxf(A[0], fmaxf(B[0], C[0])), y0 = fminf(A[1], fminf(B[1], C[1])), y1 = fmaxf(A[1], fmaxf(B[1], C[1])); int i0 = x0 < 0.5f ? 0 : (int)ceilf(x0 - .5f), i1 = x1 > W - .5f ? W - 1 : (int)floorf(x1 - .5f), j0 = y0 < .5f ? 0 : (int)ceilf(y0 - .5f), j1 = y1 > H - .5f ? H - 1 : (int)floorf(y1 - .5f); if (i1 < i0 || j1 < j0) continue;
+      float *p = X + 3 * (size_t)v[0], *r = X + 3 * (size_t)v[1], *u = X + 3 * (size_t)v[2], e0 = r[0] - p[0], e1 = r[1] - p[1], e2 = r[2] - p[2], g0 = u[0] - p[0], g1 = u[1] - p[1], g2 = u[2] - p[2], n0 = e1 * g2 - e2 * g1, n1 = e2 * g0 - e0 * g2, n2 = e0 * g1 - e1 * g0, l = sqrtf(n0 * n0 + n1 * n1 + n2 * n2) + 1e-20f; float nr = (n0 * ca - n2 * sa) / l, nd = (n0 * sa + n2 * ca) / l, ny = n1 / l, nu = ny * ce - nd * se, ne = ny * se + nd * ce; int av = ne < 0; if (av) { nr = -nr; nu = -nu; ne = -ne; }
+      float k1 = -.45f * nr + .62f * nu + .64f * ne, k2 = .85f * nr + .1f * nu + .5f * ne, sh = .10f + .07f * nu + .62f * (k1 > 0 ? k1 : 0) + .24f * (k2 > 0 ? k2 : 0); sh = sqrtf(sh) * 1.05f; if (sh > 1) sh = 1; uint8_t *cc = cor + 4 * Q[t];
+      for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { float X_ = i + .5f - C[0], Y_ = j + .5f - C[1], w0 = ((B[1] - C[1]) * X_ + (C[0] - B[0]) * Y_) / den, w1 = ((C[1] - A[1]) * X_ + (A[0] - C[0]) * Y_) / den, w2 = 1 - w0 - w1; if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue; float d = w0 * A[2] + w1 * B[2] + w2 * C[2]; float *zz = z + (size_t)j * W + i; if (d <= *zz) continue; *zz = d; uint8_t *o = im + 3 * ((size_t)(gy + j) * GW + gx + i); float m = av ? .55f : 1; for (int b = 0; b < 3; b++) o[b] = (uint8_t)(cc[b] * sh * m); } }
+    // contorno leve onde a profundidade salta: separa as peças
+    for (int j = 1; j < H - 1; j++) for (int i = 1; i < W - 1; i++) { float d = z[j * W + i], m = 0; if (d < -1e8) continue; float v4[4] = {z[j * W + i - 1], z[j * W + i + 1], z[(j - 1) * W + i], z[(j + 1) * W + i]}; for (int b = 0; b < 4; b++) if (v4[b] - d > m) m = v4[b] - d; if (m > .004f) { float e = 1 - .45f * (m > .03f ? 1 : m / .03f); uint8_t *o = im + 3 * ((size_t)(gy + j) * GW + gx + i); for (int b = 0; b < 3; b++) o[b] *= e; } }
+  }
+  f = fopen(a[5], "wb"); fprintf(f, "P6\n%zu %zu\n255\n", GW, GH); fwrite(im, 1, 3 * GW * GH, f); fclose(f); return 0; }

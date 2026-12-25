@@ -1,5 +1,5 @@
 /* ---------- tecido da farda: camuflado escuro, trama antirrasgo, costuras, vincos finos e poeira na barra ---------- */
-const CAMO = { base: '#5b5b62', dark: '#424248', light: '#76757d', black: '#2f2f34' };
+const CAMO = { base: '#58585e', dark: '#48484e', light: '#69686f', black: '#3d3d43' };
 // manchas em cacos angulosos de 3 a 7 cm: células (uma busca só) unidas por um ruído largo, com bordas nítidas e pouco contraste
 const camoG = (k = 1) => `
   vec3 q = P * vec3(21.0, 29.5, 21.0) * ${k.toFixed(2)}; q += 0.55 * vec3(noise(q * 0.8 + 3.1), noise(q * 0.8 + 9.7), noise(q * 0.8 + 21.3));
@@ -10,11 +10,13 @@ const camoG = (k = 1) => `
 // d = distância até a costura (m); ok = onde ela existe
 const costuraG = (d, ok = '1.0') => `{ float cq = ${d}, ck = ${ok}; if (ck > 0.001 && cq < 0.012) { s.height += 0.00055 * smoothstep(0.0064, 0.0052, cq) * ck; s.height -= 0.0010 * smoothstep(0.0011, 0.0002, cq) * ck; float ct = smoothstep(0.00062, 0.0003, abs(cq - 0.0037)) * smoothstep(0.3, 0.42, abs(fract(dot(P, vec3(0.45, 1.0, 0.35)) * 300.0) - 0.5) * 2.0); s.color = mix(s.color, s.color * 1.75 + 0.012, ct * 0.75 * ck); s.height += 0.0002 * ct * ck; s.color *= 1.0 - 0.5 * smoothstep(0.0014, 0.0002, cq) * ck; s.color *= 1.0 + 0.16 * smoothstep(0.0072, 0.0058, cq) * smoothstep(0.0045, 0.0058, cq) * ck; } }`;
 const vincoG = (m) => `{ float vm = ${m}; vec3 vq = P * vec3(16.0, 46.0, 16.0); vq += 1.2 * vec3(noise(P * 11.0), noise(P * 11.0 + 7.0), noise(P * 11.0 + 13.0)); float va = 1.0 - abs(noise(vq)) * 2.2, vb = 1.0 - abs(noise(vq * vec3(2.1, 1.7, 2.1) + 9.0)) * 2.2; float vr = pow(sat(va), 5.0) + 0.55 * pow(sat(vb), 5.0); s.height += 0.0013 * vr * vm; s.color *= 1.0 + 0.09 * vr * vm; }`;
+// pano amarrotado: planos quebrados em cristas finas de 2 a 5 cm, mais fortes onde m é maior
+const facetaG = (m) => `{ float fm = (${m}) * (0.55 + 0.9 * smoothstep(-0.12, 0.3, fbm(P * 7.0 + 4.0, 2))); vec3 fq = P + 0.012 * vec3(noise(P * 13.0 + 2.0), noise(P * 13.0 + 31.0), noise(P * 13.0 + 57.0)); vec3 fa = abs(fract(vec3(dot(fq, vec3(11.0, 17.0, -7.0)), dot(fq, vec3(-18.0, 12.0, 8.0)), dot(fq, vec3(9.0, -15.0, 19.0)))) - 0.5); vec2 fb = abs(fract(vec2(dot(fq, vec3(23.0, 20.0, 13.0)), dot(fq, vec3(-17.0, 29.0, -19.0)))) - 0.5); s.height += fm * (0.0052 * (fa.x + fa.y) + 0.0042 * fa.z + 0.0030 * (fb.x + fb.y)); }`;
 const antirrasgo = `{ float ra = min(abs(fract(ST.x / 0.0056) - 0.5), abs(fract(ST.y / 0.0056) - 0.5)) * 0.0056, rl = smoothstep(0.00055, 0.0002, ra) * fine(0.0006); s.height += 0.00008 * rl; s.color *= 1.0 + 0.07 * rl; }`;
 const panoCamo = (extra = '', o = {}) => mat('fabric', { color: '#ffffff', color2: '#e2e2e2', size: 0.0009, depth: 0.45, coords: 'st' }).glsl(camoG(o.k) + antirrasgo + extra, { ...CAMO, ...(o.cor ?? {}) }).phys({ sheen: 0.16, sheenColor: '#8a8c96' });
-const calcaMat = () => panoCamo(`{ ${costuraG('abs(attr(cs))')} ${vincoG('0.35 + 0.65 * exp(-pow((attr(leg) - 1.0) / 0.3, 2.0)) + 0.5 * exp(-pow(attr(leg) / 0.16, 2.0))')} }`);
+const calcaMat = () => panoCamo(`{ ${costuraG('abs(attr(cs))')} ${vincoG('0.35 + 0.65 * exp(-pow((attr(leg) - 1.0) / 0.3, 2.0)) + 0.5 * exp(-pow(attr(leg) / 0.16, 2.0))')} ${facetaG('0.7')} }`);
 const blusaMat = () => { const L = `vec3 r = vec3(abs(attr(rx)), attr(ry), attr(rz)); float am = attr(arm); vec2 e1 = vec2(0.2184, 1.4587), e2 = vec2(0.3881, 1.2627), ed = normalize(e2 - e1), en = vec2(-ed.y, ed.x); float el = dot(r.xy - e1, en);`;
   const c = [costuraG('abs(am - 0.075) * 0.26', '1.0'), costuraG('abs(r.z - 0.012)', 'step(am, 0.075) * step(1.44, r.y) * step(0.05, r.x)'), costuraG('abs(r.z - 0.013)', 'step(0.075, am) * step(am, 0.98) * step(el, 0.0)'), costuraG('r.x', 'step(0.03, r.z) * step(am, 0.01)'),
     costuraG('abs(am - 0.72) * 0.26', 'step(r.z, 0.014)'), costuraG('abs(am - 1.3) * 0.24', 'step(r.z, 0.075)')].join('');
-  return panoCamo(`{ ${L} ${c} ${vincoG('0.35 + 0.65 * exp(-pow((attr(arm) - 1.0) / 0.32, 2.0))')} }`); };
-const barraMat = () => panoCamo(`{ ${costuraG('attr(cost)', 'step(0.012, attr(bainha))')} ${costuraG('abs(attr(bainha) - 0.0125)')} ${vincoG('0.5')} float po = smoothstep(0.36, 0.2, P.y) * (0.5 + 0.6 * fbm(P * 22.0)); s.color = mix(s.color, vec3(0.088, 0.082, 0.076), sat(po) * 0.4); }`);
+  return panoCamo(`{ ${L} ${c} ${vincoG('0.35 + 0.65 * exp(-pow((attr(arm) - 1.0) / 0.32, 2.0))')} ${facetaG('0.8')} }`); };
+const barraMat = () => panoCamo(`{ ${costuraG('attr(cost)', 'step(0.012, attr(bainha))')} ${costuraG('abs(attr(bainha) - 0.0125)')} ${vincoG('0.5')} ${facetaG('0.75')} float po = smoothstep(0.36, 0.2, P.y) * (0.5 + 0.6 * fbm(P * 22.0)); s.color = mix(s.color, vec3(0.088, 0.082, 0.076), sat(po) * 0.4); }`);

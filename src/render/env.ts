@@ -112,6 +112,24 @@ export const ENVS: Record<string, EnvDef> = {
       { az: 0, el: 88, w: 0.75, h: 0.25, i: 3.5, c: N },
     ],
   },
+  ficha: {
+    l: 'Ficha de personagem',
+    bg: ['#1a1a20', '#3b3e48', '#5d6270'],
+    level: 0.92,
+    // luz principal alta, recorte claro dos dois lados e quase nada de preenchimento: a silhueta escura salta do fundo
+    sky: grad([
+      [-1, g(0.03)],
+      [0, g(0.045)],
+      [1, g(0.08, COOL)],
+    ]),
+    lamps: [
+      { az: -26, el: 56, w: 0.46, h: 0.42, i: 11, c: [1, 0.97, 0.93], key: true },
+      { az: 30, el: 38, w: 0.3, h: 0.5, i: 4, c: N },
+      { az: 112, el: 22, w: 0.18, h: 1.05, i: 14, c: [0.93, 0.97, 1.04] },
+      { az: -112, el: 22, w: 0.18, h: 1.05, i: 14, c: [0.93, 0.97, 1.04] },
+      { az: 180, el: 52, w: 0.6, h: 0.24, i: 6, c: COOL },
+    ],
+  },
   dia: {
     l: 'Dia de sol',
     outdoor: true,

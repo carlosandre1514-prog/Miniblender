@@ -82,6 +82,67 @@ describe('rig()', () => {
     expect(b.mesh).toBe(a.mesh);
     expect(b.skin!.joints).toEqual(a.skin!.joints.map((j) => j.replace('Left', 'Right')));
   }, 60000);
+  test('pano largo obedece ao membro que ele veste, e não ao vizinho', async () => {
+    const r = await run(`const h = human({ height: 1.8, subdiv: 0, suit: true });
+      const a = h.joints.thigh_L, b = h.joints.shin_L;
+      add('Perna da calça', tube([V.mix(a, b, 0.3), V.mix(a, b, 0.55), V.mix(a, b, 0.8)], { radius: 0.14, segments: 32, caps: 'none' }));
+      rig('Boneco', h).wear('Perna da calça', { smooth: 0 });`),
+      o = r.objs.find((q) => q.id === 'Perna da calça')!;
+    expect(o.skin!.joints).toContain('LeftUpperLeg');
+    expect(o.skin!.joints.filter((j) => j.startsWith('Right'))).toEqual([]);
+  }, 60000);
+  test('osso de apoio gira só uma parte da junta e entra nos pesos', async () => {
+    const r = await run(`${BONECO}
+      r.assist('Apoio do joelho_L', 'shin_L', 0.5);
+      add('Joelheira', sphere(0.05), 'plastic', { at: V.add(h.joints.shin_L, [0, 0, 0.06]) }); r.hold('Apoio do joelho_L', 'Joelheira');
+      add('Tira', torus(0.07, 0.01), 'fabric', { at: h.joints.shin_L });
+      r.wear('Tira', { edit: (p, w) => { for (const k in w) delete w[k]; w['Apoio do joelho_L'] = 1; } });
+      r.clip('Dobra', { seconds: 1, fps: 2 }, (p, t, k) => { if (k) p.turn('shin_L', [80 * k, 10, 0]); });`),
+      by = Object.fromEntries(r.objs.map((o) => [o.id, o])),
+      c = r.anims!.find((q) => q.name === 'Dobra')!,
+      p = poseAt(c, 1),
+      R = (id: string) => M.rotationEuler(p.get(id)!.rot),
+      ang = (m: M.M4) => Math.acos((m[0] + m[5] + m[10] - 1) / 2) / M.DEG;
+    expect(by.Joelheira.parent).toBe('Apoio do joelho_L');
+    expect(by['Apoio do joelho_L'].parent).toBe('LeftLowerLeg');
+    expect(by.Tira.skin!.joints).toEqual(['Apoio do joelho_L']);
+    // canela e apoio juntos: metade do giro da canela, no mesmo eixo
+    const tudo = R('LeftLowerLeg'),
+      meio = M.mmul(tudo, R('Apoio do joelho_L'));
+    expect(ang(meio)).toBeCloseTo(ang(tudo) / 2, 4);
+    expect(ang(M.mmul(M.mmul(meio, meio), M.invert(tudo)))).toBeLessThan(1e-3);
+  }, 60000);
+  test('mão obedece à direção pedida e o punho fecha para o lado da palma', async () => {
+    const r = await run(`${BONECO}
+      const R = r.body, at = (b) => R.at[R.bones.indexOf(b)];
+      r.clip('Mão', { seconds: 1, fps: 1 }, (p, t, k) => { if (!k) return;
+        for (const s of ['L', 'R']) p.hand(s, [0, 0, 1], [s === 'L' ? -1 : 1, 0, 0]).curl(s, 1); });
+      r.clip('Mede', { seconds: 1, fps: 1 }, (p, t, k) => { if (!k) return; const out = [];
+        for (const s of ['L', 'R']) { p.hand(s, [0, 0, 1], [s === 'L' ? -1 : 1, 0, 0]);
+          p.curl(s, 1); const q = (b) => p.point(b + '_' + s, at(b + '_' + s)); out.push([V.sub(q('middle'), q('hand')), V.sub(q('middle3'), q('middle'))]); }
+        log(JSON.stringify(out)); });`),
+      m = r.logs.map((l: any) => String(l.text ?? l)).find((l: string) => l.includes('[[')),
+      q = JSON.parse(m!.slice(m!.indexOf('[['))) as M.V3[][];
+    q.forEach(([dedos, fecha], i) => {
+      const u = M.norm(dedos);
+      expect(u[2]).toBeGreaterThan(0.999);
+      // a ponta fica do lado da palma e atrás do nó
+      expect(fecha[0] * (i ? 1 : -1)).toBeGreaterThan(0.02);
+      expect(fecha[2]).toBeLessThan(-0.01);
+    });
+    expect(Object.keys(r.anims!.find((c) => c.name === 'Mão')!.tracks)).toContain('LeftIndexDistal');
+  }, 60000);
+  test('osso que só parte dos quadros mexe volta ao repouso nos outros', async () => {
+    const r = await run(`${BONECO}
+      r.clip('Aceno', { seconds: 2, fps: 2 }, (p, t) => { if (t === 1) p.turn('head', [0, 30, 0]).move('hips', [0, -0.1, 0]); });`),
+      c = r.anims!.find((q) => q.name === 'Aceno')!;
+    expect(poseAt(c, 1).get('Head')!.rot[1]).toBeCloseTo(30, 4);
+    expect(poseAt(c, 1).get('Hips')!.at[1]).toBeCloseTo(-0.1, 6);
+    for (const t of [0, 0.5, 1.5, 2]) {
+      expect(Math.abs(poseAt(c, t).get('Head')!.rot[1]), String(t)).toBeLessThan(1e-6);
+      expect(Math.abs(poseAt(c, t).get('Hips')!.at[1]), String(t)).toBeLessThan(1e-9);
+    }
+  }, 60000);
   test('pé e mão chegam ao alvo e o clipe em ciclo fecha', async () => {
     const r = await run(`${BONECO}
       const pe = r.body.at[r.body.bones.indexOf('foot_L')], mao = r.body.at[r.body.bones.indexOf('hand_R')];
