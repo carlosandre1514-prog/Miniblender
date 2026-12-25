@@ -1,7 +1,8 @@
-# contorno.py arquivo az 'regex' x1,x2,... : altura aparente mais alta (cm) do conjunto em cada x (para comparar silhueta)
-import sys,json,re,math,numpy as np
-D='/tmp/claude-0/s/887464718894/scratchpad/'; f,az,rx,xs=sys.argv[1:5]; az=float(az)*math.pi/180
-A=np.fromfile(D+f+'.f32',dtype=np.float32).reshape(-1,3); ix=json.load(open(D+f+'.json')); fr=np.array([math.sin(az),0,math.cos(az)]); ri=np.array([math.cos(az),0,-math.sin(az)])
-P=np.concatenate([A[o//3:o//3+c] for n,o,c in ix if re.search(rx,n)]).astype(float); k=4.67/(4.67-P@fr); x=P@ri*k*100; h=95+(P[:,1]-.95)*k*100
-for q in map(float,xs.split(',')):
-    m=abs(x-q)<.25; print(f"x {q:6.1f}: topo {h[m].max() if m.any() else float('nan'):6.1f}")
+# contorno.py img.png : desenha o contorno medido de cada fatia (guarda-mão, empunhadura, carregador, resto)
+import json,sys,math
+from PIL import Image,ImageDraw
+D='/tmp/claude-0/s/887464718894/scratchpad/'; F=json.load(open(D+'arma/m4.fuzil.json'))['shape']; L=[(k,s) for k in ('guard','grip','mag','rest') for s in F[k]]; c=8; w=230; im=Image.new('RGB',(w*c,w*((len(L)+c-1)//c)),(30,30,34)); d=ImageDraw.Draw(im); q=2.6
+for i,(k,s) in enumerate(L):
+    X,Y=(i%c+.5)*w,(i//c+.5)*w; p=s['poly']; P=[(X+p[j+1]*1000*q,Y-p[j]*1000*q) for j in range(0,len(p),2)]; d.polygon(P,outline=(240,200,90),fill=(70,74,86)); [d.ellipse((x-2,y-2,x+2,y+2),fill=(255,120,90)) for x,y in P]
+    d.text((X-w/2+4,Y-w/2+3),f"{k} {s['at'][0]*1000:.0f},{s['at'][1]*1000:.0f} n{len(P)}",fill=(220,220,220))
+im.save(D+sys.argv[1]); print(im.size)

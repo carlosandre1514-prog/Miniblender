@@ -1,0 +1,16 @@
+// pega.mts R|L ['json de opções'] [saida.json] : fecha a mão no cabo (R) ou no guarda-mão (L) da M4 medida; mostra ângulos, folga, e grava as amostras para pega.py desenhar
+import { readFileSync, writeFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', S = '/tmp/claude-0/s/887464718894/scratchpad/', M = await import(R + 'src/kernel/math.ts');
+const { slabs, handModel, seat, grasp, DIGITS } = await import(R + 'src/runtime/grasp.ts');
+const B = JSON.parse(readFileSync(S + 'pm.nos.json', 'utf8')), by = new Map<string, any>(B.objs.map((o: any) => [o.id, o])), wat = (id: string): any => { const o = by.get(id); return o.parent ? M.add(wat(o.parent), o.at) : o.at; };
+const T: any = { L: 'Left', R: 'Right' }, NM: any = { hand: 'Hand', forearm: 'LowerArm', upperarm: 'UpperArm' }; for (const [a, b] of [['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little']]) ['Proximal', 'Intermediate', 'Distal'].forEach((q, i) => (NM[a + (i ? i + 1 : '')] = b + q));
+const at = (b: string) => wat(T[b.slice(-1)] + NM[b.slice(0, -2)]), F = JSON.parse(readFileSync(S + 'arma/m4.forma.json', 'utf8')), carne = JSON.parse(readFileSync(S + 'arma/carne.json', 'utf8')), s = (process.argv[2] ?? 'R') as 'R' | 'L', o = JSON.parse(process.argv[3] || '{}');
+const arma = slabs(Object.values(F).flat() as any), H = handModel(at, s, carne[s]), mm = (x: number) => (x * 1000).toFixed(1).padStart(6), t0 = performance.now();
+let g: any, op: any;
+if (s === 'R') { const a = (o.rake ?? 7.7) * M.DEG, y = (o.yaw ?? -10) * M.DEG, [c, q] = [Math.cos(a), Math.sin(a)]; const f = [c * Math.cos(y), -q * Math.cos(y), -Math.sin(y)]; g = { at: [-0.09, o.alto ?? -0.005, o.z ?? 0.02], fingers: f, palm: [Math.sin(y) * -1, 0, -Math.cos(y)] };
+  op = { web: true, high: o.high ?? 1.5, slide: o.slide ?? [0.015, 0.012, 0.015], turn: o.turn ?? [8, 8, 8], wish: { index: o.gatilho ? { mode: 'touch', point: [0.05 + 0.0105, 0.02, 0.002], dir: [-0.15, 0, -1] } : { mode: 'along', dir: [1, 0.05, -0.04] } } }; }
+else { const W = (o.wrap ?? 32) * M.DEG, Q = (o.slant ?? 30) * M.DEG, n = [0, Math.cos(W), Math.sin(W)], f = [Math.cos(Q), -Math.sin(W) * Math.sin(Q), Math.cos(W) * Math.sin(Q)], r = 0.056, h = [o.x ?? 0.2, 0.08]; g = { at: [h[0] - 0.07 * f[0], h[1] - r * n[1] - 0.07 * f[1], -r * n[2] - 0.07 * f[2]], fingers: f, palm: n }; g = seat(H, g, arma); op = { slide: o.slide ?? [0.012, 0.008, 0.012], turn: o.turn ?? [8, 8, 8] }; }
+op.hold = slabs(s === 'R' ? F.punho : [...F.frente]); const r = grasp(H, g, arma, op), t1 = performance.now();
+console.log('pulso', g.at.map(mm).join(' '), '→', r.at.map(mm).join(' '), 'dedos', r.fingers.map((x: number) => x.toFixed(2)).join(' '), 'palma', r.palm.map((x: number) => x.toFixed(2)).join(' '), 'custo', r.cost.toFixed(1), (t1 - t0).toFixed(0), 'ms');
+for (const d of DIGITS) console.log(d.padEnd(7), 'absoluto', r.curl[d].map((x: number, i: number) => (x + (i < 3 ? H.digits[d].flex[i] : 0)).toFixed(0).padStart(4)).join(' '), ' folga', mm(r.gap[d]), 'afunda', mm(r.sunk[d]), 'mm');
+const { handSamples } = await import(R + 'src/runtime/grasp.ts'); if (process.argv[4]) writeFileSync(process.argv[4], JSON.stringify({ F, ...handSamples(H, r) }));

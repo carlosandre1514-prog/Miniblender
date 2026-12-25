@@ -1,0 +1,13 @@
+// pegas.mts : custo e ângulos da pegada da M4 com a mão direita mais ou menos aberta para fora, e da de apoio com várias voltas
+import { readFileSync, writeFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', S = '/tmp/claude-0/s/887464718894/scratchpad/', M = await import(R + 'src/kernel/math.ts');
+const { handModel, DIGITS, handSamples } = await import(R + 'src/runtime/grasp.ts'), { Grips } = await import(R + 'src/runtime/hold.ts');
+const B = JSON.parse(readFileSync(S + 'pm.nos.json', 'utf8')), by = new Map<string, any>(B.objs.map((o: any) => [o.id, o])), wat = (id: string): any => { const o = by.get(id); return o.parent ? M.add(wat(o.parent), o.at) : o.at; };
+const T: any = { L: 'Left', R: 'Right' }, NM: any = { hand: 'Hand', forearm: 'LowerArm', upperarm: 'UpperArm' }; for (const [a, b] of [['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little']]) ['Proximal', 'Intermediate', 'Distal'].forEach((q, i) => (NM[a + (i ? i + 1 : '')] = b + q));
+const at = (b: string) => wat(T[b.slice(-1)] + NM[b.slice(0, -2)]), carne = JSON.parse(readFileSync(S + 'arma/carne.json', 'utf8')), fuzil = JSON.parse(readFileSync(S + 'arma/m4.fuzil.json', 'utf8')), H: any = { L: handModel(at, 'L', carne.L), R: handModel(at, 'R', carne.R) }, g = new Grips((s: any) => H[s], fuzil), mm = (v: any) => v.map((x: number) => (x * 1000).toFixed(0).padStart(4)).join(' ');
+const linha = (n: string, s: 'L' | 'R', r: any) => { console.log(n.padEnd(22), 'custo', r.cost.toFixed(1).padStart(5), 'pulso', mm(r.at), 'dedos', r.fingers.map((x: number) => x.toFixed(2)).join(' '), '|', DIGITS.map((d: any) => r.curl[d].map((x: number, i: number) => (x + (i < 3 ? H[s].digits[d].flex[i] : 0)).toFixed(0)).join('/')).join('  '), '| afunda', Math.max(...DIGITS.map((d: any) => r.sunk[d] * 1000)).toFixed(1), 'solto', Math.max(...DIGITS.filter((d: any) => !(s === 'R' && d === 'index')).map((d: any) => r.gap[d] * 1000)).toFixed(1)); };
+const q = process.argv[2] ?? 'RL', t0 = performance.now(); const F = { grip: fuzil.shape.grip, guard: fuzil.shape.guard, mag: fuzil.shape.mag, rest: fuzil.shape.rest };
+if (q.includes('R')) for (const o of [-20, -12, -4, 0, 4, 8, 16, 24]) linha('direita abre ' + o, 'R', g.right(o));
+if (q.includes('L')) for (const w of [10, 30, 50, 70]) for (const sl of [35, 50, 65, 80]) linha(`apoio ${w}/${sl}`, 'L', g.support(w, sl));
+if (q.includes('M')) for (const d of [0.05, 0.075, 0.1]) { const r = g.magazine(d); linha('carregador ' + d, 'L', r); writeFileSync(S + `tmp_mag${d}.json`, JSON.stringify({ F, ...handSamples(H.L, r) })); }
+console.log((performance.now() - t0).toFixed(0), 'ms');

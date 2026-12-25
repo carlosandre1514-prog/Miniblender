@@ -1,0 +1,13 @@
+// otima.mts postura(aim|low|...) [iterações] [semente] : procura os números da postura que menos forçam os braços
+import { readFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', D = '/tmp/claude-0/s/887464718894/scratchpad/';
+const M = await import(R + 'src/kernel/math.ts'), { initManifold } = await import(R + 'src/kernel/wasm.ts'), api = await import(R + 'src/runtime/api.ts'), { Posing } = await import(R + 'src/runtime/rig.ts'), mv = await import(R + 'src/runtime/moves.ts');
+const { loadHuman } = await import(R + 'tests/ajuda.ts'); await initManifold(); loadHuman();
+const [, , nome, its = '6000', sem = '1'] = process.argv; let s0 = +sem * 7919 + 1; const rnd = () => { s0 = (s0 * 1103515245 + 12345) % 2147483648; return s0 / 2147483648; }, gau = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2831853 * rnd());
+const code = readFileSync(D + 'tmv.js', 'utf8').replace(/movimentos\(REDE\);\s*$/, 'REDE.r.bulk = { side: 0.225, front: 0.235, back: 0.22, top: 1.38 }; (0, eval)("globalThis").__R = REDE.r;');
+const res: any = await api.execute({ code, params: {}, check: false } as any, () => {}); const r = (globalThis as any).__R; if (!r) throw new Error('sem esqueleto ' + JSON.stringify(res.logs));
+const fuzil = { support: [0.21, 0.08], girth: 0.036, rake: 22, stock: 0.221, bore: 0.08, sight: 0.151, eyepiece: -0.025, mag: [0.13, 0.025] } as any, x = mv.context(r, fuzil), c = x.c;
+const P = await import(D + 'op/posturas.mts'), T = P.default(M, mv, r, x, c)[nome]; if (!T) throw new Error('postura?');
+const ev = (v: number[]) => T.custo(new Posing(r), T.monta(v)); let v = T.v0.slice(), f = ev(v), best = v.slice(), fb = f; console.log('início', f.toFixed(2), JSON.stringify(T.conta?.(new Posing(r), T.monta(v))));
+const sg = T.dv.slice(); let ok = 0; const N = +its; for (let i = 1; i <= N; i++) { const w = v.map((q: number, j: number) => { const n = q + (rnd() < 0.45 ? gau() * sg[j] : 0), [lo, hi] = T.lim[j]; return Math.min(hi, Math.max(lo, n)); }), g = ev(w), temp = 0.25 * (1 - i / N) ** 2; if (g < f || rnd() < Math.exp(-(g - f) / Math.max(1e-6, temp))) { v = w; f = g; ok++; if (f < fb) { fb = f; best = v.slice(); } } if (i % 250 === 0) { const t = ok / 250; for (let j = 0; j < sg.length; j++) sg[j] = Math.min(T.dv[j] * 2, Math.max(T.dv[j] * 0.02, sg[j] * (t < 0.15 ? 0.75 : t > 0.35 ? 1.2 : 1))); ok = 0; if (i % 1500 === 0) { v = best.slice(); f = fb; } } }
+console.log('fim', fb.toFixed(3)); const H = T.monta(best); console.log(JSON.stringify(H, (_, q) => (typeof q === 'number' ? +q.toFixed(3) : q))); console.log(JSON.stringify(T.conta?.(new Posing(r), H), (_, q) => (typeof q === 'number' ? +q.toFixed(3) : q)));

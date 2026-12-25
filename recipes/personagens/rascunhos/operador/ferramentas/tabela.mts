@@ -1,0 +1,9 @@
+// tabela.mts parte partes : grade de pegadas da M4 (mão de apoio por volta × través; mão direita por abertura) → arma/pegas_N.json
+import { readFileSync, writeFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', S = '/tmp/claude-0/s/887464718894/scratchpad/', M = await import(R + 'src/kernel/math.ts');
+const { handModel } = await import(R + 'src/runtime/grasp.ts'), { Grips } = await import(R + 'src/runtime/hold.ts');
+const B = JSON.parse(readFileSync(S + 'pm.nos.json', 'utf8')), by = new Map<string, any>(B.objs.map((o: any) => [o.id, o])), wat = (id: string): any => { const o = by.get(id); return o.parent ? M.add(wat(o.parent), o.at) : o.at; };
+const T: any = { L: 'Left', R: 'Right' }, NM: any = { hand: 'Hand', forearm: 'LowerArm', upperarm: 'UpperArm' }; for (const [a, b] of [['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little']]) ['Proximal', 'Intermediate', 'Distal'].forEach((q, i) => (NM[a + (i ? i + 1 : '')] = b + q));
+const at = (b: string) => wat(T[b.slice(-1)] + NM[b.slice(0, -2)]), carne = JSON.parse(readFileSync(S + 'arma/carne.json', 'utf8')), fuzil = JSON.parse(readFileSync(S + 'arma/m4.fuzil.json', 'utf8')), H: any = { L: handModel(at, 'L', carne.L), R: handModel(at, 'R', carne.R) }, g = new Grips((s: any) => H[s], fuzil);
+const [, , k = '0', n = '1'] = process.argv, L: any[] = []; for (const w of [5, 20, 35, 50, 65, 80]) for (const s of [35, 47, 59, 71, 83]) L.push(['L', w, s]); for (const o of [-6, -2, 2, 6, 10]) L.push(['R', o]);
+const O: any = {}; L.forEach((q, i) => { if (i % +n !== +k) return; const r = q[0] === 'L' ? g.support(q[1], q[2]) : g.right(q[1]); O[q.join(' ')] = { at: r.at, fingers: r.fingers, palm: r.palm, cost: r.cost }; }); writeFileSync(S + `arma/pegas_${k}.json`, JSON.stringify(O)); console.log(k, Object.entries(O).map(([k, v]: any) => k + '=' + v.cost.toFixed(1)).join(' '));

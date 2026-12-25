@@ -1,10 +1,15 @@
 /* ---------- animações: biblioteca de movimentos do estúdio + visão noturna e pistola deste operador ---------- */
 function movimentos({ r }) {
-  // encaixe de arma longa na mão direita; medidas para um fuzil curto com a coronha recolhida, por causa do colete
-  r.gunSocket('Encaixe da arma');
-  const fuzil = { support: [0.2, 0.035], stock: 0.225, bore: 0.075, sight: 0.145, mag: [0.09, -0.02] };
+  // encaixe de arma longa na mão direita; medidas da M4A1 com a coronha recolhida, por causa do colete
+  r.gunSocket('Encaixe da arma', M4A1); const E = 'Encaixe da arma';
+  // peças que se mexem na arma, com o nome e o lugar que têm no modelo da M4A1; a malha dela entra aqui
+  for (const [n, at] of Object.entries({ eixo_carregador: [0.1298, 0.06, 0], eixo_carregador_novo: [0.1298, 0.06, 0], eixo_ferrolho: [0.14, 0.08, 0], eixo_gatilho: [0.057, 0.0422, 0], eixo_retem: [0.0913, 0.0452, 0.013], eixo_retem_ferrolho: [0.0962, 0.053, -0.013], eixo_alavanca: [-0.02, 0.096, 0], eixo_capsula: [0.18, 0.08, 0] })) joint(n, at, [], { parent: E, loose: true });
+  const fuzil = { ...M4A1, parts: { mag: 'eixo_carregador', spare: 'eixo_carregador_novo', bolt: ['eixo_ferrolho', 0.09], trigger: ['eixo_gatilho', 14], release: ['eixo_retem', 0.0026], catch: ['eixo_retem_ferrolho', 9], handle: ['eixo_alavanca', 0.09], shell: 'eixo_capsula' },
+    // o carregador do lado esquerdo do peito, guardado de cabeça para baixo
+    pouch: { at: [0.0781, 1.3575, 0.1893], up: [-0.102, 0.993, 0.052], front: [0.193, -0.031, 0.981], piece: 'Carregador 3' } };
+  r.bulk = { side: 0.225, front: 0.235, back: 0.22, top: 1.38 };
   r.motion(['Parado', 'Andar', 'Correr', 'Pular', 'Agachado', 'Acenar', 'Sinal de parar', 'Sinal de avançar']);
-  r.motion(['Arma baixa', 'Andar com arma', 'Correr com arma', 'Mirar', 'Andar mirando', 'Agachado mirando', 'Atirar', 'Recarregar'], fuzil);
+  r.motion(['Arma baixa', 'Andar com arma', 'Correr com arma', 'Mirar', 'Andar mirando', 'Agachado mirando', 'Atirar', 'Recarregar', 'Recarga vazia'], fuzil);
   // pistola no coldre: cano para baixo, alto do ferrolho para a frente
   r.motion(['Sacar pistola', 'Mirar pistola', 'Atirar pistola', 'Guardar pistola'], { pistol: 'Pistola', holster: { at: [-0.2326, 0.9697, -0.057], barrel: [-0.06, -1, -0.03], up: [-0.03, -0.028, 1] } });
   /* visão noturna: a mão pega os tubos, baixa o braço 120°, o carrinho avança e a ponte nivela os tubos na frente dos olhos */

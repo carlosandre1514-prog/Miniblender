@@ -1,19 +1,29 @@
-// com o vite na porta 5199: node exporta.cjs <id> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":60000}' : GLB completo e GLB de jogo
+// com o vite na porta 5199: node exporta.cjs <receita> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":60000}' : GLB completo e GLB de jogo
+// <receita>: nome de uma arma (recipes/armas/<nome>.js), pasta/nome dentro de recipes, ou o caminho de um arquivo .js
+// personagem: {"refazer":true,"q":1e6} assa pouco para a tela e refaz cada peça na nitidez que a folha permite
 const { chromium } = require('playwright'),
-  fs = require('fs');
+  fs = require('fs'),
+  path = require('path');
 (async () => {
   const [id, dir, oj = '{}'] = process.argv.slice(2),
-    O = { q: 16e6, ms: 400000, tex: 4096, tris: 60000, completo: true, ...JSON.parse(oj) },
-    code = fs.readFileSync(`${__dirname}/../recipes/armas/${id}.js`, 'utf8');
+    O = { q: 16e6, ms: 400000, tex: 4096, tris: 60000, completo: true, jogo: true, image: 'png', ...JSON.parse(oj) },
+    R = `${__dirname}/../recipes/`,
+    file = [id, `${R}${id}.js`, `${R}armas/${id}.js`].find((f) => f.endsWith('.js') && fs.existsSync(f)),
+    base = path.basename(id, '.js');
+  if (!file) throw new Error('Não achei a receita ' + id);
+  const code = fs.readFileSync(file, 'utf8');
   fs.mkdirSync(dir, { recursive: true });
-  const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),
+  const b = await chromium.launch({
+      args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8000'],
+    }),
     p = await b.newPage({ viewport: { width: 500, height: 360 } });
-  p.setDefaultTimeout(1700000);
+  p.setDefaultTimeout(6000000);
   const t0 = Date.now(),
     T = (m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + ' s', m);
   p.on('pageerror', (e) => T('ERRO ' + e.message.slice(0, 300)));
-  p.on('console', (m) => /^\[t\]/.test(m.text()) && T(m.text()));
-  await p.goto('http://127.0.0.1:5199/?vazio');
+  p.on('crash', () => (T('A página caiu'), process.exit(1)));
+  p.on('console', (m) => (/^\[t\]/.test(m.text()) || m.type() === 'error') && T(m.text().slice(0, 400)));
+  await p.goto(`http://127.0.0.1:${O.porta ?? 5199}/?vazio`);
   await p.waitForFunction(() => window.argila?.view);
   T(
     await p.evaluate(
@@ -25,29 +35,33 @@ const { chromium } = require('playwright'),
         await s.settle();
         return JSON.stringify([r.ok || r.error, [...v.assets.map.values()].map((a) => a.want).join(' ')]);
       },
-      [code, O, id],
+      [code, O, base],
     ),
   );
-  const get = (o) =>
-    p.evaluate(async (o) => {
-      const { exportModel } = await import('/src/io/export.ts');
-      let l = '';
-      const f = await exportModel(window.argila.studio, {
-        ...o,
-        onStep: (s) => {
-          if (s !== l) console.log('[t] ' + (l = s));
-        },
-      });
-      let s = '';
-      for (let i = 0; i < f.data.length; i += 32768) s += String.fromCharCode(...f.data.subarray(i, i + 32768));
-      return [f.name, btoa(s)];
-    }, o);
-  const put = ([n, d]) => {
-    fs.writeFileSync(dir + '/' + n, Buffer.from(d, 'base64'));
-    T(n + ' ' + (fs.statSync(dir + '/' + n).size / 1048576).toFixed(1) + ' MB');
-  };
-  put(await get({ format: 'glb', jogo: true, tris: O.tris, tex: O.tex, image: 'png' }));
-  if (O.completo) put(await get({ format: 'glb', tex: 2048, image: 'jpeg' }));
+  const get = async (o) => {
+      const down = p.waitForEvent('download'),
+        info = p.evaluate(async (o) => {
+          const { exportModel } = await import('/src/io/export.ts');
+          let l = '';
+          const f = await exportModel(window.argila.studio, {
+              ...o,
+              onStep: (s) => {
+                if (s !== l) console.log('[t] ' + (l = s));
+              },
+            }),
+            a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([f.data], { type: f.type }));
+          a.download = f.name;
+          a.click();
+          return f.name;
+        }, o),
+        n = await info;
+      await (await down).saveAs(`${dir}/${n}`);
+      T(n + ' ' + (fs.statSync(`${dir}/${n}`).size / 1048576).toFixed(1) + ' MB');
+    },
+    { tris, tex, image, refazer, folhas, esconder } = O;
+  if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder });
+  if (O.completo) await get({ format: 'glb', tex: 2048, image: 'jpeg' });
   await b.close();
 })().catch((e) => {
   console.error(e.message);

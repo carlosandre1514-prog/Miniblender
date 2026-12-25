@@ -1,0 +1,15 @@
+// raio.mts 'H em JSON' aim|carga : para cada giro do cotovelo direito e esquerdo, ângulos, colisão e altura
+import { readFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', D = '/tmp/claude-0/s/887464718894/scratchpad/';
+const M = await import(R + 'src/kernel/math.ts'), { initManifold } = await import(R + 'src/kernel/wasm.ts'), api = await import(R + 'src/runtime/api.ts'), { Posing } = await import(R + 'src/runtime/rig.ts'), mv = await import(R + 'src/runtime/moves.ts'), arm = await import(R + 'src/runtime/arm.ts');
+const { loadHuman } = await import(R + 'tests/ajuda.ts'); await initManifold(); loadHuman();
+const [, , js, tipo = 'aim', cor = '0.25'] = process.argv; const H = JSON.parse(js);
+const code = readFileSync(D + 'tmv.js', 'utf8').replace(/movimentos\(REDE\);\s*$/, 'REDE.r.bulk = { side: 0.225, front: 0.235, back: 0.22, top: 1.38 }; (0, eval)("globalThis").__R = REDE.r;');
+await api.execute({ code, params: {}, check: false } as any, () => {}); const r = (globalThis as any).__R;
+const x = mv.context(r, { support: [0.2, 0.08], girth: 0.036, rake: 22, stock: +cor, bore: 0.08, sight: 0.151, eyepiece: -0.025, mag: [0.13, 0.025] }), c = x.c, p: any = new Posing(r); let G: any;
+if (tipo === 'aim') { p.move('hips', [0, -0.045, 0.02]).turn('hips', [4, -10, 0]); G = mv.aimBody(p, x, { H }); } else { p.torso(H.chest); G = mv.carryGun(p, x, H); }
+mv.holdGun(p, x, G, H); const I = M.invert(p.world('chest')), cc = c.at('chest'), f = (v: number[]) => M.add(M.xf(I, v), cc).map((q: number) => q.toFixed(3)).join(' ');
+for (const s of ['R', 'L'] as const) { const q = r.arms[s], A = p.point('upperarm_' + s, q.A), W = p.point('hand_' + s, q.C), h = p.world('hand_' + s), Rm = [...h.slice(0, 12), 0, 0, 0, 1], F = M.xf(Rm, q.f), N = M.xf(Rm, q.n), T = M.xf(Rm, q.t), d0 = M.sub(W, A), Dd = M.len(d0), dir = M.mul(d0, 1 / Dd), a = (q.la ** 2 + Dd * Dd - q.lb ** 2) / (2 * Dd), hh = Math.sqrt(Math.max(0, q.la ** 2 - a * a)), pole = [s === 'R' ? -0.6 : 0.5, -1, 0], s0 = M.norm(M.sub(pole, M.mul(dir, M.dot(pole, dir)))), t0 = M.cross(dir, s0), ins = p.inside();
+  console.log(s, 'ombro(peito)', f(A), 'pulso', f(W), 'dist', Dd.toFixed(3), 'raio do cotovelo', hh.toFixed(3));
+  for (let phi = -80; phi <= 80; phi += 16) { const [cs, sn] = [Math.cos(phi * M.DEG), Math.sin(phi * M.DEG)], e = M.add(M.mul(s0, cs), M.mul(t0, sn)), B = M.add(A, M.add(M.mul(dir, a), M.mul(e, hh))), d = M.norm(M.sub(W, B)), k = M.norm(M.sub(M.mul(e, -1), M.mul(d, -M.dot(e, d)))), w = arm.wristOf(d, k, F, N, T), roll = arm.rollOf(M.mmul(M.invert([...p.world('chest').slice(0, 12), 0, 0, 0, 1]), arm.upperTurn(q, A, B, M.norm(M.cross(dir, e)))), q.u);
+    console.log(`  ${String(phi).padStart(4)}: giro ${w.turn.toFixed(0).padStart(4)} pulso ${w.bend.toFixed(0).padStart(4)}/${w.side.toFixed(0).padStart(4)} ombro ${roll.toFixed(0).padStart(4)} | cotovelo no peito ${f(B)} queda ${((Math.acos(M.clamp((A[1] - B[1]) / q.la, -1, 1))) / M.DEG).toFixed(0)}° dentro ${(ins(B) * 1000).toFixed(0)}/${(ins(M.mix(B, W, 0.4)) * 1000).toFixed(0)} mm`); } }
