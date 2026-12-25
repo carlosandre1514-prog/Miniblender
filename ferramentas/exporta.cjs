@@ -1,6 +1,7 @@
 // com o vite na porta 5199: node exporta.cjs <receita> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":60000}' : GLB completo e GLB de jogo
 // <receita>: nome de uma arma (recipes/armas/<nome>.js), pasta/nome dentro de recipes, ou o caminho de um arquivo .js
 // cenário: {"jogo":false,"nos":true} deixa cada cópia como um nó que divide a malha
+// só uma parte: {"so":"^(Manga|Luva)"}
 // personagem: {"refazer":true,"q":1e6} assa pouco para a tela e refaz cada peça na nitidez que a folha permite
 const { chromium } = require('playwright'),
   fs = require('fs'),
@@ -60,8 +61,13 @@ const { chromium } = require('playwright'),
       await (await down).saveAs(`${dir}/${n}`);
       T(n + ' ' + (fs.statSync(`${dir}/${n}`).size / 1048576).toFixed(1) + ' MB');
     },
-    { tris, tex, image, refazer, folhas, esconder } = O;
-  if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder });
+    { tris, tex, image, refazer, folhas, esconder } = O,
+    // só as peças cujo nome casa com a expressão: braços de primeira pessoa, por exemplo
+    only =
+      O.so && (await p.evaluate((q) => window.argila.studio.objs.value.filter((x) => new RegExp(q).test(x.id)).map((x) => x.id), O.so));
+  if (only) T(only.length + ' peças escolhidas');
+  if (only && !only.length) throw new Error('Nenhuma peça casa com ' + O.so);
+  if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder, only });
   if (O.completo) await get({ format: O.formato ?? 'glb', tex: 2048, image: O.nos ? O.image : 'jpeg', nos: O.nos });
   await b.close();
 })().catch((e) => {

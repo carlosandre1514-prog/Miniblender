@@ -176,7 +176,10 @@ export class Assets {
         }
         const r = Math.max(...a.src.mats.map((m) => m.res ?? 1)),
           w = (Math.max(t, t * base) / a.src.geo.density) * a.src.scale * r;
-        return Math.max(64, Math.min(base ? this.q.max / 2 : this.q.max, a.src.geo.maxRes ?? Infinity, 2 ** Math.round(Math.log2(Math.max(1, w)))));
+        return Math.max(
+          64,
+          Math.min(base ? this.q.max / 2 : this.q.max, a.src.geo.maxRes ?? Infinity, 2 ** Math.round(Math.log2(Math.max(1, w)))),
+        );
       };
     let t = t0;
     for (let i = 0; i < 60; i++) {
