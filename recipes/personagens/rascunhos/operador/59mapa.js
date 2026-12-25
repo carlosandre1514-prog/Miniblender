@@ -7,5 +7,4 @@ const mapaF = (p) => { const [x, y, z] = p, f = S01(-0.01, 0.06, z), some = S01(
 const mapaO = (p) => [p[0], p[1], MZ(p[0], p[2])]; // óculos: altura já desenhada no lugar
 // aplica o ajuste a uma peça que pode ter posição, giro e espelho próprios
 const ajusta = (() => { const feito = new Map(); return (m, f, o = {}) => { const s = o.scale ?? [1, 1, 1], a = o.at ?? [0, 0, 0], k = f.name + JSON.stringify([s.map(Math.abs), a.map((x, i) => (i ? x : Math.abs(x)))]); let c = feito.get(m); if (!c) feito.set(m, (c = {})); return (c[k] ??= m.warp((v) => { const p = f([v.x * s[0] + a[0], v.y * s[1] + a[1], v.z * s[2] + a[2]]); return [(p[0] - a[0]) / s[0], (p[1] - a[1]) / s[1], (p[2] - a[2]) / s[2]]; })); }; })();
-const addC = (n, m, mt, o) => add(n, ajusta(toM(m), mapaC, o), mt, o), addO = (n, m, mt, o) => add(n, ajusta(toM(m), mapaO, o), mt, o), addF = (n, m, mt, o) => add(n, ajusta(toM(m), mapaF, o), mt, o);
-const toM = (m) => (m.nV === undefined ? join([m]) : m);
+const addC = (n, m, mt, o) => addFixa(n, ajusta(toM(m), mapaC, o), mt, o), addO = (n, m, mt, o) => addFixa(n, ajusta(toM(m), mapaO, o), mt, o), addF = (n, m, mt, o) => addFixa(n, ajusta(toM(m), mapaF, o), mt, o);

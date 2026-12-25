@@ -57,7 +57,7 @@ const VIEWS: Record<string, { az: number; el: number; fov: number }> = {
 };
 export const FOUR = ['camera', 'frente', 'direita', '3/4 tras'];
 export interface Look {
-  vistas?: (string | { az: number; el: number; fov?: number })[];
+  vistas?: (string | { az: number; el: number; fov?: number; dist?: number; alvo?: V3; recorte?: [number, number, number, number] })[];
   foco?: string[];
   so?: string[];
   zoom?: number;
@@ -90,7 +90,8 @@ function tiles(v: View, views: ShotView[], ids: string[] | undefined, size: stri
   const n = views.length,
     tall = h > w * 1.7,
     long = w > h * 2.4,
-    asp = tall ? 0.6 : long ? 1.7 : 4 / 3,
+    c = views[0]?.crop,
+    asp = c ? (c[2] - c[0]) / (c[3] - c[1]) : tall ? 0.6 : long ? 1.7 : 4 / 3,
     cols = n === 1 ? 1 : tall ? Math.min(n, 4) : n <= 4 ? 2 : 3,
     rows = Math.ceil(n / cols),
     max = size === 'pequeno' ? 900 : size === 'grande' ? 1560 : n === 1 ? 1100 : 1440;
@@ -120,7 +121,7 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
       const base = { only: o.so, focus: o.foco, margin };
       if (typeof q !== 'string') {
         labels.push(`az ${Math.round(q.az)}, el ${Math.round(q.el)}`);
-        return { ...base, az: q.az, el: q.el, fov: q.fov ?? 26 };
+        return { ...base, az: q.az, el: q.el, fov: q.fov ?? 26, dist: q.dist, target: q.alvo, crop: q.recorte };
       }
       labels.push(q);
       if (q === 'atual') {

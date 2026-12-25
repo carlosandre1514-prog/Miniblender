@@ -45,15 +45,15 @@ const balaV = cache('op-bala-final', [ops, DOBRAS, NUCA, 10], () => { const fino
   return risca(m, lin).relax(10, { strength: 0.5, sel: (v) => v.z < 0.01 && v.y > 1.61 && v.y < 1.69 }); });
 function balaclava() {
   const pano = mat('knit', { color: '#1c1c1f' }), g = mat('fabric', { color: '#1d1d20', color2: '#26262a', size: 0.0008, depth: 0.5 }).glsl('float a = fbm(P * 30.0); s.color *= 0.88 + 0.22 * a; s.rough = 0.88;');
-  add('Balaclava', balaV.solidify(0.0011), g);
+  addFixa('Balaclava', balaV.solidify(0.0011), g);
   const t = balaV.topo, bd = []; // bainha na abertura dos olhos
   const linha = []; for (let i = 0; i < balaP.nV; i++) { const p = balaP.p(i); if (Math.abs(abre({ x: p[0], y: p[1], z: p[2] })) < 0.0006 && p[2] > 0.07) linha.push(mapaF(p)); }
   const c = [0, linha.reduce((a, p) => a + p[1], 0) / linha.length]; linha.sort((a, b) => Math.atan2(a[1] - c[1], a[0]) - Math.atan2(b[1] - c[1], b[0])); const fila = linha.filter((p, i) => i === 0 || vdist(p, linha[i - 1]) > 0.0002);
-  const cc = curve(fila.filter((_, i) => i % 3 === 0), { closed: true, kind: 'smooth' }).points(160); add('Bainha da balaclava', tube(cc.map((p) => va(p, vm(vn([p[0] * 2.5, 0, 0.14]), 0.0006))), { radius: 0.0016, segments: 10, closed: true }), g);
+  const cc = curve(fila.filter((_, i) => i % 3 === 0), { closed: true, kind: 'smooth' }).points(160); addFixa('Bainha da balaclava', tube(cc.map((p) => va(p, vm(vn([p[0] * 2.5, 0, 0.14]), 0.0006))), { radius: 0.0016, segments: 10, closed: true }), g);
 }
 function rosto() { // só o que aparece: região dos olhos e do nariz
   const pele = h.skin.clip((v) => Math.min(v.z - 0.045, v.y - 1.63, 1.762 - v.y)); addF('Rosto', pele, mat('skin', { color: '#a9764f', oil: 0.35 }));
-  if (h.eyes) { const o = [0.031, 1.7016, 0.126], q = mapaF(o); add('Olhos', h.eyes.warp((v) => [v.x, v.y + q[1] - o[1], v.z + q[2] - o[2]]), mat('eye', { iris: '#3a2415' })); }
+  if (h.eyes) { const o = [0.031, 1.7016, 0.126], q = mapaF(o); addFixa('Olhos', h.eyes.warp((v) => [v.x, v.y + q[1] - o[1], v.z + q[2] - o[2]]), mat('eye', { iris: '#3a2415' })); }
 }
 /* jugular, tiras e microfone */
 function jugular() {
@@ -71,12 +71,12 @@ function jugular() {
   const qx = [[-0.0585, 1.6085, 0.084], [-0.051, 1.6015, 0.1045], [-0.0375, 1.5965, 0.1205], [-0.019, 1.5935, 0.13], [0, 1.5925, 0.133], [0.019, 1.5935, 0.13], [0.0375, 1.5965, 0.1205], [0.051, 1.6015, 0.1045], [0.0585, 1.6085, 0.084]], tq = caminho(qx, 80, 0.0024, 60); T.push(tq.veste(tira(0, tq.L, 0, 0.0148, 0.0026, { edge: 0.005 })).group('fita')); for (const l of [1, -1]) T.push(tube(Array.from({ length: 80 }, (_, i) => tq.p(0.003 + (tq.L - 0.006) * i / 79, l * 0.0058, 0.0026)), { radius: 0.0004, segments: 6 }).group('linha'));
   // fivela lateral da queixeira, dos dois lados
   for (const s of [1, -1]) { const u = s > 0 ? tq.L * 0.86 : tq.L * 0.14; T.push(box(0.0165, 0.0195, 0.0055, { round: 0.0018, roundSeg: 3 }).transform(tq.base(u, 0, 0.0035)).group('*'), box(0.0085, 0.0118, 0.003, { round: 0.0012 }).transform(tq.base(u, 0, 0.0068)).group('*'), parafuso(0.0022, 0.0009).transform(tq.base(u, -0.006, 0.0062)).group('metal')); }
-  add('Jugular', join(T), M);
+  addFixa('Jugular', join(T), M);
   // microfone de haste: sai do plugue na frente do fone esquerdo e termina ao lado da boca
   const h0 = [0.1236, FO.y - 0.0152, FO.z + 0.0398], pts = [h0, [0.1222, h0[1] - 0.0062, h0[2] + 0.0085], [0.1115, 1.6385, 0.0745], [0.0965, 1.6195, 0.0965], [0.0815, 1.6055, 0.1135], [0.0682, 1.598, 0.1245]], Cm = curvaN(pts, 70), fim = Cm.at(-1), d = vn(vs(fim, Cm.at(-4)));
   const mic = [tube(Cm, { radius: 0.0016, segments: 12, caps: 'round' }).group('metal'), cylinder(0.0034, 0.0042, { segments: 24, bevel: 0.0007 }).rotate(0, 0, 90).move(h0[0] + 0.0004, h0[1], h0[2]).group('*')];
   const esp = sdf.ellipsoid(0.0085, 0.0118, 0.0085).displace((x, y, z) => 0.0004 * noise(x * 900, y * 900, z * 900), 0.0004).mesh({ res: 0.0011 }).align(d, va(fim, vm(d, 0.0045)));
-  mic.push(esp.group('espuma'), lathe([[0.0021, -0.006], [0.0034, -0.0055], [0.0036, 0.002], [0.002, 0.003]], { segments: 24 }).align(d, va(fim, vm(d, -0.004))).group('*')); add('Microfone', join(mic), { '*': plastico(), metal: mat('rubber', { color: '#1b1b1d' }), espuma: mat('rubber', { color: '#121213', rough: 0.95 }) });
+  mic.push(esp.group('espuma'), lathe([[0.0021, -0.006], [0.0034, -0.0055], [0.0036, 0.002], [0.002, 0.003]], { segments: 24 }).align(d, va(fim, vm(d, -0.004))).group('*')); addFixa('Microfone', join(mic), { '*': plastico(), metal: mat('rubber', { color: '#1b1b1d' }), espuma: mat('rubber', { color: '#121213', rough: 0.95 }) });
   // cabos finos dos fones até o rádio
-  for (const s of [-1]) { const bz = FO.z - 0.008, by = FO.y - 0.036, c = [[s * 0.1085, by + 0.002, bz], [s * 0.1115, by - 0.018, bz - 0.003], [s * 0.109, 1.596, bz - 0.01], [s * 0.102, 1.565, bz - 0.018], [s * 0.112, 1.54, bz - 0.03], [s * 0.121, 1.522, bz - 0.048]]; add('Cabo do fone ' + (s > 0 ? 'esquerdo' : 'direito'), tube(curvaN(c, 60), { radius: 0.0014, segments: 10, caps: 'round' }), mat('rubber', { color: '#141416' })); }
+  for (const s of [-1]) { const bz = FO.z - 0.008, by = FO.y - 0.036, c = [[s * 0.1085, by + 0.002, bz], [s * 0.1115, by - 0.018, bz - 0.003], [s * 0.109, 1.596, bz - 0.01], [s * 0.102, 1.565, bz - 0.018], [s * 0.112, 1.534, bz - 0.03], [s * 0.121, 1.505, bz - 0.048], [s * 0.127, 1.482, bz - 0.06]]; addFixa('Cabo do fone ' + (s > 0 ? 'esquerdo' : 'direito'), tube(curvaN(c, 60), { radius: 0.0014, segments: 10, caps: 'round' }), mat('rubber', { color: '#141416' })); }
 }

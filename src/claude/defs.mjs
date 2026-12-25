@@ -20,6 +20,22 @@ const SHARED = {
               maximum: 100,
               description: 'Padrão: 26. Perto de 1 quase não há perspectiva: serve para medir e comparar com um desenho técnico',
             },
+            dist: { type: 'number', description: 'Distância da câmera ao alvo, em metros. Padrão: a que enquadra tudo' },
+            alvo: {
+              type: 'array',
+              items: { type: 'number' },
+              minItems: 3,
+              maxItems: 3,
+              description: 'Ponto para onde a câmera olha [x, y, z]',
+            },
+            recorte: {
+              type: 'array',
+              items: { type: 'number' },
+              minItems: 4,
+              maxItems: 4,
+              description:
+                'Janela do quadro no plano do alvo, em metros a partir dele: [esquerda, baixo, direita, alto]. Com dist e alvo, repete a câmera de uma foto de referência e permite sobrepor as duas',
+            },
           },
           required: ['az', 'el'],
           additionalProperties: false,

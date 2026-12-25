@@ -1,5 +1,5 @@
 # qc.sh prefixo quadro [SEM] az... : só a calça (sem equipamento) em argila, no quadro calibrado → prefixo+az.jpg
 S=/tmp/claude-0/s/887464718894/scratchpad; cd $S; p=$1; Q=$2; shift 2
-if [ "$1" = SEM ]; then shift; else bash op/monta.sh $S/tc.js 00 01 05 06 07 10 12 98calca 98regua 89luz; bash rec.sh $S/tc.js | head -3 | cut -c1-600; fi
+if [ "$1" = SEM ]; then shift; else bash op/monta.sh $S/tc.js 00 01 05 06 07 08 10 12 98calca 98regua 89luz; bash rec.sh $S/tc.js | head -3 | cut -c1-600; fi
 A=(); for a in "$@"; do A+=("{\"rapido\":true,\"modo\":\"argila\",\"foco\":[\"Régua $Q\"],\"vistas\":[{\"az\":$a,\"el\":0,\"fov\":1.2}],\"tamanho\":\"grande\"}" $S/$p$a.jpg); done
 bash v.sh $S/tc.js "${A[@]}"

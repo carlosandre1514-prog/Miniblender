@@ -44,6 +44,12 @@ export interface ShotView {
   fov?: number;
   margin?: number;
   target?: V3;
+  /** recorte do quadro no plano do alvo, em metros a partir dele: esquerda, baixo, direita, alto */ crop?: [
+    number,
+    number,
+    number,
+    number,
+  ];
   /** pose de animação desta vista */ pose?: Map<string, Pose> | null;
 }
 export interface ShotOpts {
@@ -821,6 +827,12 @@ export class View {
               focus: o.cam?.focus,
             };
           applyCam(cam, c, w / h, S.radius);
+          if (v.crop) {
+            // a mesma perspectiva, só com a janela deslocada: dá para sobrepor a uma foto
+            const k = cam.near / c.dist;
+            cam.projectionMatrix.makePerspective(v.crop[0] * k, v.crop[2] * k, v.crop[3] * k, v.crop[1] * k, cam.near, cam.far);
+            cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+          }
           cam.updateMatrixWorld();
           // o quadro vem do repouso, para a câmera não pular entre os instantes
           if (v.pose !== undefined) {
