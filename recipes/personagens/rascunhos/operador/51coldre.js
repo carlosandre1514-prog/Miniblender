@@ -13,7 +13,6 @@ const pistola = cache('operador-pistola', 3, () => {
   return { arm: g(join([A.mesh({ res: 1.15 }), carr])), sl: g(join([sl.bevel ? sl : sl, miras])), bot: g(bot) }; });
 
 // referencial de mundo: P = origem, n = para fora, up = para cima (é corrigido para ficar perpendicular)
-const quadro = (P, n0, up0) => { const n = vn(n0), up = vn(vs(up0, vm(n, vd(up0, n)))), x = vx(up, n); return [...x, 0, ...up, 0, ...n, 0, ...P, 1]; };
 /* coldre em mm: X para a frente (alto do ferrolho), Y para cima (boca do cano em 0, traseira do ferrolho em 186), Z para fora; ZG = plano do meio da arma */
 const ZG = 28;
 const coldreV = cache('operador-coldre', 15, () => { const mm = (pts, w, r, z, q = 2) => sdf.extrude(shape(pts).round(q), w, r).at(0, 0, z), cx = (x0, x1, y0, y1, z0, z1, r = 1) => sdf.box(x1 - x0, y1 - y0, z1 - z0, r).at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);

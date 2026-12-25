@@ -28,7 +28,7 @@ const cinta = (w, d, y, larg, o = {}) => { const e = o.esp ?? 0.0018, r = o.r ??
 const vertical = (y0, y1, w, x, z, esp = 0.0018) => plana(rect(w, y1 - y0, 0.0008).move(x, (y0 + y1) / 2), esp, { vert: true, b: 0.0006, bs: 1 }).move(0, 0, z).group('fita');
 // tampa de bolso: teto e frente, com cantos de baixo redondos
 const tampa = (w, hh, d, cai, o = {}) => { const e = 0.0034, r = o.r ?? 0.012, D = d + 0.0025, T = hh / 2 + 0.001, W = w + 0.007, pf = shape(smooth2([[-0.001, T], [D - r, T + 0.0015], [D - r * 0.3, T - r * 0.3], [D, T - r], [D + (o.abre ?? 0.002), T - cai], [D + (o.abre ?? 0.002) + e, T - cai], [D + e, T - r + 0.001], [D - r * 0.3 + e * 0.75, T - r * 0.3 + e * 0.75], [D - r + 0.002, T + e], [-0.001, T + e]], 3, true));
-  const lados = extrudeShape(rect(W, cai + 0.03, 0.013).move(0, T + 0.03 / 2 - cai / 2), d * 3 + 0.05, { bevel: 0 });
+  const lados = o.topo ? extrudeShape(rect(W, cai + e + 0.0012, Math.min(o.topo, (cai + e) * 0.55)).move(0, T + (e + 0.0012 - cai) / 2), d * 3 + 0.05, { bevel: 0 }) : extrudeShape(rect(W, cai + 0.03, 0.013).move(0, T + 0.03 / 2 - cai / 2), d * 3 + 0.05, { bevel: 0 });
   return extrudeShape(pf, W, { bevel: 0.0012, bevelSegments: 2 }).rotate(0, -90, 0).intersect(lados).shade(38).group('*'); };
 const matsBolso = (o = {}) => ({ '*': cordura(o.c), fita: fita(o.f), plast: plastico(), metal: metalEsc(), vivo: mat('fabric', { color: '#2c2d31', color2: '#2c2d31', size: 0.0009 }) });
 const botao = (r = 0.0062) => join([lathe([[0, 0.0032], [r * 0.55, 0.003], [r * 0.9, 0.0018], [r, 0]], { segments: 28 }), torus(r * 0.62, 0.0007, { segments: 28, sides: 8 }).move(0, 0.0026, 0)]).rotate(90, 0, 0);
@@ -48,3 +48,23 @@ const vivo = (forma, z, r = 0.0026) => tube(pontilha(forma.outer).map(([x, y]) =
 // curva suave por poucos pontos, em muitos pontos próximos (com normais interpoladas)
 const curvaN = (pts, n = 48) => curve(pts, { kind: 'smooth' }).points(n);
 const entre = (nrm, n = 48) => Array.from({ length: n }, (_, i) => { const f = i / (n - 1) * (nrm.length - 1), k = Math.min(nrm.length - 2, Math.floor(f)); return vn(vmx(nrm[k], nrm[k + 1], f - k)); });
+const girada = (M, g) => { const c = Math.cos(g * DEG), q = Math.sin(g * DEG), r = (i) => [M[i] * c + M[i + 2] * q, M[i + 1], -M[i] * q + M[i + 2] * c]; return [...r(0), 0, ...r(4), 0, ...r(8), 0, ...M.slice(12)]; }; // vira em torno da vertical
+// onde a superfície S passa por um x (frente) ou por um z (lado s) numa certa altura
+const uX = (S, x, h, off = 0.012) => { let a = -S.volta * 0.25, b = S.volta * 0.25; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; if (S.p(m, h, off)[0] < x) a = m; else b = m; } return (a + b) / 2; };
+const uZ = (S, s, z, h, off = 0.012) => { let a = 0, b = S.volta / 2; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; if (S.p(s * m, h, off)[2] > z) a = m; else b = m; } return s * (a + b) / 2; };
+// materiais do colete e da mochila: tons claros, medidos na ficha
+const matsColete = () => ({ '*': cordura({ color: '#4b4a50' }), fita: fita({ color: '#57565d' }), lisa: fita({ trava: 0, color: '#57565d' }), clara: fita({ trava: 0, color: '#6b6a71' }), escura: fita({ color: '#2a2a2e' }), base: cordura({ color: '#38373c' }), macio: cordura({ color: '#424147' }), preto: cordura({ color: '#18181b' }), plast: plastico({ color: '#2b2b2f' }), cinza: clarinha({ color: '#77767c' }), metal: metalEsc(), brilho: metalClaro(), vivo: mat('fabric', { color: '#65646b', color2: '#65646b', size: 0.0009 }), sombra: mat('fabric', { color: '#1c1c1f', color2: '#1c1c1f', size: 0.0009 }), velcro: mat('velvet', { color: '#2d2d31' }), aspero: mat('velvet', { color: '#5a595f' }).glsl('s.height += 0.0004 * noise(P * 1100.0); s.color *= 0.7 + 0.6 * noise(P * 900.0); s.rough = 0.95;'), bor: mat('rubber', { color: '#161618' }) });
+// viés claro na borda de uma tampa: desce por um lado, contorna os cantos de baixo e sobe pelo outro
+const viesTampa = (w, hh, d, cai, o = {}) => { const e = 0.0034, r = o.r ?? 0.012, T = hh / 2 + 0.001, D = d + 0.0025, ab = o.abre ?? 0.002, x1 = (w + 0.007) / 2 - 0.0008, rc = 0.0125, yb = T - cai + 0.0006, z = (y) => D + e + ab * clamp((T - r - y) / Math.max(0.001, cai - r), 0, 1) - 0.0003, P = [];
+  const poe = (x, y) => P.push([x, y, z(y)]); for (let i = 0; i <= 14; i++) poe(-x1, lerp(T - r, yb + rc, i / 14)); for (let i = 1; i <= 10; i++) { const a = i / 10 * PI / 2; poe(-x1 + rc * (1 - Math.cos(a)), yb + rc * (1 - Math.sin(a))); } for (let i = 1; i <= 14; i++) poe(lerp(-x1 + rc, x1 - rc, i / 14), yb); for (let i = 1; i <= 10; i++) { const a = i / 10 * PI / 2; poe(x1 - rc * (1 - Math.sin(a)), yb + rc * (1 - Math.cos(a))); } for (let i = 1; i <= 14; i++) poe(x1, lerp(yb + rc, T - r, i / 14));
+  return tube(P, { radius: o.raio ?? 0.0017, segments: 8, caps: 'round' }); };
+// bolso com tampa debruada: corpo, tampa, viés claro, fita com engate, cintas e debrum da frente
+function bolsoV(w, hh, d, o = {}) { const c = o.cai ?? hh * 0.4, T = hh / 2, rt = o.rt ?? Math.min(0.014, d * 0.35), ab = o.abre ?? 0.002, zc = d + 0.0025 + ab + 0.0034, P = [bolso(w, hh, d, { seed: o.seed, r: o.r ?? 0.008, bojo: o.bojo ?? 0.08, amassa: o.amassa ?? 1.1 }).group('*'), tampa(w, hh, d, c, { r: rt, abre: ab }).group(o.gt ?? 'lisa'), viesTampa(w, hh, d, c, { r: rt, abre: ab }).group('vivo')];
+  for (const [y, l] of o.cintas ?? []) P.push(cintaC(w, d, y, l, { r: o.r ?? 0.008, esp: 0.0022 }));
+  if (o.lw) { const x = o.lx ?? 0, yb = T - c; P.push(vertical(yb - (o.rabo ?? 0.026), T - (o.topo ?? 0.014), o.lw, x, zc - 0.0004, 0.002).group('fita'), fivela(o.lw, { L: o.lw * 1.65 }).rotate(0, 0, 90).scale(1, 1, 0.75).move(x, yb - 0.003, zc + 0.0012).group('cinza')); }
+  P.push(debrum(w - 0.003, hh - 0.004, d * 0.98, 0.0015, o.r ?? 0.008).group('vivo')); if (o.fundo) P.push(debrum(w - 0.002, hh - 0.003, 0.004, 0.0015, o.r ?? 0.008).group('vivo')); return join(P); }
+// referencial livre: ponto, para onde a frente olha e para onde aponta o alto
+const quadro = (P, n0, up0) => { const n = vn(n0), up = vn(vs(up0, vm(n, vd(up0, n)))), x = vx(up, n); return [...x, 0, ...up, 0, ...n, 0, ...P, 1]; };
+const parafuso = (r = 0.0042, a = 0.0016, tipo = 0) => { let m = lathe([[0, a], [r * 0.8, a], [r, a * 0.55], [r, 0], [0, 0]], { segments: 30 }); m = tipo ? m.subtract(box(r * 1.5, a, r * 0.24).move(0, a, 0)) : m.subtract(cylinder(r * 0.42, a * 1.4, { segments: 6 }).move(0, a, 0)); return m.rotate(90, 0, 0); };
+// cinta centrada na altura y (a "cinta" começa em y)
+const cintaC = (w, d, y, larg, o = {}) => cinta(w, d, y - larg / 2, larg, o);

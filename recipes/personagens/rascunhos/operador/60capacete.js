@@ -14,7 +14,6 @@ const colar = (f, O, N, U0) => { N = vn(N); const X = vn(vx(U0, N)), U = vx(N, X
   const p = (x, y, off = 0) => { const q = acha(va(O, va(vm(X, x), vm(U, y)))); return va(q, vm(nor(q), off)); };
   return { p, plano: (P) => [vd(vs(P, O), X), vd(vs(P, O), U)], veste: (m, off = 0) => m.warp((v) => p(v.x, v.y, v.z + off)), base: (x, y, off = 0, giro = 0) => { const q = acha(va(O, va(vm(X, x), vm(U, y)))), n = nor(q), up = vn(vs(U, vm(n, vd(U, n)))), l = vx(up, n), P = va(q, vm(n, off)); return deslocado([...l, 0, ...up, 0, ...n, 0, ...P, 1], 0, 0, 0, giro); } }; };
 const capFrente = colar(capD, [0, 1.79, 0.12], [0, 0.62, 0.8], [0, 1, 0]), capLado = colar(capD, [0, 0, 0], [1, 0, 0], [0, 1, 0]), capTras = colar(capD, [0, 1.78, -0.03], [0, 0.42, -1], [0, 1, 0]), capTopo = colar(capD, [0, 1.8, 0.047], [0, 1, 0], [0, 0, 1]);
-const parafuso = (r = 0.0042, a = 0.0016, tipo = 0) => { let m = lathe([[0, a], [r * 0.8, a], [r, a * 0.55], [r, 0], [0, 0]], { segments: 30 }); m = tipo ? m.subtract(box(r * 1.5, a, r * 0.24).move(0, a, 0)) : m.subtract(cylinder(r * 0.42, a * 1.4, { segments: 6 }).move(0, a, 0)); return m.rotate(90, 0, 0); };
 const capaceteV = cache('op-capacete', 7, () => {
   const casco = capS.and(corteCap, { round: 0.002 }).sub(capS.offset(-0.0085), 0.001).mesh({ res: 0.0026 }).shade(50);
   const borda = capS.offset(0.0019).sub(capS.offset(-0.0104)).and(corteCap.offset(0.0012)).sub(corteCap.offset(-0.0052)).round(0.0004).mesh({ res: 0.0014 }).shade(60);
