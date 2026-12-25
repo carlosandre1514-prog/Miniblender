@@ -1,4 +1,4 @@
-operador(); const REDE = ossos(); veste(REDE); REDE.r.gunSocket('Encaixe da arma', { rake: 22 });
+operador(); const REDE = ossos(); veste(REDE); REDE.r.gunSocket('Encaixe da arma', M4A1);
 /* fuzil simples só para conferir as mãos: origem no centro da empunhadura, x = cano, y = cima, z = lado direito */
 { const b = (w, hh, d, x, y, z, rz = 0) => box(w, hh, d, { round: 0.002 }).rotate(0, 0, rz).move(x, y, z), cx = (r, L, x, y) => cylinder(r, L, { segments: 20 }).rotate(0, 0, 90).move(x, y, 0);
   add('Fuzil de teste', join([b(0.036, 0.1, 0.028, -0.006, -0.004, 0, -18), b(0.2, 0.05, 0.03, 0.055, 0.045, 0), b(0.2, 0.034, 0.032, 0.06, 0.078, 0), b(0.056, 0.17, 0.024, 0.1, -0.055, 0, 8), cx(0.024, 0.19, 0.25, 0.075), cx(0.008, 0.2, 0.44, 0.075), cx(0.015, 0.16, -0.105, 0.075), b(0.1, 0.12, 0.03, -0.175, 0.03, 0), cx(0.019, 0.06, 0.06, 0.145), b(0.03, 0.05, 0.02, 0.06, 0.115, 0)]), mat('plastic', { color: '#8a6a3a' }), { parent: 'Encaixe da arma' }); }

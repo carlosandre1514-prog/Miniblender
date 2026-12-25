@@ -1,2 +1,2 @@
 # encaixe.sh modulos... : roda no node e mostra quanto cada peça entra na calça
-S=/tmp/claude-0/s/887464718894/scratchpad; cd $S; bash op/monta.sh $S/te0.js ${@:-00 01 05 06 07 08 10 12 20 30 50 51 52 98pernas} 97folga; (echo 'const NOMES = []; add = ((f) => (...a) => { NOMES.push(a[0]); return f(...a); })(add);'; cat te0.js) > te.js; timeout 118 node --experimental-strip-types numlog.mts te.js 2>&1 | cut -c1-170
+S=/tmp/claude-0/s/887464718894/scratchpad; cd $S; bash op/monta.sh $S/te0.js ${@:-00 01 05 06 07 08 10 12 20 30 49 50 51 52 98pernas} 97folga; (echo 'const NOMES = []; add = ((f) => (...a) => { NOMES.push(a[0]); return f(...a); })(add);'; cat te0.js) > te.js; timeout 118 node --experimental-strip-types numlog.mts te.js 2>&1 | cut -c1-170

@@ -395,17 +395,23 @@ export class Run {
   /**
    * Eixo móvel: um grupo com a origem em `at` que passa a ser pai das peças dadas, sem tirar nada do lugar.
    * Animar o eixo gira as peças em volta dele; nos motores de jogo ele vira um nó com o pivô certo.
+   * rotate inclina os eixos dele (um cano que aponta para o chão, por exemplo), também sem mexer nas peças.
    */
-  joint(name: string, at: V3, list: (string | Piece)[], o: { parent?: string | Piece; loose?: boolean } = {}): Piece {
+  joint(name: string, at: V3, list: (string | Piece)[], o: { parent?: string | Piece; loose?: boolean; rotate?: V3 } = {}): Piece {
     const L = list.map((q) => (typeof q === 'string' ? this.get(q) : q)),
       p = this.fresh(name),
       par = o.parent === undefined ? (L[0]?.parent ?? null) : typeof o.parent === 'string' ? o.parent : o.parent.name;
     p.at = vec(at, `joint("${name}"): at`, [0, 0, 0]);
+    p.rot = vec(o.rotate, `joint("${name}"): rotate`, [0, 0, 0]);
     p.parent = par;
     p.loose = !!o.loose;
+    const back = o.rotate && M.invert(M.mmul(M.translation(p.at), M.rotationEuler(p.rot)));
     for (const q of L) {
       if (q.parent !== par) throw new Error(`joint("${name}"): "${q.name}" está em outro grupo. Junte só peças do mesmo pai.`);
-      q.at = [q.at[0] - p.at[0], q.at[1] - p.at[1], q.at[2] - p.at[2]];
+      if (back) {
+        const m = M.mmul(back, M.mmul(M.translation(q.at), M.rotationEuler(q.rot)));
+        [q.at, q.rot] = [[m[12], m[13], m[14]], M.eulerOf(m)];
+      } else q.at = [q.at[0] - p.at[0], q.at[1] - p.at[1], q.at[2] - p.at[2]];
       q.parent = p.name;
     }
     return p;

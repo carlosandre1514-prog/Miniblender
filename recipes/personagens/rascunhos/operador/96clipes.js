@@ -10,8 +10,10 @@ function movimentos({ r }) {
   r.bulk = { side: 0.225, front: 0.235, back: 0.22, top: 1.38 };
   r.motion(['Parado', 'Andar', 'Correr', 'Pular', 'Agachado', 'Acenar', 'Sinal de parar', 'Sinal de avançar']);
   r.motion(['Arma baixa', 'Andar com arma', 'Correr com arma', 'Mirar', 'Andar mirando', 'Agachado mirando', 'Atirar', 'Recarregar', 'Recarga vazia'], fuzil);
-  // pistola no coldre: cano para baixo, alto do ferrolho para a frente
-  r.motion(['Sacar pistola', 'Mirar pistola', 'Atirar pistola', 'Guardar pistola'], { pistol: 'Pistola', holster: { at: [-0.2326, 0.9697, -0.057], barrel: [-0.06, -1, -0.03], up: [-0.03, -0.028, 1] } });
+  // pistola no coldre da coxa direita: cano para o chão, alto do ferrolho para a frente
+  const pistola = { sidearm: { piece: 'Pistola', hold: PISTOLA, holster: { at: [-0.2405, 0.9649, -0.0523], barrel: [0.0008, -0.9996, -0.0282], up: [-0.03, -0.0282, 0.9992] },
+    parts: { mag: 'Carregador da pistola', bolt: ['Ferrolho da pistola', 0.039], trigger: ['Gatilho da pistola', 16], release: ['Retém da pistola', 0.0018], shell: 'Cápsula da pistola' } } };
+  r.motion(['Sacar pistola', 'Mirar pistola', 'Atirar pistola', 'Guardar pistola'], pistola);
   /* visão noturna: a mão pega os tubos, baixa o braço 120°, o carrinho avança e a ponte nivela os tubos na frente dos olhos */
   const rx = (v, g) => { const c = Math.cos(g * DEG), s = Math.sin(g * DEG); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; };
   const giro = (q) => ({ a: NV.giroA * q, s: NV.sai * S01(0.55, 1, q), b: NV.giroB * S01(0.45, 1, q) });

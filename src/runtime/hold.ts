@@ -4,7 +4,21 @@
  */
 import * as M from '../kernel/math.ts';
 import type { Mesh } from '../kernel/mesh.ts';
-import { type Bend, type Digit, type Dist, grasp, type Grip, type HandModel, type Reach, seat, type Slab, slabs, slice } from './grasp.ts';
+import {
+  type Bend,
+  type Digit,
+  type Dist,
+  grasp,
+  type Grip,
+  handBody,
+  handSamples,
+  type HandModel,
+  type Reach,
+  seat,
+  type Slab,
+  slabs,
+  slice,
+} from './grasp.ts';
 
 type V3 = M.V3;
 type Side = 'L' | 'R';
@@ -21,7 +35,7 @@ export interface GunHold {
   /** centro do guarda-mão onde a mão de apoio segura: à frente e acima da empunhadura */ support?: [number, number];
   /** meia espessura do guarda-mão */ girth?: number;
   /** quantos graus a empunhadura se inclina para trás */ rake?: number;
-  /** da empunhadura até a chapa da soleira */ stock?: number;
+  /** da empunhadura até a chapa da soleira; 0 = pistola */ stock?: number;
   /** altura do cano e da mira sobre a empunhadura */ bore?: number;
   sight?: number;
   /** ocular da mira, à frente (+) ou atrás (−) da empunhadura */ eyepiece?: number;
@@ -49,6 +63,18 @@ export const HOLD: Required<GunHold> = {
   catch: null,
   shape: null,
 };
+/** uma pistola comum de tamanho de serviço */
+export const HANDGUN: GunHold = {
+  support: [0.03, 0],
+  girth: 0.03,
+  rake: 21,
+  stock: 0,
+  bore: 0.07,
+  sight: 0.086,
+  eyepiece: -0.026,
+  mag: [0.002, -0.045],
+  trigger: [0.07, 0.028],
+};
 /** caixa de cantos quebrados: u = de través, z = largura */
 const box = (u: number, z: number, c = 0.35): number[] => {
   const k = c * Math.min(u, z);
@@ -57,8 +83,22 @@ const box = (u: number, z: number, c = 0.35): number[] => {
 /** arma comum com estas medidas, para quando ninguém mediu a de verdade */
 export function plainGun(h: Required<GunHold>): GunShape {
   const a = 90 - h.rake,
+    [tx, ty] = h.trigger,
     e: [number, number] = [Math.cos(a * M.DEG), Math.sin(a * M.DEG)],
+    pistol = !h.stock,
     ring = Array.from({ length: 12 }, (_, i) => h.girth * (i % 2 ? Math.sin((i >> 1) * 60 * M.DEG) : Math.cos((i >> 1) * 60 * M.DEG)));
+  if (pistol)
+    return {
+      grip: [{ at: [e[0] * -0.006, e[1] * -0.006], axis: a, h: 0.044, poly: box(0.026, 0.0155) }],
+      guard: [],
+      mag: [{ at: [e[0] * -0.052, e[1] * -0.052], axis: a, h: 0.004, poly: box(0.026, 0.0155) }],
+      rest: [
+        { at: [0.06, h.bore - 0.009], axis: 0, h: 0.095, poly: box(0.022, 0.014) },
+        { at: [tx - 0.007, ty - 0.017], axis: 0, h: 0.032, poly: box(0.003, 0.0085) },
+        { at: [tx + 0.024, ty], axis: 90, h: 0.015, poly: box(0.004, 0.0085) },
+        { at: [tx - 0.004, ty + 0.004], axis: 90, h: 0.012, poly: box(0.004, 0.0035) },
+      ],
+    };
   return {
     grip: [{ at: [e[0] * -0.018, e[1] * -0.018], axis: a, h: 0.046, poly: box(0.024, 0.014) }],
     guard: [{ at: [h.support[0] + 0.03, h.support[1]], axis: 0, h: 0.12, poly: ring }],
@@ -105,6 +145,35 @@ export function measureGun(body: Mesh, o: GunHold = {}, parts: { mag?: Mesh; tri
   };
 }
 
+/** o mesmo para uma pistola: o punho com a base do carregador, a armação com o ferrolho, o guarda-mato e o gatilho */
+export function measurePistol(body: Mesh, o: GunHold = {}, parts: { mag?: Mesh; trigger?: Mesh } = {}): GunShape {
+  const h = { ...HOLD, ...o },
+    [tx, ty] = h.trigger,
+    // por baixo da armação e do guarda-mato
+    roof = ty + 0.01,
+    floor = ty - 0.022;
+  return {
+    grip: slice(body, {
+      axis: 90 - h.rake,
+      from: -0.056,
+      to: 0.04,
+      n: 8,
+      x: [-0.07, tx - 0.029],
+      y: [-0.09, roof + 0.017],
+      sides: 28,
+      even: true,
+    }),
+    guard: [],
+    mag: parts.mag ? slice(parts.mag, { axis: 90 - h.rake, from: -0.07, to: 0.08, n: 6, sides: 14 }) : [],
+    rest: [
+      ...slice(body, { axis: 0, from: -0.045, to: 0.17, n: 7, y: [roof - 0.002, h.sight + 0.002], sides: 20 }),
+      ...slice(body, { axis: 0, from: tx - 0.04, to: tx + 0.032, n: 3, y: [floor - 0.004, floor + 0.012], sides: 10 }),
+      ...slice(body, { axis: 90, from: floor + 0.006, to: roof + 0.002, n: 1, x: [tx + 0.016, tx + 0.034], sides: 10 }),
+      ...(parts.trigger ? slice(parts.trigger, { axis: 90, from: ty - 0.016, to: roof, n: 2, sides: 8 }) : []),
+    ],
+  };
+}
+
 /** a mão direita na empunhadura, com o dedo ao longo da arma, no gatilho e apertando */
 export interface TriggerGrip extends Grip {
   on: Bend;
@@ -142,36 +211,46 @@ export class Grips {
    * Palma atrás da empunhadura, três dedos em volta dela, polegar do outro lado. outward = quanto os nós dos dedos abrem para fora;
    * down = quanto os dedos descem em relação ao cano
    */
-  right(outward = 4, down = this.h.rake - 18): TriggerGrip {
+  right(outward = this.h.stock ? 4 : 16, down = this.h.rake - (this.h.stock ? 18 : 28)): TriggerGrip {
     return this.once(`right ${outward} ${down}`, () => {
       const H = this.hand('R'),
         k = H.long / 0.109,
         [tx, ty] = this.h.trigger,
+        pistol = !this.h.stock,
         // a linha dos nós dos dedos é oblíqua (uns 14°) e a empunhadura se inclina: os dedos descem quase toda a diferença
         dip = down * M.DEG,
         out = outward * M.DEG,
         f: V3 = [Math.cos(dip) * Math.cos(out), -Math.sin(dip) * Math.cos(out), Math.sin(out)],
-        start: Reach = { at: [-0.088 * k, 0, 0.024 * k], fingers: f, palm: [Math.sin(out), 0, -Math.cos(out)] },
+        // a pistola fica na linha do antebraço, com o punho mais atrás e o polegar passando pelas costas do cabo
+        start: Reach = {
+          at: pistol ? [-0.106 * k, -0.018 * k, 0.014 * k] : [-0.088 * k, 0, 0.024 * k],
+          fingers: f,
+          palm: [Math.sin(out), 0, -Math.cos(out)],
+        },
         hold = slabs(this.shape.grip),
         r = H.digits.index.r[2],
         touch = (d: number) => ({ mode: 'touch' as const, point: [tx + r - d, ty, 0.002] as V3, dir: [-0.15, 0, -1] as V3 }),
-        fit = { hold, web: true, high: 1.5 },
+        fit = { hold, web: !pistol, high: 1.5 },
+        // na pistola o polegar vai para a frente, por cima da outra mão; no fuzil ele abraça
+        thumb = !pistol
+          ? {}
+          : { thumb: { mode: 'along' as const, dir: [1, 0.1, -0.05] as V3, point: [0.02 * k, ty + 0.006, -0.026] as V3, slack: 0.012 } },
         on = grasp(H, start, this.whole, {
           ...fit,
           slide: [0.015 * k, 0.012 * k, 0.015 * k],
           turn: [8, 8, 8],
-          wish: { index: touch(0) },
+          wish: { ...thumb, index: touch(0) },
         }),
         // a mão fica onde está; só o indicador muda
         place: Reach = { at: on.at, fingers: on.fingers, palm: on.palm },
-        off = grasp(H, place, this.whole, { ...fit, wish: { index: { mode: 'along', dir: [1, 0.12, -0.03] } } }),
+        off = grasp(H, place, this.whole, { ...fit, wish: { ...thumb, index: { mode: 'along', dir: [1, 0.12, -0.03] } } }),
         // o gatilho anda uns 4 mm: a arma sem ele é que limita o dedo
-        press = grasp(H, place, slabs(this.shape.grip), { ...fit, wish: { index: touch(0.004) } }),
+        press = grasp(H, place, slabs(this.shape.grip), { ...fit, wish: { ...thumb, index: touch(0.004) } }),
         b = this.h.release,
         drop = b
           ? grasp(H, place, this.whole, {
               ...fit,
-              wish: { index: { mode: 'touch', point: [b[0], b[1], b[2] + r * 0.8], dir: [0.7, 0.35, -0.6] } },
+              wish: { ...thumb, index: { mode: 'touch', point: [b[0], b[1], b[2] + r * 0.8], dir: [0.7, 0.35, -0.6] } },
             })
           : off;
       return {
@@ -183,8 +262,60 @@ export class Grips {
       };
     });
   }
-  /** mão de apoio no guarda-mão */
+  /**
+   * Pistola nas duas mãos: a palma esquerda preenche o lado livre do cabo, os dedos cruzam pela frente dos da direita, debaixo do
+   * guarda-mato, e os dois polegares apontam para a frente. down = quanto os dedos descem, inward = quanto cruzam para a direita, roll =
+   * quanto a palma gira em torno deles
+   */
+  both(down = 20, inward = 8, roll = -25): Grip {
+    return this.once(`both ${down} ${inward} ${roll}`, () => {
+      const H = this.hand('L'),
+        k = H.long / 0.109,
+        R = this.right(),
+        D = handSamples(this.hand('R'), R).digits,
+        other = handBody(this.hand('R'), R),
+        all: Dist = (p) => Math.min(this.whole(p), other(p)),
+        [a, b] = [down * M.DEG, inward * M.DEG],
+        f: V3 = [Math.cos(a) * Math.cos(b), -Math.sin(a) * Math.cos(b), Math.sin(b)],
+        n = M.xf(M.rotationAxis(f, roll * M.DEG), M.norm(M.sub([0, 0, 1], M.mul(f, f[2])))),
+        // cada ponta chega à frente do nó do dedo que fica por baixo
+        over = (d: Digit, e: Digit) => ({
+          mode: 'wrap' as const,
+          point: M.add(M.mix(D[d][2].p, D[e][2].p, 0.5), [D[d][2].r + 0.009 * k, 0, 0]),
+          slack: 0.014 * k,
+        }),
+        // a base dos dedos começa na quina da frente, à esquerda
+        corner: V3 = [Math.max(...D.middle.map((q) => q.p[0])) + 0.002, -0.01 * k, -0.026 * k],
+        start: Reach = { at: M.sub(corner, M.add(M.mul(f, 0.1 * k), M.mul(n, 0.027 * k))), fingers: f, palm: n };
+      return grasp(H, start, all, {
+        slide: [0.02 * k, 0.014 * k, 0.02 * k],
+        turn: [12, 12, 12],
+        wish: {
+          thumb: { mode: 'along', dir: [1, 0.08, 0.02], point: [this.h.trigger[0], this.h.trigger[1] + 0.014, -0.026], slack: 0.016 },
+          index: over('middle', 'middle'),
+          middle: over('middle', 'ring'),
+          ring: over('ring', 'pinky'),
+          pinky: over('pinky', 'pinky'),
+        },
+      });
+    });
+  }
+  /** mão de apoio: no guarda-mão da arma longa, por cima da mão direita na pistola */
   support(wrap = this.h.wrap, slant = this.h.slant, x = this.h.support[0]): Grip {
+    // na pistola, se o primeiro jeito não assenta bem, vale o melhor de três
+    if (!this.h.stock)
+      return this.once('support', () => {
+        let g = this.both();
+        for (const o of [
+          [20, 8, -15],
+          [10, 8, -25],
+        ]) {
+          if (g.cost < 7) break;
+          const q = this.both(...(o as [number, number, number]));
+          if (q.cost < g.cost) g = q;
+        }
+        return g;
+      });
     return this.once(`support ${wrap} ${slant} ${x}`, () => {
       const H = this.hand('L'),
         k = H.long / 0.109,

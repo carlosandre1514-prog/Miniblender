@@ -29,8 +29,8 @@ function veste({ r, at }) {
   r.hold('hips', pega(/^(Cinturão|Fivela do cinturão|Bolso do cinto|Argolas do cinto|Bolso traseiro|Granada|Suporte da granada)/));
   const cai = (re, s) => r.wear(pega(re), { smooth: 0, edit: (p, w) => { const t = S01(0.985, 0.885, p[1]); pesos(w, { hips: 1 - t, ['thigh' + s]: t }); } });
   cai(/^(Tira do coldre ao cinto|Fivela do coldre|Regulador do coldre)/, '_R'); cai(/^(Tira da faca ao cinto|Regulador da faca|Tira da bolsa ao cinto|Regulador da bolsa)/, '_L');
-  /* coxas */
-  joint('Pistola', baixa([-0.27, 0.83, 0]), pega(/^Pistola /), { loose: true });
+  /* coxas; as peças da pistola já estão nos eixos dela */
+  pega(/^Pistola /);
   r.hold('thigh_R', ['Pistola', ...pega(/^(Placa do coldre|Coldre|Porta-carregador de perna|Bolso de trás da coxa)|da coxa direita/)]);
   r.hold('thigh_L', pega(/^(Placa da perna|Bolso da perna|Porta-lanterna da perna|Faca na bainha)|da coxa esquerda/));
   /* braços: cotoveleira como a joelheira */

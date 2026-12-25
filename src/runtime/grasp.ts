@@ -96,10 +96,11 @@ function hull(P: number[]): number[] {
 }
 /**
  * Contorno de fora de um monte de polígonos vistos de topo, com as reentrâncias (os vãos entre trilhos, a cava do dedo):
- * em cada direção a partir do meio, o ponto mais distante. Devolve [u, v, …] em sentido anti-horário, com no máximo max cantos.
+ * em cada direção a partir do meio, a distância do ponto mais longe
  */
-function outline(L: number[][], mid: [number, number], max: number): number[] {
-  const N = 180,
+const RAYS = 180;
+function reach(L: number[][], mid: [number, number]): Float64Array {
+  const N = RAYS,
     st = (2 * Math.PI) / N,
     r = new Float64Array(N);
   for (const P of L)
@@ -118,6 +119,11 @@ function outline(L: number[][], mid: [number, number], max: number): number[] {
         if (e > r[w]) r[w] = e;
       }
     }
+  return r;
+}
+/** os cantos de um contorno dado pela distância em cada direção, com no máximo max deles */
+function corners(r: Float64Array, max: number): number[] {
+  const st = (2 * Math.PI) / RAYS;
   const R = Array.from(r, (v, i): [number, number] => [v * Math.cos(i * st), v * Math.sin(i * st)]).filter((_, i) => r[i] > 1e-6);
   if (R.length < 3) return [];
   // guarda só os cantos que mudam o contorno
@@ -163,6 +169,7 @@ export interface SliceOpts {
   y?: [number, number];
   z?: [number, number];
   /** cantos por contorno (padrão 24) */ sides?: number;
+  /** contorno médio de cada fatia em vez do maior: para sulcos de dedo e recartilhas, onde a luva assenta entre as cristas */ even?: boolean;
 }
 /** mede um trecho de uma malha em fatias: o contorno de cada uma diz quanto a mão tem de abrir ali */
 export function slice(m: Mesh, o: SliceOpts): Slab[] {
@@ -178,17 +185,12 @@ export function slice(m: Mesh, o: SliceOpts): Slab[] {
     a[i] = 1;
     limits.push([a, l[0]], [M.neg(a), -l[1]]);
   });
-  for (let k = 0; k < o.n; k++) {
-    // as fatias se sobrepõem um pouco: não sobra fresta entre elas; as das pontas não passam do trecho pedido
-    const a0 = o.from + step * (k ? k - 0.08 : 0),
-      a1 = o.from + step * (k < o.n - 1 ? k + 1.08 : k + 1),
-      c = (a0 + a1) / 2,
-      h = Math.abs(a1 - a0) / 2,
-      cuts: [V3, number][] = [[e, c - h], [M.neg(e), -(c + h)], ...limits],
+  // a parte da malha entre duas alturas do eixo, vista ao longo dele
+  const between = (c0: number, c1: number) => {
+    const cuts: [V3, number][] = [[e, c0], [M.neg(e), -c1], ...limits],
       P: number[][] = [],
       // onde um limite corta o objeto, a tampa do corte fecha o contorno
       lids: number[][] = limits.map(() => []);
-    // o objeto pode acabar no meio da fatia: ela vai só até onde ele vai
     let [e0, e1] = [Infinity, -Infinity];
     for (let f = 0; f < m.S.length - 1; f++) {
       let L: V3[] = [];
@@ -211,6 +213,12 @@ export function slice(m: Mesh, o: SliceOpts): Slab[] {
       limits.forEach(([a, d], i) => L.forEach((p) => Math.abs(M.dot(a, p) - d) < 1e-9 && lids[i].push(M.dot(p, q), p[2])));
     }
     for (const l of lids) if (l.length > 4) P.push(hull(l));
+    return { P, e0, e1 };
+  };
+  for (let k = 0; k < o.n; k++) {
+    // as fatias se sobrepõem um pouco: não sobra fresta entre elas; as das pontas não passam do trecho pedido, e o objeto pode acabar
+    // no meio da fatia: ela vai só até onde ele vai
+    const { P, e0, e1 } = between(o.from + step * (k ? k - 0.08 : 0), o.from + step * (k < o.n - 1 ? k + 1.08 : k + 1));
     let [u0, u1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const l of P)
       for (let i = 0; i < l.length; i += 2) {
@@ -219,8 +227,14 @@ export function slice(m: Mesh, o: SliceOpts): Slab[] {
       }
     if (!(u1 > u0)) continue;
     const mid = (u0 + u1) / 2,
-      zm = (z0 + z1) / 2,
-      H = outline(P, [mid, zm], o.sides ?? 24);
+      zm = (z0 + z1) / 2;
+    let r = reach(P, [mid, zm]);
+    if (o.even) {
+      const T = 5,
+        R = Array.from({ length: T }, (_, i) => reach(between(M.lerp(e0, e1, i / T), M.lerp(e0, e1, (i + 1) / T)).P, [mid, zm]));
+      r = r.map((_, i) => R.reduce((s, x) => s + x[i], 0) / T);
+    }
+    const H = corners(r, o.sides ?? 24);
     if (H.length < 6) continue;
     const cc = (e0 + e1) / 2;
     out.push({
@@ -406,6 +420,7 @@ export interface DigitWish {
   mode: DigitMode;
   dir?: V3;
   point?: V3;
+  /** quanto a ponta pode ficar longe de point sem incomodar, em metros */ slack?: number;
 }
 export interface Grip {
   /** pulso e eixos da mão nas coordenadas do objeto */ at: V3;
@@ -526,11 +541,16 @@ export function closeDigit(
         pull(near[0], thumb ? 0.1 : 0.7);
         pull(near[1], 1);
         pull(near[2], 1.6);
-      } else if (want.mode === 'along') pull(near[2], 2);
-      if (want.point) c += (M.dist(S[7].p, want.point) / 0.0025) ** 2;
+      } else if (want.mode === 'along') {
+        // o polegar esticado também passa encostado por trás do cabo
+        if (thumb) pull(near[1], 1);
+        pull(near[2], thumb ? 1 : 2);
+      }
+      if (want.point) c += (Math.max(0, M.dist(S[7].p, want.point) - (want.slack ?? 0)) / (want.slack ? 0.005 : 0.0025)) ** 2;
       if (dir) {
-        const u = want.mode === 'touch' ? M.norm(M.sub(S[8].p, S[6].p)) : M.norm(M.sub(S[8].p, thumb ? S[2].p : S[0].p));
-        c += (want.mode === 'touch' ? 2 : 9) * (1 - M.dot(u, dir));
+        // no polegar vale a última falange: a primeira atravessa por trás do que ele segura
+        const u = M.norm(M.sub(S[8].p, want.mode === 'touch' || thumb ? S[want.mode === 'touch' ? 6 : 5].p : S[0].p));
+        c += (want.mode === 'touch' ? 2 : thumb ? 5 : 9) * (1 - M.dot(u, dir));
       }
       if (pal) c += 0.25 * (((a[0] - pal[0]) / 25) ** 2 + ((a[1] - pal[1]) / 25) ** 2);
       // jeito natural: a ponta acompanha o meio e a base dobra menos que ele; no polegar, perto do repouso
@@ -543,8 +563,10 @@ export function closeDigit(
     starts: Bend[] = [];
   // saindo de uma pose vizinha basta acertar os últimos graus
   if (from) starts.push(from);
-  else if (thumb) for (const a of [-22, 0, 22]) for (const s of [-20, 0, 25]) starts.push([a, 10 - f1, 15 - f2, s]);
-  else if (want.mode === 'along') for (const a of [-8, 4, 16]) starts.push([a - f0, 12 - f1, 6 - f2, 0]);
+  else if (thumb) {
+    for (const a of [-22, 0, 22]) for (const s of [-20, 0, 25]) starts.push([a, 10 - f1, 15 - f2, s]);
+    if (want.mode === 'along') for (const a of [-18, 0]) for (const s of [0, 18, 36]) starts.push([a, 0, 0, s]);
+  } else if (want.mode === 'along') for (const a of [-8, 4, 16]) starts.push([a - f0, 12 - f1, 6 - f2, 0]);
   else for (const a of [0, 22, 45, 70]) for (const b of [15, 45, 75, 100]) starts.push([a - f0, b - f1, 0.55 * b - f2, 0]);
   const order = starts.map((x): [Bend, number] => [x, cost(x)]).sort((a, b) => a[1] - b[1]);
   let best: [Bend, number] = order[0];
@@ -702,5 +724,51 @@ export function handSamples(
     palm: H.palm.map((p) => M.xf(X, p)),
     web: { p: M.xf(X, H.web.p), r: H.web.r },
     wrist: M.xf(X, H.C),
+  };
+}
+/** a mão já fechada como se fosse um objeto, para a outra pegar por cima dela */
+export function handBody(H: HandModel, g: Grip): Dist {
+  const { digits, palm, web, wrist } = handSamples(H, g),
+    n = M.norm(g.palm),
+    k = H.long / 0.109,
+    // cada dedo é uma corrente de cápsulas; a palma tem a carne atrás da face medida
+    C: [V3, V3, number, number][] = DIGITS.flatMap((d) => digits[d].slice(1).map((q, i) => [digits[d][i].p, q.p, digits[d][i].r, q.r])),
+    in_ = (p: V3) => M.sub(p, M.mul(n, 0.014 * k));
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 4; c++) {
+      const a = in_(palm[4 * r + c]);
+      if (c < 3) C.push([a, in_(palm[4 * r + c + 1]), 0.014 * k, 0.014 * k]);
+      C.push([a, r < 2 ? in_(palm[4 * r + c + 4]) : digits[DIGITS[c + 1]][0].p, 0.014 * k, r < 2 ? 0.014 * k : digits[DIGITS[c + 1]][0].r]);
+    }
+  C.push(
+    [digits.thumb[0].p, in_(palm[0]), digits.thumb[0].r, 0.014 * k],
+    [wrist, wrist, 0.032 * k, 0.032 * k],
+    [web.p, digits.thumb[2].p, web.r, digits.thumb[2].r],
+  );
+  // conta solta, sem criar vetores: ela roda centenas de milhares de vezes por pegada
+  const F = Float64Array.from(
+    C.flatMap(([a, b, ra, rb]) => {
+      const e = M.sub(b, a);
+      return [...a, ...e, 1 / (M.dot(e, e) || 1e-12), ra, rb - ra];
+    }),
+  );
+  return ([x, y, z]) => {
+    let d = Infinity;
+    for (let i = 0; i < F.length; i += 9) {
+      const px = x - F[i],
+        py = y - F[i + 1],
+        pz = z - F[i + 2],
+        ex = F[i + 3],
+        ey = F[i + 4],
+        ez = F[i + 5],
+        u = (px * ex + py * ey + pz * ez) * F[i + 6],
+        t = u < 0 ? 0 : u > 1 ? 1 : u,
+        qx = px - ex * t,
+        qy = py - ey * t,
+        qz = pz - ez * t,
+        v = Math.sqrt(qx * qx + qy * qy + qz * qz) - F[i + 7] - F[i + 8] * t;
+      if (v < d) d = v;
+    }
+    return d;
   };
 }

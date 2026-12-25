@@ -1,12 +1,12 @@
-# contato.py modelo clipes "Clipe@seg;…" [L|R|LR] [nó da arma] : distância (mm) de cada dedo da luva até a arma de verdade: − = entra, + = folga; também a parte da luva que entra mais de 2 mm
+# contato.py modelo clipes "Clipe@seg;…" [L|R|LR] [nó da arma, ou começo do nome com *] : distância (mm) de cada dedo da luva até a arma de verdade: − = entra, + = folga; também a parte da luva que entra mais de 2 mm
 import sys,json,subprocess,os,re,numpy as np
 from scipy.spatial import cKDTree
 D='/tmp/claude-0/s/887464718894/scratchpad/'; mod,cl,Qs=sys.argv[1:4]; lados=sys.argv[4] if len(sys.argv)>4 else 'LR'; noA=sys.argv[5] if len(sys.argv)>5 else 'Fuzil de teste'
-Q0=[q for q in Qs.split(';') if q]; N=json.load(open(D+mod+'.nos.json'))['objs']; ids=[o['id'] for o in N]; kA=ids.index(noA); cache=D+f'tmp_ct_{mod}_{kA}.npz'; src=D+mod+'.pele'
+Q0=[q for q in Qs.split(';') if q]; N=json.load(open(D+mod+'.nos.json'))['objs']; ids=[o['id'] for o in N]; kS=[k for k,x in enumerate(ids) if (x.startswith(noA[:-1]) if noA.endswith('*') else x==noA)]; kA=kS[0]; cache=D+f'tmp_ct_{mod}_{kA}.npz'; src=D+mod+'.pele'
 nomes=dict(thumb='Thumb',index='Index',middle='Middle',ring='Ring',pinky='Little'); F=['Proximal','Intermediate','Distal']; S={'L':'Left','R':'Right'}
 if not os.path.exists(cache) or os.path.getmtime(cache)<os.path.getmtime(src):
     f=open(src,'rb'); nV,nT=np.fromfile(f,np.uint32,2); P=np.fromfile(f,np.float32,3*nV).reshape(-1,3); J=np.fromfile(f,np.uint16,4*nV).reshape(-1,4); W=np.fromfile(f,np.float32,4*nV).reshape(-1,4); T=np.fromfile(f,np.uint32,3*nT).reshape(-1,3); Qt=np.fromfile(f,np.uint16,nT)
-    t=T[Qt==kA]; A,B,C=P[t[:,0]].astype(float),P[t[:,1]].astype(float),P[t[:,2]].astype(float); n=np.cross(B-A,C-A); ar=np.linalg.norm(n,axis=1)/2; ok=ar>1e-12; A,B,C,n,ar=A[ok],B[ok],C[ok],n[ok],ar[ok]; n/=np.linalg.norm(n,axis=1)[:,None]
+    t=T[np.isin(Qt,kS)]; A,B,C=P[t[:,0]].astype(float),P[t[:,1]].astype(float),P[t[:,2]].astype(float); n=np.cross(B-A,C-A); ar=np.linalg.norm(n,axis=1)/2; ok=ar>1e-12; A,B,C,n,ar=A[ok],B[ok],C[ok],n[ok],ar[ok]; n/=np.linalg.norm(n,axis=1)[:,None]
     r=np.random.default_rng(1); m=np.ceil(ar/(0.0007**2)).astype(int); i=np.repeat(np.arange(len(ar)),m); u,v=r.random(len(i)),r.random(len(i)); s=u+v>1; u[s],v[s]=1-u[s],1-v[s]; X=A[i]+(B-A)[i]*u[:,None]+(C-A)[i]*v[:,None]
     pele=np.isin(Qt,[k for k,x in enumerate(ids) if re.search('Luva|Malha das luvas|luva',x)]); vs=np.unique(T[pele]); dom=J[vs,np.argmax(W[vs],1)]
     np.savez(cache,X=X.astype(np.float32),n=n[i].astype(np.float32),P=P[vs],J=J[vs],W=W[vs],dom=dom)

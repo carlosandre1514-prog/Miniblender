@@ -1,0 +1,10 @@
+// forquilha.mts : mapa da luva entre o polegar e o indicador, visto da ponta dos dedos para o pulso (raio de f+ para f−): até onde o cabo entra
+import { readFileSync } from 'node:fs';
+const R = '/home/user/Miniblender/', S = '/tmp/claude-0/s/887464718894/scratchpad/', M = await import(R + 'src/kernel/math.ts');
+const { Mesh } = await import(R + 'src/kernel/mesh.ts'), { bvhOf } = await import(R + 'src/kernel/bvh.ts'), { handAxes } = await import(R + 'src/runtime/grasp.ts');
+const B = JSON.parse(readFileSync(S + 'pt.nos.json', 'utf8')), by = new Map<string, any>(B.objs.map((o: any) => [o.id, o])), wat = (id: string): any => { const o = by.get(id); return o.parent ? M.add(wat(o.parent), o.at) : o.at; };
+const NM: any = { hand: 'Hand' }; for (const [a, b] of [['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Little']]) ['Proximal', 'Intermediate', 'Distal'].forEach((q, i) => (NM[a + (i ? i + 1 : '')] = b + q));
+const at = (b: string) => wat('Right' + NM[b.slice(0, -2)]), b = readFileSync(S + `arma/luva_R.bin`), [nV, nT] = new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + 8)), a = b.byteOffset + 8, m = new Mesh(new Float32Array(b.buffer.slice(a, a + 12 * nV)), Array.from({ length: nT + 1 }, (_, i) => 3 * i), new Uint32Array(b.buffer.slice(a + 12 * nV, a + 12 * nV + 12 * nT)));
+const T = bvhOf(m), { f, n, t } = handAxes(at as any, 'R'), C = at('hand_R'), no = (x: number, y: number, z: number) => M.add(C, M.add(M.mul(f, x), M.add(M.mul(n, y), M.mul(t, z))));
+console.log('linhas: lado do polegar t (mm); colunas: palma n (mm); valor: até onde o raio chega em f (mm)'); const N = [-20, -10, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80]; console.log('t\\n  ' + N.map((v) => String(v).padStart(4)).join(''));
+for (let z = 70; z >= -10; z -= 5) console.log(String(z).padStart(4) + '  ' + N.map((y) => { const h = T.raycast(no(0.2, y / 1000, z / 1000), M.neg(f), 0.25); return h ? String(Math.round(200 - h.d * 1000)).padStart(4) : '   .'; }).join(''));

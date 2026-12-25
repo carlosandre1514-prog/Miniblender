@@ -6,7 +6,7 @@
  */
 import * as M from '../kernel/math.ts';
 import { DIGITS, type Grip, handModel, type HandModel, mixBend } from './grasp.ts';
-import { type Curls, Grips, type GunHold, HOLD } from './hold.ts';
+import { type Curls, Grips, type GunHold, HANDGUN, HOLD } from './hold.ts';
 import { part, type Posing, type Rig } from './rig.ts';
 
 type V3 = M.V3;
@@ -244,6 +244,13 @@ export interface Pouch {
   /** para onde a frente do bolso olha */ front: V3;
   /** a peça que está no bolso: some quando a mão a leva */ piece?: string;
 }
+/** pistola que o personagem leva */
+export interface Sidearm {
+  /** a peça, presa ao osso do coldre: vai para a mão quando ela a pega */ piece?: string;
+  /** medidas dela (veja measurePistol) */ hold?: GunHold;
+  /** onde o cabo está no repouso: centro, para onde o cano aponta e o lado de cima */ holster?: { at: V3; barrel: V3; up: V3 };
+  /** peças que se mexem */ parts?: GunParts;
+}
 export interface MoveOpts extends GunHold {
   /** nome do clipe; sem isso, o do movimento */ name?: string;
   /** duração em segundos, para acelerar ou desacelerar */ seconds?: number;
@@ -251,8 +258,7 @@ export interface MoveOpts extends GunHold {
   /** trilhas de outras peças, como em anim() */ extra?: Record<string, any[]>;
   /** peças da arma que acompanham os movimentos */ parts?: GunParts;
   /** de onde sai o carregador novo; sem isso, do lado esquerdo do peito */ pouch?: Partial<Pouch>;
-  /** pistola do personagem: peça presa ao osso do coldre, que vai para a mão nos movimentos de pistola */ pistol?: string;
-  /** onde a empunhadura dela está no repouso: centro, para onde o cano aponta e o lado de cima */ holster?: { at: V3; barrel: V3; up: V3 };
+  /** a pistola do personagem, que sai do coldre nos movimentos de pistola */ sidearm?: Sidearm;
 }
 /** tudo o que um movimento precisa saber do personagem e do que ele leva */
 export type Ctx = {
@@ -262,7 +268,14 @@ export type Ctx = {
   grips: Grips;
   parts: GunParts;
   pouch: Pouch;
-  pistol: { piece?: string; rest: M4; frame: M4 };
+  /** o mesmo com a pistola no lugar da arma longa, e o lugar dela no coldre */ pistol: {
+    piece?: string;
+    rest: M4;
+    frame: M4;
+    hold: Required<GunHold>;
+    grips: Grips;
+    parts: GunParts;
+  };
   /** contas que valem para todos os quadros do clipe */ memo: Map<string, unknown>;
 };
 /** faz a conta na primeira vez e guarda no clipe */
@@ -273,10 +286,12 @@ export function once<T>(x: Ctx, k: string, f: () => T): T {
 export const context = (r: Rig, o: MoveOpts): Ctx => {
   const c = r.build,
     hold = fullHold(o),
-    h = o.holster ?? { at: M.add(c.at('thigh_R'), [-0.11, 0.02, 0.01]), barrel: [0, -1, 0.05], up: [0, 0.05, 1] },
+    arm = o.sidearm ?? {},
+    side = fullHold({ ...HANDGUN, ...arm.hold }),
+    h = arm.holster ?? { at: M.add(c.at('thigh_R'), [-0.11, 0.02, 0.01]), barrel: [0, -1, 0.05], up: [0, 0.05, 1] },
     X = M.norm(h.barrel),
     Y = M.norm(M.sub(h.up, M.mul(X, M.dot(h.up, X)))),
-    q = o.pistol ? r.run.get(o.pistol) : null;
+    q = arm.piece ? r.run.get(arm.piece) : null;
   return {
     c,
     r,
@@ -284,7 +299,14 @@ export const context = (r: Rig, o: MoveOpts): Ctx => {
     grips: c.grips(hold),
     parts: o.parts ?? {},
     pouch: { at: [0.08 * c.arm, c.at('chest')[1] + 0.17 * c.arm, r.bulk.front - 0.03], up: [0, 1, 0], front: [0, 0, 1], ...o.pouch },
-    pistol: { piece: o.pistol, rest: q ? q.matrix() : M.ident(), frame: M.fromFrame(X, Y, M.cross(X, Y), h.at) },
+    pistol: {
+      piece: arm.piece,
+      rest: q ? q.matrix() : M.ident(),
+      frame: M.fromFrame(X, Y, M.cross(X, Y), h.at),
+      hold: side,
+      grips: c.grips(side),
+      parts: arm.parts ?? {},
+    },
     memo: new Map(),
   };
 };

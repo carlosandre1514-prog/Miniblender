@@ -96,6 +96,12 @@ export function rotationEuler(r: V3): M4 {
   m = mmul(rotationAxis([0, 1, 0], r[1] * DEG), m);
   return mmul(rotationAxis([0, 0, 1], r[2] * DEG), m);
 }
+/** Os ângulos de Euler (graus, na ordem de rotationEuler) da parte de giro de uma matriz. */
+export const eulerOf = (m: M4): V3 => {
+  const y = Math.asin(clamp(-m[2], -1, 1)),
+    flat = Math.abs(m[2]) > 0.999999;
+  return [(flat ? Math.atan2(-m[9], m[5]) : Math.atan2(m[6], m[10])) / DEG, y / DEG, (flat ? 0 : Math.atan2(m[1], m[0])) / DEG];
+};
 /** Matriz cujas colunas são os eixos x,y,z e a origem. */
 export const fromFrame = (x: V3, y: V3, z: V3, o: V3): M4 => [
   x[0],

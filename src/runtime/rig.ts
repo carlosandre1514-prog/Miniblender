@@ -65,12 +65,7 @@ const follow = (e: V3, q: V3): V3 => {
     b = near([e[0] + 180, 180 - e[1], e[2] + 180]);
   return far(b) < far(a) - 1e-6 ? b : a;
 };
-/** ângulos em graus na ordem ZYX, a do estúdio */
-export const eulerOf = (m: M4): V3 => {
-  const y = Math.asin(M.clamp(-m[2], -1, 1)),
-    flat = Math.abs(m[2]) > 0.999999;
-  return [(flat ? Math.atan2(-m[9], m[5]) : Math.atan2(m[6], m[10])) / M.DEG, y / M.DEG, (flat ? 0 : Math.atan2(m[1], m[0])) / M.DEG];
-};
+export const eulerOf = M.eulerOf;
 
 const turnOf = (m: M4) => Math.acos(M.clamp((m[0] + m[5] + m[10] - 1) / 2, -1, 1)) / M.DEG;
 /**

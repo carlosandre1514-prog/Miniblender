@@ -53,6 +53,7 @@ export interface AimHold extends Hold {
   /** pescoço e cabeça (esta no mundo) */ neck: V3;
   head: V3;
   /** mira em relação ao olho: para o lado e para cima */ off: [number, number];
+  /** pistola: a empunhadura fica a esta distância à frente do ombro direito, em vez de a soleira encostar nele */ reach?: number;
 }
 export interface CarryHold extends Hold {
   /** centro da empunhadura em relação ao meio do peito, no corpo */ at: V3;
@@ -161,7 +162,7 @@ export function take(p: Posing, x: Ctx, H: Posture = AIM, o: Sway = {}): GunFram
         eye[0] + H.off[0],
         eye[1] + H.off[1] - hold.sight + 0.0015 * b + r * 0.004,
         // e a ocular não encosta nos óculos
-        Math.max(sh[2] + 0.085 * k + hold.stock, eye[2] + 0.085 - hold.eyepiece) - r * 0.022,
+        (H.reach ? sh[2] + H.reach * k : Math.max(sh[2] + 0.085 * k + hold.stock, eye[2] + 0.085 - hold.eyepiece)) - r * 0.022,
       ];
     return gunFrame(M.add(at, q), [0, Math.sin(r * 1.9 * M.DEG), 1]);
   }

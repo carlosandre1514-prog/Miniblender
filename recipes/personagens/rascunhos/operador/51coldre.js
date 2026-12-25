@@ -1,17 +1,4 @@
 /* ---------- perna direita: pistola, coldre de polímero, porta-carregadores e bolso de trás ---------- */
-const pistola = cache('operador-pistola', 3, () => {
-  const mm = (pts, w, r, q = 1.2) => sdf.extrude(shape(pts).round(q), w, r);
-  let A = mm([[-4.4, -12.2], [-4.4, -22], [-6.8, -25.8], [-52, -27.6], [-60, -31.6], [-70, -34.4], [-126, -34.4], [-150, -32], [-186.6, -20], [-187.4, -12.2]], 28.4, 3.2);
-  const costas = smooth2([[-184, -25], [-178, -34], [-176.4, -44], [-178.8, -54], [-184, -66], [-190, -79], [-195.6, -92], [-199.6, -105], [-201, -115.4]], 6), frente = smooth2([[-147.2, -117.2], [-145.6, -108], [-142.4, -98], [-138.2, -90.4], [-133.6, -86.4], [-134.6, -78], [-132, -69], [-127, -64.6], [-126.8, -57], [-123.6, -46], [-119.6, -36], [-118, -29]], 6);
-  A = A.add(mm([...costas, ...frente], 30, 8.4, 0.8), 3.4).add(mm([[-150, -9], [-186, -9], [-191.6, -13.4], [-193.4, -17.4], [-191.4, -21.4], [-183, -27.4], [-176, -36], [-150, -40]], 23, 4.6, 4.5), 3).add(mm([[-55, -26], [-58.4, -34], [-60.8, -46], [-61.6, -57], [-64.6, -61.2], [-72, -62.4], [-100, -61], [-113, -58.4], [-126, -58], [-126, -30]], 16.6, 3.4, 6), 2.6).sub(sdf.extrude(shape([[-65.4, -34.6], [-67.6, -46], [-69, -54], [-73.4, -57], [-98, -55.6], [-109, -52.4], [-115.6, -45.6], [-117, -34.6]]).round(4.4), 60, 0), 1.4);
-  let sl = extrudeShape(shape([[-12.4, 12.75], [-12.4, -12.75], [5.6, -12.75], [10.3, -9.9], [10.3, 9.9], [5.6, 12.75]].map(([y, z]) => [z, y])).round(0.7), 186, { bevel: 0.6 }).rotate(0, 90, 0).move(-93, 0, 0);
-  sl = sl.subtract(...[1, -1].flatMap((s) => Array.from({ length: 11 }, (_, k) => box(1.35, 15, 1.6).move(-178 + k * 2.8, -2.2, s * 12.9))), box(35, 22, 16, { round: 1 }).move(-81.7, 8, 8));
-  const miras = join([box(12, 4.6, 20, { round: 0.6 }).move(-178, 12.6, 0).subtract(box(20, 4, 3.8).move(-178, 14, 0)), box(6, 5, 4, { round: 0.6 }).move(-17, 12.4, 0)]);
-  const carr = join([box(56, 7, 25, { round: 2.4 }).rotate(0, 0, 8).move(-174, -119, 0)]);
-  const bot = join([cylinder(3.4, 31, { segments: 24, bevel: 0.6 }).rotate(90, 0, 0).move(-133, -43, 0), box(22, 3, 30, { round: 1 }).move(-128, -20.5, 0)]);
-  const g = (m) => m.scale(0.001).rotate(0, 0, -90); // cano para baixo, topo do ferrolho para a frente
-  return { arm: g(join([A.mesh({ res: 1.15 }), carr])), sl: g(join([sl.bevel ? sl : sl, miras])), bot: g(bot) }; });
-
 // referencial de mundo: P = origem, n = para fora, up = para cima (é corrigido para ficar perpendicular)
 /* coldre em mm: X para a frente (alto do ferrolho), Y para cima (boca do cano em 0, traseira do ferrolho em 186), Z para fora; ZG = plano do meio da arma */
 const ZG = 28;
@@ -73,9 +60,9 @@ function pernaDireita(M) { const s = -1, C = coxa[s], V = C.volta;
   // painel de tecido na coxa
   const pf = poligono([[-0.245, 0.235], [-0.02, 0.222], [-0.012, 0.24], [-0.014, 0.352], [-0.03, 0.366], [-0.11, 0.374], [-0.14, 0.395], [-0.215, 0.395], [-0.25, 0.372]], 3);
   add('Placa do coldre', join([C.veste(extrudeShape(pf, 0.0055, { bevel: 0.002 }).refine({ edge: 0.011 }).move(0, 0, 0.00275), FP + 0.0014).group('base'), C.veste(vivo(pf, 0.0034, 0.0028), FP + 0.0014).group('escura')]), M);
-  const B = quadro([-0.2145, 0.805, 0.014], [-1, 0, -0.03], [0.06, 1, 0.03]), po = pousa(B), pg = pousa(deslocado(B, 0, 0, ZG / 1000));
+  const B = quadro([-0.2145, 0.805, 0.014], [-1, 0, -0.03], [0.06, 1, 0.03]), po = pousa(B);
   add('Coldre', coldreV, MC, po);
-  add('Pistola armação', pistola.arm, mat('plastic', { color: '#2c2c30', rough: 0.58, grain: 0.7 }).layer('edgewear', { amount: 0.15, color: '#5b5c60', metal: 0, rough: 0.5 }), pg); add('Pistola ferrolho', pistola.sl, mat({ color: '#45464a', rough: 0.42, metal: 0.65 }).layer('edgewear', { amount: 0.25, color: '#a9adb1', metal: 1, rough: 0.32 }).layer('scratch', { amount: 0.12 }), pg); add('Pistola comandos', pistola.bot, metalEsc(), pg);
+{ const m = deslocado(B, 0, 0, ZG / 1000), o = va([m[12], m[13], m[14]], va(vm([m[0], m[1], m[2]], -0.07), vm([m[4], m[5], m[6]], 0.158))); poePistola(baixa(o), vm([m[4], m[5], m[6]], -1), [m[0], m[1], m[2]]); }
   // suspensório largo até o cinto, com fivela de engate e regulador
   const t0 = va([B[12], B[13], B[14]], va(vm([B[0], B[1], B[2]], -0.047), va(vm([B[4], B[5], B[6]], 0.085), vm([B[8], B[9], B[10]], -0.003)))), t1 = cintoP(-VT * 0.25 - 0.052, -0.0195, 0.0072), nn = vn([-1, 0.12, -0.05]), T = trilho([t0, va(vmx(t0, t1, 0.5), [-0.002, 0, 0]), t1], [nn, nn, nn], { alisa: 2 });
   add('Tira do coldre ao cinto', join([T.veste(plana(rect(T.L + 0.004, 0.046, 0.001).move(T.L / 2, 0), 0.0032, { edge: 0.01 }), 0).group('fita'), T.veste(plana(rect(0.052, 0.047, 0.001).move(T.L - 0.075, 0), 0.0028, { edge: 0.01 }), 0.0032).group('clara')]), M);
