@@ -1,10 +1,12 @@
 /* ---------- tecido da farda: camuflado escuro, trama antirrasgo, costuras, vincos finos e poeira na barra ---------- */
-const CAMO = { base: '#3f4148', dark: '#2a2b31', light: '#565861', black: '#1c1d21' };
+const CAMO = { base: '#5b5b62', dark: '#424248', light: '#76757d', black: '#2f2f34' };
+// manchas em cacos angulosos de 3 a 7 cm: células unidas por um ruído largo, com bordas nítidas e pouco contraste
 const camoG = (k = 1) => `
-  vec3 q = P * vec3(9.6, 13.0, 9.6) * ${k.toFixed(2)}; q += 0.55 * vec3(noise(q * 1.9 + 3.1), noise(q * 1.9 + 9.7), noise(q * 1.9 + 21.3));
-  float ca = fbm(q, 4), cb = fbm(q.zxy * 1.15 + 11.0, 4), cc = fbm(q.yzx * 1.6 + 31.0, 4), cw = 0.018 + 0.03 * fine(0.004);
-  vec3 kc = mix($base, $dark, smoothstep(0.02, 0.02 + cw, ca)); kc = mix(kc, $light, smoothstep(0.13, 0.13 + cw, cb) * 0.85); kc = mix(kc, $black, smoothstep(0.19, 0.19 + cw, cc));
-  s.color *= kc * (0.86 + 0.2 * fbm(P * 60.0) + 0.1 * fbm(P * 9.0)); s.rough = 0.86 + 0.06 * fbm(P * 40.0);`;
+  vec3 q = P * vec3(21.0, 29.5, 21.0) * ${k.toFixed(2)}; q += 0.55 * vec3(noise(q * 0.8 + 3.1), noise(q * 0.8 + 9.7), noise(q * 0.8 + 21.3));
+  vec4 c1 = cells(q), c2 = cells(q * 0.83 + 13.0), c3 = cells(q * 1.35 + 27.0); float cw = 0.02;
+  float ca = fbm(q * 0.36 + 5.0, 3) + 0.55 * (c1.w - 0.5), cb = fbm(q.zxy * 0.4 + 17.0, 3) + 0.55 * (c2.w - 0.5), cc = fbm(q.yzx * 0.5 + 31.0, 3) + 0.5 * (c3.w - 0.5);
+  vec3 kc = $base; kc = mix(kc, $dark, smoothstep(0.16, 0.16 + cw, cb)); kc = mix(kc, $light, smoothstep(0.13, 0.13 + cw, ca)); kc = mix(kc, $black, smoothstep(0.33, 0.33 + cw, cc) * 0.85);
+  s.color *= kc * (0.88 + 0.2 * fbm(P * 60.0) + 0.12 * fbm(P * 9.0)); s.rough = 0.86 + 0.06 * fbm(P * 40.0);`;
 // d = distância até a costura (m); ok = onde ela existe
 const costuraG = (d, ok = '1.0') => `{ float cq = ${d}, ck = ${ok}; if (ck > 0.001 && cq < 0.012) { s.height += 0.00055 * smoothstep(0.0064, 0.0052, cq) * ck; s.height -= 0.0010 * smoothstep(0.0011, 0.0002, cq) * ck; float ct = smoothstep(0.00062, 0.0003, abs(cq - 0.0037)) * smoothstep(0.3, 0.42, abs(fract(dot(P, vec3(0.45, 1.0, 0.35)) * 300.0) - 0.5) * 2.0); s.color = mix(s.color, s.color * 1.75 + 0.012, ct * 0.75 * ck); s.height += 0.0002 * ct * ck; s.color *= 1.0 - 0.5 * smoothstep(0.0014, 0.0002, cq) * ck; s.color *= 1.0 + 0.16 * smoothstep(0.0072, 0.0058, cq) * smoothstep(0.0045, 0.0058, cq) * ck; } }`;
 const vincoG = (m) => `{ float vm = ${m}; vec3 vq = P * vec3(16.0, 46.0, 16.0); vq += 1.2 * vec3(noise(P * 11.0), noise(P * 11.0 + 7.0), noise(P * 11.0 + 13.0)); float va = 1.0 - abs(noise(vq)) * 2.2, vb = 1.0 - abs(noise(vq * vec3(2.1, 1.7, 2.1) + 9.0)) * 2.2; float vr = pow(sat(va), 5.0) + 0.55 * pow(sat(vb), 5.0); s.height += 0.0013 * vr * vm; s.color *= 1.0 + 0.09 * vr * vm; }`;
