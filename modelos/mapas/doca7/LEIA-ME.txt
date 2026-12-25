@@ -1,0 +1,16 @@
+DOCA 7 - mapa de PvP fechado por muros (78 x 64 m, unidade = metro, Y para cima)
+
+DOCA_7.glb            cenário completo com texturas PBR (cor, aspereza/metal/oclusão, relevo). Unity, Unreal, Godot, web.
+DOCA_7.fbx            o mesmo cenário; use junto da pasta texturas.
+DOCA_7_colisao.glb    malha simples só para colisão, separada por tipo (concreto, metal, madeira, vidro, grade, saco, borracha).
+texturas/             _cor, _orm (R oclusão, G aspereza, B metal) e _normal (padrão OpenGL; na Unreal inverta o verde).
+DOCA_7_planta.png     planta vista de cima, cortada a 3,6 m de altura: 1600 x 1320 pixels = 80 x 66 m (20 pixels por metro). O centro da imagem é o ponto (0, 0).
+
+PONTOS DO JOGO (nós vazios)
+  NASCE_ATAQUE_1 a 8 e NASCE_DEFESA_1 a 8: onde cada equipe nasce.
+  BOMBA_A e BOMBA_B: centro das áreas de bomba.
+  LUGAR_...: nome de cada região, para o rádio e o minimapa.
+  LUZ_...: posição das lâmpadas.
+
+DISTÂNCIAS A PÉ
+  Ataque até A 59 m, até B 64 m. Defesa até A 34 m, até B 32 m.
