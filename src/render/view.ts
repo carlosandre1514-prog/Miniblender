@@ -403,7 +403,8 @@ export class View {
     M.castShadow = M.receiveShadow = true;
     M.userData.id = b.id;
     M.userData.thin = th;
-    M.userData.density = 0.3;
+    // adesivo e vidro pintado não fazem sombra: ela cairia na parede em que estão colados
+    M.userData.density = a.src.mats.some((m) => m.phys.transmission) ? 0.3 : 0;
     if (A) (M as THREE.InstancedMesh).computeBoundingBox();
     if (n.own) M.visible = false;
     n.g.add(M);

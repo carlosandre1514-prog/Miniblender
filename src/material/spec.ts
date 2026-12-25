@@ -1,4 +1,5 @@
 import { type V2, type V3, type ColorIn, toHex, srgb, norm, basis, dot, len, mad, mul, sub } from '../kernel/math.ts';
+import type { TileSpec } from '../kernel/tile.ts';
 import { LAYERS, type PV, type Phys } from './library.ts';
 
 export type Coords = 'box' | 'st' | 'uv' | 'cyl' | 'cylx' | 'cylz' | 'sph';
@@ -45,6 +46,7 @@ export interface MatSpec {
   phys: Phys;
   res?: number;
   seed?: number;
+  /** quadro que se repete pela superfície, em vez de textura única da peça */ tile?: TileSpec;
 }
 export interface LayerOpts {
   opacity?: number;
@@ -221,6 +223,18 @@ export class Mat {
   res(k: number): Mat {
     return this.with((s) => {
       s.res = Math.max(0.125, Math.min(4, k));
+    });
+  }
+  /**
+   * Textura em repetição para cenário: um quadro de w × h metros, sem emenda, que serve a qualquer tamanho de superfície com a mesma nitidez.
+   * O desenho é calculado num quadro plano (P.x, P.y em metros): EDGE, CAV e a altura da peça não existem aqui.
+   * Padrões regulares (tijolo, azulejo) só fecham se a medida do quadro for múltipla deles.
+   */
+  tile(w: number, h: number = w, o: { by?: TileSpec['by']; turn?: boolean; shift?: [number, number] } = {}): Mat {
+    if (!(w > 0.01 && h > 0.01)) throw new Error('tile(): informe a largura e a altura do quadro em metros.');
+    if (o.by && !['box', 'st', 'tabua'].includes(o.by)) throw new Error("tile(): by deve ser 'box', 'st' ou 'tabua'.");
+    return this.with((s) => {
+      s.tile = { w, h, by: o.by ?? 'box', ...(o.turn ? { turn: true } : {}), ...(o.shift ? { shift: o.shift } : {}) };
     });
   }
   name(n: string): Mat {

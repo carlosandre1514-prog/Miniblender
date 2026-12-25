@@ -156,7 +156,7 @@ export function cook(m: Mesh): Cooked {
     groups: b.groups,
     attrs,
     geo: m.uvKeep > 0 ? { data: new Uint8Array([0, 0, 128, 255]), res: 1, radius: 0.01 } : geoMaps(t.mesh, { density: t.info.density }),
-    ...(m.uvKeep > 0 ? { maxRes: m.uvKeep } : {}),
+    ...(m.uvKeep === 1 ? { tiled: true } : m.uvKeep > 0 ? { maxRes: m.uvKeep } : {}),
     density: t.info.density,
     min: bb.min,
     size: bb.size,

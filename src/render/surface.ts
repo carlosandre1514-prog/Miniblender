@@ -341,6 +341,8 @@ export function surface(spec: MatSpec, U: Shared, diag: number, density: number,
   if (p.alpha === 'blend') {
     m.transparent = true;
     m.depthWrite = false;
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = m.polygonOffsetUnits = -2;
   }
   const c = new THREE.Color(p.subsurfaceColor ?? '#c9452a'),
     mx = Math.max(c.r, c.g, c.b, 1e-3),

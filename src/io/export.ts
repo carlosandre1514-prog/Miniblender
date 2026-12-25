@@ -20,6 +20,7 @@ export interface ExportOpts {
   /** versão de jogo: malha leve com o relevo no mapa normal e uma folha de textura (personagem: uma por parte do corpo); tris vale para o modelo inteiro */ jogo?: boolean;
   /** tira o que nunca aparece em nenhuma animação; já vem ligado em personagem com ossos */ esconder?: boolean;
   /** 1 = uma folha só, mesmo com ossos */ folhas?: number;
+  /** cópias viram nós que dividem a mesma malha, em vez de uma malha só: é o que os motores esperam de um cenário */ nos?: boolean;
   /** assa de novo cada peça na nitidez que a folha permite, em vez de copiar a da tela */ refazer?: boolean;
   onStep?: (s: string) => void;
 }
@@ -218,8 +219,13 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
     }
     return g;
   };
-  const mats = (a: Asset, name: string) => {
+  const mats = (a: Asset, name: string): THREE.Material[] => {
     let m = M.get(a);
+    if (!m && a.tiles) {
+      // quadros em repetição: um material para todas as peças que dividem o mesmo quadro
+      m = a.tiles.map((t, i) => mats(t, t.src.mats[0].name ?? `${name} ${a.src.geo.groups[i].name}`.trim())[0]);
+      M.set(a, m);
+    }
     if (!m) {
       const p = readTextures(v, a, max, true);
       let k = slug(name),
@@ -233,7 +239,7 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.name = `${k}_${s}`;
         t.userData.mimeType = s === 'normal' && mime === 'image/jpeg' ? 'image/png' : mime;
-        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        t.wrapS = t.wrapT = a.frame ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
         return t;
       };
       const cm = tx(p.map, 'cor', true),
@@ -311,6 +317,13 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
       const m = new THREE.Mesh(gm, mt.length === 1 ? mt[0] : mt);
       m.name = n.o.id;
       g.add(m);
+    } else if (o.nos) {
+      for (let i = 0; i < inst.length; i += 16) {
+        const m = new THREE.Mesh(gm, mt.length === 1 ? mt[0] : mt);
+        m.name = `${n.o.id} ${i / 16 + 1}`;
+        new THREE.Matrix4().fromArray(inst, i).decompose(m.position, m.quaternion, m.scale);
+        g.add(m);
+      }
     } else {
       const m = new THREE.Mesh(merged(gm, inst), mt.length === 1 ? mt[0] : mt);
       m.name = n.o.id;

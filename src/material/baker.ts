@@ -18,6 +18,7 @@ export interface BakeGeo {
   geo: GeoMap;
   density: number;
   /** lado de textura que basta para esta peça */ maxRes?: number;
+  /** o UV conta repetições de um quadro (materiais com .tile) */ tiled?: boolean;
   /** quatro ossos por vértice */ joints?: Uint16Array;
   /** e o peso de cada um */ weights?: Float32Array;
   min: [number, number, number];
@@ -45,7 +46,10 @@ export interface BakeOpts {
   /** tempo por ladrilho, em ms */ slice?: number;
   aoDirs?: number;
   aoRes?: number;
+  /** quadro em repetição: assa uma margem a mais e a funde com o lado oposto */ wrap?: boolean;
 }
+/** quanto do quadro a margem ocupa */
+export const WRAP = 1 / 8;
 
 export const FS_VERT =
   'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*0.5+0.5; gl_Position=vec4(position.xy,0.0,1.0); }';
@@ -65,6 +69,23 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy), X=ivec2(1,0), Y=ivec2(0,1); float h
   /* oclusão fina do próprio relevo */
   float oc=0.0; for(int i=0;i<12;i++){ float a=float(i)*2.0943951+float(i/3)*0.7, R=float(1<<(i/3))*1.6; ivec2 q=ivec2(round(vec2(cos(a),sin(a))*R)); float e=(H(p+q,h)-h)/(length(vec2(q))*uTexel); oc+=clamp(e,0.0,1.4); }
   o=vec4(t*0.5+0.5, clamp(1.0-oc/12.0*0.95,0.0,1.0)); }`;
+/** o mesmo cálculo com os vizinhos dando a volta no quadro */
+const TILE_VERT =
+  'precision highp float; in vec3 position; uniform vec2 uM; out vec2 vM; void main(){ vM=uM; gl_Position=vec4(position.xy,0.0,1.0); }';
+const TILE_NORMAL = (slope: boolean) =>
+  NORMAL_FRAG(slope)
+    .replace(/bool has\(ivec2 q\)\{.*\n/, 'bool has(ivec2 q){ return true; }\n')
+    .replace('return has(q)?texelFetch(tH,q,0).r:h0;', 'ivec2 s=textureSize(tH,0); return texelFetch(tH,(q+s)%s,0).r;');
+/** quadro sem emenda: a margem que sobrou além do fim entra aos poucos por cima do começo */
+const WRAP_FRAG = (emit: boolean, slope: boolean) => {
+  const n = 3 + +emit + +slope,
+    k = (i: number) => (i === 2 ? 'float' : i === n - 1 && slope ? 'vec2' : 'vec4'),
+    z = (i: number) => ({ float: '.r', vec2: '.rg', vec4: '' })[k(i)];
+  return `precision highp float; precision highp sampler2D; uniform sampler2D t[${n}]; uniform int uN; uniform int uB;
+${Array.from({ length: n }, (_, i) => `layout(location=${i}) out ${k(i)} o${i};`).join(' ')}
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy), X=ivec2(p.x<uB?uN:0,0), Y=ivec2(0,p.y<uB?uN:0); vec2 w=smoothstep(0.0,1.0,(vec2(p)+0.5)/float(uB));
+${Array.from({ length: n }, (_, i) => `o${i}=mix(mix(texelFetch(t[${i}],p+X+Y,0),texelFetch(t[${i}],p+Y,0),w.x),mix(texelFetch(t[${i}],p+X,0),texelFetch(t[${i}],p,0),w.x),w.y)${z(i)};`).join('\n')} }`;
+};
 const FINISH_FRAG = (
   emit: boolean,
 ) => /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; uniform sampler2D tC; uniform sampler2D tO; uniform sampler2D tN; uniform sampler2D tA; ${emit ? 'uniform sampler2D tE;' : ''}
@@ -471,7 +492,8 @@ export class Baker {
 
   /** Assa todos os grupos de um objeto num só conjunto de texturas. */
   async bake(geo: THREE.BufferGeometry, g: BakeGeo, mats: MatSpec[], ao: THREE.Texture | null, o: BakeOpts): Promise<TexSet> {
-    const res = o.res,
+    const out = o.res,
+      res = o.wrap ? Math.round(out * (1 + WRAP)) : out,
       slots: string[] = [],
       names = Object.keys(g.attrs),
       built: Built[] = mats.map((m) => buildShader(m, names, slots)),
@@ -582,10 +604,11 @@ export class Baker {
       }
       T.scissorTest = false;
       T.textures.forEach((t, i) => (t.generateMipmaps = mips[i]));
-      const np = this.normals(geo, T, g, res, slope);
-      this.mip(T);
+      const T1 = o.wrap ? this.wrap(T, out, emit, slope) : T,
+        np = o.wrap ? this.normals(null, T1, g, out, slope) : this.normals(geo, T, g, res, slope);
+      this.mip(T1);
       abort();
-      const F = new THREE.WebGLRenderTarget(res, res, {
+      const F = new THREE.WebGLRenderTarget(out, out, {
         count: emit ? 4 : 3,
         depthBuffer: false,
         generateMipmaps: true,
@@ -604,18 +627,19 @@ export class Baker {
           tE: { value: null },
         }),
       );
-      fm.uniforms.tC.value = T.textures[0];
-      fm.uniforms.tO.value = T.textures[1];
+      if (o.wrap) for (const t of F.textures) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      fm.uniforms.tC.value = T1.textures[0];
+      fm.uniforms.tO.value = T1.textures[1];
       fm.uniforms.tN.value = np.texture;
       fm.uniforms.tA.value = ao ?? this.white;
-      if (emit) fm.uniforms.tE.value = T.textures[3];
+      if (emit) fm.uniforms.tE.value = T1.textures[3];
       this.full(fm, F);
       if (o.signal?.aborted) {
         F.dispose();
         abort();
       }
       return {
-        res,
+        res: out,
         map: F.textures[0],
         orm: F.textures[1],
         normal: F.textures[2],
@@ -695,7 +719,20 @@ export class Baker {
     }
     return l;
   }
-  private normals(geo: THREE.BufferGeometry, T: THREE.WebGLRenderTarget, g: BakeGeo, res: number, slope: boolean) {
+  /** fecha o quadro: a parte assada além do fim se funde com o começo */
+  private wrap(T: THREE.WebGLRenderTarget, res: number, emit: boolean, slope: boolean) {
+    const o = this.temp(res, emit, slope),
+      m = this.once(`volta${emit}${slope}`, () =>
+        raw(FS_VERT, WRAP_FRAG(emit, slope), { t: { value: [] }, uN: { value: 0 }, uB: { value: 0 } }),
+      );
+    m.uniforms.t.value = T.textures;
+    m.uniforms.uN.value = res;
+    m.uniforms.uB.value = T.width - res;
+    this.full(m, o);
+    return o;
+  }
+  /** relevo em mapa normal; sem geometria, trata a textura inteira como um quadro que se repete */
+  private normals(geo: THREE.BufferGeometry | null, T: THREE.WebGLRenderTarget, g: BakeGeo, res: number, slope: boolean) {
     const k = 'n' + res;
     let t = this.temps.get(k);
     if (!t) {
@@ -707,13 +744,25 @@ export class Baker {
       });
       this.temps.set(k, t);
     }
-    const m = this.once('nrm' + slope, () =>
-      raw(NRM_VERT, NORMAL_FRAG(slope), { tH: { value: null }, tO: { value: null }, tS: { value: null }, uTexel: { value: 1 } }),
+    const m = this.once('nrm' + slope + !geo, () =>
+      raw(geo ? NRM_VERT : TILE_VERT, geo ? NORMAL_FRAG(slope) : TILE_NORMAL(slope), {
+        tH: { value: null },
+        tO: { value: null },
+        tS: { value: null },
+        uTexel: { value: 1 },
+      }),
     );
     m.uniforms.tH.value = T.textures[2];
     m.uniforms.tO.value = T.textures[1];
     if (slope) m.uniforms.tS.value = T.textures[T.textures.length - 1];
     m.uniforms.uTexel.value = 1 / (res * (g.density || 1));
+    if (!geo) {
+      const k = 1 / (1 + WRAP);
+      m.uniforms.uM = { value: new THREE.Vector2(g.size[0] * k, g.size[1] * k) };
+      m.uniforms.uTexel.value = (g.size[0] * k) / res;
+      this.full(m, t);
+      return t;
+    }
     const b = this.lend(geo, ['position', 'uv']);
     b.setAttribute('metric', new THREE.BufferAttribute(g.metric, 2));
     const me = new THREE.Mesh(b, m),

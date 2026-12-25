@@ -23,6 +23,7 @@ import * as Arch from '../kernel/arch.ts';
 import { Gun, type GunOpts } from './gun.ts';
 import { Rig, type RigOpts } from './rig.ts';
 import { cloth } from '../kernel/cloth.ts';
+import { tileUV } from '../kernel/tile.ts';
 import { groom } from '../kernel/hair.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
@@ -354,6 +355,11 @@ export class Run {
         L['*'] = DEFAULT_MAT();
       }
     }
+    const mine = has.map((g) => L[g] ?? L['*']),
+      nt = mine.filter((q) => q?.tile).length;
+    if (nt && nt < mine.length)
+      throw new Error(`add("${name}"): material com .tile() e material sem ele não cabem na mesma peça. Separe em duas peças.`);
+    if (nt) p.mesh = tileUV(m, (g) => (L[g] ?? L['*'])?.tile);
     p.mats = L;
     p.at = vec(o.at, `add("${name}"): at`, [0, 0, 0]);
     p.rot = vec(o.rotate, `add("${name}"): rotate`, [0, 0, 0]);
