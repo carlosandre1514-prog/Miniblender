@@ -53,7 +53,7 @@ export function buildShader(m: MatSpec, attrNames: string[], attrs: string[] = [
     if (l.decal) {
       decals.push(i);
       const d = l.decal;
-      src = `vec4 q=uDM${i}*vec4(P,1.0); ${d.wrap === 'cyl' ? `float ca=atan(q.x,q.z), cr=${f(d.radius ?? 0.1)}; vec3 d=vec3(ca*cr/${f(d.size[0])},q.y/${f(d.size[1])},(length(q.xz)-cr)/${f(d.depth)}); float fc=dot(normalize(vec3(q.x,0.0,q.z)),mat3(uDM${i})*N);` : `vec3 d=q.xyz/vec3(${f(d.size[0])},${f(d.size[1])},${f(d.depth)}); float fc=(mat3(uDM${i})*N).z;`}
+      src = `vec4 q=uDM${i}*vec4(${d.flat ? `attr(${d.flat[0]}),attr(${d.flat[1]}),0.0` : 'P'},1.0); ${d.wrap === 'cyl' ? `float ca=atan(q.x,q.z), cr=${f(d.radius ?? 0.1)}; vec3 d=vec3(ca*cr/${f(d.size[0])},q.y/${f(d.size[1])},(length(q.xz)-cr)/${f(d.depth)}); float fc=dot(normalize(vec3(q.x,0.0,q.z)),mat3(uDM${i})*N);` : `vec3 d=q.xyz/vec3(${f(d.size[0])},${f(d.size[1])},${f(d.depth)}); float fc=${d.flat ? '1.0' : `(mat3(uDM${i})*N).z`};`}
       if(abs(d.x)<0.5&&abs(d.y)<0.5&&abs(d.z)<0.5&&fc>${f(d.facing ?? 0.15)}){ vec4 t=texture(uD${i},d.xy+0.5); float k=t.a; vec3 tc=toLinear(t.rgb/max(t.a,0.004)); ${d.color ? 'tc=$color;' : ''} s.color=mix(s.color,tc,k); ${d.rough !== undefined ? 's.rough=mix(s.rough,$rough,k);' : ''} ${d.metal !== undefined ? 's.metal=mix(s.metal,$metal,k);' : ''} ${d.height ? 's.height+=$height*k;' : ''} }`;
       if (d.color) P.color = d.color;
       if (d.rough !== undefined) P.rough = d.rough;

@@ -186,6 +186,10 @@
           },
           "maxItems": 12,
           "description": "Segundos a mostrar da animação. Sem isto, seis instantes por igual"
+        },
+        "rapido": {
+          "type": "boolean",
+          "description": "Só a forma, com cores chapadas, sem esperar as texturas. Bom com modo 'argila' enquanto ajusta a geometria"
         }
       },
       "required": ["codigo"],
@@ -248,6 +252,10 @@
           },
           "maxItems": 12,
           "description": "Segundos a mostrar da animação. Sem isto, seis instantes por igual"
+        },
+        "rapido": {
+          "type": "boolean",
+          "description": "Só a forma, com cores chapadas, sem esperar as texturas. Bom com modo 'argila' enquanto ajusta a geometria"
         }
       },
       "additionalProperties": false

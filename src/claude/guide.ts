@@ -238,7 +238,7 @@ Um material é uma pilha de camadas assadas em texturas PBR (cor, relevo, rugosi
 
 mat('wood',{color:'#…'}) base pronta · mat({color,rough,metal,emit,power,alpha}) base lisa · mat('#aabbcc')
 .layer(id, params, {mask, opacity, coords}) soma uma camada · .glsl(código, params, {mask, opacity}) camada escrita por você (guia "glsl")
-.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at é um ponto na superfície e normal o lado de fora, nas coordenadas da peça; shape sem size entra nas próprias medidas, com a origem dela em at; com wrap:'cyl' o rótulo dá a volta num cilindro de raio radius
+.decal({text|shape|svg|image, at, normal, up, size, color, back, rough, metal, height, wrap:'cyl', radius, facing}) projeta letras, logos, rótulos e imagens; height em metros dá relevo. at é um ponto na superfície e normal o lado de fora, nas coordenadas da peça; shape sem size entra nas próprias medidas, com a origem dela em at; com wrap:'cyl' o rótulo dá a volta num cilindro de raio radius; com flat:['fu','fv'] (dois atributos com as medidas do molde plano) a estampa acompanha o pano dobrado e at vira [u,v,0]
 .phys({clearcoat, clearcoatRoughness, transmission, ior, thickness, attenuationColor, attenuationDistance, sheen, sheenColor, iridescence, anisotropy, subsurface, subsurfaceColor, double, alpha:'cutout'|'blend'})
 .res(k) nitidez da textura (0.25 a 4) · .seed(n) muda o desenho do acaso
 Um material por peça ou por grupo de faces: add('Taça', m, { '*': vidro, borda: ouro })

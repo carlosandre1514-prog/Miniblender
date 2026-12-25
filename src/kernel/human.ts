@@ -184,6 +184,18 @@ const BONE: Record<string, [string, string]> = {
   middle: ['finger3-1', 'finger3-2'],
   ring: ['finger4-1', 'finger4-2'],
   pinky: ['finger5-1', 'finger5-2'],
+  // segunda e terceira falanges de cada dedo, e a dobra dos dedos do pé
+  thumb2: ['finger1-2', 'finger1-3'],
+  thumb3: ['finger1-3', '^finger1-3'],
+  index2: ['finger2-2', 'finger2-3'],
+  index3: ['finger2-3', '^finger2-3'],
+  middle2: ['finger3-2', 'finger3-3'],
+  middle3: ['finger3-3', '^finger3-3'],
+  ring2: ['finger4-2', 'finger4-3'],
+  ring3: ['finger4-3', '^finger4-3'],
+  pinky2: ['finger5-2', 'finger5-3'],
+  pinky3: ['finger5-3', '^finger5-3'],
+  toes: ['toe3-1', 'toe3-2'],
 };
 export interface Pose {
   /** direção de cada membro no espaço do personagem: {upperarm_L:[.2,-1,0]} */ dir?: Record<string, V3>;

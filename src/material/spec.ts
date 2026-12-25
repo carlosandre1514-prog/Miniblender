@@ -19,6 +19,7 @@ export interface DecalSpec {
   radius?: number;
   facing?: number;
   soft?: number;
+  flat?: [string, string];
 }
 export interface LayerSpec {
   id?: string;
@@ -73,6 +74,7 @@ export interface DecalOpts {
   facing?: number;
   mask?: string;
   soft?: number;
+  /** nomes de dois atributos da malha (as medidas no molde plano): a estampa acompanha o pano dobrado */ flat?: [string, string];
 }
 
 const COLOR = /^(#|rgb|hsl|[a-z]+$)/i;
@@ -198,6 +200,7 @@ export class Mat {
       radius,
       facing: o.facing,
       soft: o.soft,
+      flat: o.flat,
     };
     return this.with((s) => {
       s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: o.text ?? 'Decalque' });

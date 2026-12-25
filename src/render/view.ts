@@ -415,6 +415,17 @@ export class View {
       this.invalidate();
     })());
   }
+  /** espera só as malhas e para de assar: serve para olhar a forma sem demora */
+  async shape(): Promise<void> {
+    await this.cooked;
+    this.assets.cancel();
+    for (const n of this.nodes.values()) if (n.next) this.show(n);
+    this.invalidate();
+  }
+  /** retoma as texturas que ficaram pela metade */
+  async finish(): Promise<void> {
+    if (this.assets.stale.length) await this.bake();
+  }
   /** espera as texturas do que está na cena */
   async settle(): Promise<void> {
     await this.cooked;

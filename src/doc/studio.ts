@@ -190,7 +190,7 @@ export class Studio {
   }
   /** espera as texturas finais */
   settle() {
-    return this.syncing.catch(() => {});
+    return this.syncing.then(() => this.view?.finish()).catch(() => {});
   }
 
   /* ---------- gravação ---------- */

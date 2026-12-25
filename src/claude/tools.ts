@@ -65,6 +65,7 @@ export interface Look {
   tamanho?: 'pequeno' | 'medio' | 'grande';
   /** animação a mostrar, e em que segundos */ animacao?: string;
   tempos?: number[];
+  /** só a forma, com cores chapadas, sem esperar as texturas */ rapido?: boolean;
 }
 const known = (s: Studio, L: string[] | undefined, what: string) => {
   const ids = s.objs.value.map((o) => o.id);
@@ -143,8 +144,11 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
     }
   }
   const t = tiles(v, views, o.foco ?? o.so, o.tamanho ?? 'medio');
-  onStep?.('Terminando as texturas');
-  await s.settle();
+  if (o.rapido) await v.shape();
+  else {
+    onStep?.('Terminando as texturas');
+    await s.settle();
+  }
   const shots = await v.shots(
     views,
     { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 96 : 64, ms: o.tamanho === 'grande' ? 7000 : 2600, mode: o.modo },
@@ -428,6 +432,7 @@ const RUN: Record<string, Run> = {
         tamanho: a.tamanho,
         animacao: a.animacao,
         tempos: a.tempos,
+        rapido: a.rapido,
       });
     } finally {
       rest();
