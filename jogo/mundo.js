@@ -54,7 +54,7 @@ export class Mundo {
     this.cena.add(G); this.sol(); this.ceu(); return this;
   }
   material(m, i) {
-    const M = comLuz(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), this.uni, false); M.name = m.nome; if (m.dupla || m.nome === 'Telha translúcida') M.side = T.DoubleSide; M.shadowSide = T.DoubleSide;
+    const M = comLuz(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), this.uni, false); M.name = m.nome; if (m.dupla || m.modo === 'OPAQUE' || m.nome === 'Telha translúcida') M.side = T.DoubleSide; // opaco também: o avesso tampa os pontinhos das emendas M.shadowSide = T.DoubleSide;
     if (m.modo === 'MASK') M.alphaTest = 0.4; if (m.modo === 'BLEND') Object.assign(M, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     if (m.brilho) { const c = m.nome.split('#')[1]; M.color.set('#' + c); M.emissive.set('#' + c); M.emissiveIntensity = 9; M.roughness = 0.5; } if (m.nome === 'Telha translúcida') { M.emissive.set('#b8c0a4'); M.emissiveIntensity = 1.6; } return M;
   }

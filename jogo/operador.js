@@ -4,16 +4,16 @@ import { comLuz } from './mundo.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
-  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], cad: 0.085, auto: true, tiros: 30, dano: 1, som: 1, tiro: 'Rajada' },
+  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 24 },
   { id: 'ak47dragao', nome: 'AK-47 Dragão', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
   { id: 'akm', nome: 'AKM', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
-  { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', apoio: [0.255, 0.075], pente: [0.129, 0.06], cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada' },
+  { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', apoio: [0.255, 0.075], pente: [0.129, 0.06], cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada', atras: 0.23 },
   { id: 'parafal', nome: 'ParaFAL', calibre: '7,62 mm', apoio: [0.285, 0.085], pente: [0.196, 0.046], cad: 0.09, auto: true, tiros: 20, som: 0.74, tiro: 'Rajada' },
   { id: 'mp5a3', nome: 'MP5A3', calibre: '9 mm', apoio: [0.25, 0.07], pente: [0.165, 0.05], cad: 0.075, auto: true, tiros: 30, som: 1.25, tiro: 'Rajada' },
-  { id: 'ump45', nome: 'UMP45', calibre: '.45', apoio: [0.262, 0.073], pente: [0.154, 0.05], cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada' },
+  { id: 'ump45', nome: 'UMP45', calibre: '.45', apoio: [0.262, 0.073], pente: [0.154, 0.05], cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada', atras: 0.24 },
   { id: 'rem870', nome: 'Remington 870', calibre: 'calibre 12', apoio: [0.34, 0.026], pente: [0.2, 0.03], cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
   { id: 'puma', nome: 'Rossi Puma', calibre: '.38', apoio: [0.268, 0.045], pente: [0.12, 0.04], cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
-  { id: 'awm', nome: 'AWM', calibre: '.338', apoio: [0.27, 0.06], pente: [0.182, 0.036], cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 14 },
+  { id: 'awm', nome: 'AWM', calibre: '.338', apoio: [0.27, 0.06], pente: [0.182, 0.036], cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 10 },
   { id: 'glock17', nome: 'Glock 17', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4 },
 ];
 const M4 = ARMAS[0];
@@ -35,7 +35,7 @@ export class Operador {
     this.E = this.o['Encaixe_da_arma']; this.rep = {}; for (const n of ['eixo_carregador', 'eixo_carregador_novo', 'eixo_ferrolho', 'eixo_gatilho', 'eixo_retem', 'eixo_retem_ferrolho', 'eixo_alavanca', 'eixo_capsula']) { const o = this.o[n]; if (o) this.rep[n] = { o, p: o.position.clone(), q: o.quaternion.clone() }; }
     this.arma = new T.Group(); this.arma.matrixAutoUpdate = false; cena.add(this.arma); this.armas = new Map(); this.mira = 0; this.alvo = { yaw: 0, pitch: 0 }; this.giroPernas = 0; this.recuo = 0; this.mE = new T.Matrix4(); this.passada = 0;
   }
-  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { comLuz(m, this.uni, true); m.userData.luz = true; m.side = T.FrontSide; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
+  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
   poeArma(info, gltf) {
     let w = this.armas.get(info.id);
     if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) this.veste(o); }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])) }; for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.armas.set(info.id, w); }
