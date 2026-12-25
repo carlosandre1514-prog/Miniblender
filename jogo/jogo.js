@@ -122,7 +122,7 @@ let camadaFp = null, armaFp = null, lun = null; const velho = { yaw: 0, pitch: 0
 function desenha(dt) {
   const fp = J.primeira && !J.exibe, d = arma.lente && op.info === arma && op.arma.visible ? lun.discos.get(arma.id) : null, m = lim((J.mira - 0.3) / 0.45, 0, 1), mira = m * m * (3 - 2 * m); if (fp !== camadaFp || op.w !== armaFp) { camadaFp = fp; armaFp = op.w; for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(fp ? 1 : 0)); clarao.layers.set(fp ? 1 : 0); }
   if (d) { d.visible = fp; const i = 1 / Math.max(dt, 0.004); lun.anda(dt, dif(velho.yaw, J.yaw) * i * 0.16, (J.pitch - velho.pitch) * i * -0.16, J.mirando && !J.acao, op.recuo); } velho.yaw = J.yaw; velho.pitch = J.pitch;
-  cam.layers.set(0); render.autoClear = true; cam.updateMatrixWorld(); const vidro = fp && d; if (vidro && mira > 0) lun.vista(cam, arma, mira); render.render(cena, cam); if (!fp) return;
+  cam.layers.set(0); render.autoClear = true; cam.updateMatrixWorld(); const vidro = fp && d; if (vidro) lun.vista(cam, camA, arma, d, mira); render.render(cena, cam); if (!fp) return;
   render.autoClear = false; if (vidro) lun.fundo(camA, arma, d, mira); const u = mundo.uni, so = u.uSomb.value; if (op.E) { u.uSomb.value = 0; for (const v of u.uSonda.value) v.multiplyScalar(1.7); } // de perto o corpo não faz sombra nos próprios braços, e a luz do lugar pesa mais
   const lt = luzTiro.intensity; luzTiro.intensity *= 0.07; render.clearDepth(); render.render(cena, camA); render.autoClear = true; luzTiro.intensity = lt; if (op.E) { u.uSomb.value = so; for (const v of u.uSonda.value) v.multiplyScalar(1 / 1.7); }
 }

@@ -1,12 +1,12 @@
-// Luneta de verdade: quem mira olha por dentro do vidro. A vista ampliada é desenhada antes, copiada, e aparece na lente da própria arma.
+// Luneta de verdade: o vidro mostra sempre o que está na frente do cano. Com a arma de lado, aparece o que ela aponta; ao mirar, a mesma imagem se alinha com o olho.
 import * as T from './lib/tres.js';
 const FOLGA = 1.12, ABRE = 0.345; // sobra de imagem em volta da lente; raio da lente dividido pela distância do olho
 const LENTE = /* glsl */ `
-varying vec2 vP; uniform sampler2D tVista, tAntes; uniform vec2 uOlho, uFrente, uReg, uMeio, uVai; uniform float uDist, uMira, uMil, uTipo, uBrilho, uLargo; uniform vec3 uCapa;
+varying vec2 vP; uniform sampler2D tVista; uniform vec2 uOlho, uFrente, uVai; uniform float uDist, uMira, uMil, uTipo, uBrilho, uLargo; uniform vec3 uCapa;
 float traco(float d, float l) { float w = fwidth(d); return 1. - smoothstep(l - w * .5, l + w, abs(d)); }
 float faixa(float x, float a, float b) { float w = fwidth(x); return smoothstep(a - w, a, x) * (1. - smoothstep(b, b + w, x)); }
 void main() {
-  float r = length(vP); if (r > 1.) discard; vec2 raio = (vP - uOlho) / uDist, q = (raio - uFrente) / ${ABRE.toFixed(2)};
+  float r = length(vP); if (r > 1.) discard; vec2 raio = (vP - uOlho) / uDist, q = mix(vP, (raio - uFrente) / ${ABRE.toFixed(2)}, uMira);
   // imagem ampliada: cor abrindo de leve na borda, como em vidro grosso
   float b2 = r * r * r * r, a = .5 / ${FOLGA.toFixed(2)}; vec2 u = q * a * (1. + .035 * b2); vec3 z = vec3(texture2D(tVista, .5 + u * (1. - .010 * b2)).r, texture2D(tVista, .5 + u).g, texture2D(tVista, .5 + u * (1. + .010 * b2)).b);
   z *= vec3(.97, .985, .965); float L = uLargo;
@@ -21,10 +21,8 @@ void main() {
     aceso = 1. - smoothstep(.006, .006 + fwidth(q.x) * 1.5, length(q)); }
   z = mix(z, vec3(.012), tinta * .93); z = mix(z, vec3(1., .10, .05), aceso);
   // sombra que entra pela beirada quando o olho sai do centro
-  vec2 c = vP - uOlho * 3.2 - uVai; float so = 1. - smoothstep(.88, 1.05, length(c)); so *= 1. - smoothstep(1.02, 1.10, length(q)); z *= so; z *= 1. - .55 * smoothstep(.72, 1., r);
-  // fora da mira o vidro é transparente: o cenário aparece atrás dele, um pouco maior
-  vec2 f = gl_FragCoord.xy - uMeio, g = .5 + f * .80 / uReg; vec3 t = texture2D(tAntes, g).rgb; vec2 lado = normalize(uOlho + 1e-4); t *= 1. - .5 * smoothstep(.1, 1.15, dot(vP, lado) * .75 + r * .45); t = mix(t, t * (uCapa * .5 + .55), .16);
-  vec3 o = mix(t, z, uMira);
+  vec2 des = uOlho * 3.2; des *= min(1., mix(.24, 4., uMira) / max(length(des), 1e-4)); vec2 c = vP - des - uVai; float so = 1. - smoothstep(.88, 1.05, length(c)); so *= 1. - smoothstep(1.02, 1.10, length(q)); z *= so; z *= 1. - .55 * smoothstep(.72, 1., r);
+  vec3 o = mix(mix(z, z * (uCapa * .5 + .62), .22), z, uMira);
   // reflexos do tratamento da lente
   vec2 h = vP + uFrente * 2.5 + uVai * .6; float arco = smoothstep(.10, 0., abs(length(h - vec2(.18, -.34)) - 1.16)) * smoothstep(.2, 1., vP.y + .35), pinta = exp(-26. * dot(h - vec2(-.44, .50), h - vec2(-.44, .50)) * vec2(1., 1.6).x);
   o += uCapa * (arco * mix(.13, .07, uMira) + .12 * pow(r, 7.) * mix(1., .45, uMira)) + vec3(.9, .95, 1.) * pinta * mix(.16, .035, uMira);
@@ -38,7 +36,7 @@ void main() { vec2 p = (vU - .5) * vec2(uA, 1.) * 2.; float r = length(p), k = u
 export class Luneta {
   constructor(render, cena) {
     this.r = render; this.gl = render.getContext(); this.cena = cena; this.cam = new T.PerspectiveCamera(8, 1, 0.05, 700); this.tam = new T.Vector2(); this.vai = new T.Vector2(); this.brilho = 1; this.discos = new Map();
-    const u = (v) => ({ value: v }), V2 = () => u(new T.Vector2()); this.u = { tVista: u(null), tAntes: u(null), uOlho: V2(), uFrente: V2(), uReg: V2(), uMeio: V2(), uVai: u(this.vai), uDist: u(3.3), uMira: u(0), uMil: u(0.013), uTipo: u(0), uBrilho: u(1), uLargo: u(1), uCapa: u(new T.Color()) };
+    const u = (v) => ({ value: v }), V2 = () => u(new T.Vector2()); this.u = { tVista: u(null), uOlho: V2(), uFrente: V2(), uVai: u(this.vai), uDist: u(3.3), uMira: u(0), uMil: u(0.013), uTipo: u(0), uBrilho: u(1), uLargo: u(1), uCapa: u(new T.Color()) };
     this.mat = new T.ShaderMaterial({ uniforms: this.u, side: T.DoubleSide, vertexShader: 'varying vec2 vP; attribute vec2 disco; void main() { vP = disco; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: LENTE });
     this.f = { tTela: u(null), uF: u(0), uA: u(1), uT: V2() }; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const q = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.f, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FOCO })); q.frustumCulled = false; this.quadro = new T.Scene(); this.quadro.add(q); this.orto = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -53,16 +51,19 @@ export class Luneta {
   /** quanto o olho fica atrás do ponto de mira para a lente encher a tela na medida certa */
   static recuo(info, w) { const [x, , r] = info.lente, n = w.n.soquete_mira; return n.position.x - (x - (r / ABRE) * Math.max(1, (0.8 * innerHeight) / innerWidth)); }
   textura(k, w, h, mip) { let t = this[k]; if (t && t.image.width === w && t.image.height === h) return t; t?.dispose(); t = this[k] = new T.FramebufferTexture(w, h); t.magFilter = T.LinearFilter; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = !!mip; t.colorSpace = T.NoColorSpace; return t; }
-  /** desenha a vista ampliada num canto da tela e guarda a cópia; a tela é apagada em seguida */
-  vista(cam, info, mira) {
-    const r = this.r, B = r.getDrawingBufferSize(this.tam), p = r.getPixelRatio(), lado = Math.max(64, Math.floor(Math.min(B.x, B.y, 1280, B.y * 0.66 * FOLGA))), c = this.cam; c.position.copy(cam.position); c.quaternion.copy(cam.quaternion); c.fov = (2 * Math.atan((ABRE * FOLGA) / info.luneta) * 180) / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld();
-    r.setViewport(0, 0, lado / p, lado / p); r.setScissor(0, 0, lado / p, lado / p); r.setScissorTest(true); r.render(this.cena, c); r.setScissorTest(false); const t = this.textura('tv', lado, lado); r.copyFramebufferToTexture(t); r.setViewport(0, 0, B.x / p, B.y / p); this.u.tVista.value = t; void mira;
+  /** desenha a vista ampliada num canto da tela e guarda a cópia; a tela é apagada em seguida. A câmera da luneta segue o cano; ao mirar, ela casa com o centro da tela */
+  vista(cam, camArma, info, d, mira) {
+    const r = this.r, B = r.getDrawingBufferSize(this.tam), p = r.getPixelRatio(), c = this.cam; d.updateWorldMatrix(true, false); let lado = Math.max(64, Math.floor(Math.min(B.x, B.y, 1280, B.y * 0.66 * FOLGA)));
+    // de lado o vidro é pequeno na tela: imagem menor, e só quadro sim, quadro não
+    if (!(mira > 0)) { const [x, y, raio] = info.lente, e = new T.Vector3(x, y, 0).applyMatrix4(d.matrixWorld).distanceTo(camArma.position), n = Math.ceil((((raio / Math.max(0.05, e)) * B.y) / Math.tan((camArma.fov * Math.PI) / 360)) * 1.15 / 64) * 64; lado = Math.min(lado, Math.max(128, n), 512); this.vez = (this.vez ?? 0) + 1; if (this.vez % 2 && this.u.tVista.value === this.tq && this.dono === info.id) return; }
+    const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(); d.matrixWorld.extractBasis(X, Y, Z); const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(Z.normalize(), Y.normalize(), X.normalize().negate())); q.premultiply(camArma.quaternion.clone().invert()).premultiply(cam.quaternion).slerp(cam.quaternion, mira);
+    c.position.copy(cam.position); c.quaternion.copy(q); c.fov = (2 * Math.atan((ABRE * FOLGA) / info.luneta) * 180) / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    r.setViewport(0, 0, lado / p, lado / p); r.setScissor(0, 0, lado / p, lado / p); r.setScissorTest(true); r.render(this.cena, c); r.setScissorTest(false); const t = this.textura(mira > 0 ? 'tv' : 'tq', lado, lado); r.copyFramebufferToTexture(t); r.setViewport(0, 0, B.x / p, B.y / p); this.u.tVista.value = t; this.dono = info.id;
   }
-  /** depois do cenário e antes da arma: guarda o que está atrás do vidro e desfoca o que fica fora da luneta */
+  /** depois do cenário e antes da arma: acerta a lente para o olho e desfoca o que fica fora da luneta */
   fundo(cam, info, d, mira) {
     const r = this.r, B = r.getDrawingBufferSize(this.tam), U = this.u, [x, y, raio] = info.lente; d.updateWorldMatrix(true, false); const M = d.matrixWorld.clone().invert(), e = cam.position.clone().applyMatrix4(M), f = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).transformDirection(M);
     U.uDist.value = Math.max(0.2, (x - e.x) / raio); U.uOlho.value.set(e.z / raio, (e.y - y) / raio); U.uFrente.value.set(f.z / Math.max(0.05, f.x), f.y / Math.max(0.05, f.x)); U.uMira.value = mira; U.uMil.value = (0.001 * info.luneta) / ABRE; U.uTipo.value = info.reticulo ?? 0; U.uCapa.value.set(info.capa ?? '#9a6bff'); U.uLargo.value = Math.max(1, 620 / B.y);
-    if (mira < 1) { const c = new T.Vector3(x, y, 0).applyMatrix4(d.matrixWorld).project(cam), n = Math.min(256, B.x, B.y), px = Math.round((c.x * 0.5 + 0.5) * B.x), py = Math.round((c.y * 0.5 + 0.5) * B.y), ox = T.MathUtils.clamp(px - n / 2, 0, B.x - n), oy = T.MathUtils.clamp(py - n / 2, 0, B.y - n), t = this.textura('ta', n, n); r.copyFramebufferToTexture(t, new T.Vector2(ox, oy)); U.tAntes.value = t; U.uReg.value.set(n, n); U.uMeio.value.set(ox + n / 2, oy + n / 2); }
     if (mira > 0.02) { const t = this.textura('tt', B.x, B.y, true), g = this.gl; r.copyFramebufferToTexture(t); r.state.activeTexture(g.TEXTURE0); r.state.bindTexture(g.TEXTURE_2D, r.properties.get(t).__webglTexture); g.generateMipmap(g.TEXTURE_2D); r.state.unbindTexture(); this.f.tTela.value = t; this.f.uF.value = mira; this.f.uA.value = B.x / B.y; this.f.uT.value.set(1266, 1266 / (B.x / B.y)); r.render(this.quadro, this.orto); }
   }
   /** o balanço da vista empurra a sombra; ao encostar o olho, um brilho corre pelo vidro */
