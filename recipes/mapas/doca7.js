@@ -920,7 +920,7 @@ add('Marcas de pneu', plane(6, 0.3), PNEUS, { instances: giro([[17.6, 21.9, 14],
   const capim = mat({ color: '#5d6b32', rough: 0.9 }).name('Capim').glsl(`vec2 u=ST; float a=0.0, t=0.0; vec3 c=vec3(0.0); for(int i=0;i<16;i++){ float f=float(i), h1=hash(f*1.37+0.3), h2=hash(f*2.71+4.0), h3=hash(f*5.1+9.0); float x0=0.5+(h1-0.5)*0.42, H=0.45+0.53*h2, k=(h3-0.5)*0.75, y=u.y/H; if(y>1.0) continue; float x=x0+k*y*y, w=0.017*(1.0-y*y)+0.0015; float e=1.0-smoothstep(w*0.75,w,abs(u.x-x)); if(e>a){ a=e; c=mix(vec3(0.13,0.17,0.045),vec3(0.3,0.27,0.11),h2*h3*1.3)*(0.55+0.6*y); } } s.color=c; s.alpha=a; s.rough=0.85;`).phys({ alpha: 'cutout', double: true });
   add('Mato', mg, capim, { instances: G, inst: { scale: [0.45, 1.15], tilt: 7, seed: 4 } });
   const lixo = [[-13.9, -12.6], [6.4, 15.6], [-6.4, 5.9], [29.5, -1.2], [21.4, -24.6], [-26.7, 2.8], [14.4, 22.9], [-34, 25], [10.4, -25.4], [-17.8, -7.0], [31, 25.6], [3.6, -16.7], [-7.2, 19.4]].map(([x, z], i) => [x, z, i * 47, 0.012]);
-  add('Papéis soltos', plane(0.21, 0.297, { seg: [4, 5], height: (x, z) => 0.008 * Math.sin(x * 22) + 0.01 * Math.cos(z * 17) }), mat({ color: '#b9b4a5', rough: 0.9 }).name('Papel velho').glsl('vec2 q=P.xz; float n=fbm(vec3(q*9.0,1.0),4), l=step(0.55,fract(q.y*70.0))*step(abs(q.x),0.08)*step(q.y,0.1)*step(-0.12,q.y)*step(0.25,noise(vec3(q.x*90.0,floor(q.y*70.0)*3.0,2.0))+0.45); s.color=vec3(0.5,0.47,0.4)*(0.85+0.3*n)*(1.0-0.6*l); s.rough=0.9;').phys({ double: true }), { instances: giro(lixo.concat(lixo.map(([x, z, g]) => [x + 0.7, z - 0.9, g + 77, 0.012]))) });
+  add('Papéis soltos', plane(0.21, 0.297, { seg: [4, 5], height: (x, z) => 0.008 * Math.sin(x * 22) + 0.01 * Math.cos(z * 17) }), mat({ color: '#b9b4a5', rough: 0.9 }).name('Papel velho').glsl('vec2 q=P.xz; float n=fbm(vec3(q*9.0,1.0),4), l=step(0.55,fract(q.y*70.0))*step(abs(q.x),0.08)*step(q.y,0.1)*step(-0.12,q.y)*step(0.25,noise(vec3(q.x*90.0,floor(q.y*70.0)*3.0,2.0))+0.45); s.color=vec3(0.5,0.47,0.4)*(0.85+0.3*n)*(1.0-0.6*l); s.rough=0.9;').res(4).phys({ double: true }), { instances: giro(lixo.concat(lixo.map(([x, z, g]) => [x + 0.7, z - 0.9, g + 77, 0.012]))) });
 }
 /* ---------- o porto em volta: só se vê por cima do muro ---------- */
 {
@@ -972,4 +972,6 @@ const verCol = param('verColisao', false, { label: 'Ver colisão', section: 'Jog
   const cor = { concreto: '#9a9a98', metal: '#5b7fa6', madeira: '#b58a4e', vidro: '#9fd2dd', grade: '#d8b13a', saco: '#a08f62', borracha: '#444444', tecido: '#775577' };
   for (const [t, L] of T) add('COLISAO_' + t, join(L), mat({ color: cor[t] ?? '#888888', rough: 0.9 }), { hidden: !verCol });
 }
+/* lâmpadas: um nó por lâmpada, para o motor acender onde ela está pendurada */
+{ const N = {}; for (const q of LAMPADAS) { const t = q.at(-1), n = (N[t] = (N[t] ?? 0) + 1), g = q.length > 4 ? q[3] : 0; group(`LUZ_${t}_${n}`, { at: [q[0], q[1], q[2]], rotate: [0, g, 0] }); } }
 scene({ light: 'dia', floor: false, turn: 25 }); camera({ az: 25, el: 42, fov: 34 });

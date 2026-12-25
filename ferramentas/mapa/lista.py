@@ -14,6 +14,6 @@ for f in os.listdir(D):
     if re.match(r'texturas\d+\.bin$', f): os.remove(f'{D}/{f}')
 for k, b in enumerate(pac): open(f'{D}/texturas{k}.bin', 'wb').write(b)
 tot = 0
-for f in ['mapa.json', 'mapa.bin', 'luz.webp', 'operador.glb', 'm4a1mk2.glb'] + [f'texturas{k}.bin' for k in range(len(pac))]:
+for f in ['mapa.json', 'mapa.bin', 'luz.webp', 'operador.glb', 'bracos.glb', 'm4a1mk2.glb'] + [f'texturas{k}.bin' for k in range(len(pac))]:
     if os.path.exists(f'{D}/{f}'): L['dados/' + f] = os.path.getsize(f'{D}/{f}'); tot += L['dados/' + f]
 L['total'] = tot; json.dump(L, open(D + '/lista.json', 'w')); print(len(T), 'texturas em', len(pac), 'pacotes;', round(tot / 1e6, 1), 'MB para entrar')

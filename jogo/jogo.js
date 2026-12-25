@@ -147,7 +147,7 @@ function anima(dt) {
   if (pist) c = 'Mirar pistola'; else if (J.agachado) c = 'Agachado mirando'; else if (J.correndo && !aponta) c = 'Correr com arma'; else if (aponta) c = andando ? 'Andar mirando' : 'Mirar'; else c = andando ? 'Andar com arma' : 'Arma baixa'; if (J.primeira && !pist) c = 'Mirar';
   op.baixo.toca(b, { vel: b === 'Pular' ? 1 : vb * re, laco: b !== 'Pular', some: 0.16 }); if (!J.acao && !(pist && tempo - J.atirou < 0.3)) op.cima.toca(c, { vel: c === b ? vb * re : 1, junto: op.baixo, some: 0.16 });
   op.info = J.acao?.nome === 'Guardar pistola' ? op.info : arma; op.raiz.position.copy(J.p); op.raiz.rotation.y = J.corpo;
-  const mirarTronco = aponta && !(J.acao && !/^(Atirar|nvg|Recarregar pistola)/.test(J.acao.nome ?? '')) ; op.quadro(dt, { yaw: J.yaw, pitch: J.primeira ? 0 : J.pitch, giroPernas: giro, aponta: mirarTronco, passoAgachado: J.agachado ? Math.min(1, J.anda) : 0, rumo, cotovelo: J.primeira && !pist ? 0.62 : 0 });
+  const mirarTronco = aponta && !(J.acao && !/^(Atirar|nvg|Recarregar pistola)/.test(J.acao.nome ?? '')) ; op.quadro(dt, { yaw: J.yaw, pitch: J.primeira ? 0 : J.pitch, giroPernas: giro, aponta: mirarTronco, passoAgachado: J.agachado ? Math.min(1, J.anda) : 0, rumo, cotovelo: J.primeira && !pist ? VM.cot : 0, ombro: VM.om });
 }
 const dif = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; }, eOlho = V(-0.03, 0.05, 0.1), estavel = { y: 1.66 };
 function camera(dt) {
@@ -160,9 +160,9 @@ function camera(dt) {
   if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = mis(cam.fov, fov, Math.min(1, dt * 14)); cam.updateProjectionMatrix(); }
 }
 /** os braços são os do operador; a câmera deles fica onde mãos e arma aparecem inteiras e, ao mirar, encosta na linha de mira */
-const VM = { rel: V(), ok: false, gx: 0, gy: 0, yaw: 0, pitch: 0, pos: V(), giro: new T.Quaternion(), fov: 64, vP: V(), ombro: 0 }, YV = V(0, 1, 0), EU = new T.Euler(), GR = Math.PI / 180;
+const VM = { cot: 1.1, om: [0.02, -0.18, 0], rel: V(), ok: false, gx: 0, gy: 0, yaw: 0, pitch: 0, pos: V(), giro: new T.Quaternion(), fov: 64, vP: V(), ombro: 0 }, YV = V(0, 1, 0), EU = new T.Euler(), GR = Math.PI / 180;
 /** lugar do cabo na vista [direita, cima, frente] e giro da arma [para a esquerda, para cima, tombo], em graus */
-const POSES = { aponta: { p: [0.115, -0.155, 0.2], g: [0, 0, 0], fov: 66 }, pronta: { p: [0.085, -0.178, 0.285], g: [25, -8, 9], fov: 62 }, corre: { p: [0.05, -0.2, 0.27], g: [50, 14, -14], fov: 64 }, pistola: { p: [0.06, -0.135, 0.34], g: [0, 0, 0], fov: 62 }, pistolaPronta: { p: [0.05, -0.165, 0.37], g: [16, 8, 8], fov: 60 }, pistolaCorre: { p: [0.07, -0.175, 0.35], g: [24, 30, 6], fov: 60 }, recarga: { p: [0.115, -0.155, 0.27], g: [0, 0, 0], fov: 64 } };
+const POSES = { aponta: { p: [0.1, -0.165, 0.22], g: [4, 1, 4], fov: 60 }, pronta: { p: [0.085, -0.178, 0.285], g: [25, -8, 9], fov: 62 }, corre: { p: [0.05, -0.2, 0.27], g: [50, 14, -14], fov: 64 }, pistola: { p: [0.06, -0.135, 0.34], g: [0, 0, 0], fov: 62 }, pistolaPronta: { p: [0.05, -0.165, 0.37], g: [16, 8, 8], fov: 60 }, pistolaCorre: { p: [0.07, -0.175, 0.35], g: [24, 30, 6], fov: 60 }, recarga: { p: [0.115, -0.155, 0.27], g: [0, 0, 0], fov: 64 } };
 /** aponta enquanto atira ou logo depois; no resto do tempo a arma descansa em prontidão */
 const poseAgora = () => { const q = arma.pistola, n = J.acao?.nome; if (/Recar|nvg|istola/.test(n ?? '')) return q ? 'pistola' : 'recarga'; if (J.fogo || J.mirando || tempo - J.atirou < 0.75) return q ? 'pistola' : 'aponta'; return J.correndo ? (q ? 'pistolaCorre' : 'corre') : q ? 'pistolaPronta' : 'pronta'; };
 function camBracos(dt, atras) {
@@ -192,7 +192,7 @@ function passoJogo(dt) {
   if (clarao.visible) { boca(); clarao.position.copy(bocaA); luzTiro.position.copy(bocaP); clarao.t -= dt; if (clarao.t <= 0) clarao.visible = false; } luzTiro.intensity *= Math.exp(-dt * 45);
   for (const r of rastros) { r.l.visible = !!r.vivo; if (r.vivo) { const a = r.t * 260, b = Math.min(r.L, a + 5); if (a > r.L) { r.vivo = false; r.l.visible = false; continue; } r.l.scale.z = b - a; r.l.position.copy(r.a).addScaledVector(r.d, (a + b) / 2); r.l.quaternion.setFromUnitVectors(V(0, 0, 1), r.d); r.t += dt; } } for (const q of poeiras) { if (q.t < 0.7) { q.t += dt; q.s.visible = true; q.s.position.addScaledVector(q.v, dt); q.s.scale.setScalar(0.08 + q.t * 0.65); q.s.material.opacity = 0.42 * (1 - q.t / 0.7); } else q.s.visible = false; }
   for (const a of alvos) { if (a.caido > 0) { a.caido -= dt; a.va += dt * 16; a.a = Math.min(1.5, a.a + a.va * dt); } else { a.a = Math.max(0, a.a - dt * 2.4); a.va = 0; const d = Math.atan2(J.p.x - a.o.position.x, J.p.z - a.o.position.z); a.o.rotation.y += dif(d, a.o.rotation.y) * Math.min(1, dt * 1.5); } a.q.rotation.x = -a.a; }
-  const nvg = J.noite && J.primeira && !(J.acao?.nome === 'nvg'); $('noite').hidden = !nvg; tela.classList.toggle('noite', nvg); if (tempo - tMini > 0.066) { tMini = tempo; desenhaMini(); }
+  const nvg = J.noite && J.primeira && !(J.acao?.nome === 'nvg'); $('noite').hidden = !nvg; tela.classList.toggle('noite', nvg); if (nvg) tela.style.setProperty('--ganho', lim(1.05 + (render.toneMappingExposure - 0.62) * 2.2, 1, 2.7).toFixed(2)); /* o tubo se regula: menos ganho no claro */ if (tempo - tMini > 0.066) { tMini = tempo; desenhaMini(); }
   mundo.domo.position.copy(cam.position); sombra(); desenha(dt);
   // celular fraco: baixa a nitidez sozinho até ficar liso
   if (Aj.auto && fraco && pronto) { lento = mis(lento, dt, 0.04); if ((tFps += dt) > 3) { tFps = 0; if (lento > 0.034 && escala > 0.75) { escala *= 0.86; mede(); } } }

@@ -44,6 +44,12 @@ export class Operador {
   bracosDePerto(gltf) {
     const L = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((m) => m.isSkinnedMesh && L.push(m)); this.perto = L;
     for (const m of L) { const ossos = m.skeleton.bones.map((b) => this.o[OSSO[b.name] ?? b.name]); if (ossos.some((b) => !b)) throw new Error('braços: osso que falta'); const k = m.skeleton.boneInverses; this.corpo.add(m); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); m.bind(new T.Skeleton(ossos, k), new T.Matrix4()); this.veste(m); m.visible = false; }
+    // do cotovelo para cima o braço é parte da camisa: entra só o pedaço preso ao braço, sem o tronco
+    for (const v of this.malhas) if (/bracos/i.test(v.material.name)) {
+      const g = v.geometry, J = g.attributes.skinIndex, W = g.attributes.skinWeight, X = g.index, B = v.skeleton.bones.map((b) => /upperarm|UpperArm/.test(b.name)), I = [], q = (i) => { let k = 0; for (let c = 0; c < 4; c++) if (B[J.getComponent(i, c)]) k += W.getComponent(i, c); return k; };
+      for (let i = 0; i < X.count; i += 3) { const t = [X.getX(i), X.getX(i + 1), X.getX(i + 2)], k = t.map(q); if (Math.min(...k) > 0.3 && k[0] + k[1] + k[2] > 1.35) I.push(...t); }
+      const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(I); const m = new T.SkinnedMesh(n, v.material); v.parent.add(m); m.position.copy(v.position); m.quaternion.copy(v.quaternion); m.scale.copy(v.scale); m.bind(v.skeleton, v.bindMatrix); m.frustumCulled = false; m.visible = false; L.push(m);
+    }
   }
   /** a pistola que está na mão é a própria Glock do arsenal */
   get glock() { return !!(this.info?.pistola && this.w?.pistola); }
@@ -69,7 +75,7 @@ export class Operador {
   }
   /** um quadro: anima, vira as pernas para onde anda, aponta o tronco e encaixa a arma */
   quadro(dt, e) {
-    this.baixo.anda(dt); this.cima.anda(dt); this.mix.update(dt); const w = this.w, o = this.o; this.corpo.updateWorldMatrix(true, true); const pist = !!this.info?.pistola; // a pistola mora no coldre da coxa: na mão, ela acompanha a mão
+    const w = this.w, o = this.o; this.ombro0 ??= o.upperarm_L.position.clone(); o.upperarm_L.position.copy(this.ombro0); this.baixo.anda(dt); this.cima.anda(dt); this.mix.update(dt); this.corpo.updateWorldMatrix(true, true); const pist = !!this.info?.pistola; // a pistola mora no coldre da coxa: na mão, ela acompanha a mão
     if (pist && this.P) this.naMao = o.hand_R.matrixWorld.clone().invert().multiply(this.P.matrixWorld);
     const Y = new T.Vector3(0, 1, 0); this.giroPernas += (e.giroPernas - this.giroPernas) * Math.min(1, dt * 9); if (Math.abs(this.giroPernas) > 0.01) { this.gira(o.hips, Q().setFromAxisAngle(Y, this.giroPernas)); this.gira(o.spine, Q().setFromAxisAngle(Y, -this.giroPernas)); }
     if (e.passoAgachado > 0.01) this.andaAgachado(dt, e);
@@ -81,7 +87,7 @@ export class Operador {
     // a arma fica onde a mão direita está; daqui em diante a mão pode sair dela sem levar a arma junto
     this.mE.copy(this.encaixe()); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);
     if (this.propria > 0) { this.propria -= dt; w.mix.update(dt); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } } else this.copiaPecas(w, pist ? this.repP : this.rep);
-    this.arma.updateMatrixWorld(true); this.maos(w); if (e.cotovelo) for (const [l, k] of [['L', 1], ['R', 0.5]]) this.baixaCotovelo(l, e.cotovelo * k);
+    this.arma.updateMatrixWorld(true); this.maos(w); this.desceOmbro(e.cotovelo ? e.ombro : null); if (e.cotovelo) for (const [l, k] of [['L', 1], ['R', 0.5]]) this.baixaCotovelo(l, e.cotovelo * k);
   }
   encaixe() { return this.info?.pistola && this.naMao ? (this.mP ??= new T.Matrix4()).multiplyMatrices(this.o.hand_R.matrixWorld, this.naMao) : this.E.matrixWorld; }
   cano(v) { return v.set(1, 0, 0).transformDirection(this.encaixe()); }
@@ -100,6 +106,11 @@ export class Operador {
   trocaPente(w) {
     const n = w.n.eixo_carregador, c = this.propria > 0 && this.recarga; if (!n || !c) return; const o = this.o, t = c - this.propria, S = T.MathUtils.smoothstep, k = S(t, 0, 0.22) * (1 - S(t, c - 0.35, c - 0.05)), H = this.mundo(o.hand_L, V()), q = o.hand_L.getWorldQuaternion(Q());
     const p = V().copy(w.rep.eixo_carregador.p), d = V().subVectors(n.position, p), alvo = V().copy(p).add(V().set(Math.max(-0.12, Math.min(0.05, d.x)), Math.max(-0.26, d.y), d.z)).add(V().set(0.012, -0.115, -0.03)).sub(w.d).applyMatrix4(this.mE); H.lerp(alvo, k); this.alcanca(o.upperarm_L, o.forearm_L, o.hand_L, H, q);
+  }
+  /** só na primeira pessoa: o ombro esquerdo desce e o antebraço chega à arma por baixo; a mão não sai do lugar */
+  desceOmbro(d) {
+    const o = this.o, a = o.upperarm_L; const H = this.mundo(o.hand_L, V()), q = o.hand_L.getWorldQuaternion(Q()); if (!d) return;
+    const w = V().set(...d).applyQuaternion(this.corpo.getWorldQuaternion(Q())), A = this.mundo(a, V()), B = this.mundo(o.forearm_L, V()), L = (A.distanceTo(B) + B.distanceTo(H)) * 0.93, p = A.clone().add(w), f = V().subVectors(H, p), falta = f.length() - L; if (falta > 0) p.addScaledVector(f.normalize(), falta); a.position.copy(a.parent.worldToLocal(p)); a.updateWorldMatrix(true, true); this.alcanca(a, o.forearm_L, o.hand_L, H, q);
   }
   /** gira o braço em volta da linha ombro–mão até o cotovelo apontar mais para baixo; a mão não sai do lugar e o giro se divide pelo antebraço */
   baixaCotovelo(l, k) {
