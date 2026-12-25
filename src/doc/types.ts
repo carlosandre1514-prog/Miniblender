@@ -18,6 +18,9 @@ export interface Obj {
   /** matrizes 4×4 das cópias (resumo) */ inst?: string;
   /** pintura à mão (resumo) */ paint?: string;
   /** a malha veio de edição manual, não da receita */ hand?: boolean;
+  /** malha que dobra com ossos: peças que são os ossos e, para cada um, a matriz 4×4 da malha para ele no repouso */
+  skin?: { joints: string[]; bind: number[] };
+  /** peça solta: no jogo continua como malha separada, que dá para esconder ou trocar */ loose?: boolean;
 }
 export type ParamValue = number | string | boolean;
 export interface ParamDef {

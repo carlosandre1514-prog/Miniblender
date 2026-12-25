@@ -1,6 +1,7 @@
 /* ---------- fones, óculos, balaclava, jugular e microfone ---------- */
 const ZY = (a) => a.map(([x, y]) => pxz(x, y)); // [z, y]
 const placaX = (pts, x0, x1, b = 0.0012, raio = 0.0015) => { const m = extrudeShape((Array.isArray(pts) ? shape(ZY(pts)) : pts).round(raio), Math.abs(x1 - x0), { bevel: b, bevelSegments: 3 }); return m.rotate(0, -90, 0).move((x0 + x1) / 2, 0, 0); };
+const DXF = 0.0085; // quanto a concha entra, medido na referência
 const conchaC = shape(smooth2(ZY([[470, 462], [492, 424], [540, 406], [628, 404], [680, 426], [708, 482], [728, 556], [734, 616], [716, 672], [672, 708], [560, 714], [500, 696], [464, 650], [450, 592], [456, 520]]), 6, true));
 const fonesV = cache('op-fones', 7, () => {
   const esfera = sdf.sphere(0.13).at(0.0145, 1.701, 0.038), corpo = (e) => sdf.extrude(conchaC.offset(e), 0.044, 0.0125).rotate(0, -90, 0).at(0.1215, 0, 0).and(esfera.offset(e), 0.006);
@@ -14,10 +15,10 @@ const fonesV = cache('op-fones', 7, () => {
   return { esq: esq.mesh({ res: 0.0017 }).shade(45), dir: dir.mesh({ res: 0.0017 }).shade(45), almof: almof.mesh({ res: 0.0018 }) }; });
 function fones() {
   const pl = plastico({ rough: 0.46, color: '#2b2c30' }), pr = plastico({ rough: 0.55, color: '#18181a' }), met = metalEsc(), esp = mat('leather', { color: '#19191b', dark: '#0c0c0d', size: 0.0016, rough: 0.55 }), M = { '*': pl, preto: pr, metal: met, arame: mat('steel', { color: '#26272a', rough: 0.5 }), fita: fita({ passo: 0.03 }) };
-  const face = (y, z) => { const c = [0.0145, 1.701, 0.038]; return c[0] + Math.sqrt(Math.max(0, 0.13 ** 2 - (y - c[1]) ** 2 - (z - c[2]) ** 2)); };
-  const noFone = (P) => P.map(([px, py]) => pxz(px, py)), sai = (px, py, off = 0) => { const [z, y] = pxz(px, py); return [Math.min(face(y, z), 0.1435) + off, y, z]; };
-  for (const s of [1, -1]) { const o = { scale: [s, 1, 1] }, n = s > 0 ? ' esquerdo' : ' direito';
-    add('Concha do fone' + n, s > 0 ? fonesV.esq : fonesV.dir, pl, s > 0 ? {} : o); add('Almofada do fone' + n, fonesV.almof, esp, o);
+  const face = (y, z) => { const c = [0.0145, 1.701, 0.038]; return c[0] - DXF + Math.sqrt(Math.max(0, 0.13 ** 2 - (y - c[1]) ** 2 - (z - c[2]) ** 2)); };
+  const noFone = (P) => P.map(([px, py]) => pxz(px, py)), sai = (px, py, off = 0) => { const [z, y] = pxz(px, py); return [Math.min(face(y, z), 0.1435 - DXF) + off, y, z]; };
+  for (const s of [1, -1]) { const o = { scale: [s, 1, 1] }, o2 = { ...o, at: [-s * DXF, 0, 0] }, n = s > 0 ? ' esquerdo' : ' direito';
+    add('Concha do fone' + n, s > 0 ? fonesV.esq : fonesV.dir, pl, o2); add('Almofada do fone' + n, fonesV.almof, esp, { ...o, at: [-s * DXF * 0.75, 0, 0] });
     // bloco do pivô no trilho, com os dois braços de arame
     const [pz, py] = pxz(546, 316), B = capLado.base(-pz, py, 0.0136), T = [];
     T.push(box(0.0325, 0.0325, 0.0125, { round: 0.0042, roundSeg: 5 }).move(0, 0, 0.006).transform(B).group('*'), box(0.0215, 0.0215, 0.0045, { round: 0.0036, roundSeg: 4 }).move(0, 0.0005, 0.0128).transform(B).group('*'), box(0.0225, 0.012, 0.0085, { round: 0.0022, roundSeg: 3 }).move(-0.001, 0.0205, 0.0035).transform(B).group('preto'));
@@ -105,10 +106,10 @@ function jugular() {
   for (const s of [1, -1]) { const u = s > 0 ? tq.L - 0.006 : 0.006; T.push(box(0.0165, 0.0215, 0.0055, { round: 0.0018, roundSeg: 3 }).transform(tq.base(u, 0, 0.0035)).group('*'), box(0.0085, 0.0125, 0.003, { round: 0.0012 }).transform(tq.base(u, 0, 0.0068)).group('*'), parafuso(0.0022, 0.0009).transform(tq.base(u, -0.0065, 0.0062)).group('metal')); }
   add('Jugular', join(T), M);
   // microfone de haste, do lado esquerdo
-  const [az, ay] = pxz(470, 660), h0 = [0.1245, ay, az], pts = [h0, [0.1195, ay - 0.0125, az + 0.012], [0.107, 1.6235, 0.098], [0.091, 1.6085, 0.124], [0.0725, 1.6025, 0.1455], [0.056, 1.6015, 0.158]], Cm = curvaN(pts, 70), fim = Cm.at(-1), d = vn(vs(fim, Cm.at(-4)));
+  const [az, ay] = pxz(470, 660), h0 = [0.1245 - DXF, ay, az], pts = [h0, [0.1115, ay - 0.0125, az + 0.012], [0.107, 1.6235, 0.098], [0.091, 1.6085, 0.124], [0.0725, 1.6025, 0.1455], [0.056, 1.6015, 0.158]], Cm = curvaN(pts, 70), fim = Cm.at(-1), d = vn(vs(fim, Cm.at(-4)));
   const mic = [tube(Cm, { radius: 0.0017, segments: 12, caps: 'round' }).group('metal'), cylinder(0.0062, 0.0085, { segments: 32, bevel: 0.0012 }).rotate(0, 0, 90).move(h0[0] - 0.0005, h0[1], h0[2]).group('*'), cylinder(0.0038, 0.0035, { segments: 24, bevel: 0.0006 }).rotate(0, 0, 90).move(h0[0] + 0.0055, h0[1], h0[2]).group('metal')];
   const esp = sdf.ellipsoid(0.0085, 0.0118, 0.0085).displace((x, y, z) => 0.0004 * noise(x * 900, y * 900, z * 900), 0.0004).mesh({ res: 0.0011 }).align(d, va(fim, vm(d, 0.0045)));
   mic.push(esp.group('espuma'), lathe([[0.0021, -0.006], [0.0034, -0.0055], [0.0036, 0.002], [0.002, 0.003]], { segments: 24 }).align(d, va(fim, vm(d, -0.004))).group('*')); add('Microfone', join(mic), { '*': plastico(), metal: mat('rubber', { color: '#1b1b1d' }), espuma: mat('rubber', { color: '#121213', rough: 0.95 }) });
   // cabos finos dos fones até o rádio
-  for (const s of [1, -1]) { const [bz, by] = pxz(660, 706), c = [[s * 0.116, by + 0.002, bz], [s * 0.121, by - 0.02, bz - 0.004], [s * 0.112, 1.6, bz - 0.012], [s * 0.102, 1.565, bz - 0.02], [s * 0.112, 1.54, bz - 0.032], [s * 0.121, 1.522, bz - 0.05]]; add('Cabo do fone ' + (s > 0 ? 'esquerdo' : 'direito'), tube(curvaN(c, 60), { radius: 0.0014, segments: 10, caps: 'round' }), mat('rubber', { color: '#141416' })); }
+  for (const s of [-1]) { const [bz, by] = pxz(660, 706), c = [[s * (0.116 - DXF), by + 0.002, bz], [s * (0.121 - DXF), by - 0.02, bz - 0.004], [s * 0.112, 1.6, bz - 0.012], [s * 0.102, 1.565, bz - 0.02], [s * 0.112, 1.54, bz - 0.032], [s * 0.121, 1.522, bz - 0.05]]; add('Cabo do fone ' + (s > 0 ? 'esquerdo' : 'direito'), tube(curvaN(c, 60), { radius: 0.0014, segments: 10, caps: 'round' }), mat('rubber', { color: '#141416' })); }
 }

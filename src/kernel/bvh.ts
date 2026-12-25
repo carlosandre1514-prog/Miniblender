@@ -191,7 +191,8 @@ export class BVH {
       c = Math.max(B[i + 2] - z, 0, z - B[i + 5]);
     return a * a + b * b + c * c;
   }
-  closest(p: V3, max = Infinity): Hit | null {
+  /** ponto mais próximo; ok(face) pode recusar faces, como as que olham para o outro lado */
+  closest(p: V3, max = Infinity, ok?: (face: number) => boolean): Hit | null {
     const { L, N, T } = this,
       P = this.m.P,
       [x, y, z] = p;
@@ -207,6 +208,7 @@ export class BVH {
       if (sd.pop()! >= best) continue;
       if (N[id]) {
         for (let t = L[id]; t < L[id] + N[id]; t++) {
+          if (ok && !ok(this.F[t])) continue;
           // ponto mais próximo no triângulo (Ericson)
           const a = 3 * T[3 * t],
             b = 3 * T[3 * t + 1],

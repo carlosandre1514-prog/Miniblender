@@ -544,7 +544,7 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
           side: THREE.DoubleSide,
           uniforms: { t: { value: null }, c: { value: new THREE.Color(pal[gi % 10]) } },
           vertexShader:
-            'varying vec2 u; varying vec3 n; void main(){ u=uv; n=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+            'varying vec2 u; varying vec3 n;\n#include <common>\n#include <skinning_pars_vertex>\nvoid main(){ u=uv; vec3 objectNormal=normal;\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nn=normalize(mat3(modelMatrix)*objectNormal); gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.0); }',
           fragmentShader: `varying vec2 u; varying vec3 n; uniform sampler2D t; uniform vec3 c; vec3 L(vec3 v){ return mix(v/12.92,pow((v+0.055)/1.055,vec3(2.4)),step(0.04045,v)); } void main(){ vec3 N=normalize(n)*(gl_FrontFacing?1.0:-1.0), r; float sh=0.55+0.45*max(0.0,dot(N,normalize(vec3(0.4,0.8,0.6)))); ${md === 'normais' ? 'r=L(N*0.5+0.5);' : md === 'uv' ? 'vec2 g=floor(u*32.0); float k=mod(g.x+g.y,2.0); r=L(vec3(u,0.35)*mix(0.55,1.0,k))*sh;' : md === 'grupos' ? 'r=c*sh;' : md === 'cor' ? 'r=texture2D(t,u).rgb;' : `r=L(vec3(texture2D(t,u).${md === 'rugosidade' ? 'g' : md === 'metal' ? 'b' : 'r'}));`} gl_FragColor=vec4(r,1.0); }`,
         });
         this.modeMats.set(k, q);

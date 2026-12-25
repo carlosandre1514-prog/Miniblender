@@ -2,11 +2,16 @@
 const { add: va, sub: vs, mul: vm, norm: vn, cross: vx, dot: vd, mix: vmx, dist: vdist } = V;
 // tecidos sem o brilho azulado de fábrica
 { const m0 = mat; mat = (id, p) => { const m = m0(id, p); return ['fabric', 'knit', 'velvet', 'canvas'].includes(id) ? m.phys({ sheen: 0.13, sheenColor: '#7c7d82' }) : m; }; }
+// junta os nomes do que cada função cria, para prender no osso certo
+let COLETA = null; { const a0 = add; add = (...q) => { const p = a0(...q); COLETA?.push(q[0]); return p; }; }
+const juntar = (f) => { const l = (COLETA = []); f(); COLETA = null; return l; };
 const S01 = smoothstep, bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const ops = {
   gender: 'male', age: 33, height: 1.82, muscle: 0.88, weight: 0.56, proportions: 0.7, race: { caucasian: 0.55, african: 0.45 },
-  pose: { dir: { upperarm_L: [0.4, -0.91, -0.03], forearm_L: [0.27, -0.945, 0.17], hand_L: [0.12, -0.97, 0.16], upperarm_R: [-0.4, -0.91, -0.03], forearm_R: [-0.27, -0.945, 0.17], hand_R: [-0.12, -0.97, 0.16],
-    thigh_L: [0.17, -0.985, 0.03], shin_L: [0.12, -0.99, -0.04], thigh_R: [-0.17, -0.985, 0.03], shin_R: [-0.12, -0.99, -0.04] }, rot: { foot_L: [0, 14, 0], foot_R: [0, -14, 0] }, curl: 0.32 },
+  // braços mais curtos e ombros caídos para trás, como na referência
+  shape: { 'measure-lowerarm-length': -0.7, 'measure-upperarm-length': -0.3, 'hand-scale': -0.3 },
+  pose: { dir: { upperarm_L: [0.3, -0.952, -0.06], forearm_L: [0.3, -0.94, 0.2], hand_L: [0.0, -0.985, 0.2], upperarm_R: [-0.3, -0.952, -0.06], forearm_R: [-0.3, -0.94, 0.2], hand_R: [0.0, -0.985, 0.2],
+    thigh_L: [0.17, -0.985, 0.03], shin_L: [0.12, -0.99, -0.04], thigh_R: [-0.17, -0.985, 0.03], shin_R: [-0.12, -0.99, -0.04] }, rot: { clavicle_L: [0, 11, -7], clavicle_R: [0, -11, 7], foot_L: [0, 14, 0], foot_R: [0, -14, 0] }, curl: 0.32 },
 };
 const h = cache('operador-corpo', ops, () => human({ ...ops, suit: false, subdiv: 1 }));
 const casca = cache('operador-casca', ops, () => human({ ...ops, suit: true, subdiv: 0 }).skin);

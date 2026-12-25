@@ -18,6 +18,8 @@ export interface BakeGeo {
   geo: GeoMap;
   density: number;
   /** lado de textura que basta para esta peça */ maxRes?: number;
+  /** quatro ossos por vértice */ joints?: Uint16Array;
+  /** e o peso de cada um */ weights?: Float32Array;
   min: [number, number, number];
   size: [number, number, number];
 }
@@ -242,6 +244,10 @@ export class Baker {
     A('tangent', g.tangent, 4);
     A('color', g.color, 3);
     A('st', g.st, 2);
+    if (g.joints && g.weights) {
+      b.setAttribute('skinIndex', new THREE.BufferAttribute(g.joints, 4));
+      b.setAttribute('skinWeight', new THREE.BufferAttribute(g.weights, 4));
+    }
     b.setIndex(new THREE.BufferAttribute(g.index, 1));
     g.groups.forEach((q, i) => b.addGroup(q.start, q.count, i));
     return b;

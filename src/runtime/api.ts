@@ -21,6 +21,7 @@ import { type LandAll, type PlantAll, type TreeAll, addLand, addPlant, addTree, 
 import type { Terrain } from '../kernel/terrain.ts';
 import * as Arch from '../kernel/arch.ts';
 import { Gun, type GunOpts } from './gun.ts';
+import { Rig, type RigOpts } from './rig.ts';
 import { cloth } from '../kernel/cloth.ts';
 import { groom } from '../kernel/hair.ts';
 import { type DecalOpts, Mat, type MatSpec, mat } from '../material/spec.ts';
@@ -43,6 +44,7 @@ export interface AddOpts {
   /** multiplica a resolução da textura */ res?: number;
   /** pontos onde copiar a peça (GPU, barato) */ instances?: (Spot | V3)[];
   inst?: InstOpts;
+  /** peça solta: na versão de jogo fica separada do corpo (arma no coldre, faca) */ loose?: boolean;
 }
 export interface RunIn {
   code: string;
@@ -121,6 +123,9 @@ export class Piece {
   inst: Float32Array | null = null;
   instId?: string;
   hand?: boolean;
+  /** ossos que dobram esta malha, na ordem de skinJ; bind é guardado na primeira vez */ rig: { joints: string[]; bind?: number[] } | null =
+    null;
+  loose = false;
   constructor(run: Run, name: string) {
     this.run = run;
     this.name = name;
@@ -151,6 +156,8 @@ export class Piece {
     this.inst = o.inst ? (this.run.blobs[o.inst] ?? null) : null;
     this.paintId = o.paint;
     this.hand = o.hand;
+    this.rig = o.skin ?? null;
+    this.loose = !!o.loose;
     return this;
   }
   /** material único ou por grupo: {vidro: mat('glass'), '*': mat('steel')} */
@@ -216,6 +223,7 @@ export class Piece {
     q.parent = o.parent ? (typeof o.parent === 'string' ? o.parent : o.parent.name) : this.parent;
     q.inst = this.inst;
     q.instId = this.instId;
+    q.rig = this.rig && { joints: this.rig.joints };
     return q;
   }
   remove() {
@@ -239,8 +247,18 @@ export class Piece {
       parent: this.parent,
     };
     if (this.hidden) o.hidden = true;
+    if (this.loose) o.loose = true;
     if (this.paintId) o.paint = this.paintId;
     if (this.hand) o.hand = true;
+    if (this.rig && id && this.run.packs[id]?.attrs.skinJ) {
+      const W = this.matrix(),
+        bind =
+          this.rig.bind ??
+          this.rig.joints.flatMap((j) =>
+            M.mmul(M.invert(this.run.get(j).matrix()), W).map((x) => (Math.abs(x) < 1e-9 ? 0 : +x.toPrecision(8))),
+          );
+      o.skin = { joints: this.rig.joints, bind };
+    }
     if (this.inst) {
       const k = this.instId ?? 'i' + digest([this.inst]);
       this.run.blobs[k] = this.inst;
@@ -314,7 +332,7 @@ export class Run {
   }
   add(name: string, shape: any, look?: Look, o: AddOpts = {}): Piece {
     this.say(`${++this.n}. ${name}`);
-    const known = ['at', 'rotate', 'scale', 'parent', 'hidden', 'detail', 'res', 'instances', 'inst'];
+    const known = ['at', 'rotate', 'scale', 'parent', 'hidden', 'detail', 'res', 'instances', 'inst', 'loose'];
     for (const k in o) if (!known.includes(k)) throw new Error(`add("${name}"): opção "${k}" não existe. Use: ${known.join(', ')}.`);
     const m = toMesh(shape, name, o.detail),
       p = this.fresh(name);
@@ -343,6 +361,7 @@ export class Run {
     if (o.parent) p.parent = typeof o.parent === 'string' ? o.parent : o.parent.name;
     if (p.parent && !this.map.has(p.parent)) throw new Error(`add("${name}"): o pai "${p.parent}" não existe.`);
     p.hidden = !!o.hidden;
+    p.loose = !!o.loose;
     if (o.instances) {
       if (!o.instances.length) w.push('nenhuma cópia: a lista de pontos está vazia');
       p.inst = matrices(o.instances, o.inst);
@@ -362,6 +381,7 @@ export class Run {
     p.scale = vec(o.scale, 'group: scale', [1, 1, 1]);
     if (o.parent) p.parent = typeof o.parent === 'string' ? o.parent : o.parent.name;
     p.hidden = !!o.hidden;
+    p.loose = !!o.loose;
     return p;
   }
   /** cópias da peça contando os grupos repetidos em que ela está */
@@ -376,12 +396,13 @@ export class Run {
    * Eixo móvel: um grupo com a origem em `at` que passa a ser pai das peças dadas, sem tirar nada do lugar.
    * Animar o eixo gira as peças em volta dele; nos motores de jogo ele vira um nó com o pivô certo.
    */
-  joint(name: string, at: V3, list: (string | Piece)[], o: { parent?: string | Piece } = {}): Piece {
+  joint(name: string, at: V3, list: (string | Piece)[], o: { parent?: string | Piece; loose?: boolean } = {}): Piece {
     const L = list.map((q) => (typeof q === 'string' ? this.get(q) : q)),
       p = this.fresh(name),
       par = o.parent === undefined ? (L[0]?.parent ?? null) : typeof o.parent === 'string' ? o.parent : o.parent.name;
     p.at = vec(at, `joint("${name}"): at`, [0, 0, 0]);
     p.parent = par;
+    p.loose = !!o.loose;
     for (const q of L) {
       if (q.parent !== par) throw new Error(`joint("${name}"): "${q.name}" está em outro grupo. Junte só peças do mesmo pai.`);
       q.at = [q.at[0] - p.at[0], q.at[1] - p.at[1], q.at[2] - p.at[2]];
@@ -513,6 +534,8 @@ export function scope(run: Run): Record<string, any> {
     card,
     /** bancada de armas (forma externa), em milímetros, cano para +X */
     gun: (name: string, o?: GunOpts) => new Gun(run, name, o),
+    /** esqueleto de jogo a partir do corpo de human(): ossos na cena, roupa que dobra (wear) e equipamento preso (hold) */
+    rig: (name: string, h: Hu.Human, o?: RigOpts) => new Rig(run, name, h, o),
     /** paredes, janelas, portas, telhados, escadas, cercas e pontes */
     arch: Arch,
     /** relevo de mapa: terrain({size,kind}).river(...).path(...).flatten(...) */

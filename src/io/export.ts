@@ -4,7 +4,9 @@ import { strToU8, zipSync } from 'fflate';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
 import type { Studio } from '../doc/studio.ts';
+import type { Obj } from '../doc/types.ts';
 import type { Asset } from '../render/assets.ts';
+import type { Frames } from './jogo.ts';
 import type { View } from '../render/view.ts';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
@@ -163,6 +165,10 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
       const t = s.tangent.slice();
       for (let i = 3; i < t.length; i += 4) t[i] = -t[i];
       g.setAttribute('tangent', new THREE.BufferAttribute(t, 4));
+      if (s.joints && s.weights) {
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(s.joints, 4));
+        g.setAttribute('skinWeight', new THREE.BufferAttribute(s.weights, 4));
+      }
       if (ratio < 1) {
         const L: Uint32Array[] = [],
           A = new Float32Array((s.uv.length / 2) * 5);
@@ -272,6 +278,7 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
     at.set(n.o.id, g);
   }
   let done = 0;
+  const bent: [THREE.SkinnedMesh, NonNullable<Obj['skin']>][] = [];
   for (const n of nodes) {
     const g = at.get(n.o.id)!,
       par = n.o.parent ? at.get(n.o.parent) : null;
@@ -283,7 +290,14 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
     const inst = n.inst;
     const gm = geo(n.a),
       mt = mats(n.a, n.o.id);
-    if (!inst) {
+    if (n.o.skin && gm.getAttribute('skinIndex')) {
+      // malha com ossos fica na raiz: quem a move são os ossos
+      const m = new THREE.SkinnedMesh(gm, mt.length === 1 ? mt[0] : mt);
+      m.name = n.o.id;
+      m.frustumCulled = false;
+      scene.add(m);
+      bent.push([m, n.o.skin]);
+    } else if (!inst) {
       const m = new THREE.Mesh(gm, mt.length === 1 ? mt[0] : mt);
       m.name = n.o.id;
       g.add(m);
@@ -293,6 +307,14 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
       g.add(m);
     }
   }
+  for (const [m, k] of bent)
+    m.bind(
+      new THREE.Skeleton(
+        k.joints.map((j) => at.get(j)! as unknown as THREE.Bone),
+        k.joints.map((_, i) => new THREE.Matrix4().fromArray(k.bind, 16 * i)),
+      ),
+      new THREE.Matrix4(),
+    );
   scene.updateMatrixWorld(true);
   return {
     scene,
@@ -322,7 +344,7 @@ function trim(g: THREE.BufferGeometry) {
   for (const nm of Object.keys(g.attributes)) {
     const A = g.getAttribute(nm) as THREE.BufferAttribute,
       s = A.itemSize,
-      o = new Float32Array(k * s);
+      o = nm === 'skinIndex' ? new Uint16Array(k * s) : new Float32Array(k * s);
     for (let i = 0; i < n; i++) if (map[i] >= 0) for (let j = 0; j < s; j++) o[map[i] * s + j] = A.array[i * s + j];
     g.setAttribute(nm, new THREE.BufferAttribute(o, s));
   }
@@ -410,7 +432,7 @@ function* world(scene: THREE.Scene) {
 }
 
 /** animações do projeto como clipes de nós, com o giro em quatérnios e as peças que somem com escala zero */
-function clips(s: Studio, scene: THREE.Object3D): THREE.AnimationClip[] {
+function clips(s: Studio, scene: THREE.Object3D, frames?: Frames): THREE.AnimationClip[] {
   const D = Math.PI / 180,
     by = new Map<string, THREE.Object3D>();
   scene.traverse((q) => q instanceof THREE.Group && !by.has(q.name) && by.set(q.name, q));
@@ -422,13 +444,19 @@ function clips(s: Studio, scene: THREE.Object3D): THREE.AnimationClip[] {
       if (!g) continue;
       const T = sampleTimes(c, id),
         P = T.map((t) => (c.loop && t >= c.seconds ? poseAt({ ...c, loop: false }, t) : poseAt(c, t)).get(id)!),
-        q0 = g.quaternion.clone();
+        // osso realinhado com o membro: o movimento foi feito nos eixos antigos e passa para os novos
+        f = frames?.get(id),
+        p0 = f?.at ?? g.position,
+        q0 = (f?.rot ?? g.quaternion).clone();
       if (K.some((k) => k.at))
         L.push(
           new THREE.VectorKeyframeTrack(
             `${g.uuid}.position`,
             T,
-            P.flatMap((p) => [g.position.x + p.at[0], g.position.y + p.at[1], g.position.z + p.at[2]]),
+            P.flatMap((p) => {
+              const q = new THREE.Vector3(p0.x + p.at[0], p0.y + p.at[1], p0.z + p.at[2]);
+              return (f ? q.applyQuaternion(f.up) : q).toArray();
+            }),
           ),
         );
       if (K.some((k) => k.rot))
@@ -436,12 +464,12 @@ function clips(s: Studio, scene: THREE.Object3D): THREE.AnimationClip[] {
           new THREE.QuaternionKeyframeTrack(
             `${g.uuid}.quaternion`,
             T,
-            P.flatMap((p) =>
-              q0
+            P.flatMap((p) => {
+              const q = q0
                 .clone()
-                .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * D, p.rot[1] * D, p.rot[2] * D, 'ZYX')))
-                .toArray(),
-            ),
+                .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * D, p.rot[1] * D, p.rot[2] * D, 'ZYX')));
+              return (f ? q.premultiply(f.up).multiply(f.turn) : q).toArray();
+            }),
           ),
         );
       if (K.some((k) => k.show !== undefined)) {
@@ -468,7 +496,10 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
   o.onStep?.('Terminando as texturas');
   await s.settle();
   const name = slug(s.doc.value.name) + (o.jogo ? '_jogo' : ''),
-    { scene, pics, dispose } = o.jogo ? await (await import('./jogo.ts')).gameScene(s, o) : await buildScene(v, o);
+    made: { scene: THREE.Scene; pics: Map<string, Pics>; frames?: Frames; dispose: () => void } = o.jogo
+      ? await (await import('./jogo.ts')).gameScene(s, o)
+      : await buildScene(v, o),
+    { scene, pics, dispose } = made;
   try {
     let any = false;
     scene.traverse((q) => {
@@ -479,7 +510,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
     await new Promise((r) => setTimeout(r, 10));
     if (o.format === 'glb') {
       const b = (await new GLTFExporter().parseAsync(scene, {
-        animations: clips(s, scene),
+        animations: clips(s, scene, made.frames),
         binary: true,
         onlyVisible: true,
         maxTextureSize: o.tex ?? 2048,

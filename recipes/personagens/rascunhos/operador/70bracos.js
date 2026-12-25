@@ -1,8 +1,8 @@
 /* ---------- braços: punhos, bolso com emblemas, cotoveleiras e luvas ---------- */
 const armA = blusaV.attrs.arm.data, braco = {}, antebraco = {}, cotovelo = {}, pulso = {};
 for (const s of [1, -1]) { const L = s > 0 ? '_L' : '_R', q = (i) => blusaV.P[3 * i] * s > 0, sk = h.skin.attrs.arm.data;
-  braco[s] = cache('op-braco' + s, [ops, 10], () => membro(blusaV, J['upperarm' + L], J['forearm' + L], (i) => q(i) && armA[i] > 0.16 && armA[i] < 0.9, 0.02, 0.215, { alisa: 14, off: 0.004, ym: 0.13, nY: 22 }));
-  antebraco[s] = cache('op-anteb' + s, [ops, 10], () => membro(blusaV, J['forearm' + L], J['hand' + L], (i) => q(i) && armA[i] > 1.45 && armA[i] < 1.8, 0.03, 0.14, { alisa: 16, off: 0.004, ym: 0.055, nY: 16 }));
+  braco[s] = cache('op-braco' + s, [ops, 14, VB], () => { const T = h.tights, ta = T.attrs.arm.data, A = J['upperarm' + L], B = J['forearm' + L], up = vn(vs(A, B)); return membro(blusaV, A, B, (i) => { if (!q(i) || armA[i] > 0.9) return false; const p = blusaV.p(i), d = vs(p, B), e = va(B, vm(up, vd(d, up))); return armA[i] > 0.16 || (p[1] > 1.36 && (p[0] - e[0]) * s > -0.02); }, 0.1, 0.352, { alisa: 16, off: 0.004, ym: 0.2, nY: 28 }); });
+  antebraco[s] = cache('op-anteb' + s, [ops, 10, VB], () => membro(blusaV, J['forearm' + L], J['hand' + L], (i) => q(i) && armA[i] > 1.45 && armA[i] < 1.8, 0.03, 0.14, { alisa: 16, off: 0.004, ym: 0.055, nY: 16 }));
   pulso[s] = cache('op-pulso' + s, [ops, 10], () => membro(h.skin, J['forearm' + L], J['hand' + L], (i) => h.skin.P[3 * i] * s > 0 && sk[i] > 1.75 && sk[i] < 2.02, -0.004, 0.06, { alisa: 6, off: 0.003, ym: 0.02, nY: 14 }));
   const a = vmx(J['upperarm' + L], J['forearm' + L], 0.6), b = vmx(J['forearm' + L], J['hand' + L], 0.4), e = vn(vs(a, b)), ta = h.tights.attrs.arm.data; cotovelo[s] = cache('op-cotov' + s, [ops, 13], () => membro(h.tights, va(J['forearm' + L], e), J['forearm' + L], (i) => h.tights.P[3 * i] * s > 0 && ta[i] > 0.6 && ta[i] < 1.45, -0.09, 0.092, { alisa: 26, off: 0.009, ym: 0.0, nY: 26 })); }
 const COT = 0.0085, uCot = (s) => cotovelo[s].volta / 2 - s * 0.01; // folga do pano e centro da cotoveleira
@@ -24,18 +24,18 @@ const bandeiraMat = () => mat('fabric', { color: '#ffffff', color2: '#ececec', s
   c = mix(az, c, smoothstep(3.5 - w, 3.5 + w, r)); s.color *= c * (0.82 + 0.25 * fbm(P * 160.0)); s.rough = 0.72;
   float bo = sin((p.x + p.y * 0.8) * M * 6.2832 / 0.0011) * fine(0.001); s.height += 0.0001 * bo; s.color *= 1.0 + 0.09 * bo;`).res(2.4);
 const swatMat = (larg) => mat('fabric', { color: '#131315', color2: '#1b1b1e', size: 0.0008, depth: 0.8 }).decal({ text: 'S.W.A.T', font: 'sans', flat: ['fu', 'fv'], at: [0, 0, 0], size: larg, color: '#e6e6e2', rough: 0.78, height: 0.00045 }).glsl('float b = sin((attr(fu) + attr(fv) * 0.9) * 6.2832 / 0.0011) * fine(0.001); s.height += 0.00008 * b; s.color *= 1.0 + 0.07 * b;').res(2.4);
-const mangaV = cache('op-manga', [ops, 13], () => { let m = blusaV.clip((v) => (v.attr('arm') < 1 ? 1 : 1.77 - v.attr('arm')));
+const mangaV = cache('op-manga', [ops, 14, VB], () => { let m = blusaV.clip((v) => Math.min(v.attr('arm') < 1 ? 1 : 1.77 - v.attr('arm'), 1.5475 - 0.25 * (v.z - 0.03) - v.y));
   for (const s of [1, -1]) { const C = cotovelo[s], uc = uCot(s); m = cede(m, C, (v) => v.x * s > 0 && v.attr('arm') > 0.55 && v.attr('arm') < 1.5, (u, y) => Math.max(naFaixa(y, 0.006, 0.036), S01(1.16, 0.98, Math.hypot(noU(u, uc, C.volta) / 0.051, y / 0.072))), COT - 0.0022); }
   return m; });
 function bracos() {
   const M = matsBolso(), pc = panoCamo(), vel = velcro(), band = bandeiraMat(), sw = swatMat(0.0735), bp = pontoCheio();
-  for (const s of [1, -1]) { const n = s > 0 ? ' esquerdo' : ' direito', A = braco[s], V = A.volta, u0 = s * V * 0.262;
+  for (const s of [1, -1]) { const n = s > 0 ? ' esquerdo' : ' direito', A = braco[s], V = A.volta, u0 = s * V * 0.243;
     // bolso do braço com fole e tampa
-    const pf = shape([[-0.0585, 0.032], [0.0585, 0.032], [0.0585, 0.186], [0.049, 0.199], [-0.049, 0.199], [-0.0585, 0.186]]).round(0.006), fole = pf.offset(0.0065);
+    const pf = shape([[-0.0565, 0.176], [0.0565, 0.176], [0.0565, 0.311], [0.047, 0.325], [-0.047, 0.325], [-0.0565, 0.311]]).round(0.006), fole = pf.offset(0.0065);
     add('Bolso do braço' + n, join([A.veste(extrudeShape(fole, 0.0055, { bevel: 0.0022, bevelSegments: 2 }).refine({ edge: 0.0085 }).displace((v) => 0.0012 * noise(v.x * 60, v.y * 60, 1 + s)).move(u0, 0, 0.0028), 0.0015), A.veste(extrudeShape(pf, 0.0062, { bevel: 0.0024, bevelSegments: 3 }).refine({ edge: 0.0085 }).displace((v) => 0.0011 * noise(v.x * 45 + s, v.y * 45, 4)).move(u0, 0, 0.0031), 0.0055)]), pc);
     add('Costura do bolso do braço' + n, join([pf.offset(-0.0045), pf.offset(-0.0085)].map((f) => A.veste(vivo(f, 0.0118, 0.00042).move(u0, 0, 0)))), M.vivo);
     // campos de velcro e emblemas, assentados na mesma curva do bolso
-    const yS = 0.1665, yB = 0.0915, poe = (m, y, off) => A.veste(m.move(u0, y, 0), off), campo = (w, hh, y) => poe(plana(rect(w, hh, 0.002), 0.0014, { edge: 0.008, b: 0.0004 }), y, 0.0113);
+    const yS = 0.2925, yB = 0.2235, poe = (m, y, off) => A.veste(m.move(u0, y, 0), off), campo = (w, hh, y) => poe(plana(rect(w, hh, 0.002), 0.0014, { edge: 0.008, b: 0.0004 }), y, 0.0113);
     add('Velcro do braço' + n, join([campo(0.0965, 0.0475, yS), campo(0.0965, 0.0705, yB)]), vel);
     const pano = (w, hh) => plana(rect(w - 0.004, hh - 0.004), 0.0016, { b: 0.0003, edge: 0.007 });
     add('Emblema S.W.A.T do braço' + n, poe(pano(0.0855, 0.0372), yS, 0.0126), sw); add('Borda do S.W.A.T do braço' + n, poe(bordaPonto(0.0855, 0.0372, 0.0026), yS, 0.0126), bp);

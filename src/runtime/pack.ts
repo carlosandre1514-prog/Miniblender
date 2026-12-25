@@ -131,6 +131,19 @@ export function cook(m: Mesh): Cooked {
       for (let i = 0; i < o.length; i++) o[i] = d[b.src[i]];
       attrs[k] = o;
     }
+  let bones: Pick<Cooked, 'joints' | 'weights'> = {};
+  if (m.attrs.skinJ && m.attrs.skinW) {
+    const J = m.attrs.skinJ.data,
+      W = m.attrs.skinW.data,
+      joints = new Uint16Array(4 * b.src.length),
+      weights = new Float32Array(4 * b.src.length);
+    for (let i = 0; i < b.src.length; i++)
+      for (let q = 0; q < 4; q++) {
+        joints[4 * i + q] = J[4 * b.src[i] + q];
+        weights[4 * i + q] = W[4 * b.src[i] + q];
+      }
+    bones = { joints, weights };
+  }
   return {
     position: b.position,
     normal: b.normal,
@@ -153,6 +166,7 @@ export function cook(m: Mesh): Cooked {
     stretch: t.info.stretch,
     charts: t.info.charts,
     coverage: t.info.coverage,
+    ...bones,
   };
 }
 /** unidades de UV por metro de uma malha que já veio com UV */

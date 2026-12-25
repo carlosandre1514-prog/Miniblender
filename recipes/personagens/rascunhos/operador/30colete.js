@@ -1,5 +1,5 @@
 /* ---------- colete ---------- */
-const tronco = cache('operador-tronco', [ops, 6], () => enrolar(blusaV, (i) => blusaV.attrs.arm.data[i] < 0.02 && blusaV.P[3 * i + 1] < 1.5, 0.99, 1.47, { cz: 0.02, ym: 1.25, off: 0.03, alisa: 8 }));
+const tronco = cache('operador-tronco', [ops, 6, VB], () => enrolar(blusaV, (i) => blusaV.attrs.arm.data[i] < 0.02 && blusaV.P[3 * i + 1] < 1.5, 0.99, 1.47, { cz: 0.02, ym: 1.25, off: 0.03, alisa: 8 }));
 const VT = tronco.volta, E0 = 0.022; // face de fora do colete
 const ombroTrilho = (x0, x1, yF, yT2, folga) => { // curva por cima do ombro, da frente para as costas
   const b = bvhOf(blusaV), P = [], N = [], n = 40; for (let i = 0; i <= n; i++) { const a = lerp(-8, 188, i / n) * DEG, x = lerp(x0, x1, Math.sin(clamp(a, 0, PI)) ** 1.5), c = [x, 1.4, 0.005], d = vn([0, Math.sin(a), Math.cos(a)]); const q = b.raycast(va(c, vm(d, 0.4)), vm(d, -1)); P.push(q ? va(q.p, vm(d, folga)) : va(c, vm(d, 0.12))); N.push(d); }

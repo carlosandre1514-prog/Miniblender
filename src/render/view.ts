@@ -260,6 +260,7 @@ export class View {
         to = p ?? this.home0;
       if (n.g.parent !== to) to.add(n.g);
     }
+    for (const n of this.nodes.values()) if (n.o.skin) this.link(n);
     this.emit();
     this.invalidate();
     this.cooked = Promise.all(jobs).then(() => {});
@@ -322,6 +323,28 @@ export class View {
     }
     this.invalidate(true);
   }
+  /** liga a malha aos ossos: as peças que hoje têm aqueles nomes */
+  private link(n: Node) {
+    const M = n.m as THREE.SkinnedMesh | null,
+      k = n.o.skin;
+    if (!k || !M?.isSkinnedMesh) return;
+    const L = k.joints.map((j) => (this.nodes.get(j)?.g ?? this.home0) as unknown as THREE.Bone),
+      q = M.skeleton;
+    if (q && q.bones.length === L.length && L.every((b, i) => q.bones[i] === b) && M.userData.bind === k.bind) return;
+    q?.dispose();
+    // as linhas da malha foram ligadas aos ossos antigos
+    for (const w of M.children.filter((c) => c.userData.wire)) w.removeFromParent();
+    M.userData.bind = k.bind;
+    // cada matriz leva a malha direto para o espaço do osso, então a da malha é a identidade
+    M.bind(
+      new THREE.Skeleton(
+        L,
+        L.map((_, i) => new THREE.Matrix4().fromArray(k.bind, 16 * i)),
+      ),
+      new THREE.Matrix4(),
+    );
+    this.invalidate(true);
+  }
   private attach(n: Node, c: Cooked) {
     const b = n.o,
       own = dress(
@@ -351,13 +374,21 @@ export class View {
     n.next = null;
     const b = n.o,
       A = n.inst;
-    if (n.m) n.g.remove(n.m);
+    if (n.m) {
+      n.g.remove(n.m);
+      (n.m as THREE.SkinnedMesh).skeleton?.dispose();
+    }
     if (A) {
       const im = new THREE.InstancedMesh(a.geometry, a.materials, A.length / 16);
       im.instanceMatrix.array.set(A);
       im.instanceMatrix.needsUpdate = true;
       im.frustumCulled = false;
       n.m = im;
+    } else if (b.skin && a.geometry.getAttribute('skinIndex')) {
+      n.m = new THREE.SkinnedMesh(a.geometry, a.materials);
+      // os limites mudam com a pose e recalcular custa mais do que desenhar
+      n.m.frustumCulled = false;
+      this.link(n);
     } else {
       n.m = new THREE.Mesh(a.geometry, a.materials);
     }
@@ -855,7 +886,15 @@ export class View {
           g.setIndex(new THREE.BufferAttribute(Uint32Array.from((n.a.src.geo as Cooked).edges!), 1));
           g.setAttribute('im', new THREE.InstancedBufferAttribute(A ?? new Float32Array(new THREE.Matrix4().elements), 16));
           g.instanceCount = A ? A.length / 16 : 1;
-          w = new THREE.LineSegments(g, WIRE);
+          const k = M as THREE.SkinnedMesh;
+          if (k.isSkinnedMesh) {
+            // linhas que dobram junto: uma malha com ossos desenhada como segmentos
+            for (const a of ['skinIndex', 'skinWeight']) g.setAttribute(a, M.geometry.getAttribute(a));
+            const q = new THREE.SkinnedMesh(g, WIRE);
+            Object.assign(q, { isMesh: false, isLine: true, isLineSegments: true });
+            q.bind(k.skeleton, new THREE.Matrix4());
+            w = q as unknown as THREE.LineSegments;
+          } else w = new THREE.LineSegments(g, WIRE);
           w.frustumCulled = false;
           w.userData.wire = w.userData.helper = true;
           M.add(w);
@@ -869,7 +908,14 @@ export class View {
   }
 }
 const WIRE = new THREE.ShaderMaterial({
-  vertexShader: `attribute mat4 im; void main(){ gl_Position=projectionMatrix*modelViewMatrix*im*vec4(position,1.0); gl_Position.z-=0.0002*gl_Position.w; }`,
+  vertexShader: `attribute mat4 im;
+#include <common>
+#include <skinning_pars_vertex>
+void main(){
+#include <skinbase_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+gl_Position=projectionMatrix*modelViewMatrix*im*vec4(transformed,1.0); gl_Position.z-=0.0002*gl_Position.w; }`,
   fragmentShader: 'void main(){ gl_FragColor=vec4(0.012,0.02,0.024,1.0); }',
 });
 const vis = (o: THREE.Object3D | null): boolean => {

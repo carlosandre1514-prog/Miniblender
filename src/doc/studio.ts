@@ -553,8 +553,16 @@ export class Studio {
       o = this.objs.value.find((q) => q.id === id);
     if (!o) return;
     const over = { ...d.over },
-      fix = (x: Obj) => (x.parent === id ? { ...x, parent: n } : x);
-    for (const b of d.base) if ((over[b.id]?.parent ?? b.parent) === id) over[b.id] = { ...over[b.id], parent: n };
+      bone = (s: Obj['skin']) => s && { ...s, joints: s.joints.map((j) => (j === id ? n : j)) },
+      fix = (x: Obj) => {
+        const y = x.parent === id ? { ...x, parent: n } : x;
+        return y.skin?.joints.includes(id) ? { ...y, skin: bone(y.skin) } : y;
+      };
+    for (const b of d.base) {
+      if ((over[b.id]?.parent ?? b.parent) === id) over[b.id] = { ...over[b.id], parent: n };
+      const s = over[b.id]?.skin ?? b.skin;
+      if (s?.joints.includes(id)) over[b.id] = { ...over[b.id], skin: bone(s) };
+    }
     if (d.extra.some((e) => e.id === id)) this.commit({ ...d, over, extra: d.extra.map((e) => fix(e.id === id ? { ...e, id: n } : e)) });
     else {
       over[id] = { ...over[id], gone: true };

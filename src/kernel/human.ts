@@ -22,6 +22,7 @@ import {
 } from './math.ts';
 import { Mesh, compact, join } from './mesh.ts';
 import { subdivide, smoothVerts, displace } from './ops.ts';
+import type { Body } from './rig.ts';
 
 interface Head {
   nR: number;
@@ -327,6 +328,7 @@ export interface Human {
   /** posições das juntas já na pose */ joints: Record<string, V3>;
   /** juntas em repouso, no mesmo espaço de rx, ry, rz */ rest: Record<string, V3>;
   /** leva pontos do repouso para a pose, por osso */ frames: Record<string, M4>;
+  /** ossos de jogo e os pesos do corpo: base de rig() */ rig: Body;
   face: Face;
   height: number;
 }
@@ -601,6 +603,7 @@ export function human(o: HumanOpts = {}): Human {
       m.uv = Float32Array.from(U);
       m.smooth = 80;
       for (const q in along) m.attrs[q] = { size: 1, data: along[q].slice() };
+      if (group) m.attrs.id = { size: 1, data: Float32Array.from({ length: nR }, (_, i) => i) };
       if (attrs)
         for (const a2 of H!.masks) {
           if (a2 === 'scalp' || a2 === 'brow') continue;
@@ -661,6 +664,7 @@ export function human(o: HumanOpts = {}): Human {
     lashes = mk(['lash'], false),
     teeth = sd(mk(['teeth'], false)),
     tongue = sd(mk(['tongue'], false));
+  let rig0: Body | null = null;
   const joints: Record<string, V3> = {},
     rest0: Record<string, V3> = {},
     frames: Record<string, M4> = {},
@@ -682,6 +686,12 @@ export function human(o: HumanOpts = {}): Human {
       ]);
     }
   return {
+    get rig() {
+      return (rig0 ??= bodyRig(
+        mk(['skin', 'tights'], false, () => ''),
+        joints,
+      ));
+    },
     skin,
     eyes,
     lashes,
@@ -696,6 +706,80 @@ export function human(o: HumanOpts = {}): Human {
     frames,
     face,
     height: (hi0 - lo0) * k,
+  };
+}
+/** ossos crus reunidos no esqueleto de jogo, do quadril para as pontas */
+const LIMB = ['clavicle', 'upperarm', 'forearm', 'hand'],
+  FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [f, f + '2', f + '3']),
+  GAME = [
+    'hips',
+    'spine',
+    'chest',
+    'neck',
+    'head',
+    ...['_L', '_R'].flatMap((s) => [...LIMB, ...FINGERS, 'thigh', 'shin', 'foot', 'toes'].map((n) => n + s)),
+  ],
+  UP: Record<string, string> = {
+    spine: 'hips',
+    chest: 'spine',
+    neck: 'chest',
+    head: 'neck',
+    clavicle: 'chest',
+    upperarm: 'clavicle',
+    forearm: 'upperarm',
+    hand: 'forearm',
+    thigh: 'hips',
+    shin: 'thigh',
+    foot: 'shin',
+    toes: 'foot',
+  };
+function bodyRig(m: Mesh, joints: Record<string, V3>): Body {
+  const si = arr('si') as Uint8Array,
+    sw = arr('sw') as Uint8Array,
+    raw = H!.bones,
+    name = (i: number): string => {
+      for (let b = i; b >= 0; b = H!.parent[b]) {
+        const [n, s] = raw[b].split('.'),
+          t = s ? '_' + s : '';
+        if (/^toe/.test(n)) return 'toes' + t;
+        if (n === 'head') return 'head';
+        if (n === 'root') return 'hips';
+        for (const k in BONE) if (BONE[k][0] === n && GAME.includes(k + t)) return k + t;
+      }
+      return 'hips';
+    },
+    to = raw.map((_, i) => GAME.indexOf(name(i))),
+    id = m.attrs.id.data,
+    j = new Uint8Array(4 * m.nV),
+    w = new Float32Array(4 * m.nV);
+  for (let v = 0; v < m.nV; v++) {
+    const sum = new Map<number, number>();
+    let t = 0;
+    for (let q = 0; q < 4; q++) {
+      const k = 4 * id[v] + q;
+      if (!sw[k]) continue;
+      sum.set(to[si[k]], (sum.get(to[si[k]]) ?? 0) + sw[k]);
+      t += sw[k];
+    }
+    let q = 0;
+    for (const [b, x] of sum) {
+      j[4 * v + q] = b;
+      w[4 * v + q++] = x / t;
+    }
+  }
+  return {
+    bones: GAME,
+    parent: GAME.map((n) => {
+      const [k, s] = n.split('_'),
+        d = /\d$/.exec(k);
+      if (n === 'hips') return -1;
+      const u = d ? (d[0] === '2' ? k.slice(0, -1) : k.slice(0, -1) + '2') : (UP[k] ?? 'hand');
+      return GAME.indexOf(GAME.includes(u) ? u : `${u}_${s}`);
+    }),
+    at: GAME.map((n) => joints[n]),
+    mesh: m,
+    j,
+    w,
   };
 }
 const line = (T: [number, number][], x: number) => {
