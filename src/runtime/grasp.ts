@@ -602,6 +602,8 @@ const axes = (g: Reach): [V3, V3] => {
       R = M.mmul(M.fromFrame(a, b, M.cross(a, b), zero), M.invert(M.fromFrame(H.f, H.n, M.cross(H.f, H.n), zero)));
     return M.mmul(M.translation(g.at), M.mmul(R, M.translation(M.neg(H.C))));
   };
+/** leva a mão do repouso para a pegada: serve para posar os ossos de um personagem pronto */
+export const matrixOf = (H: HandModel, g: Reach): M4 => matrix(H, g);
 /** encosta a palma no objeto, andando para onde ela olha */
 export function seat(H: HandModel, g: Reach, dist: Dist): Reach {
   const [, n] = axes(g),

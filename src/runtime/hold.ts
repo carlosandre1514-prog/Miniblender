@@ -30,6 +30,13 @@ export interface GunShape {
   /** carregador, no lugar */ mag: Slab[];
   /** o resto: os dedos não atravessam */ rest: Slab[];
 }
+/** distância até a arma de verdade: inteira, sem o carregador, só o cabo e só o guarda-mão */
+export interface GunField {
+  whole: Dist;
+  bare: Dist;
+  grip: Dist;
+  guard: Dist;
+}
 /** medidas da arma, a partir do centro da empunhadura, em metros (x = cano, y = para cima) */
 export interface GunHold {
   /** centro do guarda-mão onde a mão de apoio segura: à frente e acima da empunhadura */ support?: [number, number];
@@ -195,13 +202,18 @@ export class Grips {
   private shape: GunShape;
   private whole: Dist;
   private bare: Dist;
+  private grip: Dist;
+  private guard: Dist;
   private made = new Map<string, unknown>();
-  constructor(hand: (s: Side) => HandModel, h: Required<GunHold>) {
+  /** f = a superfície de verdade, quando a arma foi medida inteira (veja measureWeapon); sem ela, valem as fatias */
+  constructor(hand: (s: Side) => HandModel, h: Required<GunHold>, f?: GunField) {
     this.hand = hand;
     this.h = h;
     this.shape = h.shape ?? plainGun(h);
-    this.whole = slabs(all(this.shape));
-    this.bare = slabs(all(this.shape, false));
+    this.whole = f?.whole ?? slabs(all(this.shape));
+    this.bare = f?.bare ?? slabs(all(this.shape, false));
+    this.grip = f?.grip ?? slabs(this.shape.grip);
+    this.guard = f?.guard ?? slabs(this.shape.guard);
   }
   private once<T>(k: string, f: () => T): T {
     if (!this.made.has(k)) this.made.set(k, f());
@@ -209,10 +221,10 @@ export class Grips {
   }
   /**
    * Palma atrás da empunhadura, três dedos em volta dela, polegar do outro lado. outward = quanto os nós dos dedos abrem para fora;
-   * down = quanto os dedos descem em relação ao cano
+   * down = quanto os dedos descem em relação ao cano; from = de onde a mão começa a se ajeitar, em relação ao centro do cabo
    */
-  right(outward = this.h.stock ? 4 : 16, down = this.h.rake - (this.h.stock ? 18 : 28)): TriggerGrip {
-    return this.once(`right ${outward} ${down}`, () => {
+  right(outward = this.h.stock ? 4 : 16, down = this.h.rake - (this.h.stock ? 18 : 28), from: [number, number] = [0, 0]): TriggerGrip {
+    return this.once(`right ${outward} ${down} ${from}`, () => {
       const H = this.hand('R'),
         k = H.long / 0.109,
         [tx, ty] = this.h.trigger,
@@ -220,14 +232,18 @@ export class Grips {
         // a linha dos nós dos dedos é oblíqua (uns 14°) e a empunhadura se inclina: os dedos descem quase toda a diferença
         dip = down * M.DEG,
         out = outward * M.DEG,
+        // num punho deitado, de coronha, o pulso fica acima e atrás
+        tilt = Math.max(0, down - 4) * M.DEG,
         f: V3 = [Math.cos(dip) * Math.cos(out), -Math.sin(dip) * Math.cos(out), Math.sin(out)],
         // a pistola fica na linha do antebraço, com o punho mais atrás e o polegar passando pelas costas do cabo
         start: Reach = {
-          at: pistol ? [-0.106 * k, -0.018 * k, 0.014 * k] : [-0.088 * k, 0, 0.024 * k],
+          at: pistol
+            ? [from[0] - 0.106 * k, from[1] - 0.018 * k, 0.014 * k]
+            : [from[0] - 0.088 * k * Math.cos(tilt), from[1] + 0.088 * k * Math.sin(tilt), 0.024 * k],
           fingers: f,
           palm: [Math.sin(out), 0, -Math.cos(out)],
         },
-        hold = slabs(this.shape.grip),
+        hold = this.grip,
         r = H.digits.index.r[2],
         touch = (d: number) => ({ mode: 'touch' as const, point: [tx + r - d, ty, 0.002] as V3, dir: [-0.15, 0, -1] as V3 }),
         fit = { hold, web: !pistol, high: 1.5 },
@@ -245,7 +261,7 @@ export class Grips {
         place: Reach = { at: on.at, fingers: on.fingers, palm: on.palm },
         off = grasp(H, place, this.whole, { ...fit, wish: { ...thumb, index: { mode: 'along', dir: [1, 0.12, -0.03] } } }),
         // o gatilho anda uns 4 mm: a arma sem ele é que limita o dedo
-        press = grasp(H, place, slabs(this.shape.grip), { ...fit, wish: { ...thumb, index: touch(0.004) } }),
+        press = grasp(H, place, this.grip, { ...fit, wish: { ...thumb, index: touch(0.004) } }),
         b = this.h.release,
         drop = b
           ? grasp(H, place, this.whole, {
@@ -330,7 +346,7 @@ export class Grips {
           palm: n,
         };
       return grasp(H, seat(H, start, this.whole), this.whole, {
-        hold: slabs(this.shape.guard),
+        hold: this.guard,
         slide: [0.01 * k, 0.008 * k, 0.012 * k],
         turn: [6, 6, 6],
       });
