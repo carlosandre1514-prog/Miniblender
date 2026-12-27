@@ -35,6 +35,13 @@ const bancada = (): Plugin => ({
     });
   },
 });
+/** a folha de estilo é da própria página: não precisa do pedido entre origens */
+const simples = (): Plugin => ({
+  name: 'vitrine-link',
+  apply: 'build',
+  enforce: 'post',
+  transformIndexHtml: { order: 'post', handler: (h) => h.replace(/ crossorigin(?= (?:href|src))/g, '') },
+});
 export default defineConfig({
   root: aqui,
   base: './',
@@ -49,5 +56,5 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: false,
   },
-  plugins: [soltos(), bancada()],
+  plugins: [soltos(), bancada(), simples()],
 });

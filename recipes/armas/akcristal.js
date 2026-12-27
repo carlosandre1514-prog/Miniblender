@@ -30,6 +30,7 @@ const pedraE = mat({ color: '#4b4358', rough: 0.42, metal: 0.3 }).glsl(`
   .layer('cavitycolor', { color: '#050308', amount: 0.45 }).res(0.6).name('Escamas de pedra');
 // por baixo das escamas: pedra escura com brasa roxa, que aparece pelas frestas
 const brasa = mat({ color: '#100c18', rough: 0.55, metal: 0.2 }).glsl(`float a=fbm(P*24.0+4.0,4), m=smoothstep(-0.1,0.45,a), n=ridge(P*150.0,3); s.color=mix(s.color,${v3(0.55)},0.7*m); s.emit+=mix(${v3(0.9)},vec3(0.75,0.04,0.95),0.45)*m*(0.4+0.8*n)*$b; s.height+=0.00012*n;`, { b: 0.8 * brilho }, { label: 'Brasa' }).res(0.7).name('Brasa');
+const dourado = mat({ color: '#d99a3a', rough: 0.24, metal: 1 }).glsl(`float a=fbm(P*180.0,4); s.color*=0.92+0.16*a; s.rough=sat(s.rough+0.10*a);`, {}, { label: 'Latão' }).layer('cavitycolor', { color: '#3a1d08', amount: 0.5 }).name('Latão');
 const placas = brasa, preto = mat({ color: '#4d465c', rough: 0.4, metal: 0.55 }).glsl(`float a=fbm(P*110.0,4), b=fbm(P*26.0+9.0,4); s.color*=1.0+0.35*b; s.rough=sat(s.rough+0.12*a);
   float r=ridge(P*vec3(38.0,95.0,95.0)+1.7,3), m=smoothstep(0.5,0.68,0.5+0.5*fbm(P*22.0+2.2,3)), f=smoothstep(0.90,0.965,r)*m; s.emit+=mix(${v3(1.2)},vec3(1.0,0.05,1.1),0.4)*f*$b; s.color=mix(s.color,${v3(0.6)},f); s.height-=0.00025*f;`, { b: 0.9 * brilho }, { label: 'Metal com fendas' })
   .layer('cavitycolor', { color: '#050308', amount: 0.5 }).layer('edgewear', { color: '#a39ab8', amount: 0.55, metal: 1, rough: 0.28 }).name('Metal negro');
@@ -190,9 +191,9 @@ const secao = shape([[-12.9, -23.4], [-12.9, 13.6], [-9.9, 16.6], [-9.9, 25], [-
 const longo = (u0, u1, s0, s1) => ({ p: Array.from({ length: 25 }, (_, i) => [lerp(s0, s1, i / 24), lerp(u0, u1, i / 24)]), w: 5.4, h: 1 });
 const c = g.mag({ x: -82.1, y: -20, len: 192.4, d: 54.4, w: 25.8, lean: 5.26, radius: 218, steps: 40, sec: secao, foot: [4.6, 0.9] });
 const m1 = g.round(-103.5, -14.6, -3.4, { r: 5.6, len: 38.7, bullet: 3.95 }), m2 = g.round(-103, -22.4, 4, { r: 5.6, len: 38.7, bullet: 3.95 });
-g.part('Estojos no carregador', [m1.shell, m2.shell], g.metal('Verde', 0.1));
+g.part('Estojos no carregador', [m1.shell, m2.shell], dourado);
 g.part('Balas no carregador', [m1.bullet, m2.bullet], g.copper());
-g.part('Cápsula', g.round(-14, 0, 0, { r: 5.6, len: 38.7, bullet: 3.95 }).shell, g.metal('Verde', 0.1));
+g.part('Cápsula', g.round(-14, 0, 0, { r: 5.6, len: 38.7, bullet: 3.95 }).shell, dourado);
 
 /* ---------- a pele ---------- */
 // a ficha desenha a caixa mais alta que a AK de verdade: M leva um ponto do desenho para a arma

@@ -69,36 +69,63 @@ async function baixa(f: string, conta = false): Promise<ArrayBuffer> {
 }
 const pesa = (l: string[]) => l.reduce((s, f) => s + (__PESOS__[ARMA + f] ?? 0), 0);
 
-/** texturas: compactadas para a placa; se o aparelho não abrir, as comuns */
-async function texturas(r: THREE.WebGLRenderer): Promise<GunMaps> {
-  const nomes = ['cor', 'orm', 'luz', 'normal'] as const,
-    out = {} as GunMaps,
-    arruma = (k: (typeof nomes)[number], t: THREE.Texture) => {
+const TEX = ['cor', 'orm', 'luz', 'normal'] as const;
+/** o aparelho abre texturas compactadas para a placa? Precisa do formato e de um ajudante em WebAssembly, que a página pode não deixar criar */
+async function compacta(ktx: KTX2Loader): Promise<boolean> {
+  const c = (ktx as any).workerConfig as Record<string, boolean>;
+  if (!(c.astcSupported || c.etc2Supported || c.bptcSupported || c.dxtSupported)) return false;
+  let w: Worker | null = null;
+  try {
+    const u = URL.createObjectURL(
+      new Blob(
+        [
+          // o descompressor também monta funções na hora: testa as duas permissões
+          "try{new Function('return 1')();WebAssembly.instantiate(new Uint8Array([0,97,115,109,1,0,0,0])).then(()=>postMessage(1),()=>postMessage(0))}catch{postMessage(0)}",
+        ],
+        {
+          type: 'text/javascript',
+        },
+      ),
+    );
+    w = new Worker(u);
+    return await new Promise<boolean>((ok) => {
+      w!.onmessage = (e) => ok(!!e.data);
+      w!.onerror = () => ok(false);
+      setTimeout(() => ok(false), 4000);
+    });
+  } catch {
+    return false;
+  } finally {
+    w?.terminate();
+  }
+}
+/** as compactadas; se não abrirem, as comuns */
+async function texturas(r: THREE.WebGLRenderer, ktx: KTX2Loader | null): Promise<GunMaps> {
+  const out = {} as GunMaps,
+    arruma = (k: (typeof TEX)[number], t: THREE.Texture) => {
       t.colorSpace = k === 'cor' || k === 'luz' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
       t.needsUpdate = true;
       out[k] = t;
     };
-  const ktx = new KTX2Loader().setTranscoderPath('basis/').detectSupport(r),
-    c = (ktx as any).workerConfig as Record<string, boolean>,
-    cabe = c.astcSupported || c.etc2Supported || c.bptcSupported || c.dxtSupported;
-  const dados = cabe ? await Promise.all(nomes.map((k) => baixa(k + '.ktx2', true))) : null;
-  if (dados)
+  if (ktx) {
     try {
+      const dados = await Promise.all(TEX.map((k) => baixa(k + '.ktx2', true)));
       await Promise.race([
         Promise.all(
-          nomes.map((k, i) => new Promise<void>((ok, no) => (ktx as any).parse(dados[i], (t: THREE.Texture) => (arruma(k, t), ok()), no))),
+          TEX.map((k, i) => new Promise<void>((ok, no) => (ktx as any).parse(dados[i], (t: THREE.Texture) => (arruma(k, t), ok()), no))),
         ),
-        new Promise((_, no) => setTimeout(no, 20000)),
+        new Promise((_, no) => setTimeout(() => no(new Error('demorou')), 9000)),
       ]);
       ktx.dispose();
       return out;
     } catch (e) {
-      console.warn('Texturas compactadas não abriram; usando as comuns.', e);
+      console.warn('As texturas compactadas não abriram; usando as comuns.', e);
     }
+  }
   await Promise.all(
-    nomes.map(async (k) => {
-      const b = await createImageBitmap(new Blob([await baixa(k + '.webp')], { type: 'image/webp' }), {
+    TEX.map(async (k) => {
+      const b = await createImageBitmap(new Blob([await baixa(k + '.webp', !ktx)], { type: 'image/webp' }), {
         premultiplyAlpha: 'none',
         colorSpaceConversion: 'none',
       });
@@ -156,10 +183,12 @@ async function monta() {
       .map((f) => f.slice(ARMA.length)),
     antes = lista.filter((f) => f.endsWith('.mp3') || /disparo[123]\.wav$/.test(f)),
     depois = lista.filter((f) => !antes.includes(f)).sort((a, b) => +/verdade/.test(a) - +/verdade/.test(b));
-  peso = pesa(['arma.json', 'cor.ktx2', 'orm.ktx2', 'luz.ktx2', 'normal.ktx2', ...antes]);
+  const leitor = new KTX2Loader().setTranscoderPath('basis/').detectSupport(r),
+    ktx = (await compacta(leitor)) ? leitor : null;
+  peso = pesa(['arma.json', ...TEX.map((k) => k + (ktx ? '.ktx2' : '.webp')), ...antes]);
   const [ficha, mapas, gravados] = await Promise.all([
       baixa('arma.json', true).then((b) => JSON.parse(new TextDecoder().decode(b)) as PackFile),
-      texturas(r),
+      texturas(r, ktx),
       Promise.all(antes.map(async (f) => [f, await baixa(f, true)] as const)),
     ]),
     voz = new Voices(ficha.sons, { seconds: 2.1, level: 0.16 });
@@ -286,7 +315,8 @@ async function monta() {
     marcado: Playing | null = null,
     ultimaCapsula = -1,
     solto = 0;
-  let pronto = false;
+  let pronto = false,
+    folga = 0.47;
   const V = new THREE.Vector3(),
     W = new THREE.Vector3(),
     M = new THREE.Matrix4(),
@@ -315,8 +345,10 @@ async function monta() {
     const s = arma.joint('soquete_ejecao');
     s.updateWorldMatrix(true, false);
     s.matrixWorld.decompose(V, Q, W);
-    const v = new THREE.Vector3(acaso(0.3, 0.75), acaso(1.45, 2), acaso(0.55, 0.95)).applyQuaternion(Q);
-    // com a arma de ponta-cabeça a cápsula ainda sai para longe dela
+    // para cima e para o lado direito da arma, um pouco para a frente: igual em qualquer inclinação
+    const lado = W.set(0, 0, 1).applyQuaternion(Q).setY(0).normalize().clone(),
+      frente = W.set(1, 0, 0).applyQuaternion(Q).setY(0).normalize().clone(),
+      v = new THREE.Vector3(0, acaso(1.75, 2.45), 0).addScaledVector(lado, acaso(0.3, 0.7)).addScaledVector(frente, acaso(0.15, 0.95));
     capsulas.throw(V, Q, v, new THREE.Vector3(acaso(-14, 14), acaso(12, 30), acaso(-26, -8)).applyQuaternion(Q));
   }
   capsulas.onLand = (p, v) => {
@@ -413,6 +445,7 @@ async function monta() {
     }
     if (!atirador.inside) vida = Math.min(vida, 0.8);
     d.uVida.value += (vida - d.uVida.value) * (1 - Math.exp(-dt * 9));
+    arma.magGlow(d.uVida.value * lim((d.uForma.value - 0.9) * 10, 0, 1));
     /* o velho cai, bate e se desfaz */
     const c = velho.corpo;
     if (!c) return;
@@ -473,6 +506,7 @@ async function monta() {
 
   /* ---------- câmera ---------- */
   /** pontas da arma: bastam para saber quanto ela ocupa, sem olhar os oitenta mil triângulos */
+  const clarao: THREE.Vector3[] = [];
   const pontas = (() => {
     const L: { p: THREE.Vector3; pente: boolean }[] = [];
     arma.root.updateMatrixWorld(true);
@@ -503,8 +537,12 @@ async function monta() {
         L.push({ p: pente ? v : v.applyMatrix4(M), pente });
       }
     }
-    // na frente do cano sobra lugar para o clarão
-    for (const y of [-0.045, 0.06]) for (const x of [0.4, 0.56]) L.push({ p: new THREE.Vector3(x, y, 0), pente: false });
+    // na frente do cano sobra lugar para o clarão: mais quando está atirando
+    for (const y of [-0.045, 0.06])
+      L.push(
+        { p: new THREE.Vector3(0.4, y, 0), pente: false },
+        { p: (clarao[clarao.length] = new THREE.Vector3(0.47, y, 0)), pente: false },
+      );
     return L;
   })();
   function enquadra() {
@@ -518,8 +556,8 @@ async function monta() {
     olho.topo = (baixo - cima) / h;
     olho.livre = 1 - (baixo + cima) / h;
     olho.lado = pe ? 0.95 : 0.8;
-    olho.sobeCano = pe ? 0.58 : 0.16;
-    olho.base = pe ? -0.92 : -0.5;
+    olho.sobeCano = pe ? 0.52 : 0.16;
+    olho.base = pe ? -0.88 : -0.5;
     olho.perto = pe ? 1.1 : 1.45;
     meio.rotation.z = olho.sobeCano;
     if (!olho.tocou) olho.giro = olho.alvoG = olho.base;
@@ -559,6 +597,8 @@ async function monta() {
       C = -9,
       B = -9,
       chao = 9;
+    folga += ((atirador.now - atirador.last < 1.6 && atirador.shots > 1 ? 0.57 : 0.47) - folga) * (1 - Math.exp(-dt * 5));
+    for (const q of clarao) q.x = folga;
     pente.updateMatrix();
     M.compose(meio.position, meio.quaternion, UM).premultiply(M2.makeRotationFromEuler(mesa.rotation));
     for (const q of pontas) {

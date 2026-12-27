@@ -14,10 +14,11 @@ float sat( float x ) { return clamp( x, 0.0, 1.0 ); }
 /* olhando para d: rocha escura em volta de uma fresta alta, por onde desce luz fria com poeira */
 vec3 nevoa( vec3 d ) {
 	float n = texture( uN3, d * vec3( 0.42, 0.62, 0.42 ) + vec3( uT * 0.0016, 0.0, uT * 0.0011 ) ).r, m = texture( uN3, d * vec3( 1.1, 1.7, 1.1 ) + vec3( -uT * 0.0031, uT * 0.0012, 0.4 ) ).a;
-	float az = atan( d.x, -d.z ) + ( n - 0.5 ) * 0.34 + ( m - 0.5 ) * 0.10, larg = 0.21 + 0.30 * sat( 0.35 - d.y ), q = az / larg, alto = exp( -pow( ( d.y - 0.12 ) * 2.6, 2.0 ) );
-	float feixe = exp( -q * q ) * smoothstep( -0.42, 0.16, d.y ), volta = exp( -az * az * 2.6 ) * alto;
-	vec3 c = vec3( 0.0046, 0.0038, 0.0070 ) * ( 0.7 + 0.6 * smoothstep( -0.4, 0.7, d.y ) );
-	c += vec3( 0.030, 0.024, 0.043 ) * volta * ( 0.3 + 1.2 * m ) + vec3( 0.092, 0.086, 0.104 ) * feixe * ( 0.25 + 1.0 * n ) * ( 0.55 + 0.9 * m );
+	float a0 = atan( d.x, -d.z ), az = a0 + ( n - 0.5 ) * 0.22 + ( m - 0.5 ) * 0.06, larg = 0.15 + 0.34 * sat( 0.30 - d.y ), q = az / larg, alto = exp( -pow( ( d.y - 0.10 ) * 2.4, 2.0 ) );
+	/* riscos de luz descendo dentro do feixe */
+	float risco = texture( uN3, vec3( a0 * 1.25 + d.y * 0.10, d.y * 0.10 - uT * 0.0012, uT * 0.0020 ) ).r, feixe = exp( -q * q ) * smoothstep( -0.40, 0.10, d.y ), volta = exp( -az * az * 2.4 ) * alto;
+	vec3 c = vec3( 0.0044, 0.0036, 0.0068 ) * ( 0.7 + 0.6 * smoothstep( -0.4, 0.7, d.y ) );
+	c += vec3( 0.022, 0.0165, 0.034 ) * volta * ( 0.3 + 1.2 * m ) + vec3( 0.172, 0.160, 0.196 ) * feixe * ( 0.15 + 1.1 * risco * risco * 1.6 ) * ( 0.5 + 0.9 * m );
 	return c * uAceso;
 }
 /* luz que corre pela caverna a partir de cada tiro */
@@ -214,6 +215,18 @@ void main() {
       [1.02, -1.15, 0.2],
     ])
       ninho(x, z, h);
+    // ao fundo, dos dois lados do feixe: os maiores, contra a luz
+    for (const [x, z, h] of [
+      [-0.78, -3.3, 1.05],
+      [0.86, -3.6, 1.25],
+      [-1.25, -4.1, 1.8],
+      [1.5, -4.3, 2],
+      [-0.42, -4.9, 0.85],
+      [0.5, -5.3, 0.95],
+      [-2.1, -4.7, 2.3],
+      [2.4, -5, 2.5],
+    ])
+      ninho(x, z, h);
     // teto: pontas que descem
     for (let i = 0; i < 44; i++) {
       const z = -1.2 - 4.8 * r(),
@@ -254,8 +267,8 @@ void main() {
 	vec2 jeito = sorte2( qual + 17.3 ); float longe = smoothstep( 7.0, 2.0, dist ), racha = ( 1.0 - smoothstep( 0.004, 0.016 + 0.004 * dist, e ) ) * longe, junto = exp( -e * 16.0 ) * longe, liso = smoothstep( 0.30, 0.62, a.r * 0.55 + jeito.x * 0.45 );
 	/* cada placa espelha um pouco para o seu lado; a superfície quase não ondula */
 	vec4 p = uE * vec4( vW, 1.0 ); vec2 u = p.xy / p.w + ( ( jeito - 0.5 ) * vec2( 0.030, 0.022 ) + ( vec2( a.a, b.r ) - 0.5 ) * 0.010 ) / ( 0.6 + 0.35 * dist );
-	float lod = mix( 2.4, 0.7, liso ), s = 0.0; vec3 r = vec3( 0.0 );
-	for ( int i = -2; i <= 2; i ++ ) { float k = exp( -float( i * i ) * 0.25 ); vec3 t = textureLod( tE, u + vec2( 0.0, float( i ) * uTx.y * mix( 7.0, 2.4, liso ) ), lod ).rgb; r += min( t, vec3( 24.0 ) ) * k; s += k; }
+	float lod = mix( 2.9, 1.35, liso ), s = 0.0; vec3 r = vec3( 0.0 );
+	for ( int i = -2; i <= 2; i ++ ) { float k = exp( -float( i * i ) * 0.25 ); vec3 t = textureLod( tE, u + vec2( 0.0, float( i ) * uTx.y * mix( 6.0, 2.2, liso ) ), lod ).rgb; r += min( t, vec3( 24.0 ) ) * k; s += k; }
 	r /= s;
 	float f = mix( 0.20, 0.95, pow( 1.0 - sat( -d.y ), 2.4 ) ) * mix( 0.45, 1.0, liso ) * ( 1.0 - 0.8 * racha );
 	vec3 cor = vec3( 0.0150, 0.0132, 0.0190 ) * ( 0.5 + 0.7 * b.g + 0.5 * jeito.y ) * ( 1.0 - 0.8 * racha ), E = vec3( 0.55, 0.50, 0.66 ) * uAceso * ( 0.3 + 1.0 * exp( -dot( vW.xz, vW.xz ) * 0.5 ) );

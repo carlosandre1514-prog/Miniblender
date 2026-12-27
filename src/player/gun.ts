@@ -213,6 +213,10 @@ export class Gun {
     if (!g) throw new Error('A arma não tem o eixo ' + id);
     return g;
   }
+  /** quanto os brilhos do carregador aparecem: some junto quando ele se desfaz */
+  magGlow(k: number) {
+    for (const n of this.nodes.values()) if (n.o.parent === this.magName && n.m) n.m.userData.brilho = k;
+  }
   /** volta uma peça, ou todas, ao repouso */
   relax(id?: string) {
     for (const q of this.file.nos) {

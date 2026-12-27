@@ -439,11 +439,7 @@ export class FxScene {
   /** antes de cada desenho. n = amostra do acúmulo, ou −1 no desenho em movimento */
   prepare(cam: THREE.Camera, n: number, height: number) {
     const S = this.stage.U;
-    if (!this.list.length) {
-      this.group.visible = false;
-      S.uFxN.value = 0;
-      return;
-    }
+    if (!this.list.length) return this.hide();
     this.group.visible = true;
     if (!this.noise) this.cook();
     const blur = this.shutter > 0 && n >= 0,
@@ -610,7 +606,9 @@ export class FxScene {
           s = { o, src: M, m };
           this.skins.set(key, s);
         }
-        s.o.visible = M.visible;
+        // a peça pode baixar a própria luz: um pente que se desfaz, por exemplo
+        const vida = M.userData.brilho ?? 1;
+        s.o.visible = M.visible && vida > 0;
         const u = s.m.uniforms,
           t = n.a.tex;
         (u.uRest.value as THREE.Matrix4).fromArray(this.rest(n.o.id));
@@ -628,7 +626,7 @@ export class FxScene {
         u.uCor2.value.set(...g.cor2);
         u.uAlvo.value.set(...g.alvo);
         // numa peça inteira a mesma força ofuscaria: era para uns veios só
-        u.uK.value = g.forca * (dark ? 0.35 : 1);
+        u.uK.value = g.forca * (dark ? 0.35 : 1) * vida;
         u.uAnda.value = g.anda;
         u.uFase.value = g.fase;
         u.uEsc.value = g.escala;
