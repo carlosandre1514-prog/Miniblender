@@ -545,6 +545,8 @@ export function scope(run: Run): Record<string, any> {
     /** relevo: relief(mapa, {at:(x,y,h,borda)=>ponto, back}) transforma mapa de altura com máscara em malha */
     relief: Re.relief,
     reliefMaps: Re.reliefMaps,
+    /** lê um quadro do mapa de relevo em qualquer ponto: reliefAt(mapa, 'height')(x, y) */
+    reliefAt: Re.reliefAt,
     /** placa talhada: chisel(contorno, {rise, top, wall, step}) sobe das bordas até uma aresta viva no meio */
     chisel,
     superLoop: Su.superLoop,
