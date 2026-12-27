@@ -21,7 +21,7 @@ const sode = cache('oni-sode', { PERFIL_SODE, PROF }, () => {
   // três lâminas, cada uma saindo de baixo da de cima e abrindo para fora
   const T1 = doL1([[150, 560], [124, 598], [122, 636], [186, 645], [214, 662, 1], [290, 672, 1], [352, 656, 1], [374, 656], [412, 668], [424, 612], [398, 566]]), T2 = doL1([[158, 640], [144, 660], [130, 708], [192, 720], [238, 712, 1], [300, 708, 1], [326, 724], [388, 752], [390, 664], [376, 640]]), T3 = doL1([[158, 712], [150, 740], [130, 824], [196, 798, 1], [252, 784, 1], [318, 781, 1], [374, 787], [386, 734], [374, 712]]);
   const a1 = L1(0, 566)[1], a2 = L1(0, 640)[1], a3 = L1(0, 712)[1];
-  const m1 = sobre(0.006, a1, 0.24), m2 = sobre(0.0045, a2, 0.26), m3 = sobre(0.003, a3, 0.26);
+  const m1 = sobre(0.006, a1, 0.4), m2 = sobre(0.0045, a2, 0.5), m3 = sobre(0.003, a3, 0.58);
   L.push(chapa(T1, m1, { ...friso, rel: costura([-0.08, 0.07]) }), chapa(T2, m2, { ...friso, rel: costura([-0.07, -0.02, 0.028, 0.06]) }), chapa(T3, m3, { ...friso, rel: costura([-0.066, -0.03, 0.012, 0.048]) }));
   fr.push(voluta(m2, L1(356, 722), 0.0085, { gira: 200, h: 0.0052 }), voluta(m2, L1(168, 694), 0.007, { gira: -20, lado: -1, h: 0.0052 }), voluta(m1, L1(392, 640), 0.0068, { gira: 190, h: 0.005 }), voluta(m3, L1(350, 765), 0.0058, { gira: 170, h: 0.005 }), voluta(m3, L1(166, 794), 0.006, { gira: 0, lado: -1, h: 0.005 }));
   for (const [x, y, M] of [[146, 616, m1], [400, 622, m1], [150, 672, m2], [372, 672, m2], [164, 742, m3], [370, 742, m3], [268, 762, m3]]) fr.push(bola(0.0042).scale(1, 1, 0.75).move(...M(...L1(x, y), 0.0045)));
@@ -32,7 +32,7 @@ const sode = cache('oni-sode', { PERFIL_SODE, PROF }, () => {
 });
 /* cordão trançado que sai de trás do arco e cai na frente do ombro, com a ponta desfiada */
 const cordaoOmbro = cache('oni-cordao-ombro', () => {
-  const P = [[0.205, 1.752, 0.066], [0.226, 1.742, 0.088], [0.238, 1.712, 0.108], [0.243, 1.668, 0.122], [0.245, 1.622, 0.128], [0.246, 1.582, 0.129]], R = rng(4), L = [tranca(P, { r: 0.0142 })];
+  const P = [[0.205, 1.752, 0.066], [0.226, 1.742, 0.088], [0.238, 1.712, 0.108], [0.243, 1.668, 0.122], [0.245, 1.622, 0.128], [0.246, 1.582, 0.129]], R = rng(4), L = [tranca(P, { r: 0.0122 })];
   for (let i = 0; i < 20; i++) { const a = R.range(0, TAU), q = R.range(0, 0.007), l = R.range(0.02, 0.045); L.push(tube([0, 0.35, 0.7, 1].map((t) => [0.246 + Math.cos(a) * q * (1 + t), 1.586 - l * t, 0.129 + Math.sin(a) * q * (1 + t) + 0.003 * Math.sin(t * 5 + i), 0.0017 * (1 - 0.6 * t)]), { segments: 5, steps: 6, caps: true })); }
   L.push(torus(0.011, 0.0032, { segments: 20, sides: 8 }).move(0.246, 1.588, 0.129), tube([[0.12, 1.765, 0.055, 0.007], [0.165, 1.762, 0.06, 0.007], [0.207, 1.752, 0.066, 0.007]], { segments: 10, steps: 14 }));
   return join(L);
@@ -44,19 +44,21 @@ const naManga = (raios, ruga) => (a, v, h = 0) => { const q = clamp(v, 0, 1), p 
 const preta = naManga(RAIO_M, (a, v, k) => 0.007 * dobra(a * 1.3 + v * 1.5, v * 5.5 - 0.7 * k, 5) + 0.007 * dobra(a * 2.4 - v * 3, v * 2.2, 9) * S01(0.2, 0.7, v) + 0.003 * noise(a * 3, v * 9, 1) - 0.004 + 0.006 * S01(0.6, 0.8, v) * Math.sin(a * 5 + 2));
 const punho = naManga(RAIO_P, (a, v) => 0.007 * dobra(a * 1.6 + v * 2, v * 6, 3) + 0.002 * noise(a * 3, v * 9, 6) - 0.003);
 const manga = cache('oni-manga', { EIXO_M, RAIO_M, RAIO_P }, () => {
-  const nu = 132, fimP = (a) => 0.79 + 0.045 * Math.sin(a + 0.4) + 0.012 * noise(Math.cos(a) * 2, Math.sin(a) * 2, 3), fim = (a) => 1 + 0.03 * Math.sin(a * 2 + 1) + 0.016 * noise(Math.cos(a) * 2, Math.sin(a) * 2, 8), G = (n, m, f) => gridSurface(n, m, f, { wrapU: true });
+  const nu = 132, fimP = (a) => 0.79 + 0.045 * Math.sin(a + 0.4) + 0.012 * noise(Math.cos(a) * 2, Math.sin(a) * 2, 3), fim = (a) => 0.905 + 0.055 * (1 - Math.cos(a)) + 0.012 * noise(Math.cos(a) * 2, Math.sin(a) * 2, 8), G = (n, m, f) => gridSurface(n, m, f, { wrapU: true });
   const tubo = (N, ate, v0, forro) => [G(nu, 56, (i, j) => { const a = i / nu * TAU; return N(a, lerp(v0, ate(a), j / 56), 0); }), G(nu, 6, (i, j) => { const a = i / nu * TAU, b = j / 6 * Math.PI; return N(a, ate(a) + 0.006 * Math.sin(b), -0.0024 + 0.0024 * Math.cos(b)); }), G(nu, 12, (i, j) => { const a = i / nu * TAU; return N(a, ate(a) - forro * j / 12, -0.0048); })];
   // punho vermelho: em cima dele, rasgos pretos do pano de baixo aparecem como relevo
   const rs = 0.08, rasg = (a, v) => S01(0.1, 0.42, noise(a * 2.2 + 3, v * 11, 4)), pv = G(210, 40, (i, j) => { const a = i / 210 * TAU, v = lerp(0.6, fim(a), j / 40); return punho(a, v, 0.0012 - 0.0016 * rasg(a, v) + 0.0026 * S01(0.95, 0.985, v / fim(a))); });
   const M = (x, y, h) => preta(x / rs, 0.8 - y / 0.33, h), B = (mp, a, y, k, gira, lado) => bordado(mp, M, { c: [a * rs, y], k, gira, lado, alto: 1.5, base: 0.0006 });
   // viés vermelho roído na boca da manga preta
-  const viesP = G(210, 14, (i, j) => { const a = i / 210 * TAU, w = 0.05 + 0.05 * Math.max(0, noise(a * 3, 5, 2)) + 0.03 * noise(a * 11, 1, 2); return preta(a, fimP(a) - w * (1 - j / 14), 0.0002 + 0.0022 * Math.min(1, j / 2)); });
+  const viesP = G(210, 14, (i, j) => { const a = i / 210 * TAU, w = 0.03 + 0.014 * noise(a * 2.2, 5, 2); return preta(a, fimP(a) - w * (1 - j / 14), 0.0002 + 0.0022 * Math.min(1, j / 2)); });
   return { pano: join(tubo(preta, fimP, 0, 0.16)), punho: join([pv, G(210, 6, (i, j) => { const a = i / 210 * TAU, b = j / 6 * Math.PI; return punho(a, fim(a) + 0.008 * Math.sin(b), 0.0012 + 0.0026 * Math.cos(b)); }), G(nu, 8, (i, j) => { const a = i / nu * TAU; return punho(a, fim(a) - 0.2 * j / 8, -0.0016); }), viesP]), nuvens: join([B('nuvem', 2.2, 0.052, 0.5, -12, 1), B('nuvem2', 1.45, 0.04, 0.42, 8, -1), B('nuvem', 4.7, 0.045, 0.46, 10, -1)]) };
 });
 const pares = (m) => join([m, espelha(m)]);
+// a ombreira inteira vira um pouco para a frente, para o oni aparecer também no quadro de frente
+const viraSode = (m, l = 1) => m.move(-0.21 * l, 0, 0.004).rotate(0, -19 * l, 0).move(0.226 * l, 0, -0.004);
 function ombros() {
-  add('Ombreiras', pares(sode.placa), MT.chapa); add('Frisos das ombreiras', pares(sode.friso), MT.ouro);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const p = noOmbro(-0.004, 1.664, 0.004), q = noOmbro(-0.004, 1.664, 0.1), d = vn(vs(q, p)), inc = Math.asin(d[1]) / DEG; oniDourado('Oni do ombro ' + n, (m) => m.scale([1.08, 1, 1]).rotate(-inc + 6, 0, 0).rotate(0, 90 * l, 0).move(p[0] * l, p[1], p[2])); }
+  add('Ombreiras', pares(viraSode(sode.placa)), MT.chapa); add('Frisos das ombreiras', pares(viraSode(sode.friso)), MT.ouro);
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const p = noOmbro(-0.004, 1.684, 0.006), q = noOmbro(-0.004, 1.684, 0.1), d = vn(vs(q, p)), inc = Math.asin(d[1]) / DEG; oniDourado('Oni do ombro ' + n, (m) => viraSode(m.scale([0.98, 0.93, 1.05]).rotate(-inc + 6, 0, 0).rotate(0, 90 * l, 0).move(p[0] * l, p[1], p[2]), l)); }
   add('Cordões dos ombros', pares(cordaoOmbro), MT.corda);
   add('Mangas', pares(manga.pano), MT.pano); add('Punhos das mangas', pares(manga.punho), MT.panoV); add('Nuvens das mangas', pares(manga.nuvens), MT.bordado);
 }

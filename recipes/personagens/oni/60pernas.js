@@ -6,6 +6,8 @@ const naCanela = (a, y, h = 0) => { const [rx, rz] = lerTab(RK, y), c = Math.cos
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mCan = (dh = 0, giro = 0) => (u, y, h) => naCanela(u / R0K + giro, y, h + dh);
 const anelK = (y, inc, r, o = {}) => corda(Array.from({ length: 18 }, (_, i) => { const a = i / 18 * TAU; return naCanela(a, y + inc * Math.cos(a) + 0.002 * Math.sin(a * 3), r * 0.55 + (o.h ?? 0)); }), { r, fechada: true, volta: 4.2, fios: 6 });
+// volta aberta: passa só por trás e some embaixo da joelheira dos dois lados
+const arcoK = (y, sobe, r, h) => corda(Array.from({ length: 15 }, (_, i) => { const a = lerp(0.95, TAU - 0.95, i / 14), k = S01(0.55, -0.35, Math.cos(a)); return naCanela(a, y + sobe * (1 - k), r * 0.55 + h * k - 0.004 * (1 - k)); }), { r, volta: 4.2, fios: 6, ponta: true });
 const greva = cache('oni-greva', { KN, AN, RK }, () => {
   const L = [], fr = [], ve = [], o = { w: 0.005, a: 0.0042, esp: 0.003, bisel: 0.009, alto: 0.0046, aresta: 0.006 };
   const fundo = gridSurface(84, 70, (i, j) => { const a = i / 84 * TAU, y = -0.02 + 0.5 * j / 70; return naCanela(a, y, -0.003 + 0.0022 * dobra(a * 2, y * 26, 1)); }, { wrapU: true });
@@ -17,25 +19,32 @@ const greva = cache('oni-greva', { KN, AN, RK }, () => {
   for (const [g, l] of [[1.45, 1], [-1.45, -1]]) { L.push(chapa([[-0.036, 0.4], [0.036, 0.404], [0.042, 0.31, 1], [0.034, 0.21], [0.012, 0.192], [0, 0.206], [-0.012, 0.192], [-0.034, 0.21], [-0.042, 0.31, 1]], mCan(0.0032, g), { ...o, w: 0.004, a: 0.0034, rel: (x, y) => 0.003 * Math.exp(-(((x + 0.006) / 0.008) ** 2)) - 0.0014 * Math.exp(-(((x - 0.014 - 0.16 * (y - 0.3)) / 0.0014) ** 2)) })); ve.push(chapa([[0.002 * l, 0.36], [0.007, 0.32], [0.001, 0.262], [-0.006, 0.315]], mCan(0.0068, g), { friso: false, bisel: 0.004, alto: 0.0026, aresta: 0.003, esp: 0.003 }).placa); }
   L.push(chapa([[-0.062, 0.41], [0.062, 0.41], [0.066, 0.35], [0.05, 0.322], [0.02, 0.334, 1], [0, 0.35], [-0.02, 0.334, 1], [-0.05, 0.322], [-0.066, 0.35]], mCan(0.0075, Math.PI), { ...o, w: 0.0056 }), chapa([[-0.05, 0.345], [0.05, 0.345], [0.052, 0.26, 1], [0.044, 0.205], [0.014, 0.215, 1], [0, 0.236], [-0.014, 0.215, 1], [-0.044, 0.205], [-0.052, 0.26, 1]], mCan(0.003, Math.PI), { ...o, w: 0.0044, a: 0.0036, rel: (x) => 0.004 * Math.exp(-Math.abs(x) / 0.01) }));
   fr.push(chapa([[0, 0.268], [0.0085, 0.236], [0.004, 0.226], [0, 0.186], [-0.004, 0.226], [-0.0085, 0.236]], mCan(0.009, Math.PI), { friso: false, bisel: 0.005, alto: 0.0062, aresta: 0.0025, esp: 0.005 }).placa);
+  // aba de cima, de borda ondulada, que dá a volta por fora e por dentro
+  for (const [g, l] of [[1.5, 1], [-1.5, -1]]) { const V = (P) => P.map(([x, y, c]) => [x * l, y, ...(c ? [1] : [])]), Q = V([[-0.05, 0.43], [0.062, 0.43], [0.068, 0.366, 1], [0.05, 0.35, 1], [0.032, 0.326], [0.014, 0.345, 1], [-0.008, 0.33, 1], [-0.028, 0.296], [-0.046, 0.336, 1], [-0.055, 0.38, 1]]); L.push(chapa(l > 0 ? Q : Q.slice().reverse(), mCan(0.0085, g), { ...o, w: 0.0046, a: 0.004, rel: (x, y) => 0.0026 * Math.exp(-(((x * l - 0.012) / 0.006) ** 2)) + 0.0022 * Math.exp(-(((x * l + 0.022 + 0.1 * (y - 0.36)) / 0.005) ** 2)) - 0.0012 * Math.exp(-(((x * l - 0.036) / 0.0016) ** 2)) }));
+    // nervuras: quina de laca preta com vivo vermelho ao lado
+    for (const [u, y0, y1, w] of [[-0.03, 0.205, 0.318, 0.0062], [-0.012, 0.2, 0.325, 0.0054], [0.016, 0.2, 0.33, 0.0058], [0.034, 0.21, 0.34, 0.005]]) { const X = u * l; L.push(chapa([[X - w, y1], [X, y1 + 0.006], [X + w, y1], [X + w * 0.75, lerp(y0, y1, 0.3)], [X, y0], [X - w * 0.75, lerp(y0, y1, 0.3)]].reverse(), mCan(0.0062, g), { friso: false, bisel: 0.005, alto: 0.005, aresta: 0.004, esp: 0.004 })); ve.push(moldura([[X + w * 1.35, y1 - 0.01], [X + w * 1.25, lerp(y0, y1, 0.4), 1], [X + w * 0.6, y0 + 0.006]], mCan(0.0066, g), { w: 0.0026, a: 0.0024, perfil: BISEL, fechado: false, ponta: 7 })); } }
+  // gola em V por baixo da joelheira, com aro de ouro e gota vermelha
+  fr.push(moldura([[-0.05, 0.372], [-0.046, 0.344, 1], [-0.022, 0.33, 1], [0, 0.306], [0.022, 0.33, 1], [0.046, 0.344, 1], [0.05, 0.372]], mCan(0.0175), { w: 0.0056, a: 0.0046, fechado: false, ponta: 5 }), bola(0.0052).scale(1, 1, 0.7).move(...mCan(0.0215)(0, 0.33, 0)));
+  for (const l of [1, -1]) ve.push(moldura([[0.018 * l, 0.29], [0.022 * l, 0.25, 1], [0.012 * l, 0.212]], mCan(0.0075), { w: 0.0032, a: 0.003, perfil: BISEL, fechado: false, ponta: 8 }), moldura([[0.041 * l, 0.31], [0.046 * l, 0.26, 1], [0.036 * l, 0.205]], mCan(0.0068), { w: 0.0028, a: 0.0026, perfil: BISEL, fechado: false, ponta: 8 }));
   // esporão de ouro atrás, do lado de fora
   { const a = naCanela(2.35, 0.352, 0.006), d = vn(va(va(vm(OK, 0.55), vm(FK, -0.85)), [0, 0.1, 0])), p = (t, u) => va(a, va(vm(d, t), [0, u, 0])); fr.push(tube([[...p(-0.006, 0), 0.0125], [...p(0.012, 0.001), 0.0118], [...p(0.03, 0.006), 0.0078], [...p(0.05, 0.016), 0.0004]], { segments: 18, steps: 26, caps: 'round' }), torus(0.0136, 0.003, { segments: 30, sides: 10 }).align(d, p(0.004, 0))); }
   return { fundo, placa: junta(L, 'placa'), friso: join([junta(L, 'friso'), ...fr]), laca: join(ve) };
 });
 const cordasPerna = cache('oni-cordas-perna', { KN, AN, RK }, () => {
-  const C = [anelK(0.425, -0.022, 0.0072, { h: 0.006 }), anelK(0.408, -0.024, 0.0072, { h: 0.006 }), anelK(0.352, -0.016, 0.0068, { h: 0.01 }), anelK(0.338, -0.018, 0.0068, { h: 0.01 }), anelK(0.186, 0.004, 0.0078, { h: 0.004 }), anelK(0.171, 0.0, 0.0078, { h: 0.004 }), anelK(0.078, -0.004, 0.0072, { h: 0.002 }), anelK(0.064, 0.004, 0.0072, { h: 0.002 })];
+  const C = [anelK(0.425, -0.022, 0.0072, { h: 0.006 }), anelK(0.408, -0.024, 0.0072, { h: 0.006 }), arcoK(0.345, 0.03, 0.0068, 0.009), arcoK(0.33, 0.026, 0.0068, 0.009), anelK(0.186, 0.004, 0.0078, { h: 0.004 }), anelK(0.171, 0.0, 0.0078, { h: 0.004 }), anelK(0.078, -0.004, 0.0072, { h: 0.002 }), anelK(0.064, 0.004, 0.0072, { h: 0.002 })];
   // laços dos lados e pontas
   const nó = (a, y) => { const p = naCanela(a, y, 0.014), n = vn(vs(naCanela(a, y, 0.03), p)), T = vn(vx([0, 1, 0], n)); for (const l of [1, -1]) C.push(corda([p, va(p, va(vm(T, l * 0.016), [0, 0.012, 0])), va(p, va(vm(T, l * 0.03), [0, 0.002, 0])), va(p, va(vm(T, l * 0.017), [0, -0.008, 0])), va(p, vm(n, 0.002))], { r: 0.0052, ponta: true }), corda([p, va(p, va(vm(T, l * 0.008), [0, -0.016, 0])), va(p, va(vm(T, l * 0.015), va([0, -0.036, 0], vm(n, 0.003)))), va(p, va(vm(T, l * 0.012), va([0, -0.056, 0], vm(n, 0.002))))], { r: 0.0048, ponta: true })); C.push(bola(0.0092).scale(1.1, 0.9, 1).move(...va(p, vm(n, 0.003)))); };
   nó(1.9, 0.182); nó(2.6, 0.416);
   return join(C);
 });
 /* joelheira: escudo preto de orelhas pontudas que abraça o joelho, contornado de ouro, arco por cima da crista e gola em V embaixo */
-const JO = { at: naCanela(0.1, LK + 0.006, 0.016), gira: Math.atan2(FK[0], FK[2]) / DEG - 3, k: 0.94 }, noJoelho = (m) => m.scale(JO.k).rotate(-7, 0, 0).rotate(0, JO.gira, 0).move(...JO.at);
-const ESCUDO = inteiro([[-0.098, 0.052], [-0.068, 0.034, 1], [-0.054, 0.046], [-0.047, 0.078, 1], [-0.028, 0.103, 1], [0, 0.114]], [[-0.098, 0.052], [-0.094, 0.006, 1], [-0.083, -0.03], [-0.074, -0.056, 1], [-0.05, -0.079], [-0.031, -0.099, 1], [0, -0.112]]);
+const JO = { at: naCanela(0.1, LK + 0.006, 0.016), gira: Math.atan2(FK[0], FK[2]) / DEG - 9, k: 0.94 }, noJoelho = (m) => m.scale(JO.k).rotate(-7, 0, 0).rotate(0, JO.gira, 0).move(...JO.at);
+const ESCUDO = inteiro([[-0.122, 0.062], [-0.084, 0.032, 1], [-0.064, 0.044], [-0.05, 0.078, 1], [-0.03, 0.103, 1], [0, 0.114]], [[-0.122, 0.062], [-0.118, 0.012, 1], [-0.102, -0.03], [-0.092, -0.058, 1], [-0.066, -0.084], [-0.036, -0.108, 1], [0, -0.128]]);
 const mEsc = (x, y, h = 0) => { const R0 = 0.135, R = R0 + h, q = x / R0, e = 0.012 * S01(0.03, 0.11, y); return [R * Math.sin(q), y, R * Math.cos(q) - R0 - 0.9 * Math.max(0, -y - 0.03) ** 1.5 - e]; };
 const joelheira = cache('oni-joelheira', { JO, PROF, ESCUDO }, () => {
-  const c = chapa(ESCUDO, mEsc, { w: 0.0062, a: 0.0052, esp: 0.005, bisel: 0.016, alto: 0.007, aresta: 0.0055, rel: (x, y) => 0.0012 * noise(x * 60, y * 60, 4) - 0.0016 * Math.exp(-(((Math.abs(x) - 0.071 + 0.25 * (y - 0.01)) / 0.0016) ** 2)) });
+  const c = chapa(ESCUDO, mEsc, { w: 0.0062, a: 0.0052, esp: 0.005, bisel: 0.016, alto: 0.007, aresta: 0.0055, rel: (x, y) => 0.0012 * noise(x * 60, y * 60, 4) - 0.0016 * Math.exp(-(((Math.abs(x) - 0.086 + 0.25 * (y - 0.01)) / 0.0016) ** 2)) });
   // filete fino por dentro do contorno e gomos da orelha
-  const L = [c.friso]; for (const l of [1, -1]) { const P = [[0.089, 0.036], [0.084, 0.004, 1], [0.074, -0.028], [0.064, -0.05, 1], [0.044, -0.069]].map(([x, y, k]) => [x * l, y, ...(k ? [1] : [])]); L.push(moldura(P, (x, y, h) => mEsc(x, y, h + 0.0066), { w: 0.0026, a: 0.0022, perfil: BISEL, fechado: false, ponta: 6 })); }
+  const L = [c.friso]; for (const l of [1, -1]) { const P = [[0.108, 0.04], [0.104, 0.006, 1], [0.09, -0.028], [0.08, -0.052, 1], [0.056, -0.072]].map(([x, y, k]) => [x * l, y, ...(k ? [1] : [])]); L.push(moldura(P, (x, y, h) => mEsc(x, y, h + 0.0066), { w: 0.0026, a: 0.0022, perfil: BISEL, fechado: false, ponta: 6 })); }
   L.push(tube(Array.from({ length: 15 }, (_, i) => { const a = (i / 14 - 0.5) * Math.PI * 1.04, y = 0.05 + Math.cos(a) * 0.05; return [Math.sin(a) * 0.0385, y, mEsc(Math.sin(a) * 0.0385, y, 0.013)[2]]; }), { radius: 0.0032, segments: 10, steps: 60, caps: 'round' }));
   return { ouro: join(L), concha: c.placa };
 });
@@ -135,9 +144,9 @@ const sandalia = cache('oni-sandalia', { CORPO }, () => {
 function pernas() {
   add('Grevas por dentro', pares(greva.fundo), MT.couro); add('Grevas', pares(greva.placa), MT.chapa); add('Ouro das grevas', pares(greva.friso), MT.ouro); add('Laca das grevas', pares(greva.laca), MT.laca);
   add('Cordas das pernas', pares(join([cordasPerna, cordaoJoelho.corda, cordasPe.corda])), MT.corda);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => (l > 0 ? noJoelho(m) : espelha(noJoelho(m))); oniDourado('Oni do joelho ' + n, g, { nivel: 1 }); }
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => (l > 0 ? noJoelho(m) : espelha(noJoelho(m))); oniDourado('Oni do joelho ' + n, (m) => g(m.scale([0.84, 0.9, 0.88])), { nivel: 1 }); }
   add('Joelheiras', pares(noJoelho(joelheira.concha)), MT.ferro); add('Ouro das joelheiras', pares(join([noJoelho(joelheira.ouro), cordaoJoelho.ouro, cordasPe.ouro, fecho.asas])), MT.ouro);
   for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => { const q = m.scale(0.33).rotate(-8, 0, 0).rotate(0, fecho.g, 0).move(...fecho.c); return l > 0 ? q : espelha(q); }; oniDourado('Oni do tornozelo ' + n, g, { nivel: 2 }); }
   add('Pés', pares(pes), MT.couro); add('Chapas dos pés', pares(join([armaduraPe.placa, dedosPe.placa, cano.cano])), MT.chapa); add('Ouro dos pés', pares(join([armaduraPe.friso, dedosPe.ouro, cano.ouro])), MT.ouro); add('Laca dos pés', pares(join([armaduraPe.laca, dedosPe.unha])), MT.laca);
-  add('Sandálias', pares(sandalia.sola), MT.madeira); add('Ouro das sandálias', pares(sandalia.friso), MT.ouro);
+  add('Sandálias', pares(sandalia.sola), MT.madeira); add('Ouro das sandálias', pares(sandalia.friso), MT.bronze);
 }
