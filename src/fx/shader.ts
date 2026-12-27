@@ -1,8 +1,6 @@
 /** Sombreadores dos efeitos: volumes de fogo e fumaça, faíscas, anéis, cristais, e o brilho desenhado na pele das peças. */
 
-import { FXL } from '../render/surface.ts';
-
-const LIGHTS = /* glsl */ `uniform int uFxN; uniform vec4 uFxP[ ${FXL} ]; uniform vec3 uFxC[ ${FXL} ];`;
+import { FX_LIGHTS as LIGHTS } from './lights.ts';
 
 /* ---------- partículas ---------- */
 export const SPRITE_VERT = /* glsl */ `

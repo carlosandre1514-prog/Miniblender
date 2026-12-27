@@ -8,5 +8,5 @@
     "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true,
     "resolveJsonModule": true, "isolatedModules": true, "erasableSyntaxOnly": true, "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "vitrine"]
 }

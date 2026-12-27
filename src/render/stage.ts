@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../kernel/math.ts';
 import { makeEnv, type EnvData } from './env.ts';
+import { skyTexture } from './sky.ts';
 import { HEAD, VIS, shared, type Shared } from './surface.ts';
 import { TONE_GLSL, untone, type Look } from './tone.ts';
 
@@ -280,23 +281,7 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
   private cookEnv(k: string) {
     const e = this.es;
     this.env = makeEnv(e.id, { turn: e.turn, power: e.power });
-    const half = new Uint16Array(this.env.data.length),
-      H = THREE.DataUtils.toHalfFloat;
-    for (let i = 0; i < half.length; i++) half[i] = H(Math.min(6e4, this.env.data[i]));
-    const t = new THREE.DataTexture(half, this.env.w, this.env.h, THREE.RGBAFormat, THREE.HalfFloatType);
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    t.minFilter = t.magFilter = THREE.LinearFilter;
-    t.wrapS = THREE.RepeatWrapping;
-    t.flipY = false;
-    t.colorSpace = THREE.LinearSRGBColorSpace;
-    // o equirretangular do three tem o topo em v=1
-    const w4 = this.env.w * 4,
-      f = new Uint16Array(half.length);
-    for (let j = 0; j < this.env.h; j++) f.set(half.subarray(j * w4, (j + 1) * w4), (this.env.h - 1 - j) * w4);
-    t.image.data = f;
-    t.needsUpdate = true;
-    this.pmTex = this.pm.fromEquirectangular(t).texture;
-    t.dispose();
+    this.pmTex = skyTexture(this.pm, this.env);
     this.envs.set(k, { env: this.env, tex: this.pmTex });
     if (this.envs.size > 3) {
       const [o, v] = this.envs.entries().next().value!;

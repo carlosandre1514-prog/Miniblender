@@ -4,10 +4,8 @@ import { type M4, type V3, mmul, norm, xf } from '../kernel/math.ts';
 import { inverse, localOf } from '../doc/copies.ts';
 import type { Obj } from '../doc/types.ts';
 import type { Packed } from '../runtime/pack.ts';
-import type { Asset } from '../render/assets.ts';
-import type { Stage } from '../render/stage.ts';
-import { FXL, surface } from '../render/surface.ts';
 import { type Effect, Frame, type FxPlace, STRIDE, type Surface, evaluate, frameOf } from './engine.ts';
+import { FXL, type FxLights } from './lights.ts';
 import { NOISE_FRAG, SKIN_FRAG, SKIN_VERT, SPRITE_FRAG, SPRITE_VERT } from './shader.ts';
 import { SOLIDS } from './solids.ts';
 
@@ -15,18 +13,34 @@ import { SOLIDS } from './solids.ts';
 export interface Live {
   e: Effect;
   t: number;
+  /** lugar já resolvido, do efeito para a cena; sem ele o efeito acompanha a peça */ m?: M4;
 }
 /** o que os efeitos precisam saber de cada peça da janela */
 export interface FxNode {
   o: Obj;
   g: THREE.Group;
   m: THREE.Mesh | THREE.InstancedMesh | null;
-  a: Asset | null;
+  /** as texturas que o brilho consulta; sem elas ele vale para a peça toda */ a: {
+    tex: { map: THREE.Texture; orm: THREE.Texture; normal: THREE.Texture; emissive: THREE.Texture | null } | null;
+    tiles?: unknown;
+  } | null;
   inst: Float32Array | null;
 }
 export interface FxHost {
   nodes: Map<string, FxNode>;
-  mesh: (key: string) => Packed | undefined;
+  mesh: (key: string) => Pick<Packed, 'P' | 'S' | 'C'> | undefined;
+  /** material dos objetos que os efeitos jogam na cena, já sabendo receber as luzes deles */ solid: (
+    color: string,
+  ) => THREE.MeshStandardMaterial;
+}
+/** onde os efeitos aparecem: a janela da ferramenta ou o jogo */
+export interface FxStage {
+  r: THREE.WebGLRenderer;
+  U: FxLights & { uSH: THREE.IUniform<THREE.Vector3[]> };
+  es: { floor: boolean };
+  floorY: number;
+  root: THREE.Object3D;
+  env: { key: { dir: V3; color: V3 } };
 }
 interface Cloud {
   area: number;
@@ -102,7 +116,7 @@ export class FxScene {
   /** quanto tempo o obturador fica aberto numa foto, em segundos: borra o que corre */ shutter = 0;
   frame = new Frame();
   /** efeitos cuja peça não existe mais */ lost: string[] = [];
-  private stage: Stage;
+  private stage: FxStage;
   private host: FxHost;
   private list: Live[] = [];
   private noise: THREE.WebGL3DRenderTarget | null = null;
@@ -120,7 +134,7 @@ export class FxScene {
   private solid = new Map<string, THREE.InstancedMesh>();
   private white: THREE.Texture;
   private U: Record<string, THREE.IUniform>;
-  constructor(stage: Stage, host: FxHost) {
+  constructor(stage: FxStage, host: FxHost) {
     this.stage = stage;
     this.host = host;
     this.group.renderOrder = 1e4;
@@ -212,6 +226,11 @@ export class FxScene {
     o.geometry.dispose();
     this.noise = rt;
     this.U.uN3.value = rt.texture;
+  }
+  /** o ruído 3D dos efeitos, para quem mais quiser desenhar com ele */
+  grain(): THREE.Data3DTexture {
+    if (!this.noise) this.cook();
+    return this.noise!.texture as THREE.Data3DTexture;
   }
   /** a placa perdeu o que tinha: refaz no próximo desenho */
   reset() {
@@ -389,9 +408,9 @@ export class FxScene {
     F.clear();
     this.lost = [];
     this.stage.root.updateMatrixWorld(true);
-    for (const { e, t } of this.list) {
+    for (const { e, t, m } of this.list) {
       if (e.peca && !this.host.nodes.has(e.peca)) this.lost.push(e.nome);
-      const place: FxPlace = { m: this.matrix(e), floor, surface: this.surface };
+      const place: FxPlace = { m: m ?? this.matrix(e), floor, surface: this.surface };
       evaluate(e, t + dt, place, F);
     }
   }
@@ -532,7 +551,7 @@ export class FxScene {
     g.computeVertexNormals();
     const k = g.getAttribute('position').count;
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(k * 2), 2));
-    const m = surface({ layers: [], phys: {} }, this.stage.U, 0.03, 1, K.color);
+    const m = this.host.solid(K.color);
     if (s.cor) m.color.setRGB(s.cor[0], s.cor[1], s.cor[2], THREE.LinearSRGBColorSpace);
     m.metalness = K.metal;
     m.roughness = K.rough;

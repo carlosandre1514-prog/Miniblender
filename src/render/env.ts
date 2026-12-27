@@ -1,7 +1,7 @@
 import type { V3 } from '../kernel/math.ts';
 
 /** Caixa de luz ou sol visto do centro da cena. az/el em graus; w,h = meia-largura tangencial. */
-interface Lamp {
+export interface Lamp {
   az: number;
   el: number;
   w: number;
@@ -12,7 +12,7 @@ interface Lamp {
   round?: boolean;
   key?: boolean;
 }
-interface EnvDef {
+export interface EnvDef {
   l: string;
   sky: (y: number, az: number) => V3;
   lamps: Lamp[];
@@ -225,8 +225,8 @@ export const dirOf = (az: number, el: number): V3 => {
 };
 
 /** Calcula a iluminação de um ambiente. `turn` gira tudo em graus; `power` multiplica a intensidade. */
-export function makeEnv(id: string, o: { turn?: number; key?: number; power?: number; w?: number } = {}): EnvData {
-  const d = ENVS[id];
+export function makeEnv(id: string | EnvDef, o: { turn?: number; key?: number; power?: number; w?: number } = {}): EnvData {
+  const d = typeof id === 'string' ? ENVS[id] : id;
   if (!d) throw new Error(`Ambiente "${id}" não existe. Use: ${ENV_IDS.join(', ')}.`);
   const w = o.w ?? 1024,
     h = w / 2,
@@ -389,7 +389,7 @@ export function makeEnv(id: string, o: { turn?: number; key?: number; power?: nu
     return lo;
   };
   return {
-    id,
+    id: typeof id === 'string' ? id : d.l,
     w,
     h,
     data,

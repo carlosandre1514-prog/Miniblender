@@ -1,0 +1,353 @@
+@font-face {
+  font-family: Grenze;
+  src: url(./fontes/grenze.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Hanken;
+  src: url(./fontes/hanken.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --pedra: #15111a;
+  --osso: #efe2cf;
+  --osso2: #c9bcab;
+  --luz: #c08bff;
+  --beira: rgb(239 226 207 / 0.26);
+  --canto: 9px;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--pedra);
+  color: var(--osso);
+  font: 500 16px/1.4 Hanken, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--luz);
+}
+header {
+  position: fixed;
+  left: clamp(16px, 4vw, 40px);
+  right: 76px;
+  top: clamp(12px, 2.6vh, 32px);
+  pointer-events: none;
+  text-shadow: 0 1px 14px rgb(10 7 14 / 0.75);
+}
+h1 {
+  margin: 0;
+  font: 600 clamp(35px, 9.6vw, 52px) / 0.92 Grenze, 'Hanken', serif;
+  text-wrap: balance;
+}
+#dica {
+  margin: 8px 0 0;
+  max-width: 30ch;
+  color: var(--osso2);
+  transition: opacity 0.6s;
+}
+#dica.some {
+  opacity: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* placa de pedra com os cantos lascados */
+.placa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 58px;
+  padding: 0 6px;
+  font-size: 15px;
+  text-align: center;
+  line-height: 1.05;
+  background: var(--beira);
+  clip-path: polygon(
+    var(--canto) 0,
+    100% 0,
+    100% calc(100% - var(--canto)),
+    calc(100% - var(--canto)) 100%,
+    0 100%,
+    0 var(--canto)
+  );
+  transition: background 0.15s;
+}
+.placa::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: rgb(24 19 30 / 0.93);
+  clip-path: inherit;
+}
+.placa > * {
+  position: relative;
+}
+.placa svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.placa:active,
+.placa[aria-pressed='true'] {
+  background: var(--luz);
+}
+.placa[aria-pressed='true']::before {
+  background: #35224d;
+}
+.placa[aria-disabled='true'] {
+  opacity: 0.45;
+}
+.placa:focus-visible,
+.aba:focus-visible,
+#acender:focus-visible {
+  background: var(--osso);
+  outline: none;
+}
+.icone {
+  width: 46px;
+  height: 46px;
+}
+.icone .corte,
+.icone[aria-pressed='true'] .onda {
+  display: none;
+}
+.icone[aria-pressed='true'] .corte {
+  display: inline;
+}
+#mudo[aria-pressed='true'] {
+  background: var(--beira);
+}
+#mudo[aria-pressed='true']::before {
+  background: rgb(24 19 30 / 0.93);
+}
+#topo {
+  position: fixed;
+  right: clamp(12px, 3vw, 32px);
+  top: clamp(12px, 2.6vh, 32px);
+}
+#comandos {
+  position: fixed;
+  left: clamp(12px, 3vw, 40px);
+  bottom: clamp(14px, 3vh, 36px);
+  width: min(calc(100% - 24px - 134px), 330px);
+}
+#acoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#tiros {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+.aba {
+  height: 44px;
+  font-size: 15px;
+  color: var(--osso2);
+  background: none;
+  border-bottom: 2px solid transparent;
+  text-shadow: 0 1px 10px rgb(10 7 14 / 0.9);
+  white-space: nowrap;
+}
+.aba[aria-pressed='true'] {
+  color: var(--osso);
+  border-color: var(--luz);
+}
+.aba:focus-visible {
+  color: var(--pedra);
+  text-shadow: none;
+}
+#atirar {
+  position: fixed;
+  right: clamp(10px, 3vw, 40px);
+  bottom: clamp(12px, 3vh, 36px);
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  line-height: 1;
+  touch-action: none;
+  background: radial-gradient(circle, rgb(30 23 38 / 0.92) 0 62%, rgb(24 19 30 / 0.55) 63% 100%);
+  transition: transform 0.08s;
+}
+#atirar svg {
+  position: absolute;
+  inset: 0;
+  stroke: none;
+}
+#balas path {
+  fill: rgb(239 226 207 / 0.14);
+}
+#balas path.tem {
+  fill: var(--luz);
+}
+#balas path.cano {
+  fill: var(--osso);
+}
+#atirar strong {
+  font: 700 34px/1 Hanken, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#atirar span {
+  margin-top: 3px;
+  font-size: 15px;
+}
+#atirar.aperta {
+  transform: scale(0.95);
+  background: radial-gradient(circle, #46286b 0 62%, rgb(24 19 30 / 0.55) 63% 100%);
+}
+#atirar:focus-visible {
+  outline: 2px solid var(--osso);
+  outline-offset: 2px;
+}
+#entrada {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: clamp(48px, 13vh, 130px);
+  padding: 0 24px;
+  text-align: center;
+}
+#barra {
+  width: min(260px, 100%);
+  height: 3px;
+  margin: 0 auto 14px;
+  background: rgb(239 226 207 / 0.18);
+}
+#barra i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--osso);
+}
+#peso {
+  margin: 0 auto;
+  max-width: 34ch;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 10px rgb(10 7 14 / 0.9);
+}
+#acender {
+  height: 58px;
+  padding: 0 30px;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--pedra);
+  background: var(--osso);
+  --canto: 12px;
+  clip-path: polygon(
+    var(--canto) 0,
+    100% 0,
+    100% calc(100% - var(--canto)),
+    calc(100% - var(--canto)) 100%,
+    0 100%,
+    0 var(--canto)
+  );
+}
+#acender:active,
+#acender:focus-visible {
+  background: #fff6e8;
+}
+.solto {
+  transition:
+    opacity 0.7s 0.5s,
+    transform 0.7s 0.5s;
+}
+body:not([data-fase='pronta']) .solto {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+}
+body[data-fase='pronta'] #entrada,
+[hidden] {
+  display: none !important;
+}
+body[data-fase='erro'] #barra {
+  display: none;
+}
+/* telefone deitado e janelas baixas */
+@media (max-height: 520px) {
+  h1 {
+    font-size: 34px;
+  }
+  #comandos {
+    width: 300px;
+  }
+  #acoes .placa {
+    height: 44px;
+    flex-direction: row;
+    justify-content: start;
+    gap: 8px;
+    padding: 0 10px;
+    text-align: start;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  #comandos {
+    width: 380px;
+  }
+  #acoes .placa {
+    height: 48px;
+    flex-direction: row;
+    justify-content: start;
+    gap: 9px;
+    padding: 0 14px;
+    text-align: start;
+    font-size: 16px;
+  }
+  #atirar {
+    width: 148px;
+    height: 148px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

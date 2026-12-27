@@ -9,6 +9,7 @@ import type { MatSpec } from '../material/spec.ts';
 import { type Asset, Assets, QUALITY, type Quality } from './assets.ts';
 import { type CamState, OrbitCam, applyCam, frame } from './camera.ts';
 import { type Accum, type EnvState, type Mode, Stage, lit } from './stage.ts';
+import { surface } from './surface.ts';
 import { FxScene, type Live } from '../fx/render.ts';
 
 export interface Bank {
@@ -121,7 +122,11 @@ export class View {
     this.home0.userData.top = true;
     this.stage.root.add(this.home0);
     this.assets = new Assets(this.r, this.stage.U, o.quality ?? QUALITY.alta);
-    this.fx = new FxScene(this.stage, { nodes: this.nodes, mesh: (k) => this.bank?.meshes.get(k) });
+    this.fx = new FxScene(this.stage, {
+      nodes: this.nodes,
+      mesh: (k) => this.bank?.meshes.get(k),
+      solid: (color) => surface({ layers: [], phys: {} }, this.stage.U, 0.03, 1, color),
+    });
     this.stage.scene.add(this.fx.group);
     this.stage.fx = this.fx;
     this.cam = new OrbitCam(canvas);

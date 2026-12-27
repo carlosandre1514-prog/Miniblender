@@ -438,18 +438,21 @@ export async function gameScene(
       J: number[] = [],
       W: number[] = [],
       I = new Map<number, number[]>(),
+      /** onde cada peça ficou na lista de triângulos: o motor acende ou esconde uma peça sem precisar de malha própria */
+      own = new Map<number, [string, number, number][]>(),
       t = new THREE.Vector3(),
       M = new THREE.Matrix4(),
       R = new THREE.Matrix3(),
       D = new THREE.Matrix3();
     for (const n of L) {
-      const k = assets.indexOf(n.a!),
+      const was = new Map([...I].map(([key, q]) => [key, q.length])),
+        k = assets.indexOf(n.a!),
         g = low[k],
         [x, y] = at[k],
         A = n.inst,
         F = light.show[nodes.indexOf(n)],
         skin = rigged && g.joints && g.weights ? n.o.skin : undefined,
-        own = Math.max(0, bone(n.o.id) - 1),
+        host = Math.max(0, bone(n.o.id) - 1),
         // malha para a cena por osso: iguais no repouso, diferentes se alguém mexeu num osso
         JM = skin?.joints.map((j, i) => new THREE.Matrix4().fromArray(skin.bind, 16 * i).premultiply(v.nodes.get(j)!.g.matrixWorld)),
         JB = skin?.joints.map((j) => bones.indexOf(j)),
@@ -490,7 +493,7 @@ export async function gameScene(
               if (rigged)
                 for (let z = 0; z < 4; z++) {
                   const s = skin ? g.weights![4 * w + z] : z ? 0 : 1;
-                  J.push(s ? (skin ? JB![g.joints![4 * w + z]] : own) : 0);
+                  J.push(s ? (skin ? JB![g.joints![4 * w + z]] : host) : 0);
                   W.push(s);
                 }
             }
@@ -507,8 +510,13 @@ export async function gameScene(
           }
         });
       }
+      for (const [key, q] of I) {
+        const w = was.get(key) ?? 0;
+        if (q.length > w) (own.get(key) ?? own.set(key, []).get(key)!).push([n.o.id, w, q.length - w]);
+      }
     }
     if (!P.length) return null;
+    const parts: [string, number, number, number][] = [];
     const geo = new THREE.BufferGeometry(),
       used: THREE.Material[] = [],
       F: number[] = [];
@@ -522,11 +530,12 @@ export async function gameScene(
     }
     for (const [key, L] of [...I].sort((a, b) => a[0] - b[0])) {
       geo.addGroup(F.length, L.length, used.push(mats[key >> 2][key & 3]) - 1);
+      for (const [id, a, n] of own.get(key)!) parts.push([id, used.length - 1, a, n]);
       for (const q of L) F.push(q);
     }
     geo.setIndex(F);
     tris += F.length / 3;
-    return { geo, mat: used.length === 1 ? used[0] : used };
+    return { geo, mat: used.length === 1 ? used[0] : used, parts };
   };
   // peça solta (arma no coldre, faca) continua separada, para o jogo poder escondê-la ou trocá-la
   const loose = (id: string) => up(id, (q) => !!by.get(q)?.loose),
@@ -537,6 +546,7 @@ export async function gameScene(
       L = bones.map((id) => node.get(id)! as unknown as THREE.Bone);
     m.name = name;
     m.frustumCulled = false;
+    m.userData.pecas = r.parts;
     scene.add(m);
     m.bind(new THREE.Skeleton(L), new THREE.Matrix4());
   }
@@ -551,6 +561,7 @@ export async function gameScene(
     if (!r) continue;
     const m = new THREE.Mesh(r.geo, r.mat);
     m.name = b ? bones[b - 1] + '_malha' : name;
+    m.userData.pecas = r.parts;
     host.add(m);
   }
   const d = size.map((q, i) => q * assets[i].src.geo.density).sort((a, b) => a - b);
