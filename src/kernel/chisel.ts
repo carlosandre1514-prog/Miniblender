@@ -7,6 +7,7 @@ export interface ChiselOpts {
   /** altura que a aresta não passa, mesmo onde o contorno é largo */ top?: number;
   /** parede reta na borda, antes de o flanco subir */ wall?: number;
   /** quanto a peça entra no chão */ sink?: number;
+  /** a parede e o fundo afinam junto com as pontas; 0 mantém a espessura até o fim */ taper?: number;
   /** chanfro estreito na borda, que pega a luz */ lip?: number;
   /** perfil do flanco: pares [caminho da borda à aresta, altura], de 0 a 1. Sem ele o flanco é reto */ cut?: V2[];
   /** contorno curvo entre as pontas, amostrado neste passo. Sem ele, cada lado vira uma faceta */ step?: number;
@@ -132,9 +133,10 @@ export function chisel(outline: ArrayLike<number>[], o: ChiselOpts = {}): Mesh {
   if (outline.length < 3) throw new Error('chisel precisa de um contorno com pelo menos 3 pontos.');
   let G = outline.map((p) => [p[0], p[1], p[2] ?? 0] as P3);
   if (area(G) < 0) G.reverse();
-  const { rise = 0.6, top = Infinity, wall = 0, sink = 0, lip = 0, step = 0, rough = 0, on = () => 0 } = o,
+  const { rise = 0.6, top = Infinity, wall = 0, sink = 0, taper = 1, lip = 0, step = 0, rough = 0, on = () => 0 } = o,
+    twin = o.back === 'twin',
     R = new Rng(o.seed ?? 1);
-  let tip = G.map(() => true);
+  let tip = G.map((p, i) => turn(G[(i + G.length - 1) % G.length], p, G[(i + 1) % G.length]) > 1.25);
   if (step) ({ G, tip } = flow(G, step));
   const n = G.length,
     T = delaunay(G),
@@ -279,7 +281,7 @@ export function chisel(outline: ArrayLike<number>[], o: ChiselOpts = {}): Mesh {
     }),
     base = G.map((p) => on(p[0], p[1]) + p[2]),
     // a máscara da aresta na borda é a meia largura do lugar: a do nó mais próximo
-    half = G.map((p) => {
+    half = G.map((p, i) => {
       let d = Infinity,
         r = 0;
       for (const q of nodes) {
@@ -289,10 +291,14 @@ export function chisel(outline: ArrayLike<number>[], o: ChiselOpts = {}): Mesh {
           r = q.r;
         }
       }
-      return r;
+      return tip[i] ? 0 : r;
     }),
-    B = G.map((p, i) => add(p[0], p[1], base[i] + wall, 0, tip[i] && step ? 0 : half[i])),
-    S = nodes.map((q, i) => add(q.x, q.y, on(q.x, q.y) + q.z + wall + H[i], q.r, 0)),
+    // fração da espessura que sobra perto das pontas
+    full = (r: number) => (taper ? Math.min(1, r / (taper * (wall + sink) || 1)) : 1),
+    // a lâmina afina pelos dois lados, em volta do plano do meio
+    up = (r: number) => (twin ? (wall * (1 + full(r))) / 2 : wall * full(r)),
+    B = G.map((p, i) => add(p[0], p[1], base[i] + up(half[i]), 0, half[i])),
+    S = nodes.map((q, i) => add(q.x, q.y, on(q.x, q.y) + q.z + up(q.r) + H[i], q.r, 0)),
     rungs = new Map<number, number[]>(),
     /** pontos do raio que sobe da borda i até o nó s */ rung = (i: number, s: number) => {
       const k = i * nodes.length + s;
@@ -308,7 +314,7 @@ export function chisel(outline: ArrayLike<number>[], o: ChiselOpts = {}): Mesh {
             h = free ? h0 * (1 + R.range(-0.2, 0.2) * rough) : h0,
             x = lerp(p[0], q.x, t),
             y = lerp(p[1], q.y, t);
-          return add(x, y, on(x, y) + lerp(p[2], q.z, t) + wall + H[s] * h, t * q.r, (1 - t) * q.r);
+          return add(x, y, on(x, y) + lerp(p[2], q.z, t) + lerp(up(half[i]), up(q.r), t) + H[s] * h, t * q.r, (1 - t) * q.r);
         });
         L = [B[i], ...L, S[s]];
         rungs.set(k, L);
@@ -327,15 +333,17 @@ export function chisel(outline: ArrayLike<number>[], o: ChiselOpts = {}): Mesh {
     }
   }
   // parede e costas
-  const twin = o.back === 'twin',
-    fTop = F.length,
-    D =
-      (twin ? wall : wall + sink) > 0 ? G.map((p, i) => add(p[0], p[1], base[i] - (twin ? 0 : sink), twin ? 0 : -wall - sink, half[i])) : B;
-  if (D !== B)
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      F.push([D[i], D[j], B[j], B[i]]);
-    }
+  const fTop = F.length,
+    D = G.map((p, i) => {
+      const f = full(half[i]),
+        w = (twin ? wall : wall + sink) * f;
+      return w > 1e-6 ? add(p[0], p[1], twin ? base[i] + wall - up(half[i]) : base[i] - sink * f, twin ? 0 : -w, half[i]) : B[i];
+    });
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n,
+      f = [D[i], D[j], B[j], B[i]].filter((v, k, q) => q.indexOf(v) === k);
+    if (f.length > 2) F.push(f);
+  }
   if (twin) {
     // o outro lado é o reflexo no plano médio da parede; a borda é a mesma
     const W = new Map(B.map((v, i) => [v, D[i]])),

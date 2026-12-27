@@ -153,7 +153,7 @@ void main(){ vec3 p=vec3(vUv,uZ); float e,z; float a=per(p,4.0)+0.5*per(p+0.31,8
 export const SKIN_VERT = /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
-uniform mat4 uRest; varying vec3 vR; varying vec3 vM; varying vec3 vN; varying vec3 vV; varying vec2 vU;
+uniform mat4 uRest; varying vec3 vR; varying vec3 vM; varying vec3 vN; varying vec3 vV; varying vec3 vE; varying vec2 vU;
 void main(){
   vU=uv;
   vec4 rp=vec4(position,1.0); vec3 rn=normal;
@@ -161,6 +161,8 @@ void main(){
   rp=instanceMatrix*rp; rn=mat3(instanceMatrix)*rn;
   #endif
   vR=(uRest*rp).xyz; vM=mat3(uRest)*rn;
+  /* de onde se olha, no mesmo espaço do desenho: é o que dá fundo à energia de dentro */
+  vE=(uRest*(isPerspectiveMatrix(projectionMatrix)?inverse(modelViewMatrix)*vec4(0,0,0,1):rp+vec4((inverse(modelViewMatrix)*vec4(0,0,1,0)).xyz,0.0))).xyz-vR;
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
@@ -175,8 +177,8 @@ void main(){
 export const SKIN_FRAG = /* glsl */ `
 precision highp sampler3D;
 uniform sampler3D uN3; uniform sampler2D tMap; uniform sampler2D tOrm; uniform sampler2D tEmi; uniform sampler2D tNor; uniform bvec4 uHas;
-uniform int uPat; uniform int uOnde; uniform vec3 uCor; uniform vec3 uCor2; uniform vec3 uAlvo; uniform float uK; uniform float uAnda; uniform float uFase; uniform float uEsc; uniform float uLarg; uniform float uFundo; uniform float uBorda; uniform vec3 uDir; uniform float uSeed;
-varying vec3 vR; varying vec3 vM; varying vec3 vN; varying vec3 vV; varying vec2 vU;
+uniform int uPat; uniform int uOnde; uniform vec3 uCor; uniform vec3 uCor2; uniform vec3 uAlvo; uniform float uK; uniform float uAnda; uniform float uFase; uniform float uEsc; uniform float uLarg; uniform float uFundo; uniform float uBorda; uniform float uFunda; uniform float uJit; uniform vec3 uDir; uniform float uSeed;
+varying vec3 vR; varying vec3 vM; varying vec3 vN; varying vec3 vV; varying vec3 vE; varying vec2 vU;
 float sat(float x){ return clamp(x,0.0,1.0); }
 vec3 h33(vec3 p){ p=fract(p*vec3(0.1031,0.1030,0.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 vec3 hue(float h){ return sat(1.0)*clamp(abs(mod(h*6.0+vec3(0,4,2),6.0)-3.0)-1.0,0.0,1.0); }
@@ -201,6 +203,14 @@ void main(){
   else if(uPat==8){ float a=texture(uN3,P*0.09+so).r, b=texture(uN3,P*0.21-so).a; float neb=smoothstep(0.35,0.85,a*0.6+b*0.5); A=mix(uCor,uCor2,smoothstep(0.35,0.7,b)); I=neb*neb*0.8; hot=0.0; for(int i=0;i<3;i++){ float z=2.2*pow(1.9,float(i)); vec3 c=P*z, id=floor(c), h=h33(id+uSeed+float(i)*17.0); vec3 o=c-id-0.25-0.5*h; float tw=0.55+0.45*cos(6.2831853*(floor(1.0+h.y*3.0)*uFase+h.x)); float st=smoothstep(0.17*(0.35+h.z*0.65),0.0,length(o))*step(0.62,h.x)*tw; I+=st*2.6; hot=max(hot,st); } B=vec3(1.0); }
   else if(uPat==9){ vec3 an=abs(normalize(vM)); vec3 U=normalize(abs(D.y)<0.9?cross(D,vec3(0,1,0)):vec3(0,0,1)); vec3 W=cross(D,U); vec3 aw=vec3(abs(dot(an,abs(D)))*0.5,abs(dot(normalize(vM),W))*0.75,abs(dot(normalize(vM),U))); vec2 q=aw.x>max(aw.y,aw.z)?vec2(dot(P,W),dot(P,U)):vec2(dot(P,D),aw.y>aw.z?dot(P,U):dot(P,W)); q*=1.6; vec2 id=floor(q), f=fract(q)-0.5; float h=h33(vec3(id,uSeed)).x; if(h>0.5) f.x=-f.x; float w=lw*0.16+0.012, aa=fwidth(q.x)*1.2+1e-4; float a=min(max(abs(f.x),-f.y),1.0), l=1.0; l=min(abs(f.y)+step(0.0,-f.x-0.5),9.0); float d1=h<0.33||h>0.8?abs(f.y):max(abs(f.x-f.y*0.0),0.0); d1=h<0.33?abs(f.y):h<0.62?min(max(abs(f.y),f.x-0.0),max(abs(f.x),-f.y)):h<0.8?abs(f.x):min(abs(f.y),length(f)-0.0); float ln=1.0-smoothstep(w,w+aa,d1); float dot2=(1.0-smoothstep(0.11,0.11+aa,length(f)))*step(0.86,h); float go=pow(0.5+0.5*cos((s*0.22+h33(vec3(id.y,3.0,uSeed)).y-uAnda)*6.2831853),5.0); I=max(ln,dot2)*(0.3+1.1*go); hot=max(ln,dot2)*go; }
   else if(uPat==10){ vec3 U=normalize(abs(D.y)<0.9?cross(D,vec3(0,1,0)):vec3(0,0,1)), W=cross(D,U); float an=abs(dot(normalize(vM),W)); vec2 q=vec2(dot(P,D),mix(dot(P,W),dot(P,U),step(0.7,an)))*1.8; q.y*=1.15; float best=9.0, tone=0.0; for(int j=0;j<3;j++){ float row=floor(q.x)-float(j)+1.0, o=0.5*mod(row,2.0); vec2 c=vec2(row,floor(q.y-o)+0.5+o), d=(q-c)*vec2(0.72,1.0); float R=length(d); if(q.x>=row&&R<0.62){ best=0.62-R; tone=h33(vec3(c,uSeed)).x; break; } } float ed=1.0-smoothstep(lw*0.12,lw*0.42+0.02,best); float go=0.5+0.5*cos((s*0.3+tone*0.35-uAnda)*6.2831853); I=ed*(0.4+0.8*go)+0.22*pow(go,8.0); hot=ed*go; }
+  else if(uPat==12){ /* energia por dentro: o olhar dobra na superfície e atravessa oito camadas de luz no fundo da peça */
+    vec3 Q=normalize(vM), E=normalize(vE); if(dot(Q,E)<0.0) Q=-Q; vec3 d=refract(-E,Q,0.64)*uFunda; float w=6.2831853*uFase, nu=0.0, fi=0.0, gr=0.0, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))+abs(uJit)); vec3 gi=0.07*vec3(cos(w),sin(w),cos(w+2.1));
+    float lum=uHas.z?sat(max(max(texture2D(tEmi,vU).r,texture2D(tEmi,vU).g),texture2D(tEmi,vU).b)*1.25):0.7;
+    for(int i=0;i<8;i++){ float z=(float(i)+jit)*0.125, k=0.125*mix(1.25,0.7,z); vec3 q=(vR+d*z)/uEsc; vec4 a=texture(uN3,q*0.15+so+gi), b=texture(uN3,q*0.36+so.zxy-gi.yzx*1.6+(a.rag-0.5)*0.22);
+      float nv=smoothstep(0.38,0.78,a.r), l=1.0-abs(b.r*2.0-1.0), l2=1.0-abs(b.a*2.0-1.0); nu+=nv*k; fi+=(pow(l,mix(26.0,7.0,uLarg))+0.6*pow(l2,mix(34.0,10.0,uLarg)))*(0.25+1.1*nv)*k;
+      if(i==2||i==5){ vec3 c=q*2.2+float(i)*3.7, id=floor(c), h=h33(id+uSeed); float tw=pow(0.5+0.5*cos(w*floor(1.0+h.y*3.0)+h.x*6.2831853),4.0); gr+=smoothstep(0.10*(0.4+0.6*h.z),0.0,length(c-id-0.3-0.4*h))*step(0.72,h.x)*tw; } }
+    float go=0.5+0.5*cos((s*0.22+(n1.a-0.5)*0.8-uAnda)*6.2831853), m0=mix(0.3,1.5,lum); go*=go;
+    I=(nu*(0.5+0.7*go)+fi*(1.1+2.2*go)+gr*1.5)*m0; hot=sat(fi*(0.9+1.6*go)+gr); }
   else { vec4 a=texture(uN3,P*0.3+so), b=texture(uN3,P*0.9+so.zxy); float r1=1.0-abs(a.r*2.0-1.0), r2=1.0-abs(b.a*2.0-1.0); float f=pow(sat(r1*0.65+r2*0.5),mix(10.0,2.5,uLarg)); vec3 id=floor(P*3.4), h=h33(id+uSeed); float gl=pow(sat(1.0-abs(dot(normalize(h-0.5),V)+0.2*sin(6.2831853*(uFase+h.x)))*6.0),2.0)*step(0.6,h.z); I=f*(0.55+0.45*n1.g)+gl*0.9+0.35*pow(fre,2.5); hot=max(gl,f*f); }
   I=mix(I,1.0,uFundo*0.6)*m; float e=uBorda*pow(fre,2.6)*m;
   gl_FragColor=vec4((mix(A,B,sat(hot))*I+A*e)*uK,0.0);

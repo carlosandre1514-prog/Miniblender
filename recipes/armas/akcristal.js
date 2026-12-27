@@ -6,30 +6,33 @@ const brilho = param('brilho', 1, { min: 0, max: 3, label: 'Brilho dos cristais'
 const corC = param('cor', '#8a1cff', { label: 'Cor do cristal' });
 const RGB = [1, 3, 5].map((i) => Math.pow(parseInt(corC.slice(i, i + 2), 16) / 255, 2.2)), v3 = (k, p = 0) => `vec3(${RGB.map((c) => (c * k + p).toFixed(4)).join(',')})`;
 // cristal: miolo aceso, cada faceta num tom, e as quinas desenhadas em luz. O cinzel guarda em rim e ridge a distância (mm) até a borda e até a aresta
-const cristal = mat({ color: corC, rough: 0.1, metal: 0 }).glsl(`
-  float lr=abs(attr('ridge')), le=attr('rim'), w=lr+max(le,0.0), t=sat(le/max(w,0.4)), id=attr('id'), fc=hash(floor(N*11.0+0.5)+id*31.0), n=fbm(P*42.0+id*9.0,4), v=ridge(warp(P*vec3(60.0,85.0,60.0)+id*5.0,0.6,1.7),3);
-  float corpo=smoothstep(1.0,9.0,w), miolo=sat(smoothstep(0.05,0.95,t)*corpo*(0.3+0.9*fc)+0.3*n*corpo), veio=smoothstep(0.86,0.985,v)*corpo*t, aresta=line(lr*0.001,0.00028), borda=line(le*0.001,0.00022);
-  vec3 fundo=${v3(0.14)}, viva=mix(${v3(1)},vec3(0.75,0.03,1.0),0.5), quente=vec3(1.0,0.14,1.0), clara=vec3(0.9,0.62,1.0);
-  s.color=mix(${v3(0.3)},viva*0.85,miolo); s.color=mix(s.color,clara,0.8*max(aresta,0.7*borda));
-  s.emit=(mix(fundo,viva,miolo)*(0.45+0.85*fc)+quente*0.55*miolo*miolo*miolo+clara*(0.6*aresta+0.35*borda)+vec3(0.9,0.35,1.0)*0.45*veio)*$b;
-  s.rough=0.06+0.12*fc; s.metal=0.0; s.height+=0.00004*n;`, { b: 0.7 * brilho }, { label: 'Cristal aceso' }).phys({ clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.35, iridescenceIOR: 1.6 }).name('Cristal');
+const cristal = mat({ color: corC, rough: 0.12, metal: 0 }).glsl(`
+  float id=attr('id'), tem=step(0.0001,id), lr=mix(2.5,abs(attr('ridge')),tem), le=mix(3.0,attr('rim'),tem), w=lr+max(le,0.0), t=sat(le/max(w,0.4)), fc=hash(floor(N*11.0+0.5)+id*31.0), corpo=smoothstep(0.6,7.0,w);
+  float nu=0.5+0.5*fbm(warp(P*34.0+id*9.0,0.7,1.4),4), n=fbm(P*90.0+id*5.0,3), v=ridge(warp(P*vec3(46.0,70.0,46.0)+id*5.0,0.8,1.7),3), veio=smoothstep(0.84,0.99,v)*(0.35+0.65*corpo)*smoothstep(0.1,0.5,t);
+  float q=sat(0.62*smoothstep(0.02,0.95,t)*(0.45+0.55*corpo)+0.34*(fc-0.35)+0.75*(nu-0.42)*(0.4+0.6*t)), aresta=line(lr*0.001,0.00017), borda=line(le*0.001,0.00012);
+  vec3 breu=${v3(0.075)}*vec3(0.75,0.6,1.0), viva=mix(${v3(0.95)},vec3(0.42,0.01,0.95),0.35), quente=vec3(0.92,0.16,1.0), clara=vec3(0.95,0.7,1.0);
+  vec3 luz=mix(breu,viva,smoothstep(0.05,0.55,q)); luz=mix(luz,quente,smoothstep(0.5,0.95,q)); luz=mix(luz,clara,0.75*smoothstep(0.86,1.12,q+0.25*veio));
+  s.color=mix(${v3(0.12)},viva*0.6,smoothstep(0.1,0.8,q)); s.color=mix(s.color,clara,0.7*max(aresta,0.5*borda));
+  s.emit=(luz*(0.55+0.75*q)*(0.9+0.2*n)+quente*0.55*veio+clara*(0.55*aresta*(0.35+0.65*t)*(0.6+0.7*nu)+0.2*borda))*$b;
+  s.rough=0.08+0.14*fc; s.metal=0.0; s.height+=0.00003*n;`, { b: 0.95 * brilho }, { label: 'Cristal aceso' }).phys({ clearcoat: 0.45, clearcoatRoughness: 0.04, specularIntensity: 0.55 }).name('Cristal');
 const gema = mat({ color: '#d040ff', rough: 0.15, metal: 0 }).glsl(`s.emit=mix(${v3(1.5)},vec3(1.3,0.12,1.35),0.65)*$b;`, { b: 1.6 * brilho }, { label: 'Gema' }).phys({ clearcoat: 1 }).name('Gema');
-const osso = mat({ color: '#efdfc8', rough: 0.45, metal: 0 }).glsl(`
-  float lr=abs(attr('ridge')), le=attr('rim'), id=attr('id'), tem=step(0.0001,id), w=lr+max(le,0.0), t=sat(le/max(w,0.4)), a=fbm(P*80.0,5), f=ridge(P*vec3(45.0,230.0,120.0)+id*7.0,4), k=smoothstep(0.8,0.98,f)*smoothstep(0.5,3.0,lr);
-  float aresta=tem*line(lr*0.001,0.0005), fundo=tem*smoothstep(1.0,6.0,w)*sin(3.14159*sat(t*1.05));
-  s.color*=0.93+0.14*a; s.color=mix(s.color,s.color*vec3(0.74,0.57,0.45),0.55*fundo); s.color=mix(s.color,vec3(0.2,0.11,0.06),0.35*k); s.color=mix(s.color,vec3(0.98,0.9,0.77),0.8*aresta); s.color*=mix(1.0,0.45,tem*smoothstep(0.0,-2.5,le));
-  s.height-=0.0001*k; s.rough=sat(0.42+0.18*a-0.1*aresta+0.2*k);`, {}, { label: 'Osso' })
-  .layer('cavitycolor', { color: '#33200f', amount: 0.7 }).phys({ clearcoat: 0.25, clearcoatRoughness: 0.35 }).name('Osso');
+const osso = mat({ color: '#fff3e8', rough: 0.42, metal: 0 }).glsl(`
+  float lr=abs(attr('ridge')), le=attr('rim'), id=attr('id'), tem=step(0.0001,id), w=lr+max(le,0.0), t=sat(le/max(w,0.4)), a=fbm(P*80.0,5), g=fbm(P*vec3(30.0,60.0,40.0)+id*7.0,3), f=ridge(P*vec3(45.0,230.0,120.0)+id*7.0,4), k=smoothstep(0.84,0.99,f)*smoothstep(0.8,3.0,lr), fc=hash(floor(N*7.0+0.5)+id*17.0);
+  float aresta=tem*line(lr*0.001,0.00032), fio=tem*line(le*0.001,0.0002), fundo=tem*smoothstep(0.8,5.0,w)*pow(sat(1.0-t),0.8);
+  s.color*=0.95+0.1*a+0.1*g; s.color*=mix(1.0,0.86+0.24*fc,tem); s.color=mix(s.color,s.color*vec3(0.62,0.42,0.33),0.62*fundo); s.color=mix(s.color,vec3(0.17,0.08,0.05),0.4*k); s.color=mix(s.color,vec3(1.0,0.95,0.88),0.9*max(aresta,0.55*fio)); s.color*=mix(1.0,0.3,tem*smoothstep(0.0,-2.0,le));
+  s.height-=0.0001*k; s.rough=sat(0.38+0.18*a-0.1*aresta+0.2*k);`, {}, { label: 'Osso' })
+  .layer('cavitycolor', { color: '#2c170d', amount: 0.75 }).phys({ clearcoat: 0.35, clearcoatRoughness: 0.3 }).name('Osso');
 // pedra: basalto com lascas; a quina de cada laje é mais clara
-const pedraE = mat({ color: '#35303d', rough: 0.45, metal: 0.25 }).glsl(`
-  float id=attr('id'), tem=step(0.0001,id), le=attr('rim'), a=fbm(P*70.0+id*13.0,5), l=ridge(P*vec3(120.0,260.0,160.0)+id*9.0,4), r=smoothstep(0.88,0.98,ridge(warp(P*60.0+id*3.0,0.5,1.5),3)), q=max(tem*max(line(attr('ridge')*0.001,0.00022),0.7*line(le*0.001,0.0002)),(1.0-tem)*smoothstep(0.5,0.8,EDGE));
-  s.color*=(0.6+0.8*id*tem+0.35*(1.0-tem))*(0.85+0.45*a); s.rough=sat(0.36+0.22*a+0.12*id); s.height+=0.00012*l+0.00008*a; s.height-=0.0003*r; s.color*=1.0-0.6*r; s.color=mix(s.color,vec3(0.3,0.26,0.4),0.42*q); s.color*=mix(1.0,0.25,tem*smoothstep(0.0,-2.0,le));`, {}, { label: 'Basalto' })
-  .layer('cavitycolor', { color: '#050308', amount: 0.5 }).name('Escamas de pedra');
+const pedraE = mat({ color: '#4b4358', rough: 0.42, metal: 0.3 }).glsl(`
+  float id=attr('id'), tem=step(0.0001,id), le=attr('rim'), lr=abs(attr('ridge')), fc=hash(floor(N*9.0+0.5)+id*13.0), a=fbm(P*70.0+id*13.0,5), l=ridge(P*vec3(120.0,260.0,160.0)+id*9.0,4), r=smoothstep(0.9,0.985,ridge(warp(P*60.0+id*3.0,0.5,1.5),3));
+  float q=max(tem*max(0.75*line(lr*0.001,0.00018),line(le*0.001,0.00024)),(1.0-tem)*smoothstep(0.45,0.8,EDGE));
+  s.color*=(0.34+0.42*id*tem+0.55*fc+0.2*(1.0-tem))*(0.85+0.4*a); s.rough=sat(0.34+0.2*a+0.14*fc); s.height+=0.00010*l+0.00007*a; s.height-=0.00025*r; s.color*=1.0-0.6*r; s.color=mix(s.color,vec3(0.36,0.31,0.5),0.62*q); s.metal=mix(s.metal,0.0,q); s.color*=mix(1.0,0.2,tem*smoothstep(0.0,-1.6,le));`, {}, { label: 'Basalto' })
+  .layer('cavitycolor', { color: '#050308', amount: 0.45 }).name('Escamas de pedra');
 // por baixo das escamas: pedra escura com brasa roxa, que aparece pelas frestas
 const brasa = mat({ color: '#100c18', rough: 0.55, metal: 0.2 }).glsl(`float a=fbm(P*24.0+4.0,4), m=smoothstep(-0.1,0.45,a), n=ridge(P*150.0,3); s.color=mix(s.color,${v3(0.55)},0.7*m); s.emit+=mix(${v3(0.9)},vec3(0.75,0.04,0.95),0.45)*m*(0.4+0.8*n)*$b; s.height+=0.00012*n;`, { b: 0.8 * brilho }, { label: 'Brasa' }).name('Brasa');
-const placas = brasa, preto = mat({ color: '#3b3644', rough: 0.4, metal: 0.6 }).glsl(`float a=fbm(P*110.0,4), b=fbm(P*26.0+9.0,4); s.color*=1.0+0.35*b; s.rough=sat(s.rough+0.12*a);
+const placas = brasa, preto = mat({ color: '#4d465c', rough: 0.4, metal: 0.55 }).glsl(`float a=fbm(P*110.0,4), b=fbm(P*26.0+9.0,4); s.color*=1.0+0.35*b; s.rough=sat(s.rough+0.12*a);
   float r=ridge(P*vec3(38.0,95.0,95.0)+1.7,3), m=smoothstep(0.55,0.75,0.5+0.5*fbm(P*22.0+2.2,3)), f=smoothstep(0.92,0.97,r)*m; s.emit+=mix(${v3(1.2)},vec3(1.0,0.05,1.1),0.4)*f*$b; s.color=mix(s.color,${v3(0.6)},f); s.height-=0.00025*f;`, { b: 0.9 * brilho }, { label: 'Metal com fendas' })
-  .layer('cavitycolor', { color: '#050308', amount: 0.5 }).layer('edgewear', { color: '#8d869c', amount: 0.4, metal: 1, rough: 0.28 }).name('Metal negro');
+  .layer('cavitycolor', { color: '#050308', amount: 0.5 }).layer('edgewear', { color: '#a39ab8', amount: 0.55, metal: 1, rough: 0.28 }).name('Metal negro');
 const PEDRA = ['Tampa', 'Guarda-mão', 'Telha', 'Punho'], PRETO = ['Caixa', 'Botão da mola', 'Vareta', 'Trava do tubo de gases', 'Alça de mira', 'Cursor da alça', 'Massa de mira', 'Transportador do ferrolho', 'Anel do guarda-mão', 'Cano', 'Freio de boca', 'Bloco da massa', 'Bloco de gases', 'Tubo de gases', 'Bloco da alça', 'Seletor', 'Eixo do seletor', 'Guarda-mato', 'Retém do carregador', 'Munhão', 'Rebites', 'Pino do guarda-mão'];
 const gatilho = mat({ color: '#2a1140', rough: 0.25, metal: 0.4 }).glsl(`s.emit=mix(${v3(0.8)},vec3(0.7,0.03,0.9),0.4)*(0.25+0.75*smoothstep(0.2,0.9,CAV+0.4*fbm(P*90.0,3)))*$b;`, { b: 0.8 * brilho }, { label: 'Gatilho aceso' }).name('Gatilho');
 const BASE = {}, posta = g.part.bind(g);
@@ -208,9 +211,9 @@ for (const s of [1, -1]) {
 const vira = (m, s) => (s > 0 ? m : m.scale(1, 1, -1)), par = (f) => [1, -1].flatMap((s) => f(s).map((m) => vira(m, s)));
 /** peça talhada a cinzel, com um número só dela para a cor variar de uma para a outra */
 const talha = (G, o) => { const id = semente.next(); return chisel(G, o).attr('id', 1, () => id); };
-const OSSO = { step: 3.6, rise: 0.66, top: 12, wall: 2.2, sink: 4, lip: 0.6, cut: [[0.5, 0.4]], back: 'none' };
-const GEMA = { step: 8, rise: 0.78, top: 18, wall: 1, sink: 6, rough: 0.35, cut: [[0.46, 0.68]], back: 'none' };
-const LASCA = { step: 9, rise: 0.5, top: 6, wall: 1.4, sink: 4, rough: 0.4, cut: [[0.35, 0.75]], back: 'none' };
+const OSSO = { step: 3.6, rise: 0.72, top: 12, wall: 1.8, sink: 4, lip: 0.5, cut: [[0.5, 0.38]], crease: 16 };
+const GEMA = { step: 8, rise: 0.8, top: 18, wall: 0.8, sink: 6, rough: 0.35, cut: [[0.46, 0.66]] };
+const LASCA = { step: 0, rise: 0.62, top: 6, wall: 1.2, sink: 4, rough: 0.6, cut: [[0.4, 0.62]], crease: 8 };
 // contornos copiados da ficha: [x, y, quanto o ponto se solta da arma]
 const ficha = (G) => G.map(([x, y, h = 0]) => [x, M(x, y), h]);
 const nos = (L, o, z) => par((s) => L.map((G) => talha(ficha(G), { ...o, on: z(s) })));
@@ -223,8 +226,8 @@ const zE = (k = 0) => (s) => (x, y) => Math.max(chao[s](x, y), s > 0 && x > -242
 const contorno = [[-256, 33], [-290, 27], [-330, 18], [-370, 8], [-420, 2], [-458, 6], [-489, 18], [-481, -30], [-474, -90], [-467, -146], [-450, -134], [-437, -116], [-424, -119], [-420, -100], [-402, -76], [-380, -61], [-345, -49], [-325, -37], [-300, -30], [-272, -32], [-256, -20]];
 g.part('Coronha', [placa(contorno, 25, 4), g.plate([[-262, -36], [-250, -36], [-250, 2], [-262, 2]], 25, { b: 1 })], brasa);
 const beira = (y) => -489 + (18 - y) * 0.135;
-g.part('Soleira', [placa([[-492, 23], [-481, 9], [-471, -40], [-462, -92], [-459, -138], [-468, -151], [-476, -90], [-483, -30]], 29, 3),
-  ...[[18, -28], [-30, -62], [-64, -96], [-98, -136]].map(([a, b]) => placa([[beira(a) - 3.4, a], [beira(a) + 4, a], [beira(b) + 4, b], [beira(b) - 3.4, b]], 20, 2))], preto);
+g.part('Soleira', [placa([[-492, 23], [-481, 9], [-471, -40], [-462, -92], [-459, -138], [-468, -151], [-476, -90], [-483, -30]], 24, 3),
+  ...[[18, -28], [-30, -62], [-64, -96], [-98, -136]].map(([a, b]) => placa([[beira(a) - 3.4, a], [beira(a) + 4, a], [beira(b) + 4, b], [beira(b) - 3.4, b]], 17, 2))], preto);
 
 /* ---------- osso ---------- */
 g.part('Osso da coronha', nos([
@@ -233,7 +236,7 @@ g.part('Osso da coronha', nos([
 g.part('Garra da coronha', nos([
   [[-414, -44, -2], [-430, -55], [-440, -72], [-443, -93], [-439, -110], [-430, -120], [-418, -124, 2], [-425, -111], [-428, -96], [-426, -80], [-420, -64]],
   [[-491, 22, 4], [-476, 13], [-460, 0], [-447, -10], [-431, -15], [-409, -17, 3], [-423, -23.5], [-433, -34], [-441, -47], [-453, -66, 1], [-454, -41], [-458, -22], [-467, -5], [-479, 8]],
-], { ...OSSO, rise: 0.6 }, zS()), osso);
+], { ...OSSO, rise: 0.66, sink: 5 }, zS(2.2)), osso);
 const estrela = [[-280, 51, 16], [-266, 40, 7], [-257, 31, 2], [-243, 25], [-225, 22.5], [-209, 22.5], [-200.5, 30, 4], [-192, 21], [-172, 13, 1], [-188, 10], [-194, 4], [-188, -6], [-175, -14, 2], [-194, -14], [-205, -19], [-217, -29, 2], [-231, -37, 8], [-223, -24], [-221, -9], [-227.5, 4], [-243, 12.5], [-261, 17], [-286, 18.5, 8], [-272, 24, 4], [-268, 32, 6]];
 const altaE = [[14, 48, 9], [4, 35, 2], [1, 27], [18, 23], [35, 27, 2], [50, 38, 10], [38, 19], [24, 10], [16, -4, 3], [10, 9], [-1, 15.5], [-14, 18], [-30, 17], [-45, 15], [-63, 23, 4], [-52, 29], [-34, 34], [-21, 50, 7], [-22, 38], [-6, 39.5, 1]];
 const baixaE = [[4, 17, -2], [-10, 12.5], [-24, 4], [-28, -7], [-26, -28, 5], [-35, -18], [-40, -6], [-51, -3], [-68, -11, 4], [-53, 6], [-43, 15], [-28, 22], [-10, 24]];
@@ -244,12 +247,14 @@ g.part('Placas de osso', [...nos([estrela], OSSO, zE()), ...[talha(ficha(baixaE)
 // visto de cima, um elmo de osso fecha a ponta de trás e dois chifres saem do pescoço
 const topoCor = (x) => { for (let i = 1; i < 7; i++) { const [a, b] = contorno[i - 1], [c, d] = contorno[i]; if (x <= a && x >= c) return M(x, lerp(b, d, (x - a) / (c - a))); } return M(x, 18); };
 const deCima = (G, o) => talha(G, o).rotate(-90, 0, 0), simetrico = (L) => [...L, ...L.slice().reverse().filter((p) => p[1]).map(([x, z, h]) => [x, -z, h])];
+const telhado = [[0, 21, 5], [7, 13], [13, 6], [19, 0, 1], [23, -10], [35, -27, -5], [25.5, -25], [19.6, -28], [18, -40], [20.4, -56, 1], [17.4, -72], [15.6, -92], [14.6, -118, -1], [12.4, -92], [12.8, -72], [11.2, -56], [12, -40], [10.6, -26], [6.4, -15], [0, -8]];
 g.part('Elmo da coronha', [
-  deCima(simetrico([[-392, 0, 0], [-372, 9, 2], [-396, 14.5], [-420, 17], [-446, 15.5], [-468, 9, 1], [-500, 0, 5]]), { ...OSSO, rise: 0.5, wall: 2, on: (x, u) => topoCor(clamp(x, -486, -300)) - 0.035 * u * u + 0.5 }),
-  ...[1, -1].map((s) => deCima([[-366, 17, 0], [-392, 19.5], [-414, 23, 1], [-438, 33, 5], [-424, 18], [-408, 12], [-388, 11]].map(([x, z, h]) => [x, z * s, h]), { ...OSSO, rise: 0.5, on: (x, u) => topoCor(x) - 0.03 * u * u })),
+  deCima(simetrico([[-366, 0, -2], [-380, 6], [-397, 13], [-412, 19], [-433, 27, 2], [-427, 18], [-447, 13], [-470, 0, 5]]), { ...OSSO, step: 0, rise: 0.62, top: 9, wall: 1, sink: 5, on: (x, u) => topoCor(clamp(x, -486, -300)) - 0.013 * u * u + 1.5 }),
+  // assentado no plano inclinado da soleira: x do desenho vira z, y corre pela borda, a altura aponta para trás
+  talha(simetrico(telhado.map(([z, y, h]) => [y, z, h])).map(([y, z, h]) => [z, y, h]), { ...OSSO, step: 0, rise: 0.66, top: 5, wall: 1.2, sink: 4.4 }).rotate(0, -90, 0).rotate(0, 0, 7.7).move(beira(0) + 4.4, 0, 0),
 ], osso);
 /** espinho em pé: contorno visto de lado, entalhado dos dois lados, plantado na distância r do eixo e tombado a graus */
-const chifre = (G, k, x, r, a, y, o) => talha(G.map(([u, v]) => [u * k, v * k]), { step: 6, rise: 0.5, rough: 0.35, cut: [[0.46, 0.7]], back: 'twin', ...o }).move(x, r, 0).rotate(a, 0, 0).move(0, y, 0);
+const chifre = (G, k, x, r, a, y, o) => talha(G.map(([u, v]) => [u * k, v * k]), { step: 6, rise: 0.56, wall: 0.4, rough: 0.35, cut: [[0.46, 0.7]], back: 'twin', ...o }).move(x, r, 0).rotate(a, 0, 0).move(0, y, 0);
 /** raio da arma no ângulo a (0 = para cima, 90 = lado direito), em volta do eixo y */
 const raio = (alvo, x, a, y) => { const u = [0, Math.cos(a * DEG), Math.sin(a * DEG)], h = alvo.raycast([x, y + 70 * u[1], 70 * u[2]], [0, -u[1], -u[2]], 70); return h ? 70 - h.d : 0; };
 const coronhaB = junta('Coronha');
@@ -262,10 +267,10 @@ const garra = (G, x0, y0, z0, a) => [1, -1].map((s) => vira(talha(G, OSSO).rotat
 g.part('Osso do guarda-mão', [
   ...garra([[-52, -13, 5], [-28, -6, 1], [-8, 0], [18, 3], [42, 5], [60, 0], [44, -8], [24, -10], [14, -21, 7], [6, -9], [-20, -9, 1]], 152, -22, 13.5, 28), ...garra([[-46, -10, 4], [-24, -4], [0, 2], [24, 4], [40, -2], [22, -8], [4, -8], [-8, -17, 5], [-14, -7]], 104, -25, 13.5, 34),
   // dois crescentes abraçam o cano, como se vê de frente
-  ...[1, -1].map((s) => { const a = Array.from({ length: 13 }, (_, i) => lerp(-78, 74, i / 12) * DEG), q = (r) => a.map((t, i) => { const k = r(Math.sin((i / 12) * PI)); return [Math.cos(t) * k * s, Math.sin(t) * k]; }), G = [...q((e) => 16 + 9.5 * e), ...q((e) => 15.4 - 1.6 * e).reverse()]; return talha(G, { ...OSSO, step: 0, rise: 0.8, crease: 26, wall: 5, sink: 3, back: 'flat' }).rotate(0, 90, 0).move(206, 0, 0); }),
+  ...[1, -1].map((s) => { const a = Array.from({ length: 13 }, (_, i) => lerp(-78, 74, i / 12) * DEG), q = (r) => a.map((t, i) => { const k = r(Math.sin((i / 12) * PI)); return [Math.cos(t) * k * s, Math.sin(t) * k]; }), G = [...q((e) => 16 + 9.5 * e), ...q((e) => 15.4 - 1.6 * e).reverse()]; return talha(G, { ...OSSO, step: 0, rise: 0.8, crease: 22, wall: 0.8, back: 'twin' }).rotate(0, 90, 0).rotate(0, 14 * s, 0).move(213, 0, 0); }),
 ], osso);
-const caboO = [[-273, -116, 4], [-260, -107], [-250, -113], [-236, -114], [-226, -122], [-208, -125], [-196, -134, 4], [-206, -143], [-226, -143], [-246, -138], [-262, -130]];
-g.part('Osso do punho', [g.plate([[-262, -114], [-250, -114], [-236, -115], [-226, -123], [-206, -127], [-206, -140], [-226, -148], [-246, -145], [-260, -132]], 31, { b: 4, seg: 1 }), ...par(() => [talha(caboO, { ...OSSO, on: () => 14.4 })])], osso);
+const caboO = [[-273, -116, 3], [-261, -108.6, 0.5], [-258, -113], [-250, -115.6], [-241.4, -113.6, 1], [-239.6, -121], [-234.6, -126.4], [-233.4, -121.6, 1], [-229, -126], [-220, -129.6], [-208, -130], [-200.6, -141, 2], [-203, -143.6], [-211, -147], [-222, -144], [-240, -136], [-262, -130], [-270, -122.6]];
+g.part('Osso do punho', [g.plate([[-262, -114], [-250, -118], [-238, -125], [-226, -131.4], [-209, -132], [-204, -141], [-211, -145], [-222, -142], [-240, -134], [-262, -127]], 30, { b: 3, seg: 1 }), ...par(() => [talha(caboO, { ...OSSO, step: 0, rise: 0.9, top: 7, lip: 0.4, on: () => 13.6 })])], osso);
 
 /* ---------- cristais ---------- */
 const cabeca = [[125, 42, 7], [141, 37], [153, 39], [159, 46, 3], [168, 31], [186, 19], [200, 5], [211, -9], [221, -27], [230, -47, 3], [211, -33], [197, -24], [186, -12], [176, -9], [167, -18, 5], [160, -7], [152, -8], [142, -19, 6], [139, 0], [138, 11.5], [133, 27, 2]];
@@ -279,8 +284,9 @@ const proa = [
   [[196, 2, 2], [210, 10], [223, 14], [240, 20], [255, 22], [268, 26], [281, 38, 6], [280, 26], [269, 15], [252, 6], [240, 0], [220, -3]],
   [[205, -4, 2], [230, -1], [248, -6], [262, -12], [270, -23, 5], [253, -18], [236, -13], [218, -11]], [[246, 5, 1], [266, 10], [288, 9], [312, 7, 1], [294, 1], [270, -2]], [[262, -5, 1], [282, -3], [300, -6, 1], [282, -9]],
 ];
-const zP = () => (x, y) => lerp(8.6, 8, smoothstep(230, 300, x)), zC = (s) => (x, y) => Math.max(chao[s](x, y), lerp(18, 9, smoothstep(172, 226, x))) + 1.5;
-g.part('Cristais do guarda-mão', [...nos(baixos, { ...GEMA, rise: 0.6 }, zL(9)), ...nos(juba, GEMA, zL(10, 1.5)), ...nos(proa, { ...GEMA, step: 7, rise: 0.6 }, zP)], cristal);
+const zC = (s) => (x, y) => Math.max(chao[s](x, y), lerp(18, 9, smoothstep(172, 226, x))) + 1.5;
+g.part('Cristais do guarda-mão', [...nos(baixos, { ...GEMA, rise: 0.6 }, zL(9)), ...nos(juba, GEMA, zL(10, 1.5)),
+  ...par(() => proa.map((G, i) => { const [x, z, a] = [[206, 10.5, 15], [214, 9.5, 19], [252, 7.4, 7], [268, 7, 9]][i]; return talha(ficha(G).map(([u, v, h]) => [u - x, v, h]), { ...GEMA, step: 7, rise: 0.75, wall: 0.4, back: 'twin' }).rotate(0, -a, 0).move(x, 0, z); }))], cristal);
 g.part('Cabeça de cristal', nos([cabeca], { ...GEMA, step: 9, rise: 0.7, top: 19, sink: 8, back: 'flat' }, zC), cristal);
 // quilha: a pedra que enche o vão de baixo, entre as duas laterais
 const quilha = [[14, -20, 17, -33, 12], [60, -20, 19, -37, 12], [120, -18, 18, -36, 11], [168, -14, 15, -30, 9], [205, -12, 11, -24, 6]];
@@ -293,7 +299,7 @@ const doisLados = (f) => [1, -1].flatMap(f);
 g.part('Espinhos', [
   ...doisLados((s) => fila(tampaB, 13, 26 * s, FLAMA, [[-31, 1.02], [-67, 1.08], [-103, 1], [-139, 1.04], [-174, 0.94], [-207, 0.82]])), ...doisLados((s) => fila(tampaB, 13, 26 * s, GANCHO, [[-226, 0.72]])),
   ...doisLados((s) => fila(tampaB, 13, 54 * s, FLAMA, [[-14, 0.7], [-46, 0.72], [-78, 0.7], [-110, 0.74], [-142, 0.7], [-174, 0.74], [-206, 0.66]].filter(([x]) => s < 0 || x < -122))),
-  ...doisLados((s) => fila(maoB, 10, 25 * s, FLAMA, [[44, 0.86, -1], [80, 1.06, -1], [116, 1], [150, 0.84]])), ...doisLados((s) => fila(maoB, 10, 50 * s, FLAMA, [[62, 0.76], [96, 0.8], [130, 0.74]])),
+  ...doisLados((s) => fila(maoB, 10, 25 * s, FLAMA, [[44, 0.92, -1], [80, 1.2, -1], [116, 1.14], [150, 0.94]])), ...doisLados((s) => fila(maoB, 10, 50 * s, FLAMA, [[62, 0.84], [96, 0.92], [130, 0.8]])),
   // na frente, dois pares viram a ponta para a boca do cano
   ...doisLados((s) => [chifre(GANCHO.map(([a, b]) => [-a, b]), 0.74, 172, raio(gasB, 172, 24 * s, 10) - 1, 24 * s, 10), chifre(GANCHO, 0.66, 232, raio(gasB, 232, 22 * s, 10) - 1, 22 * s, 10)]),
 ], cristal);
@@ -301,7 +307,7 @@ g.part('Espinhos', [
 const losango = [[15, 0], [7, 9.5], [-6, 9], [-31, 0, 4.5], [-6, -9], [7, -9.5]];
 const acima = (alvo) => (x, z) => { const h = alvo.raycast([x, 90, z], [0, -1, 0], 90); return h ? h.p[1] : 20; };
 g.part('Escamas de cristal', [
-  ...[[tampaB, -30], [tampaB, -60], [tampaB, -90], [tampaB, -120], [tampaB, -150], [tampaB, -180], [tampaB, -210], [tampaB, -238]].map(([b, x]) => { const y = acima(b)(x, 0); return deCima(losango, { ...GEMA, step: 0, rough: 0.2, rise: 0.36, wall: 1.2, on: (u, z) => y - 0.05 * z * z }).move(x, 0, 0); }),
+  ...[[tampaB, -30], [tampaB, -60], [tampaB, -90], [tampaB, -120], [tampaB, -150], [tampaB, -180], [tampaB, -210]].map(([b, x]) => { const y = acima(b)(x, 0); return deCima(losango, { ...GEMA, step: 0, rough: 0.2, rise: 0.36, wall: 1.2, on: (u, z) => y - 0.05 * z * z }).move(x, 0, 0); }),
   ...[66, 96, 126].map((x) => { const y = acima(maoB)(x, 0); return deCima(losango.map(([a, b, c]) => [a, b * 0.8, c && 2]), { ...GEMA, step: 0, rough: 0.2, rise: 0.28, wall: 0.8, on: (u, z) => y - 0.05 * z * z }).move(x, 0, 0); }),
   ...[-268, -296].map((x) => deCima(losango, { ...GEMA, step: 0, rough: 0.2, rise: 0.4, wall: 1.2, on: (u, z) => topoCor(x) - 0.05 * z * z }).move(x, 0, 0)),
 ], cristal);
@@ -314,9 +320,10 @@ g.part('Cristais da coronha', [
   ...crista.slice(0, 4).map((G) => talha(topoM(G).map(([x, y]) => [x - 2, y + 2.5]), { ...GEMA, rise: 0.75, wall: 0, back: 'twin' })), ...nos(crista, { ...GEMA, rise: 0.62, sink: 8, back: 'flat' }, zS()),
   ...nos([[[-303, -1, 2], [-290, 5], [-274, 3], [-256, -9], [-250, -18, 2], [-272, -22], [-289, -13]], [[-340, 0, 1], [-326, 5], [-308, 1, 1], [-322, -5]], [[-318, 14, 2], [-296, 19], [-268, 22], [-252, 18, -1], [-272, 10], [-296, 10]]], GEMA, zS()),
   ...[[[-252, -17], [-262, -33], [-292, -39], [-318, -38], [-352, -57], [-330, -36], [-300, -27], [-272, -26]], [[-330, -40], [-352, -52], [-380, -65], [-409, -91], [-398, -68], [-374, -50], [-348, -40]], [[-384, -64], [-404, -84], [-416, -104], [-425, -127], [-427, -112], [-414, -84], [-398, -66]]].map((G) => talha(topoM(G), { ...GEMA, step: 7, rise: 1.3, top: 17, wall: 0, back: 'twin' })),
+  ...par(() => [[-6, -44], [-46, -84], [-88, -128]].map(([a, b]) => talha([[beira(a) - 1.4, a], [beira(a - 9) + 3.6, a - 9], [beira(b + 14) + 4, b + 14], [beira(b) + 1, b], [beira(b + 10) - 1.6, b + 10]].map(([x, y]) => [x, M(x, y)]), { ...GEMA, step: 0, rise: 0.6, wall: 0.4, sink: 2, on: () => 11.6 }))),
   ...[[2, -24], [-34, -62], [-72, -100]].map(([a, b]) => talha([[a, 0], [(a + b) / 2, 3.4], [b, 0], [(a + b) / 2, -3.4]].map(([y, z]) => [M(beira(y), y), z]), { step: 0, rise: 0.9, wall: 0.6, sink: 1 }).rotate(0, 0, 90).rotate(0, -90, 0).move(beira((a + b) / 2) - 3.2, 0, 0)),
 ], cristal);
-g.part('Cristais do punho', par((s) => [[[-192, -38], [-187, -47], [-196, -60], [-201, -52]], [[-201, -54], [-196, -64], [-205, -79], [-210, -68]], [[-211, -72], [-204, -84], [-215, -101], [-221, -88]], [[-236, -66], [-231, -78], [-241, -96], [-245, -82]], [[-222, -44], [-217, -53], [-227, -66], [-231, -55]]].map((G) => talha(G, { ...GEMA, step: 0, rise: 0.7, rough: 0.2, on: (x, y) => clamp(chao[s](x, y) - 0.5, 9, 14.5) }))), cristal);
+g.part('Cristais do punho', [g.plate([[-263, -128], [-240, -134.4], [-222, -142.4], [-210, -145.4], [-213, -149.6], [-230, -146.4], [-250, -137.6], [-263, -132.6]], 22, { b: 3, seg: 1 }), ...par((s) => [[[-192, -38], [-187, -47], [-196, -60], [-201, -52]], [[-201, -54], [-196, -64], [-205, -79], [-210, -68]], [[-211, -72], [-204, -84], [-215, -101], [-221, -88]], [[-236, -66], [-231, -78], [-241, -96], [-245, -82]], [[-222, -44], [-217, -53], [-227, -66], [-231, -55]]].map((G) => talha(G, { ...GEMA, step: 0, rise: 0.7, rough: 0.2, on: (x, y) => clamp(chao[s](x, y) - 0.5, 9, 14.5) })))], cristal);
 g.part('Gemas', [
   ...par(() => [g.turn([[0, 3], [1.6, 2.4], [2.4, 0.3]], { seg: 6 }).rotate(0, -90, 0).move(345.5, 33.6, 6.6), g.turn([[0, 3.4], [1.8, 2.6], [2.8, 0.3]], { seg: 6 }).rotate(0, -90, 0).move(-120, -30, 17.6)]),
   ...[0, 90, 180, 270].map((a) => g.box(371, 380, 7, 9.1, 2.6, { r: 0.8 }).rotate(a + 45, 0, 0)),
@@ -324,19 +331,39 @@ g.part('Gemas', [
 g.part('Base das gemas', par(() => [g.turn([[0, 7], [1.6, 7], [2.4, 6]], { seg: 6 }).rotate(0, -90, 0).move(-120, -30, 15.6)]), preto);
 
 /* ---------- carregador ---------- */
-const frenteM = [[-38, -39], [-31, -56], [-21, -80], [-6, -104], [12, -124], [30, -137]], trasM = [[-106, -39], [-104, -62], [-99, -84], [-94, -103], [-82, -128], [-66, -152], [-46, -173], [-24, -194]];
-const contornoM = [[-104.5, -13], ...trasM, [4, -218], [14, -187], [25, -177], [30, -160], [43, -139], ...frenteM.slice().reverse(), [-52, -13]];
-const boca = c.body.cut({ normal: [0, 1, 0], offset: -26, keep: 'above', cap: true });
-g.part('Carregador', [boca, g.plate(contornoM.map(([x, y]) => [x, Math.min(y, -24)]), 25.4, { b: 2.6, seg: 1 }), g.box(-108.6, -103, -52, -30, 9, { r: 1 }),
-  g.box(-107, -53, -26, -11, 23, { r: 1 }).subtract(g.box(-104.5, -40, -40, 0, 19)), g.both((s) => g.plate([[-104, -12.4], [-74, -12.4], [-68, -11], [-68, -9.4], [-104, -9.4]], 4, { b: 0.5, z: 9.4 * s }))], brasa);
-const gomos = (L, fundo, fora, t, i0 = 1) => L.slice(i0, -1).map(([x, y], i) => { const a = [x, y], b = L[i + i0 + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1] * fora, d[0] * fora], q = (p, u, v) => [p[0] + d[0] * u + n[0] * v, p[1] + d[1] * u + n[1] * v]; return g.plate([q(a, 0.6, 1.6), q(b, -0.8, 1.6 + (i % 2) * 0.7), q(b, 1.6, -fundo), q(a, 3.2, -fundo)], t - (i % 2) * 1.2, { b: 2.4, seg: 1 }); });
-g.part('Couraça do carregador', [...gomos(frenteM, 13, 1, 29.4), ...gomos(trasM, 9, -1, 28.4, 3),
-  g.plate([[-24, -192], [5, -220], [15, -188], [26, -178], [31, -160], [44, -139], [28, -136], [21, -152], [12, -168], [-2, -190], [-16, -184]], 29.6, { b: 3, seg: 1 })], pedraE);
-g.part('Cristais do carregador', nos([
-  [[-99, -29], [-84, -38], [-67, -51], [-59, -65], [-67, -78], [-84, -95, 2], [-92, -74], [-97, -50]], [[-66, -28], [-55, -42], [-46, -58], [-40, -74], [-35, -91, 2], [-48, -75], [-58, -56]], [[-69, -100], [-52, -107], [-51, -118], [-61, -131, 1], [-68, -116]],
-  [[-33, -118], [-5, -121], [7, -131], [17, -159, 1], [3, -151], [-14, -147], [-23, -137]], [[-36, -154], [-15, -159], [2, -166], [9, -182], [5, -202, 1], [-15, -190], [-28, -173]],
-], { ...GEMA, rise: 0.62, top: 10 }, zM()), cristal);
-g.part('Osso do carregador', nos([[[-53, -97, 2], [-37, -108], [-28, -121], [-32, -131, 2], [-42, -121], [-48, -109]]], OSSO, zM(0.6)), osso);
+// segue a curva e a largura do carregador de verdade: s desce pelo eixo (mm), u vai de trás (-27) para a frente (30)
+const eixoM = (s, u) => { const a = 0.0918 + s / 218, c = Math.cos(a), n = Math.sin(a); return [-82.1 + 218 * (0.99579 - c) + u * c, -20 - 218 * (n - 0.0917) + u * n]; };
+const pente = (L, n = 0) => { const R = []; L.forEach(([s, u, h = 0], i) => { R.push([...eixoM(s, u), h]); if (n) { const [q, v] = L[(i + 1) % L.length], k = Math.max(1, Math.round(Math.abs(q - s) / n)); for (let t = 1; t < k; t++) R.push([...eixoM(lerp(s, q, t / k), lerp(u, v, t / k)), 0]); } }); return R; };
+const facesM = (L, o, z) => par(() => L.map((G) => talha(pente(G), { ...o, on: () => z })));
+const boca = c.body.cut({ normal: [0, 1, 0], offset: -28, keep: 'above', cap: true });
+g.part('Boca do carregador', [boca, g.box(-108.6, -103, -52, -30, 9, { r: 1 }),
+  g.box(-107, -53, -26, -11, 23, { r: 1 }).subtract(g.box(-104.5, -40, -40, 0, 19)), g.both((s) => g.plate([[-104, -12.4], [-74, -12.4], [-68, -11], [-68, -9.4], [-104, -9.4]], 4, { b: 0.5, z: 9.4 * s }))], preto);
+g.part('Carregador', g.plate(pente([[9, -25], [190, -25], [190, 16.4], [9, 16.4]], 9), 20.4, { b: 1.2, seg: 1 }), brasa);
+// coluna da frente: vértebras encaixadas uma na outra. Atrás, uma bainha e uma quilha; embaixo, a sapata de duas pontas
+/** couraça corrida: um perfil [z, u] que desce pela curva em gomos, cada um abrindo por cima do seguinte */
+const gomos = (perfil, cortes, abre) => {
+  const P = [], F = [], n = perfil.length, r = (s, k) => { for (const [z, u] of perfil) { const [x, y] = eixoM(s, u + Math.sign(u) * k * (Math.abs(z) < 6 ? 1 : 0.55)); P.push([x, y, z + Math.sign(z) * k * 0.45]); } };
+  cortes.slice(1).forEach((b, i) => { const a = cortes[i], m = (a + b) / 2; r(a, -0.5); r(a + 1.2, 0.1); r(m, abre * 0.55); r(b - 1.4, abre); r(b - 0.1, abre - 0.9); });
+  const q = P.length / n; for (let i = 0; i + 1 < q; i++) for (let k = 0; k < n; k++) { const e = (k + 1) % n; F.push([i * n + k, i * n + e, (i + 1) * n + e, (i + 1) * n + k]); }
+  const t = Array.from({ length: n }, (_, k) => k); F.push(t.slice().reverse(), t.map((k) => (q - 1) * n + k)); return mesh(P, F).triangulate().fixNormals().shade(14);
+};
+const passos = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
+g.part('Couraça do carregador', [gomos([[-8.4, 14], [-8.4, 24], [-4.6, 29], [4.6, 29], [8.4, 24], [8.4, 14]], passos(15, 187, 9), 1.5),
+  gomos([[-10.6, -23], [-10.6, -26], [-6, -28.4], [6, -28.4], [10.6, -26], [10.6, -23]], [15, 50, 87], 1.6), gomos([[-9.4, -22], [-9.4, -24.6], [-5, -26.6], [5, -26.6], [9.4, -24.6], [9.4, -22]], [87, 122, 157, 192], 1.1),
+  talha([...pente([[185, -28.6], [184, 16]]), [23.5, -152.5, 0], [40, -148.5, 0], [33.5, -167], [30.5, -178], [23, -184.5], [18.5, -197], [9.5, -218.5, 0], [-4.5, -205.5]], { step: 0, rise: 0.42, top: 4.4, wall: 13, sink: 0, taper: 0.55, lip: 0.9, back: 'twin', crease: 8 }).move(0, 0, -6.5)], pedraE);
+// lajes de pedra entre os cristais, contornos da ficha
+g.part('Escamas do carregador', facesM([
+  [[16, -23], [16, -8.4], [24, -9.4], [32, -13.6], [25.5, -22.6]], [[16, -7.2], [16, 2.4], [23, 2], [36, 0.4], [46, 2.4], [54, 5.8], [64, 3.8], [73, 3.6], [73, 0.4], [66, 2], [56, 1], [46, -3.4], [36.6, -12], [25, -8.4]],
+  [[16, 3.6], [16, 13], [49, 13.4], [41, 13], [32, 7.6], [23, 4.8]], [[76, -4.6], [74.4, 3.6], [84, 5.6], [97, 9.6], [104, 11], [107.4, 7], [99, 0], [108.6, -1.8], [103.6, -6.6], [95, -7.8], [89.4, -9.6], [84.6, -13.4]],
+  [[104, 12.8], [109, 7.4], [101.6, 1.8], [109, 2], [122, 4], [134, 6], [146, 11.4], [156, 14.8], [130, 14.4]], [[87.6, -23.2], [82.4, -14], [88.6, -11.2], [93, -14.6], [101, -18], [112, -17], [124, -16.6], [126.4, -20.6], [110, -22.8], [98, -23]],
+  [[127, -15.6], [120, -7], [113.6, -2.6], [128, -4], [142, -3.6], [147, -0.6], [155, -3.4], [166, -3], [177, 3], [171.6, -6.4], [167, -11], [153, -16], [140, -19.6]], [[128.6, -21.6], [140, -21], [152.6, -18.6], [163, -21.4], [172, -23.6], [160, -23.4], [142, -23.2]],
+  [[174, -5], [180.4, 3.6], [191.4, 7.8], [196, 3], [194, -5], [188, -2.4], [180.6, -3.4]], [[60.6, 14], [74, 14.4], [100, 15], [98, 14.2], [88, 14.4], [72, 13.8]],
+], { step: 0, rise: 0.34, top: 2.2, wall: 1.3, sink: 1.6, rough: 0.5, lip: 0.35, crease: 10 }, 10.6), pedraE);
+g.part('Cristais do carregador', facesM([
+  [[26, -24], [36.4, -12.8], [46, -4.6], [57, 0], [66, 1], [72.6, -3], [81, -14.6], [89, -23.4, 1], [72, -23], [55, -24], [40, -24.4]], [[23.6, 3.4, 1], [33, 6.4], [42, 12], [49, 12.4], [54, 7.6], [46.6, 3.6], [36, 1.6]], [[55, 9.4], [72, 13], [90, 13.6], [102, 12.4, 1.6], [90, 7.6], [78, 4.8], [65, 5]],
+  [[91, -13.4], [95, -9], [104, -7.6], [111.4, -2.6], [118.6, -7.4], [128, -15.6, 1], [113, -16], [102, -17]], [[135.4, 4, 0.6], [147.6, 10.4], [158, 14.4], [169, 15], [179, 12.6], [195, 9, 2], [178, 3.6], [167, -2], [155, -2.4], [146.6, 0.6]], [[152, -17, 0.6], [167.6, -10], [180, -4.2], [188.4, -3.4], [196, -7.4], [207, -18, 2], [189, -21.6], [175, -23.4], [164.6, -20.6]],
+], { ...GEMA, rise: 0.66, top: 5.4, wall: 0.8, sink: 3 }, 10.8), cristal);
+g.part('Osso do carregador', facesM([[[97, 1, 1.4], [109, 0.4], [122, 2.6], [135, 4.8], [140.6, 2.2], [142, -2.6, 0.8], [128, -3], [115, -1.4]]], { ...OSSO, rise: 0.8, wall: 1.6, sink: 3 }, 11), osso);
 
 /* ---------- lascas e escamas de pedra ---------- */
 // lascas compridas nas laterais da tampa. À direita ficam só as que não tapam a janela de ejeção
@@ -366,7 +393,6 @@ const emVolta = (alvo, x0, x1, passo, eixo, giros, fica, L = 18, W = 12.5, H = 2
 /** fileiras numa lateral reta, dentro de um contorno; rumo(x, y) diz para onde elas apontam */
 const naLateral = (G, z, rumo, L, W, H, s) => { const S = [], xs = G.map((p) => p[0]), ys = G.map((p) => p[1]); for (let y = Math.min(...ys), r = 0; y < Math.max(...ys); y += W * 0.8, r++) for (let x = Math.min(...xs) + (r % 2) * L * 0.36; x < Math.max(...xs); x += L * 0.72) { const X = x + semente.range(-1.5, 1.5), Y = y + semente.range(-1.2, 1.2); if (!dentroDe(G, X, Y)) continue; const d = rumo(X, Y); S.push([[X, Y, z(X, Y) * s], [0, 0, s], [d[0], d[1], 0], L * semente.range(0.86, 1.2), W * semente.range(0.88, 1.18), H * semente.range(0.75, 1.4)]); } return S; };
 const fE = [[-256, 24], [-290, 20], [-330, 12], [-370, 2], [-420, -4], [-458, 0], [-476, 4], [-472, -40], [-466, -90], [-462, -132], [-448, -126], [-428, -112], [-424, -98], [-404, -72], [-380, -56], [-345, -44], [-320, -32], [-258, -26]].map(([x, y]) => [x, M(x, y)]);
-const miolo = [[-103, -40], [-98, -84], [-88, -112], [-60, -150], [-20, -188], [0, -176], [14, -140], [-16, -108], [-36, -74], [-48, -40]];
 const quilhaB = bvhOf(BASE['Quilha'].triangulate()), tudo = [
   [emVolta(tampaB, -26, -250, 12.4, 14, [-93, -72, -50, -29, 29, 50, 72, 93], (x, y, z) => y > 3 && !(z > 0 && x > -112 && x < -4 && y < 30) && !(z > 8 && x > -214 && x < -88 && y < 16)), 0.1],
   [emVolta(maoB, 150, -8, 12.6, 6, [-142, -120, -98, -77, -56, -35, 35, 56, 77, 98, 120, 142], (x, y) => y > -24 || x < 12, 18, 13.5, 2.6), 0.42],
@@ -378,7 +404,6 @@ const pedras = [], vivas = [];
 for (const [L, k] of tudo) for (const e of L) (semente.next() < k ? vivas : pedras).push(e);
 g.part('Escamas', escamas(pedras), pedraE);
 g.part('Escamas acesas', escamas(vivas), cristal);
-g.part('Escamas do carregador', escamas([1, -1].flatMap((s) => naLateral(miolo, () => 12.4, (x, y) => V.norm([0.35 + (-y - 40) * 0.006, -1, 0]), 16, 11.5, 2.2, s))), pedraE);
 
 /* ---------- chapas da caixa, colar e fendas acesas ---------- */
 /** faixa facetada que abraça a arma */
@@ -397,7 +422,7 @@ g.part('Fendas acesas', par((s) => [
 ].map((q) => fenda(...q))), gema);
 
 /* ---------- partes móveis: cada eixo leva as peças que andam juntas ---------- */
-g.joint('eixo_carregador', -47, -38, 0, ['Carregador', 'Cristais do carregador', 'Osso do carregador', 'Couraça do carregador', 'Escamas do carregador', 'Estojos no carregador', 'Balas no carregador']);
+g.joint('eixo_carregador', -47, -38, 0, ['Carregador', 'Boca do carregador', 'Cristais do carregador', 'Osso do carregador', 'Couraça do carregador', 'Escamas do carregador', 'Estojos no carregador', 'Balas no carregador']);
 g.joint('eixo_ferrolho', -26, 12, 0, ['Transportador do ferrolho', 'Ferrolho']);
 g.joint('eixo_gatilho', -172.5, -29, 0, ['Gatilho']);
 g.joint('eixo_seletor', -197.6, -11.8, 17, ['Seletor', 'Eixo do seletor']);
@@ -425,3 +450,29 @@ g.anim('Regular a alça', {}, {
   eixo_cursor: [[0, { x: 0 }], [0.6, { x: 24 }], [1.6, { x: 24 }], [2.2, { x: 0 }]],
   eixo_alca: [[0, { rz: 0 }], [0.6, { rz: -9 }], [1.6, { rz: -9 }], [2.2, { rz: 0 }]],
 });
+
+/* ---------- efeitos e sons ---------- */
+const DO_PENTE = ['Cristais do carregador'], CRISTAIS = ['Cristais do guarda-mão', 'Cabeça de cristal', 'Espinhos', 'Escamas de cristal', 'Cristais da coronha', 'Cristais do punho', 'Lascas de cristal', 'Escamas acesas', ...DO_PENTE];
+const BRASAS = ['Carregador', 'Coronha', 'Quilha', 'Tampa', 'Guarda-mão', 'Telha', 'Punho', 'Gemas', 'Fendas acesas', 'Gatilho'];
+// a energia presa dentro de cada cristal: corre devagar, respira e muda conforme se olha. O pente leva a dele quando sai
+efeito('Energia dos cristais', { continuo: true, segundos: 6, camadas: [
+  { tipo: 'skin', nome: 'Luz de dentro', padrao: 'dentro', onde: 'tudo', pecas: CRISTAIS, cor: '#8226ff', cor2: '#ec9cff', brilho: 1.15, escala: 0.014, largura: 0.35, velocidade: 0.014, fundura: 0.015, fundo: 0, borda: 0.12, varia: 0.3, ritmo: 0.33 },
+  { tipo: 'skin', nome: 'Brasa nas frestas', padrao: 'fluxo', onde: 'luz', pecas: BRASAS, cor: '#8a1cff', cor2: '#ff9cff', brilho: 1.2, escala: 0.12, largura: 0.6, velocidade: 0.08, fundo: 0.1, varia: 0.4, ritmo: 0.33 },
+  { tipo: 'particulas', nome: 'Pontos de luz', forma: 'ponto', quantos: 30, origem: 'superficie', pecas: CRISTAIS, rumo: 'fora', abertura: 40, tamanho: 0.0035, vida: 1.8, varia: 0.7, velocidade: 0.03, gravidade: -0.008, turbulencia: 0.02, brilho: 5, cor: '#8a35ff', cor2: '#f0c8ff', surge: 0.25, some: 0.6 },
+] });
+// o pente novo encaixa: ele acende, solta faíscas e uma onda de luz corre do pente para a arma inteira
+efeito('Pente energiza a arma', { quando: ['carregador_trava'], segundos: 0.9, camadas: [
+  { tipo: 'skin', nome: 'Pente aceso', padrao: 'dentro', onde: 'tudo', pecas: DO_PENTE, cor: '#9a3cff', cor2: '#f4b8ff', brilho: 3.2, escala: 0.018, largura: 0.5, velocidade: 0.2, fundura: 0.015, curva: 'clarao', varia: 1, dura: 0.55 },
+  { tipo: 'skin', nome: 'Onda na arma', padrao: 'varredura', onde: 'luz', pecas: [...CRISTAIS, ...BRASAS], cor: '#8a30ff', cor2: '#f0a8ff', brilho: 1.5, escala: 1.1, largura: 0.12, velocidade: 1.7, curva: 'constante', varia: 0, dura: 0.6, inicio: 0.06 },
+  { tipo: 'luz', nome: 'Clarão', cor: '#9a45ff', brilho: 0.5, raio: 0.05, curva: 'clarao', dura: 0.35, em: [0, 0, 0] },
+  { tipo: 'particulas', nome: 'Faíscas', forma: 'faisca', quantos: 26, origem: 'superficie', pecas: DO_PENTE, rumo: 'fora', abertura: 35, tamanho: 0.0016, comprido: 7, vida: 0.4, varia: 0.7, velocidade: 0.9, arrasto: 4, gravidade: 0.25, brilho: 26, cor: '#a040ff', cor2: '#ffe8ff', some: 0.5 },
+], peca: 'Cristais do carregador' });
+// tiro, bala, cápsula e todos os sons de manuseio
+kitArma('cristal');
+// a cada tiro a energia sobe dentro dos cristais, sem estourar em branco
+efeito('Cristais acendem', { quando: ['tiro'], segundos: 0.3, camadas: [
+  { tipo: 'skin', nome: 'Energia sobe', padrao: 'dentro', onde: 'tudo', pecas: CRISTAIS, cor: '#9030ff', cor2: '#f2acff', brilho: 2.1, escala: 0.02, largura: 0.55, velocidade: 0.3, fundura: 0.015, curva: 'clarao', varia: 1, dura: 0.24 },
+  { tipo: 'skin', nome: 'Frestas acendem', padrao: 'pulso', onde: 'luz', pecas: BRASAS, cor: '#8a24ff', cor2: '#e08cff', brilho: 1.4, curva: 'clarao', varia: 1, dura: 0.18 },
+] });
+som('Zumbido dos cristais', { modelo: 'cristal', volume: 0.1 });
+som('Pente energiza', { modelo: 'cristal_pulso', volume: 0.5, quando: ['carregador_trava'] });

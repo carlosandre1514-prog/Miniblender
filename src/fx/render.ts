@@ -616,6 +616,7 @@ export class FxScene {
         u.uLarg.value = g.largura;
         u.uFundo.value = g.fundo;
         u.uBorda.value = g.borda;
+        u.uFunda.value = g.fundura;
         u.uDir.value.set(...g.dir);
         u.uSeed.value = g.semente % 97;
       }
@@ -652,6 +653,8 @@ export class FxScene {
         uLarg: v(0.3),
         uFundo: v(0),
         uBorda: v(0),
+        uFunda: v(0.02),
+        uJit: this.U.uJit,
         uDir: v(new THREE.Vector3(1, 0, 0)),
         uSeed: v(0),
       },

@@ -47,6 +47,7 @@ export const PATTERNS: Record<string, { id: number; name: string }> = {
   circuito: { id: 9, name: 'Circuito' },
   escamas: { id: 10, name: 'Escamas' },
   gelo: { id: 11, name: 'Gelo' },
+  dentro: { id: 12, name: 'Energia por dentro' },
 };
 export const MASKS: Record<string, { id: number; name: string }> = {
   tudo: { id: 0, name: 'Na peça toda' },
@@ -148,6 +149,7 @@ const SKIN: Ctl[] = [
     num('largura', 'Espessura das linhas', 0.3, 0, 1, 0.01),
     num('fundo', 'Brilho de base', 0.15, 0, 1, 0.01, undefined, 'Quanto brilha entre as linhas'),
     num('borda', 'Contorno', 0, 0, 3, 0.01, undefined, 'Brilho na silhueta'),
+    num('fundura', 'Profundidade', 0.02, 0, 10, 0.001, 'm', 'Até onde se enxerga dentro da peça, no desenho "Energia por dentro"'),
   ),
   ...G(
     'Cor e luz',
@@ -421,6 +423,7 @@ export interface GlowOut {
   largura: number;
   fundo: number;
   borda: number;
+  /** até onde o olhar entra na peça, em metros */ fundura: number;
   dir: V3;
   semente: number;
 }
@@ -675,6 +678,7 @@ function layer(e: Effect, l: FxLayer, li: number, t: number, T: number, rep: num
       largura: p.n('largura'),
       fundo: p.n('fundo'),
       borda: p.n('borda'),
+      fundura: p.n('fundura') * s,
       dir: D,
       semente: seed,
     });
