@@ -4,7 +4,7 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const PROMPT = {
   name: 'modelar',
   title: 'Modelar em 3D',
-  description: 'Cria ou melhora um modelo 3D no Argila, com texturas, conferindo os renders.',
+  description: 'Cria ou melhora um modelo 3D na Forja, com texturas, conferindo os renders.',
   arguments: [{ name: 'pedido', description: 'O que modelar ou mudar', required: true }],
 };
 
@@ -54,7 +54,7 @@ export function createHandler({ tools, instructions, version, call }) {
         return ok(msg.id, {
           protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[0],
           capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
-          serverInfo: { name: 'argila', title: 'Argila, estúdio 3D', version },
+          serverInfo: { name: 'forja', title: 'Forja Game 3D', version },
           instructions,
         });
       }
@@ -75,7 +75,7 @@ export function createHandler({ tools, instructions, version, call }) {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Use as ferramentas do Argila para isto: ${msg.params.arguments?.pedido ?? ''}\n\nConfira os renders e refine até ficar com acabamento de estúdio.`,
+                text: `Use as ferramentas da Forja para isto: ${msg.params.arguments?.pedido ?? ''}\n\nConfira os renders e refine até ficar com acabamento de estúdio.`,
               },
             },
           ],

@@ -48,10 +48,10 @@ export function Projects({ s, onClose }: { s: Studio; onClose: () => void }) {
     void f().catch((e) => s.say(e.message ?? String(e), 'erro'));
   };
   const open = async () => {
-    const f = await pickFile('.argila,.zip,.glb,.gltf,.obj,.stl,.ply,.fbx', true);
+    const f = await pickFile('.forja,.argila,.wav,.mp3,.ogg,.m4a,.zip,.glb,.gltf,.obj,.stl,.ply,.fbx', true);
     if (f.length) {
       onClose();
-      if (!/\.(argila|zip)$/i.test(f[0].name) && !s.objs.value.length) await s.create(f[0].name.replace(/\.\w+$/, ''));
+      if (!/\.(forja|argila|zip)$/i.test(f[0].name) && !s.objs.value.length) await s.create(f[0].name.replace(/\.\w+$/, ''));
       void openAny(s, f);
     }
   };
@@ -212,7 +212,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
       cv.width = w;
       cv.height = h;
       cv.getContext('2d')!.putImageData(im, 0, 0);
-      await saveFile(`${s.doc.value.name || 'argila'}.png`, await toBlob(cv, 'image/png'));
+      await saveFile(`${s.doc.value.name || 'modelo'}.png`, await toBlob(cv, 'image/png'));
     } catch (e: any) {
       s.say(e.message ?? String(e), 'erro');
     }
@@ -220,7 +220,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
   };
   const project = async () => {
     await s.save();
-    await saveFile(`${s.doc.value.name || 'projeto'}.argila`, s.file(), 'application/zip');
+    await saveFile(`${s.doc.value.name || 'projeto'}.forja`, s.file(), 'application/zip');
   };
   return (
     <Dialog title="Exportar" onClose={onClose}>
@@ -297,7 +297,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
         </div>
       </Fold>
       <Fold title="Projeto editável" open={false}>
-        <p class="tip">Guarda a receita, as peças, os materiais e as edições num arquivo .argila.</p>
+        <p class="tip">Guarda a receita, as peças, os materiais e as edições num arquivo .forja.</p>
         <div class="go">
           <button class="btn" onClick={project}>
             Baixar projeto

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Argila",
-  "short_name": "Argila",
+  "name": "Forja Game 3D",
+  "short_name": "Forja 3D",
   "description": "Estúdio 3D em que o Claude modela, texturiza e ilumina do zero.",
   "lang": "pt-BR",
   "start_url": "./",
@@ -20,7 +20,7 @@
     {
       "action": "./",
       "accept": {
-        "application/x-argila": [".argila"],
+        "application/x-forja": [".forja", ".argila"],
         "model/gltf-binary": [".glb"],
         "model/obj": [".obj"],
         "model/stl": [".stl"]

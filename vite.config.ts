@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 
 /** escreve offline.js com a lista do que guardar para o app abrir sem internet */
 const offline = (): Plugin => ({
-  name: 'argila-offline',
+  name: 'forja-offline',
   apply: 'build',
   enforce: 'post',
   generateBundle(_, bundle) {

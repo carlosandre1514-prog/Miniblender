@@ -1,8 +1,8 @@
-/** Manual que o Claude lê para modelar no Argila. Todo bloco de código daqui é executado nos testes. */
+/** Manual que o Claude lê para modelar na Forja. Todo bloco de código daqui é executado nos testes. */
 import { LAYERS } from '../material/library.ts';
 import { LIB_DOC } from '../material/glsl.ts';
 
-const GERAL = `# Argila: como modelar
+const GERAL = `# Forja Game 3D: como modelar
 
 Você modela escrevendo uma receita em JavaScript. Ela roda isolada (sem rede, sem import) e monta a cena chamando add(nome, forma, material, opções). Rodar de novo refaz tudo: a receita é o modelo.
 
@@ -95,7 +95,7 @@ fillShape(forma) superfície plana · text('ABC',{font,size,depth,bevel}) já ce
 const furo = circle(0.006, 40);
 const placa = rect(0.24, 0.1, 0.014).subtract(furo.move(-0.105, 0), furo.move(0.105, 0));
 add('Placa', extrudeShape(placa, 0.006, { bevel: 0.001, bevelSegments: 3 }), mat('brass'));
-add('Letras', text('ARGILA', { font: 'display', size: 0.04, depth: 0.004, bevel: 0.0006 }), mat('steel', { rough: 0.2 }), { at: [0, 0, 0.0045] });
+add('Letras', text('FORJA', { font: 'display', size: 0.04, depth: 0.004, bevel: 0.0006 }), mat('steel', { rough: 0.2 }), { at: [0, 0, 0.0045] });
 \`\`\`
 
 Torno: lathe([[raio,y],…],{segments:64, thickness, angle, smooth}) perfil de baixo para cima; começa ou termina em raio 0 para fechar. smooth:true arredonda (ponto repetido = quina). thickness cria parede. Perfil aberto fica virado para fora; inside:true vira para dentro (interior de cano, de lente).

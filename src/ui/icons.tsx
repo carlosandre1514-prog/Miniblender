@@ -89,21 +89,12 @@ export const Icon = ({ n, s = 20, w = 1.6 }: { n: string; s?: number; w?: number
     <path d={P[n] ?? P.info} />
   </svg>
 );
-/** marca: um pote de argila torneado */
+/** marca: um cubo saindo da forja, com o topo em brasa e uma fagulha */
 export const Mark = ({ s = 26 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true">
-    <path
-      d="M11 5h10l-1 3.200c4.600 1.800 7 5.600 7 9.600 0 4.700-3 8.200-6.500 9.200h-9C8 26 5 22.500 5 17.800c0-4 2.400-7.800 7-9.600z"
-      fill="var(--accent)"
-    />
-    <path
-      d="M5.200 16.200c3 1.700 6.200 1.900 9.300.8 3.900-1.400 7.700-2.700 12.200-1.400M6.300 21.800c3.600 1.200 7 .9 10.200-.3 3.200-1.200 6-1.500 9.300-.9"
-      fill="none"
-      stroke="var(--panel)"
-      stroke-width="1.500"
-      stroke-linecap="round"
-      opacity=".75"
-    />
-    <path d="M11 5h10" stroke="var(--clay)" stroke-width="2.400" stroke-linecap="round" />
+    <path d="M4 12.5 15.3 18.6v11.2L4 23.7z" fill="var(--accent)" />
+    <path d="M28 12.5 16.7 18.6v11.2L28 23.7z" fill="var(--accent)" opacity=".6" />
+    <path d="M16 5 27.3 11.2 16 17.400 4.7 11.2z" fill="var(--clay)" />
+    <path d="M26 1.2l.9 2.7 2.7.9-2.7.9L26 8.400l-.9-2.7-2.7-.9 2.7-.9z" fill="var(--clay)" />
   </svg>
 );

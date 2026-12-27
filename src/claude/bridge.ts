@@ -22,7 +22,7 @@ const base64 = (b: Blob): Promise<string> =>
   });
 
 export function startBridge(s: Studio) {
-  const key = document.querySelector<HTMLMetaElement>('meta[name="argila-ponte"]')?.content;
+  const key = document.querySelector<HTMLMetaElement>('meta[name="forja-ponte"]')?.content;
   if (!key) return;
   const me = Math.random().toString(36).slice(2),
     running = new Map<string, AbortController>();

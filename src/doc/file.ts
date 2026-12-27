@@ -1,4 +1,4 @@
-/** Gravação: banco do navegador (IndexedDB) e arquivo .argila (zip). */
+/** Gravação: banco do navegador (IndexedDB) e arquivo .forja (zip). */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Packed } from '../runtime/pack.ts';
 import { type Doc, refs } from './types.ts';
@@ -87,11 +87,11 @@ export function fromFile(u: Uint8Array): { doc: Doc; data: Map<string, Any> } {
   try {
     z = unzipSync(u);
   } catch {
-    throw new Error('Este arquivo não é um projeto do Argila.');
+    throw new Error('Este arquivo não é um projeto da Forja.');
   }
-  if (!z['projeto.json']) throw new Error('Este arquivo não é um projeto do Argila.');
+  if (!z['projeto.json']) throw new Error('Este arquivo não é um projeto da Forja.');
   const doc = JSON.parse(strFromU8(z['projeto.json'])) as Doc;
-  if (doc.v !== 1) throw new Error('Este projeto foi feito numa versão mais nova do Argila.');
+  if (doc.v !== 1) throw new Error('Este projeto foi feito numa versão mais nova da Forja.');
   const data = new Map<string, Any>();
   for (const k in z)
     if (k.startsWith('dados/')) {

@@ -26,7 +26,7 @@ function findChrome() {
       (env.PATH ?? '').split(':').map((d) => join(d, n)),
     ),
   };
-  const own = [env.ARGILA_NAVEGADOR, ...(list[platform] ?? list.linux)].find((p) => p && existsSync(p));
+  const own = [env.FORJA_NAVEGADOR ?? env.ARGILA_NAVEGADOR, ...(list[platform] ?? list.linux)].find((p) => p && existsSync(p));
   if (own) return own;
   for (const n of ['playwright', 'playwright-core', 'puppeteer']) {
     try {
@@ -44,7 +44,7 @@ function findChrome() {
 export function openHidden(url) {
   const exe = findChrome();
   if (!exe) return null;
-  const home = mkdtempSync(join(tmpdir(), 'argila-')),
+  const home = mkdtempSync(join(tmpdir(), 'forja-')),
     root = process.getuid?.() === 0;
   const args = [
     '--headless=new',

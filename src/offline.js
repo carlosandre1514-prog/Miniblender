@@ -1,5 +1,5 @@
 // Trabalhador offline: o build troca as marcas abaixo pela versão e pelas listas de arquivos (vite.config.ts).
-const V = 'argila-' + '__VERSAO__',
+const V = 'forja-' + '__VERSAO__',
   CORE = __BASE__,
   REST = __RESTO__,
   at = (p) => new URL(p, self.registration.scope).href,
@@ -11,7 +11,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      for (const k of await caches.keys()) if (k.startsWith('argila-') && k !== V) await caches.delete(k);
+      for (const k of await caches.keys()) if (/^(forja|argila)-/.test(k) && k !== V) await caches.delete(k);
       await self.clients.claim();
     })(),
   );

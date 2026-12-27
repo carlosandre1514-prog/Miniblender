@@ -101,9 +101,9 @@ export function check(schema, v, at = '') {
   return bad;
 }
 
-export const NAME = 'argila';
+export const NAME = 'forja';
 /** Instruções que acompanham o conector e o painel. */
-export const INSTRUCTIONS = `Argila é um estúdio de modelagem 3D que você comanda por inteiro: escreve receitas em JavaScript que constroem malhas, texturas, luz e câmera, vê os renders e corrige.
+export const INSTRUCTIONS = `Forja Game 3D é um estúdio de modelagem 3D que você comanda por inteiro: escreve receitas em JavaScript que constroem malhas, texturas, luz e câmera, vê os renders e corrige.
 
 Como trabalhar:
 1. Leia guia (tema geral) antes da primeira receita da conversa, e o tema específico quando for usar algo novo (sdf, materiais, pessoas, tecido, glsl, espalhar).

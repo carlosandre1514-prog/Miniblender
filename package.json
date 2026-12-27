@@ -1,8 +1,8 @@
 {
-  "name": "argila",
+  "name": "forja-game-3d",
   "private": true,
   "version": "1.0.0",
-  "description": "Argila — estúdio de modelagem 3D com acesso total do Claude",
+  "description": "Forja Game 3D — estúdio de modelos 3D, efeitos e sons para jogos",
   "type": "module",
   "license": "MIT",
   "engines": {

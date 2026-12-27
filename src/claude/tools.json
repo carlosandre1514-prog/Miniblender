@@ -2,7 +2,7 @@
   {
     "name": "guia",
     "title": "Ler o guia",
-    "description": "Manual da linguagem de modelagem do Argila, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
+    "description": "Manual da linguagem de modelagem da Forja, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -335,7 +335,7 @@
   {
     "name": "importar",
     "title": "Importar arquivo 3D",
-    "description": "Traz um arquivo do computador para a cena como peças editáveis: GLB, glTF, OBJ, FBX, STL, PLY ou um projeto .argila. Depois use cena e executar para alterar.",
+    "description": "Traz um arquivo do computador para a cena como peças editáveis: GLB, glTF, OBJ, FBX, STL, PLY ou um projeto .forja. Depois use cena e executar para alterar.",
     "only": "mcp",
     "inputSchema": {
       "type": "object",
@@ -360,17 +360,17 @@
   {
     "name": "exportar",
     "title": "Exportar",
-    "description": "Gera o arquivo final com as texturas: glb (Blender, Unity, Unreal, web), usdz (realidade aumentada no iPhone), obj, stl (impressão 3D), ply, texturas (só as imagens), argila (projeto editável) ou png (foto em alta resolução). Só exporte quando a pessoa pedir.",
+    "description": "Gera o arquivo final com as texturas: glb (Blender, Unity, Unreal, web), usdz (realidade aumentada no iPhone), obj, stl (impressão 3D), ply, texturas (só as imagens), projeto (arquivo .forja, editável) ou png (foto em alta resolução). Só exporte quando a pessoa pedir.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "formato": {
           "type": "string",
-          "enum": ["glb", "usdz", "obj", "stl", "ply", "texturas", "argila", "png"]
+          "enum": ["glb", "usdz", "obj", "stl", "ply", "texturas", "projeto", "png"]
         },
         "caminho": {
           "type": "string",
-          "description": "Onde gravar no computador: pasta ou arquivo. Padrão: pasta Argila do usuário"
+          "description": "Onde gravar no computador: pasta ou arquivo. Padrão: pasta Forja do usuário"
         },
         "textura": {
           "type": "integer",

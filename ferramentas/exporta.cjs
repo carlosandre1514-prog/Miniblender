@@ -26,11 +26,11 @@ const { chromium } = require('playwright'),
   p.on('crash', () => (T('A página caiu'), process.exit(1)));
   p.on('console', (m) => (/^\[t\]/.test(m.text()) || m.type() === 'error') && T(m.text().slice(0, 400)));
   await p.goto(`http://127.0.0.1:${O.porta ?? 5199}/?vazio`);
-  await p.waitForFunction(() => window.argila?.view);
+  await p.waitForFunction(() => window.forja?.view);
   T(
     await p.evaluate(
       async ([code, O, id]) => {
-        const { studio: s, view: v } = window.argila;
+        const { studio: s, view: v } = window.forja;
         v.assets.patience = O.ms;
         v.assets.q = { ...v.assets.q, budget: O.q };
         const r = await s.run(code, {}, { name: O.nome ?? id.toUpperCase(), fresh: true });
@@ -45,7 +45,7 @@ const { chromium } = require('playwright'),
         info = p.evaluate(async (o) => {
           const { exportModel } = await import('/src/io/export.ts');
           let l = '';
-          const f = await exportModel(window.argila.studio, {
+          const f = await exportModel(window.forja.studio, {
               ...o,
               onStep: (s) => {
                 if (s !== l) console.log('[t] ' + (l = s));
@@ -64,7 +64,7 @@ const { chromium } = require('playwright'),
     { tris, tex, image, refazer, folhas, esconder } = O,
     // só as peças cujo nome casa com a expressão: braços de primeira pessoa, por exemplo
     only =
-      O.so && (await p.evaluate((q) => window.argila.studio.objs.value.filter((x) => new RegExp(q).test(x.id)).map((x) => x.id), O.so));
+      O.so && (await p.evaluate((q) => window.forja.studio.objs.value.filter((x) => new RegExp(q).test(x.id)).map((x) => x.id), O.so));
   if (only) T(only.length + ' peças escolhidas');
   if (only && !only.length) throw new Error('Nenhuma peça casa com ' + O.so);
   if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder, only });

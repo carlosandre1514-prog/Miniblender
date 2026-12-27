@@ -90,7 +90,7 @@ const V = {
 };
 /** na página: fotografa os efeitos de uma lista e devolve cada quadro pronto */
 const fotos = async ({ V, CENAS, W, H, skin, ids }) => {
-  const { studio, view } = window.argila,
+  const { studio, view } = window.forja,
     M = await import('/src/fx/presets.ts'),
     E = await import('/src/fx/engine.ts'),
     out = {};
@@ -138,7 +138,7 @@ const fotos = async ({ V, CENAS, W, H, skin, ids }) => {
         p = await b.newPage({ viewport: { width: 320, height: 200 } });
       p.on('pageerror', (e) => console.log('erro na página:', e.message));
       await p.goto(url);
-      await p.waitForFunction(() => window.argila?.view, null, { timeout: 60000 });
+      await p.waitForFunction(() => window.forja?.view, null, { timeout: 60000 });
       return { b, p };
     },
     first = await abre(),

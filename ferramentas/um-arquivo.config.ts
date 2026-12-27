@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 const motor: Plugin = {
-  name: 'argila-motor-dentro',
+  name: 'forja-motor-dentro',
   enforce: 'pre',
   transform(code, id) {
     if (id.endsWith('/src/runtime/client.ts')) {
@@ -19,7 +19,7 @@ const motor: Plugin = {
   },
 };
 const junta: Plugin = {
-  name: 'argila-um-arquivo',
+  name: 'forja-um-arquivo',
   enforce: 'post',
   generateBundle(_, bundle) {
     const p = bundle['index.html'] as any,

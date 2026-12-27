@@ -239,7 +239,7 @@ export async function importModel(s: Studio, f: File): Promise<string[]> {
     root = new FBXLoader().parse(buf, '');
     const b = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
     if (Math.max(b.x, b.y, b.z) > 20) root.scale.multiplyScalar(0.01);
-  } else throw new Error(`Não sei abrir .${ext}. Use GLB, OBJ, FBX, STL, PLY ou .argila.`);
+  } else throw new Error(`Não sei abrir .${ext}. Use GLB, OBJ, FBX, STL, PLY ou .forja.`);
   root.updateMatrixWorld(true);
   const L: { name: string; parts: Part[] }[] = [],
     part = (o: any): Part => ({ g: o.geometry, ms: [o.material].flat(), M: o.matrixWorld, o }),
@@ -292,7 +292,7 @@ export async function importModel(s: Studio, f: File): Promise<string[]> {
 export async function openAny(s: Studio, files: File[]) {
   for (const f of files)
     try {
-      if (/\.(argila|zip)$/i.test(f.name)) await s.openFile(new Uint8Array(await f.arrayBuffer()));
+      if (/\.(forja|argila|zip)$/i.test(f.name)) await s.openFile(new Uint8Array(await f.arrayBuffer()));
       else if (/^audio\//.test(f.type) || /\.(wav|mp3|ogg|oga|opus|m4a|aac|flac)$/i.test(f.name)) {
         s.say(`Som "${await s.addTake(f, f.name)}" guardado na área Som`);
       } else {

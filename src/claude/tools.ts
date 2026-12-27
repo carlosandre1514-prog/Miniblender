@@ -499,7 +499,7 @@ const RUN: Record<string, Run> = {
   async importar(s, a) {
     const f = a.arquivo as File | undefined;
     if (!f) throw new Error('O arquivo não chegou.');
-    if (/\.(argila|zip)$/i.test(f.name)) {
+    if (/\.(forja|argila|zip)$/i.test(f.name)) {
       if (s.id.value) await s.save();
       await s.openFile(new Uint8Array(await f.arrayBuffer()));
       return { text: `Projeto aberto.\n${describe(s)}` };
@@ -512,8 +512,8 @@ const RUN: Record<string, Run> = {
   async exportar(s, a, o) {
     known(s, a.pecas, 'pecas');
     const name = s.doc.value.name || 'modelo';
-    if (a.formato === 'argila')
-      return { text: 'Projeto pronto.', files: [{ name: `${name}.argila`, data: s.file(), type: 'application/zip' }] };
+    if (a.formato === 'projeto')
+      return { text: 'Projeto pronto.', files: [{ name: `${name}.forja`, data: s.file(), type: 'application/zip' }] };
     if (a.formato === 'png') {
       const v = s.view!,
         [im] = await v.shots([{ ...s.angle(), margin: 1.1 * ((s.doc.value.cam as any)?.fit ?? 1), only: a.pecas }], {

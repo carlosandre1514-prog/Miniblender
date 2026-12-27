@@ -126,9 +126,9 @@ function Ways({ s, c }: { s: Studio; c: Chat }) {
     );
     s.say('Pedido copiado. Cole numa conversa com o Claude.', 'ok');
   };
-  const CMD = 'claude mcp add argila -- node "$PWD/mcp/server.mjs"',
+  const CMD = 'claude mcp add forja -- node "$PWD/mcp/server.mjs"',
     JSONC =
-      '{\n  "mcpServers": {\n    "argila": {\n      "command": "node",\n      "args": ["/caminho/do/projeto/mcp/server.mjs"]\n    }\n  }\n}';
+      '{\n  "mcpServers": {\n    "forja": {\n      "command": "node",\n      "args": ["/caminho/do/projeto/mcp/server.mjs"]\n    }\n  }\n}';
   return (
     <div class="ways">
       <p>O Claude comanda este estúdio por inteiro: escreve a receita, vê os renders e corrige. Escolha como ligar.</p>

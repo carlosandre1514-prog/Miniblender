@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Conector local do Argila.
+ * Conector local da Forja.
  *
  *   node mcp/server.mjs              fala MCP por stdio e abre o estúdio em http://127.0.0.1:7707
  *   node mcp/server.mjs --http       só o servidor web, com MCP em http://127.0.0.1:7707/mcp
@@ -26,14 +26,14 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
 const argv = process.argv.slice(2),
   flag = (n) => argv.includes('--' + n),
   opt = (n, d) => (flag(n) ? argv[argv.indexOf('--' + n) + 1] : d);
-const PORT = Number(opt('porta', process.env.ARGILA_PORTA ?? 7707)),
-  OUT = resolve(opt('pasta', process.env.ARGILA_PASTA ?? join(homedir(), 'Argila'))),
+const PORT = Number(opt('porta', process.env.FORJA_PORTA ?? process.env.ARGILA_PORTA ?? 7707)),
+  OUT = resolve(opt('pasta', process.env.FORJA_PASTA ?? process.env.ARGILA_PASTA ?? join(homedir(), 'Forja'))),
   APP = opt('app', ''),
   HIDDEN = flag('invisivel'),
   URL_ = `http://127.0.0.1:${PORT}`,
   KEY = randomBytes(18).toString('base64url');
 // o stdout é do protocolo: qualquer aviso vai para o stderr
-const say = (...a) => console.error('[argila]', ...a);
+const say = (...a) => console.error('[forja]', ...a);
 
 /* ---------- páginas ligadas ---------- */
 /** @type {Map<string, { res: any, visible: boolean, seen: number }>} */
@@ -68,10 +68,10 @@ function page() {
       closeHidden = openHidden(URL_ + '/?vazio&invisivel');
       if (!closeHidden)
         throw new Error(
-          `Nenhuma página do Argila está aberta e não achei um Chrome para abrir sozinho. Abra ${URL_} no navegador e tente de novo.`,
+          `Nenhuma página da Forja está aberta e não achei um Chrome para abrir sozinho. Abra ${URL_} no navegador e tente de novo.`,
         );
       if (await until(30000)) return best();
-      throw new Error(`A página do Argila não respondeu. Abra ${URL_} no navegador e tente de novo.`);
+      throw new Error(`A página da Forja não respondeu. Abra ${URL_} no navegador e tente de novo.`);
     } finally {
       opening = null;
     }
@@ -81,7 +81,7 @@ function page() {
 function build() {
   if (APP || existsSync(join(DIST, 'index.html'))) return;
   const vite = join(ROOT, 'node_modules/vite/bin/vite.js');
-  if (!existsSync(vite)) throw new Error(`Falta preparar o Argila: rode "npm install" em ${ROOT}.`);
+  if (!existsSync(vite)) throw new Error(`Falta preparar a Forja: rode "npm install" em ${ROOT}.`);
   say('preparando os arquivos do site (só na primeira vez)');
   return new Promise((ok, no) => {
     const p = spawn(process.execPath, [vite, 'build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -108,7 +108,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 const PICS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'],
-  MODELS = ['.glb', '.gltf', '.obj', '.fbx', '.stl', '.ply', '.argila', '.zip'];
+  MODELS = ['.glb', '.gltf', '.obj', '.fbx', '.stl', '.ply', '.forja', '.argila', '.zip'];
 const local = (p) => {
   const q = p.startsWith('~') ? join(homedir(), p.slice(1)) : p;
   return isAbsolute(q) ? q : resolve(q);
@@ -199,7 +199,7 @@ function trusted(req) {
 }
 const POLICY =
   "default-src 'self' blob: data:; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data: https://api.anthropic.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'";
-const inject = (html) => html.replace('</title>', `</title><meta name="argila-ponte" content="${KEY}">`);
+const inject = (html) => html.replace('</title>', `</title><meta name="forja-ponte" content="${KEY}">`);
 
 async function site(req, res, path) {
   if (APP) {
@@ -230,7 +230,7 @@ async function site(req, res, path) {
 /** rotas usadas pela página aberta */
 async function bridge(req, res, url) {
   const [, , what, id] = url.pathname.split('/');
-  if (what === 'quem') return reply(res, 200, { nome: 'argila', versao: VERSION });
+  if (what === 'quem') return reply(res, 200, { nome: 'forja', versao: VERSION });
   if ((url.searchParams.get('chave') ?? req.headers['x-chave']) !== KEY) return reply(res, 403, { erro: 'chave' });
   if (req.method === 'GET' && what === 'eventos') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -241,7 +241,7 @@ async function bridge(req, res, url) {
     return req.on('close', () => {
       clearInterval(beat);
       if (pages.get(id)?.res === res) pages.delete(id);
-      for (const c of [...calls.values()]) if (c.page === id) c.no('A página do Argila foi fechada ou recarregada durante o trabalho.');
+      for (const c of [...calls.values()]) if (c.page === id) c.no('A página da Forja foi fechada ou recarregada durante o trabalho.');
     });
   }
   if (req.method === 'GET' && what === 'arquivo') {
@@ -317,7 +317,7 @@ const listen = () =>
       ok(true);
     });
   });
-/** outra conversa já abriu o Argila nesta porta: usa o mesmo estúdio */
+/** outra conversa já abriu a Forja nesta porta: usa o mesmo estúdio */
 const forward = async (name, args, { signal }) => {
   const r = await fetch(`${URL_}/mcp`, {
     method: 'POST',
@@ -347,7 +347,7 @@ try {
           () => null,
         )
       : null;
-  if (who?.nome !== 'argila') {
+  if (who?.nome !== 'forja') {
     say(e.code === 'EADDRINUSE' ? `a porta ${PORT} está ocupada por outro programa; escolha outra com --porta` : e.message);
     process.exit(1);
   }

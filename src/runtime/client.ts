@@ -18,7 +18,7 @@ class Agent {
   jobs = new Map<number, Job>();
   n = 0;
   constructor(human: string) {
-    this.w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'argila' });
+    this.w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'forja' });
     this.w.onmessage = (e) => {
       const { id, say, ok, err } = e.data,
         j = this.jobs.get(id);

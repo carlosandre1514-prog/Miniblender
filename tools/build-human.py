@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Empacota o corpo humano do MakeHuman (dados CC0) para o Argila: public/human.txt.
+"""Empacota o corpo humano do MakeHuman (dados CC0) para a Forja: public/human.txt.
 
 Entradas (www.makehumancommunity.org, dados sob CC0):
   --base     human_full_size.json   malha base hm08, UV, esqueleto e pesos (pacote npm makehuman-data)

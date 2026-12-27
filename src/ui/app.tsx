@@ -62,7 +62,7 @@ const edit = (now = false) => {
 };
 const MODES: [Mode, string][] = [
   ['final', 'Final'],
-  ['argila', 'Argila'],
+  ['argila', 'Forma'],
   ['malha', 'Malha'],
   ['cor', 'Cor'],
   ['normais', 'Relevo'],
@@ -118,7 +118,7 @@ function Viewport() {
       studio.show.loud.value = false;
     }
     studio.connect(v);
-    (window as any).argila = { studio, view: v, session };
+    (window as any).forja = (window as any).argila = { studio, view: v, session };
     giz.current = new Gizmo(v, studio);
     v.onPick = (id, e) => {
       if (tool.value || studio.area.value !== 'modelo') return;
@@ -259,7 +259,7 @@ function Top() {
     <header class="top">
       <button class="brand" onClick={() => (dialog.value = 'projetos')} aria-label="Modelos e projetos">
         <Mark />
-        <span>Argila</span>
+        <span>Forja Game 3D</span>
       </button>
       <input
         class="pname"
