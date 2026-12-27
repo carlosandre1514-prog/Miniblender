@@ -5,7 +5,8 @@
 import { type Buf, RATE, clamp, compress, convolve, edges, filter, limit, loopable, peak, rng, samples, saturate, trim } from './dsp.ts';
 import { HIT, STEP } from './floor.ts';
 import { CASING, FLYBY, HANDLE, SHOT } from './guns.ts';
-import { type Ctl, type Finish, type Kind, Reader, type Value } from './kind.ts';
+import type { Finish, Kind } from './kind.ts';
+import { type Ctl, Reader, type Value, nearest, num as C, plain, value } from '../doc/ctl.ts';
 import { PLACES, air, response } from './places.ts';
 import { Track } from './sources.ts';
 import { AMBIENT, BEAST, BODY, BOOM, ENERGY, ENGINE, FIRE, GRAIN, NOISE, SAMPLE, SCREEN, TONE } from './world.ts';
@@ -57,16 +58,6 @@ export interface Take {
 }
 
 /* ---------- controles comuns ---------- */
-const C = (k: string, label: string, def: number, min: number, max: number, step: number, unit?: string, hint?: string): Ctl => ({
-  k,
-  label,
-  def,
-  min,
-  max,
-  step,
-  unit,
-  hint,
-});
 /** controles do som inteiro */
 export const MASTER: Ctl[] = [
   { k: 'lugar', label: 'Lugar', def: 'seco', options: Object.entries(PLACES).map(([k, p]) => [k, p.name]) },
@@ -87,34 +78,6 @@ export const PART: Ctl[] = [
   C('tom', 'Velocidade e altura', 1, 0.25, 4, 0.01),
   C('lado', 'Lado', 0, -1, 1, 0.01, undefined, '−1 esquerda, 1 direita'),
 ];
-const plain = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[^a-z0-9]/gi, '')
-    .toLowerCase();
-export const nearest = (k: string, all: string[]): string => {
-  const q = plain(k),
-    hit = all.find((a) => plain(a) === q) ?? (q.length > 3 ? all.find((a) => plain(a).startsWith(q.slice(0, 4))) : undefined);
-  return hit ? ` Você quis dizer "${hit}"?` : ` Opções: ${all.join(', ')}.`;
-};
-export function value(c: Ctl, v: any, who: string): Value {
-  if (c.options) {
-    const s = String(v),
-      o = c.options.find((q) => q[0] === s) ?? c.options.find((q) => plain(q[1]) === plain(s) || plain(q[0]) === plain(s));
-    if (!o)
-      throw new Error(
-        `${who}: "${s}" não serve para "${c.k}".${nearest(
-          s,
-          c.options.map((q) => q[0]),
-        )}`,
-      );
-    return o[0];
-  }
-  const n = Number(v);
-  if (v === '' || v === null || typeof v === 'boolean' || !Number.isFinite(n))
-    throw new Error(`${who}: "${c.k}" precisa ser um número; veio ${JSON.stringify(v)}.`);
-  return clamp(n, c.min ?? -Infinity, c.max ?? Infinity);
-}
 /** confere uma camada: controle desconhecido vira erro com sugestão, número fora da faixa entra na faixa */
 export function fixLayer(o: any, who: string): Layer {
   const id = String(o?.fonte ?? ''),
@@ -280,8 +243,7 @@ export function render(s: Sound, variation = 0, samplesOf: (key: string) => Arra
       }
   }
   const N = loop && turn ? samples(turn) : 0,
-    out: [Buf, Buf] = [new Float64Array(N || 64), new Float64Array(N || 64)],
-    solo = on.length === 1;
+    out: [Buf, Buf] = [new Float64Array(N || 64), new Float64Array(N || 64)];
   on.forEach((l) => {
     const i = s.camadas.indexOf(l),
       K = KINDS[l.fonte],
@@ -310,7 +272,7 @@ export function render(s: Sound, variation = 0, samplesOf: (key: string) => Arra
     const c = placed(x, s.lugar, s.distancia, s.eco * (f.wet ?? 1), mine);
     record(c, f, mine > 0);
     const at = samples(l.atraso ?? 0),
-      vol = (l.volume ?? 1) * (solo ? 1 : 1),
+      vol = l.volume ?? 1,
       pan = l.lado ?? 0,
       g = [vol * Math.min(1, 1 - pan), vol * Math.min(1, 1 + pan)],
       need = at + c[0].length;
@@ -354,5 +316,5 @@ export function render(s: Sound, variation = 0, samplesOf: (key: string) => Arra
   }
   return { rate: RATE, ch: [Float32Array.from(y[0]), Float32Array.from(y[1])], loop: N > 0 };
 }
-/** quanto o som deve durar, sem tocá-lo: para réguas e listas */
+/** do que o som é feito, em poucas palavras */
 export const label = (s: Sound): string => s.camadas.map((l) => KINDS[l.fonte]?.name ?? l.fonte).join(' + ');

@@ -94,6 +94,11 @@ export class Stage {
   floorY = 0;
   bounds = new THREE.Box3();
   mode: Mode = 'final';
+  /** efeitos da cena: só aparecem no modo final */ fx: {
+    group: THREE.Group;
+    prepare: (c: THREE.Camera, n: number, h: number) => void;
+    hide: () => void;
+  } | null = null;
   /** objetos de vidro: projetam sombra só em parte dos quadros */ thin: THREE.Object3D[] = [];
   private pm: THREE.PMREMGenerator;
   private quad: THREE.Mesh;
@@ -188,6 +193,7 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
 }
 #pragma unroll_loop_end
 #endif
+ for(int i=0;i<uFxN;i++){ vec3 l=uFxP[i].xyz-vW; float q=dot(l,l); E+=uFxC[i]*max(l.y,0.0)/sqrt(max(q,1e-12))/(q+uFxP[i].w); }
  float r=length(vW.xz-uC.xz)/uR, k=smoothstep(1.0,0.45,r); vec3 q=mix(vec3(1.0),E/max(uUp,vec3(1e-4)),k); vec3 c=bgColor(d)*q;
  if(uGrid>0.0){ float a=max(line(vW.xz/uCell,1.0)*0.35,line(vW.xz/(uCell*10.0),1.2)); float lum=dot(c,vec3(0.3,0.6,0.1)); vec3 gc=lum>0.25?c*0.62:c*1.6+0.05; float ax=1.0-min(abs(vW.z)/max(fwidth(vW.z),1e-6)/1.4,1.0), az=1.0-min(abs(vW.x)/max(fwidth(vW.x),1e-6)/1.4,1.0); c=mix(c,gc,a*uGrid*k); c=mix(c,vec3(0.75,0.16,0.10),ax*uGrid*k*0.8); c=mix(c,vec3(0.10,0.28,0.80),az*uGrid*k*0.8); }
  gl_FragColor=vec4(c,mix(0.0,1.0-dot(q,vec3(0.3333)),uAlpha)); }`,
@@ -357,11 +363,13 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
     }
     this.r.shadowMap.needsUpdate = true;
   }
-  private draw(cam: THREE.Camera, rt: THREE.WebGLRenderTarget | null) {
+  private draw(cam: THREE.Camera, rt: THREE.WebGLRenderTarget | null, n = -1) {
     const r = this.r;
     r.setRenderTarget(rt);
     r.setClearColor(0, 0);
     r.autoClear = true;
+    if (this.fx) this.mode === 'final' ? this.fx.prepare(cam, n, rt?.height ?? 1080) : this.fx.hide();
+    if (rt !== r.getRenderTarget()) r.setRenderTarget(rt);
     if (!lit(this.mode)) {
       this.flatMode(cam);
       return;
@@ -408,7 +416,7 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
     }
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-    this.draw(cam, A.frame);
+    this.draw(cam, A.frame, n);
     cam.projectionMatrix.copy(P);
     cam.projectionMatrixInverse.copy(P).invert();
     cam.matrixWorld.copy(W);

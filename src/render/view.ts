@@ -9,6 +9,7 @@ import type { MatSpec } from '../material/spec.ts';
 import { type Asset, Assets, QUALITY, type Quality } from './assets.ts';
 import { type CamState, OrbitCam, applyCam, frame } from './camera.ts';
 import { type Accum, type EnvState, type Mode, Stage, lit } from './stage.ts';
+import { FxScene, type Live } from '../fx/render.ts';
 
 export interface Bank {
   meshes: Map<string, Packed>;
@@ -51,6 +52,7 @@ export interface ShotView {
     number,
   ];
   /** pose de animação desta vista */ pose?: Map<string, Pose> | null;
+  /** efeitos desta vista, cada um no seu instante; sem isto valem os que estão na janela */ fx?: Live[];
 }
 export interface ShotOpts {
   w: number;
@@ -61,6 +63,7 @@ export interface ShotOpts {
   mode?: Mode;
   alpha?: boolean;
   cam?: Partial<CamState>;
+  /** segundos de obturador aberto para os efeitos: borra o que corre */ shutter?: number;
 }
 const plain: MatSpec = { layers: [{ glsl: 's.color=$c; s.rough=0.55;', p: { c: '#cbc6bb' }, label: 'Base' }], phys: {} };
 const D = Math.PI / 180;
@@ -74,6 +77,7 @@ export class View {
   cam: OrbitCam;
   rt: Runtime;
   nodes = new Map<string, Node>();
+  fx: FxScene;
   /** onde ficam as peças da cena; some quando a malha de jogo está à mostra */ private home0 = new THREE.Group();
   /** malha de jogo no lugar da cena detalhada */ game: THREE.Object3D | null = null;
   bank!: Bank;
@@ -115,6 +119,9 @@ export class View {
     this.home0.userData.top = true;
     this.stage.root.add(this.home0);
     this.assets = new Assets(this.r, this.stage.U, o.quality ?? QUALITY.alta);
+    this.fx = new FxScene(this.stage, { nodes: this.nodes, mesh: (k) => this.bank?.meshes.get(k) });
+    this.stage.scene.add(this.fx.group);
+    this.stage.fx = this.fx;
     this.cam = new OrbitCam(canvas);
     this.maxN = o.samples ?? 96;
     this.msaa = 4;
@@ -267,6 +274,7 @@ export class View {
       if (n.g.parent !== to) to.add(n.g);
     }
     for (const n of this.nodes.values()) if (n.o.skin) this.link(n);
+    this.fx.touch(true);
     this.emit();
     this.invalidate();
     this.cooked = Promise.all(jobs).then(() => {});
@@ -280,6 +288,7 @@ export class View {
   setPose(p: Map<string, Pose> | null) {
     const ids = new Set([...(this.pose?.keys() ?? []), ...(p?.keys() ?? [])]);
     this.pose = p;
+    this.fx.touch();
     for (const k of ids) {
       const n = this.nodes.get(k);
       if (!n) continue;
@@ -287,6 +296,12 @@ export class View {
       n.g.visible = !n.o.hidden && (p?.get(k)?.show ?? true);
     }
     if (ids.size) this.invalidate(true);
+  }
+  /** efeitos que aparecem na janela, cada um no seu instante; running = estão correndo */
+  setFx(list: Live[], running = false) {
+    if (!list.length && !this.fx.busy) return;
+    this.fx.set(list);
+    this.invalidate(running);
   }
   private place(n: Node) {
     const { at, rot, scale } = n.o,
@@ -311,6 +326,7 @@ export class View {
     if (!n) return;
     n.o = { ...n.o, at, rot, scale };
     this.place(n);
+    this.fx.touch();
     // dentro de um grupo repetido, mexer numa peça muda todas as cópias dela
     const get = (k: string) => this.nodes.get(k)?.o;
     for (const q of this.nodes.values()) {
@@ -423,6 +439,7 @@ export class View {
       n.g.add(m);
     }
     if (n.m) n.m.visible = !m;
+    this.fx.touch();
     if (this.stage.mode === 'malha') this.wires(true);
     this.invalidate();
   }
@@ -495,6 +512,7 @@ export class View {
       a.aoq = 0;
       a.baked = '';
     }
+    this.fx.reset();
     this.stage.setEnv({ power: this.stage.es.power + 1e-6 });
     this.A?.dispose();
     this.A = null;
@@ -774,6 +792,7 @@ export class View {
   private async shoot(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
     this.paused++;
     const was = this.pose,
+      wasFx = this.fx.playing,
       out: ImageData[] = [],
       S = this.stage,
       md = S.mode,
@@ -840,6 +859,8 @@ export class View {
             this.setPose(v.pose);
             this.home0.updateMatrixWorld(true);
           }
+          if (v.fx) this.fx.set(v.fx);
+          this.fx.shutter = o.shutter ?? 0;
           A.n = 0;
           const t0 = performance.now();
           for (let k = 0; k < (flat ? 4 : N); k++) {
@@ -865,6 +886,8 @@ export class View {
       }
     } finally {
       if (views.some((v) => v.pose !== undefined)) this.setPose(was);
+      this.fx.shutter = 0;
+      this.fx.set(wasFx);
       S.mode = md;
       this.wires(md === 'malha');
       S.fit();

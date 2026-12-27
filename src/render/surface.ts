@@ -3,6 +3,8 @@ import { LAYERS, MICRO, type Micro, type Phys } from '../material/library.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { TexSet } from '../material/baker.ts';
 
+/** quantas luzes de efeito cabem ao mesmo tempo */
+export const FXL = 8;
 /** Uniforms compartilhados por todos os materiais da cena. */
 export interface Shared {
   uAccum: THREE.IUniform<number>;
@@ -15,6 +17,9 @@ export interface Shared {
   /** número do quadro no acúmulo */ uTick: THREE.IUniform<number>;
   /** distância angular entre as amostras de cada luz, em radianos */ uGap: THREE.IUniform<number[]>;
   uGround: THREE.IUniform<THREE.Vector2>;
+  /** luzes dos efeitos: quantas, onde (com o tamanho da fonte ao quadrado) e a cor vezes a força */ uFxN: THREE.IUniform<number>;
+  uFxP: THREE.IUniform<THREE.Vector4[]>;
+  uFxC: THREE.IUniform<THREE.Vector3[]>;
   [k: string]: THREE.IUniform;
 }
 export const shared = (): Shared => ({
@@ -28,6 +33,9 @@ export const shared = (): Shared => ({
   uTick: { value: 0 },
   uGap: { value: [0, 0, 0, 0, 0, 0, 0, 0] },
   uGround: { value: new THREE.Vector2(0, 0) },
+  uFxN: { value: 0 },
+  uFxP: { value: Array.from({ length: FXL }, () => new THREE.Vector4()) },
+  uFxC: { value: Array.from({ length: FXL }, () => new THREE.Vector3()) },
 });
 
 const C = THREE.ShaderChunk as Record<string, string>;
@@ -38,7 +46,7 @@ const sub = (s: string, a: string | RegExp, b: string): string => {
 };
 /** iluminação por harmônicos e variáveis usadas pelos trechos alterados */
 export const HEAD = /* glsl */ `
-uniform float uAccum; uniform float uProbe; uniform vec3 uSH[9]; uniform float uBounce; uniform float uShRange; uniform float uSoft; uniform float uClay; uniform vec2 uGround;
+uniform float uAccum; uniform float uProbe; uniform vec3 uSH[9]; uniform float uBounce; uniform float uShRange; uniform float uSoft; uniform float uClay; uniform vec2 uGround; uniform int uFxN; uniform vec4 uFxP[ ${FXL} ]; uniform vec3 uFxC[ ${FXL} ];
 vec3 shIrr(vec3 n){ return max(vec3(0), uSH[0]*0.886227+2.0*0.511664*(uSH[1]*n.y+uSH[2]*n.z+uSH[3]*n.x)+2.0*0.429043*(uSH[4]*n.x*n.y+uSH[5]*n.y*n.z+uSH[7]*n.x*n.z)+uSH[6]*(0.743125*n.z*n.z-0.247708)+uSH[8]*0.429043*(n.x*n.x-n.y*n.y)); }
 /* a luz que vem de baixo é rebatida pelo chão, que escurece perto do contato */
 float fromGround(float y, float h){ return y<0.0&&uGround.y>0.0?mix(1.0,1.0-0.8*exp(-max(h-uGround.x,0.0)/uGround.y),min(1.0,-y*2.5)):1.0; }
@@ -157,6 +165,13 @@ function build(): string {
     beg,
     '	DirectionalLight directionalLight;',
     '	DirectionalLight directionalLight; float gHeight = cameraPosition.y + dot( vec3( viewMatrix[ 1 ] ), geometryPosition ), gVis = 1.0; vec3 gLit = vec3( 0.0 ), gFlat = transformNormalByInverseViewMatrix( nonPerturbedNormal, viewMatrix ); float gRough = uAccum * smoothstep( 0.42, 0.68, material.roughness );',
+  );
+  // clarão de tiro, cristal aceso, fogo: luzes pequenas dos efeitos, sem recompilar nada quando aparecem ou somem
+  beg = sub(
+    beg,
+    'IncidentLight directLight;',
+    `IncidentLight directLight;
+	for ( int i = 0; i < uFxN; i ++ ) { vec3 fl = ( viewMatrix * vec4( uFxP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float fd = dot( fl, fl ); directLight.direction = fl / sqrt( max( fd, 1e-12 ) ); directLight.color = uFxC[ i ] / ( fd + uFxP[ i ].w ); directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }`,
   );
   pars = sub(pars, 'clearcoatSpecularDirect += ccIrradiance * BRDF', 'clearcoatSpecularDirect += gCoatSpec * ccIrradiance * BRDF');
   pars = sub(
