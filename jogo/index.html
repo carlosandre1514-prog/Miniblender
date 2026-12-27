@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Doca 7</title>
-<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa para testar o mapa de PvP Doca 7, um porto fechado por muros com áreas de bomba A e B. A pessoa anda com um operador tático animado, troca entre onze armas, atira, recarrega e vê cada animação numa lista. Funciona com toque no celular e com teclado e mouse.">
+<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa no mapa de PvP Doca 7, um porto fechado por muros com áreas de bomba A e B. Abre numa tela inicial em forma de porta de contêiner, com o operador em 3D ao lado do menu. A pessoa anda com um operador tático animado, troca entre onze armas, atira, recarrega e vê cada animação numa lista. Funciona com toque no celular e com teclado e mouse.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="jogo.css">
@@ -14,7 +14,7 @@
 <div id="hud" hidden>
   <div id="canto"><canvas id="mini" width="300" height="250" aria-label="Minimapa"></canvas><b id="lugar">Base de ataque</b></div>
   <i id="mira"><s></s><s></s><s></s><s></s></i>
-  <nav id="topo"><button id="bVista">3ª pessoa</button><button id="bArmas">Armas</button><button id="bAnim">Animações</button><button id="bMais">Ajustes</button></nav>
+  <nav id="topo"><button id="bVista">3ª pessoa</button><button id="bArmas">Armas</button><button id="bAnim">Animações</button><button id="bMais">Ajustes</button><button id="bMenu">Menu</button></nav>
   <div id="municao"><span id="nomeArma">M4A1 MK2</span><b id="tiros">30</b><small id="pente">/ 30</small></div>
   <div id="placar"></div>
   <div id="toque">
@@ -28,14 +28,23 @@
   </div>
 </div>
 <section id="folha" hidden><header><h2 id="fTit">Armas</h2><button id="fFecha">Fechar</button></header><div id="fCorpo"></div></section>
-<main id="abre">
-  <div>
-    <h1>Doca 7</h1>
-    <p id="fase">Baixando o mapa</p>
-    <div id="barra"><i></i></div>
-    <button id="entrar" disabled>Entrar no mapa</button>
-    <p id="ajuda"></p>
-  </div>
+<main id="menu">
+  <section id="mPorta">
+    <header id="mCapa"><h1 id="mNome"></h1><p id="mMapa"></p></header>
+    <div id="mCarga"><p id="fase" role="status">Baixando o mapa</p><div id="barra"><i></i></div></div>
+    <nav id="mLista" hidden>
+      <button id="entrar" disabled>Iniciar partida</button>
+      <button data-pagina="loja">Loja</button>
+      <button data-pagina="mercado">Mercado</button>
+      <button data-pagina="arsenal">Arsenal</button>
+      <button data-pagina="personagem">Personagem</button>
+    </nav>
+    <div id="mPagina" hidden><header><button id="mVolta" data-pagina="inicio">Voltar</button><h2 id="mTitulo"></h2></header><div id="mCorpo"></div></div>
+  </section>
+  <div id="mVista"></div>
+  <div id="mAlto"><button id="mPerfil" data-pagina="perfil" aria-label="Seu perfil"><img id="mFoto" alt=""><span id="mNick"></span></button><button data-pagina="ajustes">Ajustes</button></div>
+  <div id="mFicha" hidden><b id="mArma"></b><span id="mDados"></span></div>
+  <div id="mFolha" aria-hidden="true"><i></i><i></i></div>
 </main>
 <script type="module" src="jogo.js"></script>
 </body>
