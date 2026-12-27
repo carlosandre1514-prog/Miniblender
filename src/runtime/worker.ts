@@ -10,6 +10,7 @@ import { initSimplifier } from '../kernel/detail.ts';
 import { type RunIn, ScriptError, execute } from './api.ts';
 import { cook, transfers, unpack } from './pack.ts';
 import type { Match } from '../game/match.ts';
+import type { Sound, Take } from '../sound/engine.ts';
 
 const net = self.fetch.bind(self),
   send = self.postMessage.bind(self),
@@ -38,6 +39,11 @@ async function run(inp: RunIn, say: (s: string) => void) {
   ]);
   if (/\b(human|person|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);
   return execute(inp, say);
+}
+/** toca um som inteiro na memória; o motor só é carregado quando alguém pede som */
+async function soundOp(d: { sound: Sound; variation?: number; samples?: Record<string, Float32Array> }): Promise<Take> {
+  const { render } = await import('../sound/engine.ts');
+  return render(d.sound, d.variation ?? 0, (k) => d.samples?.[k]);
 }
 /** etapas do modelo de jogo; o casamento da textura fica guardado aqui entre uma faixa e outra */
 let match: { id: string; m: Match } | null = null;
@@ -78,7 +84,14 @@ self.onmessage = async (e: MessageEvent) => {
       send({ id, ok: 1 });
       return;
     }
-    const r: any = op === 'run' ? await run(data, say) : op === 'cook' ? cook(unpack(data)) : await gameOp(op, data, say);
+    const r: any =
+      op === 'run'
+        ? await run(data, say)
+        : op === 'cook'
+          ? cook(unpack(data))
+          : op === 'som'
+            ? await soundOp(data)
+            : await gameOp(op, data, say);
     send({ id, ok: r }, op === 'run' ? [] : transfers(r));
   } catch (x: any) {
     send({

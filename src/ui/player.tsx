@@ -16,7 +16,7 @@ export function Player({ s }: { s: Studio }) {
         title={p?.on ? 'Pausar' : 'Tocar'}
         onClick={() => (p?.on ? s.seek(p.t) : s.play(c?.name ?? L[0].name))}
       >
-        <Icon n={p?.on ? 'pause' : 'play'} />
+        {s.show.waiting.value ? <i class="spin" /> : <Icon n={p?.on ? 'pause' : 'play'} />}
       </button>
       <label class="select">
         <span class="sr">Animação</span>
@@ -58,6 +58,16 @@ export function Player({ s }: { s: Studio }) {
           >
             {String(p.speed).replace('.', ',')}×
           </button>
+          {s.sounds.value.length > 0 && (
+            <button
+              class="ic"
+              aria-label={s.show.loud.value ? 'Calar os sons' : 'Ligar os sons'}
+              title={s.show.loud.value ? 'Calar os sons' : 'Ligar os sons'}
+              onClick={() => (s.show.loud.value = !s.show.loud.value)}
+            >
+              <Icon n={s.show.loud.value ? 'speaker' : 'mute'} s={18} />
+            </button>
+          )}
           <button class="ic" aria-label="Voltar ao repouso" title="Voltar ao repouso" onClick={() => s.rest()}>
             <Icon n="close" s={17} />
           </button>

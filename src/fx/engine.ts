@@ -3,7 +3,7 @@
  * desenho; por isso dá para pausar, voltar, ver quadro a quadro, fechar o ciclo sem emenda e exportar.
  * No efeito, x aponta para a frente (o sentido do tiro), y para cima e z para a direita; medidas em metros e segundos.
  */
-import { type Ctl, Reader, type Value, hue, nearest, num, pick, plain, value } from '../doc/ctl.ts';
+import { type Ctl, Reader, type Value, hue, names as listOf, nearest, num, pick, plain, value } from '../doc/ctl.ts';
 import { type M4, type V3, cross, dot, len, mad, norm, perp, s2l, smoothstep, srgb } from '../kernel/math.ts';
 import { noise3 } from '../kernel/noise.ts';
 import { type Lathe, SOLIDS } from './solids.ts';
@@ -270,7 +270,6 @@ export interface Effect {
   intervalo: number;
   tinta: string;
   semente: number;
-  /** veio da receita e ninguém mexeu à mão */ receita?: boolean;
   nota?: string;
 }
 const SPOTS = ['centro', '+x', '-x', '+y', '-y', '+z', '-z'];
@@ -278,12 +277,6 @@ const vec3 = (v: any, who: string): V3 => {
   if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => Number.isFinite(Number(x)) && x !== null))
     throw new Error(`${who} é [x, y, z] em metros; veio ${JSON.stringify(v)}.`);
   return v.map(Number) as V3;
-};
-const list = (v: any, who: string): string[] | undefined => {
-  if (v === undefined || v === null || v === '') return undefined;
-  const L = (Array.isArray(v) ? v : String(v).split(',')).map((x) => String(x?.name ?? x).trim()).filter(Boolean);
-  if (L.length > 400) throw new Error(`${who}: lista longa demais.`);
-  return L.length ? L : undefined;
 };
 /** controle de cor que aceita ficar vazio */
 const colour = (c: Ctl, v: any, who: string): Value => (c.color && c.def === '' && (v === '' || v === null) ? '' : value(c, v, who));
@@ -301,7 +294,7 @@ export function fixFxLayer(o: any, who: string): FxLayer {
     else if (k === 'em' || k === 'dir' || k === 'ate') {
       if (v !== null) out[k] = vec3(v, `${w}: "${k}"`);
     } else if (k === 'pecas') {
-      const L = list(v, w);
+      const L = listOf(v, w);
       if (L) out.pecas = L;
     } else {
       const c = K.ctl.find((q) => q.k === k);
@@ -347,10 +340,9 @@ export function makeEffect(nome: string, o: any, base?: Effect): Effect {
         out.em = v as Spot;
       } else out.em = vec3(v, `${who}: "em"`);
     } else if (k === 'dir') out.dir = v === null ? undefined : vec3(v, `${who}: "dir"`);
-    else if (k === 'quando') out.quando = list(v, who);
+    else if (k === 'quando') out.quando = listOf(v, who);
     else if (k === 'continuo') out.continuo = !!v || undefined;
     else if (k === 'oculto') out.oculto = !!v || undefined;
-    else if (k === 'receita') out.receita = !!v || undefined;
     else if (k === 'nota') out.nota = String(v ?? '').slice(0, 400) || undefined;
     else if (c && !(single && FX_KINDS[String(o.tipo)]?.ctl.some((q) => q.k === k))) (out as any)[k] = colour(c, v, who);
     else loose[k] = v;

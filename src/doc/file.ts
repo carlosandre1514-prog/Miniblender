@@ -16,7 +16,14 @@ export interface ImageItem {
   type: string;
   data: Uint8Array;
 }
-export type Item = Packed | Float32Array | PaintData | ImageItem;
+/** gravação trazida para o projeto, no arquivo original */
+export interface AudioItem {
+  kind: 'audio';
+  type: string;
+  name: string;
+  data: Uint8Array;
+}
+export type Item = Packed | Float32Array | PaintData | ImageItem | AudioItem;
 type Any = Item;
 const TA: Record<string, any> = { f: Float32Array, d: Float64Array, i: Uint32Array, h: Uint16Array, b: Uint8Array },
   code = (a: any) => Object.keys(TA).find((k) => a instanceof TA[k])!;

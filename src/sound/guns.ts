@@ -576,6 +576,21 @@ const HANDLING: Record<string, Record<string, Step[]>> = {
     engatilhar: [[0, 'martelo']],
   },
 };
+/** um movimento só, no instante marcado pela animação */
+const ONE: Record<string, [number, Move, number][]> = {
+  seco: [[0.002, 'seco', 1]],
+  seletor: [[0.002, 'seletor', 1]],
+  trava: [[0.002, 'trava', 1]],
+  sai: [[0.002, 'sai', 1]],
+  encaixa: [[0.002, 'encaixa', 1]],
+  abre: [[0.002, 'puxa', 1]],
+  // o raspar vem antes da batida
+  fecha: [[0.044, 'fecha', 1]],
+  cartucho: [[0.002, 'cartucho', 1]],
+  bomba_tras: [[0.002, 'bomba-tras', 1]],
+  bomba_frente: [[0.002, 'bomba-frente', 1]],
+  martelo: [[0.002, 'martelo', 1]],
+};
 export const HANDLE: Kind = {
   id: 'recarga',
   name: 'Recarga e manuseio',
@@ -598,6 +613,15 @@ export const HANDLE: Kind = {
       engatilhar: 'Puxar e soltar o ferrolho',
       seco: 'Gatilho sem munição',
       seletor: 'Mudar o seletor de tiro',
+      trava: 'Uma trava ou um clique',
+      sai: 'O carregador sai',
+      encaixa: 'O carregador encaixa',
+      abre: 'O ferrolho vai para trás',
+      fecha: 'O ferrolho bate à frente',
+      cartucho: 'Um cartucho entra',
+      bomba_tras: 'A bomba ou a alavanca abre',
+      bomba_frente: 'A bomba ou a alavanca fecha',
+      martelo: 'O cão é armado',
     }),
     num('segundos', 'Duração', 2.2, 0.05, 6, 0.05, 's', 'Combine com a duração da animação'),
     num('forca', 'Força das mãos', 1, 0.3, 2, 0.01),
@@ -609,7 +633,7 @@ export const HANDLE: Kind = {
       F = { ...FEEL[a], ring: FEEL[a].ring * p.n('metal') },
       g = p.n('forca'),
       act = p.s('acao');
-    if (act === 'seco' || act === 'seletor') MOVES[act](T, 0.002, g, F, r);
+    if (ONE[act]) for (const [t, m, k] of ONE[act]) MOVES[m](T, t, g * k, F, r);
     else {
       const H = HANDLING[a === 'escopeta' || a === 'revolver' ? a : 'carregador'][act],
         len = act === 'completa' || act === 'tatica' ? p.n('segundos') : Math.min(p.n('segundos'), act === 'engatilhar' ? 0.42 : 0.3);

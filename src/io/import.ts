@@ -293,7 +293,9 @@ export async function openAny(s: Studio, files: File[]) {
   for (const f of files)
     try {
       if (/\.(argila|zip)$/i.test(f.name)) await s.openFile(new Uint8Array(await f.arrayBuffer()));
-      else {
+      else if (/^audio\//.test(f.type) || /\.(wav|mp3|ogg|oga|opus|m4a|aac|flac)$/i.test(f.name)) {
+        s.say(`Som "${await s.addTake(f, f.name)}" guardado na área Som`);
+      } else {
         const n = await importModel(s, f);
         s.say(`${n.length === 1 ? 'Peça trazida' : n.length + ' peças trazidas'} de ${f.name}`);
       }

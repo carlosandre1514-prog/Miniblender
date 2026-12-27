@@ -31,6 +31,11 @@ import type { CamState } from '../render/camera.ts';
 import { copies } from '../doc/copies.ts';
 import { type Obj, type ParamDef, type ParamValue, SUIT, dress } from '../doc/types.ts';
 import { type Clip, makeClip } from '../doc/anim.ts';
+import { castKit, kitOf } from '../doc/kits.ts';
+import type { Effect } from '../fx/engine.ts';
+import { effectOf } from '../fx/presets.ts';
+import type { Sound } from '../sound/engine.ts';
+import { soundOf } from '../sound/presets.ts';
 import { type Packed, digest, meshId, pack, unpack } from './pack.ts';
 
 type V3 = M.V3;
@@ -77,6 +82,8 @@ export interface RunOut {
   env: Partial<EnvState>;
   cam: Partial<CamState> | null;
   anims: Clip[];
+  fx: Effect[];
+  sounds: Sound[];
   logs: string[];
   report: Report[];
   ms: number;
@@ -313,6 +320,8 @@ export class Run {
   env: Partial<EnvState> = {};
   cam: Partial<CamState> | null = null;
   anims: Clip[] = [];
+  /** efeitos, sons e conjuntos pedidos; montados no fim, quando todas as peças já existem */ asked: [string, 'fx' | 'som' | 'kit', any][] =
+    [];
   logs: string[] = [];
   notes = new Map<string, string[]>();
   vals: Record<string, ParamValue>;
@@ -428,6 +437,46 @@ export class Run {
     this.anims = this.anims.filter((q) => q.name !== c.name);
     this.anims.push(c);
     return c;
+  }
+  /** efeito do modelo: um modelo pronto, um pronto com mudanças, ou camadas próprias */
+  effect(name: string, o: any): void {
+    this.ask('fx', name, o, 'efeito');
+    effectOf(name, o);
+  }
+  /** som do modelo */
+  sound(name: string, o: any): void {
+    this.ask('som', name, o, 'som');
+    soundOf(name, o);
+  }
+  /** conjunto de tiro e sons de uma arma */
+  kit(id: string): void {
+    kitOf(id);
+    this.asked.push([id, 'kit', null]);
+  }
+  private ask(kind: 'fx' | 'som', name: any, o: any, w: string) {
+    if (typeof name !== 'string' || !name.trim()) throw new Error(`${w}(): o primeiro argumento é o nome.`);
+    if (o === undefined) throw new Error(`${w}("${name}"): diga o modelo pronto ou descreva num objeto.`);
+    this.asked = this.asked.filter((q) => q[0] !== name || q[1] !== kind);
+    this.asked.push([name, kind, o]);
+  }
+  /** efeitos e sons prontos, já com o lugar de cada um */
+  cast(): { fx: Effect[]; sounds: Sound[] } {
+    const fx = new Map<string, Effect>(),
+      sounds = new Map<string, Sound>(),
+      has = (n: string) => this.map.has(n);
+    for (const [n, kind, o] of this.asked) {
+      if (kind === 'kit') {
+        const k = castKit(n, { clips: this.anims, has });
+        k.efeitos.forEach((e) => fx.set(e.nome, e));
+        k.sons.forEach((x) => sounds.set(x.nome, x));
+      } else if (kind === 'fx') fx.set(n, effectOf(n, o, undefined, has));
+      else sounds.set(n, soundOf(n, o));
+    }
+    for (const e of fx.values())
+      for (const k of [e.peca, ...e.camadas.flatMap((l) => l.pecas ?? [])])
+        if (k && !has(k))
+          throw new Error(`efeito("${e.nome}"): a peça "${k}" não existe. Peças: ${[...this.map.keys()].slice(0, 60).join(', ')}.`);
+    return { fx: [...fx.values()], sounds: [...sounds.values()] };
   }
   get(name: string): Piece {
     const p = this.map.get(name);
@@ -601,6 +650,11 @@ export function scope(run: Run): Record<string, any> {
     group: run.group.bind(run),
     joint: run.joint.bind(run),
     anim: run.anim.bind(run),
+    efeito: run.effect.bind(run),
+    effect: run.effect.bind(run),
+    som: run.sound.bind(run),
+    sound: run.sound.bind(run),
+    kitArma: run.kit.bind(run),
     get: run.get.bind(run),
     has: (n: string) => run.map.has(n),
     all: () => [...run.map.values()],
@@ -936,6 +990,12 @@ export async function execute(inp: RunIn, say: (s: string) => void): Promise<Run
   }
   for (const c of run.anims)
     for (const k in c.tracks) if (!run.map.has(k)) throw new ScriptError(`anim("${c.name}"): a peça "${k}" não existe.`, 0, 'run');
+  let show: ReturnType<Run['cast']>;
+  try {
+    show = run.cast();
+  } catch (e: any) {
+    throw new ScriptError(e.message, 0, 'run');
+  }
   say('Conferindo peças');
   const report = inspect(run, inp.check !== false),
     objs = [...run.map.values()].map((p) => p.emit()),
@@ -945,6 +1005,18 @@ export async function execute(inp: RunIn, say: (s: string) => void): Promise<Run
     if (o.mesh && !inp.edit?.meshes[o.mesh]) meshes[o.mesh] = run.packs[o.mesh];
     if (o.inst && !inp.edit?.blobs[o.inst]) blobs[o.inst] = run.blobs[o.inst];
   }
-  return { objs, meshes, blobs, defs: run.defs, env: run.env, cam: run.cam, anims: run.anims, logs: run.logs, report, ms: Date.now() - t0 };
+  return {
+    objs,
+    meshes,
+    blobs,
+    defs: run.defs,
+    env: run.env,
+    cam: run.cam,
+    anims: run.anims,
+    ...show,
+    logs: run.logs,
+    report,
+    ms: Date.now() - t0,
+  };
 }
 export type { FaceSel };

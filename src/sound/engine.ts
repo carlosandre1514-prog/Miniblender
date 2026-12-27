@@ -6,7 +6,7 @@ import { type Buf, RATE, clamp, compress, convolve, edges, filter, limit, loopab
 import { HIT, STEP } from './floor.ts';
 import { CASING, FLYBY, HANDLE, SHOT } from './guns.ts';
 import type { Finish, Kind } from './kind.ts';
-import { type Ctl, Reader, type Value, nearest, num as C, plain, value } from '../doc/ctl.ts';
+import { type Ctl, Reader, type Value, names, nearest, num as C, plain, value } from '../doc/ctl.ts';
 import { PLACES, air, response } from './places.ts';
 import { Track } from './sources.ts';
 import { AMBIENT, BEAST, BODY, BOOM, ENERGY, ENGINE, FIRE, GRAIN, NOISE, SAMPLE, SCREEN, TONE } from './world.ts';
@@ -48,7 +48,7 @@ export interface Sound {
   semente: number;
   /** quantos arquivos diferentes exportar */ variacoes: number;
   /** repete sem emenda; vazio segue a fonte */ repete?: boolean;
-  /** veio da receita e ninguém mexeu à mão */ receita?: boolean;
+  /** acontecimentos que o tocam: sinais das animações ("tiro", "capsula") ou nomes de efeitos */ quando?: string[];
   nota?: string;
 }
 export interface Take {
@@ -103,7 +103,6 @@ export function fixLayer(o: any, who: string): Layer {
   }
   return out;
 }
-const FREE = new Set(['nome', 'repete', 'receita', 'nota', 'camadas', 'modelo']);
 /** monta um som completo a partir do que foi pedido, por cima de uma base (um modelo pronto ou a versão anterior) */
 export function makeSound(nome: string, o: any, base?: Sound): Sound {
   const who = `som "${nome}"`;
@@ -117,13 +116,13 @@ export function makeSound(nome: string, o: any, base?: Sound): Sound {
     const c = MASTER.find((q) => q.k === k);
     if (c) (out as any)[k] = value(c, v, who);
     else if (k === 'repete') out.repete = v === null ? undefined : !!v;
-    else if (k === 'nota') out.nota = String(v).slice(0, 400);
-    else if (k === 'receita') out.receita = !!v || undefined;
+    else if (k === 'nota') out.nota = String(v ?? '').slice(0, 400) || undefined;
+    else if (k === 'quando') out.quando = names(v, who);
     else if (k === 'camadas') {
       if (!Array.isArray(v) || !v.length) throw new Error(`${who}: "camadas" é uma lista com pelo menos uma fonte.`);
       if (v.length > 24) throw new Error(`${who}: no máximo 24 camadas.`);
       out.camadas = v.map((l, i) => fixLayer(l, `${who}, camada ${i + 1}`));
-    } else if (!FREE.has(k)) loose[k] = v;
+    } else loose[k] = v;
   }
   // o que sobrou é da fonte: vale para o som de uma camada só, ou para a primeira camada de um modelo
   if (loose.fonte !== undefined) out.camadas = [fixLayer(loose, who)];
@@ -132,6 +131,7 @@ export function makeSound(nome: string, o: any, base?: Sound): Sound {
     out.camadas[0] = fixLayer({ ...out.camadas[0], ...loose }, who);
   }
   if (!out.camadas.length) throw new Error(`${who}: diga a "fonte" (${Object.keys(KINDS).join(', ')}) ou um "modelo" pronto.`);
+  for (const k of Object.keys(out)) if ((out as any)[k] === undefined) delete (out as any)[k];
   return out;
 }
 export const reader = (l: Layer) => new Reader(KINDS[l.fonte].ctl, l as Record<string, Value>);
@@ -312,6 +312,12 @@ export function render(s: Sound, variation = 0, samplesOf: (key: string) => Arra
   if (s.volume > 1) limit(y, 0.89);
   if (!N) {
     y = trim(y, 0.0004 * Math.max(0.05, s.volume));
+    // quem pediu ciclo de um som que tem fim ganha uma emenda macia
+    if (loop && y[0].length > RATE * 0.1) {
+      const seam = Math.min(0.3, (y[0].length / RATE) * 0.2);
+      y = y.map((x) => loopable(x, seam));
+      return { rate: RATE, ch: [Float32Array.from(y[0]), Float32Array.from(y[1])], loop: true };
+    }
     edges(y);
   }
   return { rate: RATE, ch: [Float32Array.from(y[0]), Float32Array.from(y[1])], loop: N > 0 };

@@ -1,6 +1,12 @@
-import { batch, computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import type { V3 } from '../kernel/math.ts';
-import { type Clip, poseAt } from './anim.ts';
+import type { Effect } from '../fx/engine.ts';
+import { Booth, decodeAudio } from '../sound/booth.ts';
+import { type Sound, type Take, makeSound } from '../sound/engine.ts';
+import type { Clip } from './anim.ts';
+import { castKit } from './kits.ts';
+import { freeName, putOn, recast, restored, takeOff } from './shelf.ts';
+import { Show } from './show.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { Report } from '../runtime/api.ts';
 import { type RecipeError, Runtime } from '../runtime/client.ts';
@@ -8,8 +14,9 @@ import { type Packed, digest } from '../runtime/pack.ts';
 import { ENV0, type EnvState } from '../render/stage.ts';
 import type { View } from '../render/view.ts';
 import { paintTextures } from '../render/paint.ts';
-import { type Doc, type Obj, type ParamValue, emptyDoc, patch, refs, removeObj, resolve, uniqueId } from './types.ts';
+import { type Doc, type Obj, type ParamValue, effectsOf, emptyDoc, patch, refs, removeObj, resolve, soundsOf, uniqueId } from './types.ts';
 import {
+  type AudioItem,
   type Card,
   type ImageItem,
   type Item,
@@ -44,6 +51,8 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 const fail = (error: string, line?: number): RunInfo => ({ ok: false, error, line, logs: [], report: [], ms: 0 });
 const LAST = 'argila.ultimo';
 const merge = (a: Clip[] | undefined, b: Clip[]) => (b.length ? [...(a ?? []).filter((q) => !b.some((z) => z.name === q.name)), ...b] : a);
+/** área de trabalho */
+export type Area = 'modelo' | 'efeitos' | 'som';
 /** animação aberta na janela */
 export interface Playing {
   name: string;
@@ -79,6 +88,19 @@ export class Studio {
     return (this.doc.value.anims ?? []).filter((c) => Object.keys(c.tracks).some((k) => ids.has(k)));
   });
   playing = signal<Playing | null>(null);
+  area = signal<Area>('modelo');
+  effects = computed<Effect[]>(() => effectsOf(this.doc.value));
+  sounds = computed<Sound[]>(() => soundsOf(this.doc.value));
+  /** efeito e som abertos para ajuste */ fxOpen = signal<string | null>(null);
+  sonOpen = signal<string | null>(null);
+  booth = new Booth((x, v) => this.render(x, v));
+  show = new Show(this);
+  /** fundo escuro na área de Efeitos: luz sobre fundo claro quase não se vê. Não muda o projeto */
+  dark = signal(true);
+  /** ambiente que a janela mostra agora */
+  stage = computed<EnvState>(() =>
+    this.area.value === 'efeitos' && this.dark.value ? { ...this.env.value, id: 'grafite', bg: null } : this.env.value,
+  );
   canUndo = signal(false);
   canRedo = signal(false);
   /** malhas, cópias, pinturas e imagens, por resumo do conteúdo */
@@ -98,6 +120,11 @@ export class Studio {
   constructor(o: { human: string; pool?: number; rt?: Runtime; keep?: boolean }) {
     this.rt = o.rt ?? new Runtime(o);
     this.keep = o.keep ?? true;
+    this.show.watch();
+    effect(() => {
+      const e = this.stage.value;
+      this.view?.setEnv(e);
+    });
   }
   /** liga a janela 3D e os dados do projeto que ela precisa abrir */
   connect(v: View) {
@@ -108,6 +135,7 @@ export class Studio {
       return p && paintTextures(p);
     };
     v.onStatus = (s) => (this.status.value = s);
+    this.show.kick();
   }
   get bank() {
     return { meshes: this.data as Map<string, Packed>, blobs: this.data as Map<string, Float32Array> };
@@ -156,15 +184,20 @@ export class Studio {
     this.set(d);
   }
   private set(d: Doc) {
+    const c = this.doc.value,
+      // efeitos e sons não mexem nas peças: a cena não precisa ser conferida de novo a cada milímetro de um ajuste
+      light = (Object.keys({ ...c, ...d }) as (keyof Doc)[]).every((k) => k === 'fx' || k === 'sons' || k === 'name' || c[k] === d[k]);
     batch(() => {
       this.doc.value = d;
       const ids = new Set(this.objs.value.map((o) => o.id));
       if (this.sel.value.some((i) => !ids.has(i))) this.sel.value = this.sel.value.filter((i) => ids.has(i));
       if (this.playing.value && !this.anims.value.some((c) => c.name === this.playing.value!.name)) this.rest();
+      if (this.fxOpen.value !== null && !this.effects.value.some((e) => e.nome === this.fxOpen.value)) this.fxOpen.value = null;
+      if (this.sonOpen.value !== null && !this.sounds.value.some((e) => e.nome === this.sonOpen.value)) this.sonOpen.value = null;
       this.canUndo.value = this.past.length > 0;
       this.canRedo.value = this.future.length > 0;
     });
-    void this.refresh();
+    if (!light) void this.refresh();
     this.autosave();
   }
   undo() {
@@ -185,7 +218,7 @@ export class Studio {
   refresh(): Promise<void> {
     const v = this.view;
     if (!v) return Promise.resolve();
-    v.setEnv(this.env.value);
+    v.setEnv(this.stage.value);
     return (this.syncing = v.sync(this.objs.value, this.bank));
   }
   /** espera as texturas finais */
@@ -233,7 +266,7 @@ export class Studio {
     try {
       const w = 288,
         h = 216,
-        [im] = await v.shots([this.angle()], { w, h, samples: 10 });
+        [im] = await v.shots([this.angle()], { w, h, samples: 10, env: this.env.value });
       if (this.id.value !== id) return;
       const c = document.createElement('canvas');
       c.width = w;
@@ -277,6 +310,9 @@ export class Studio {
       this.logs.value = [];
       this.report.value = [];
       this.canUndo.value = this.canRedo.value = false;
+      this.fxOpen.value = this.sonOpen.value = null;
+      this.rest();
+      this.booth.hush();
       this.doc.value = d;
       this.saved.value = 'sim';
     });
@@ -362,6 +398,8 @@ export class Studio {
         env: { ...(o.fresh ? {} : cur.env), ...r.env },
         cam: r.cam,
         anims: r.anims.length ? r.anims : undefined,
+        fx: recast(cur.fx, r.fx, o.fresh),
+        sons: recast(cur.sons, r.sounds, o.fresh),
         name: o.name ?? cur.name,
       };
       batch(() => {
@@ -458,6 +496,8 @@ export class Studio {
           env: { ...cur.env, ...r.env },
           cam: r.cam ? { ...cur.cam, ...r.cam } : cur.cam,
           anims: merge(cur.anims, r.anims),
+          fx: r.fx.reduce((q, e) => putOn(q, e), cur.fx),
+          sons: r.sounds.reduce((q, e) => putOn(q, e), cur.sons),
         });
         this.busy.value = null;
       });
@@ -471,43 +511,95 @@ export class Studio {
     }
   }
   /* ---------- animação ---------- */
-  private raf = 0;
-  /** toca uma animação do começo (ou de onde parou, se for a mesma) */
+  /** toca uma animação do começo (ou de onde parou, se for a mesma), com os efeitos e os sons dela */
   play(name: string, o: { from?: number; speed?: number } = {}) {
-    const c = this.anims.value.find((q) => q.name === name);
-    if (!c) return;
-    const p = this.playing.value,
-      keep = p?.name === name && p.t < c.seconds - 1e-3 ? p.t : 0;
-    this.playing.value = { name, t: o.from ?? keep, on: true, speed: o.speed ?? p?.speed ?? 1 };
-    if (typeof requestAnimationFrame === 'undefined') return;
-    cancelAnimationFrame(this.raf);
-    let last = performance.now();
-    const step = (now: number) => {
-      const q = this.playing.value,
-        k = this.anims.value.find((z) => z.name === q?.name);
-      if (!q || !q.on || !k) return;
-      let t = q.t + (Math.min(100, now - last) / 1000) * q.speed;
-      last = now;
-      const end = !k.loop && t >= k.seconds;
-      if (k.loop) t %= k.seconds;
-      this.seek(end ? k.seconds : t, !end);
-      if (!end) this.raf = requestAnimationFrame(step);
-    };
-    this.raf = requestAnimationFrame(step);
+    return this.show.play(name, o);
   }
   /** vai para um instante da animação aberta */
   seek(t: number, on = false) {
-    const p = this.playing.value,
-      c = this.anims.value.find((q) => q.name === p?.name);
-    if (!p || !c) return;
-    this.playing.value = { ...p, t: Math.min(Math.max(0, t), c.seconds), on };
-    this.view?.setPose(poseAt(c, this.playing.value.t));
+    this.show.seek(t, on);
   }
   /** fecha a animação e devolve as peças ao repouso */
   rest() {
-    cancelAnimationFrame(this.raf);
-    this.playing.value = null;
-    this.view?.setPose(null);
+    this.show.rest();
+  }
+
+  /* ---------- efeitos e sons ---------- */
+  /** guarda um efeito; was = nome antigo, quando ele mudou de nome */
+  putFx(e: Effect, was = e.nome, tag = '') {
+    const d = this.doc.value;
+    batch(() => {
+      if (this.fxOpen.value === was) this.fxOpen.value = e.nome;
+      this.commit({ ...d, fx: putOn(d.fx, e, was) }, tag && `fx:${was}:${tag}`);
+    });
+  }
+  dropFx(nome: string) {
+    const d = this.doc.value;
+    this.commit({ ...d, fx: takeOff(d.fx, nome) });
+  }
+  restoreFx(nome: string) {
+    const d = this.doc.value;
+    this.commit({ ...d, fx: restored(d.fx, nome) });
+  }
+  putSound(x: Sound, was = x.nome, tag = '') {
+    const d = this.doc.value;
+    batch(() => {
+      if (this.sonOpen.value === was) this.sonOpen.value = x.nome;
+      this.commit({ ...d, sons: putOn(d.sons, x, was) }, tag && `som:${was}:${tag}`);
+    });
+  }
+  dropSound(nome: string) {
+    const d = this.doc.value;
+    this.commit({ ...d, sons: takeOff(d.sons, nome) });
+  }
+  restoreSound(nome: string) {
+    const d = this.doc.value;
+    this.commit({ ...d, sons: restored(d.sons, nome) });
+  }
+  /** nome livre para um efeito ou som novo */
+  freeFx = (want: string) => freeName(this.effects.value, want);
+  freeSound = (want: string) => freeName(this.sounds.value, want);
+  /** conjunto pronto de tiro e sons; o que já tem o mesmo nome é trocado */
+  addKit(id: string) {
+    const d = this.doc.value,
+      ids = new Set(this.objs.value.map((o) => o.id)),
+      k = castKit(id, { clips: this.anims.value, has: (n) => ids.has(n) });
+    this.commit({ ...d, fx: k.efeitos.reduce((q, e) => putOn(q, e), d.fx), sons: k.sons.reduce((q, e) => putOn(q, e), d.sons) });
+    return k;
+  }
+  /** guarda uma gravação no projeto e devolve o resumo que as camadas usam */
+  async addAudio(b: Blob, name: string): Promise<{ id: string; seconds: number }> {
+    const data = new Uint8Array(await b.arrayBuffer()),
+      x = await decodeAudio(data),
+      id = 'a' + digest([data]);
+    this.data.set(id, { kind: 'audio', type: b.type || 'audio/wav', name, data });
+    this.heard.set(id, x);
+    return { id, seconds: x.length / 48000 };
+  }
+  /** gravação que vira um som novo do projeto */
+  async addTake(b: Blob, name: string): Promise<string> {
+    const { id } = await this.addAudio(b, name),
+      nome = this.freeSound(name.replace(/\.\w+$/, '').slice(0, 60) || 'Gravação');
+    this.putSound(makeSound(nome, { fonte: 'amostra', dados: id }));
+    this.sonOpen.value = nome;
+    return nome;
+  }
+  private heard = new Map<string, Float32Array>();
+  /** calcula um som fora da página */
+  private async render(x: Sound, variation: number): Promise<Take> {
+    const samples: Record<string, Float32Array> = {};
+    for (const l of x.camadas) {
+      const k = l.dados;
+      if (!k || samples[k]) continue;
+      let y = this.heard.get(k);
+      if (!y) {
+        const a = this.data.get(k) as AudioItem | undefined;
+        if (a?.kind !== 'audio') continue;
+        this.heard.set(k, (y = await decodeAudio(a.data)));
+      }
+      samples[k] = y;
+    }
+    return this.rt.task<Take>('som', { sound: x, variation, samples });
   }
   stop() {
     this.rt.stop();
@@ -563,10 +655,21 @@ export class Studio {
       const s = over[b.id]?.skin ?? b.skin;
       if (s?.joints.includes(id)) over[b.id] = { ...over[b.id], skin: bone(s) };
     }
-    if (d.extra.some((e) => e.id === id)) this.commit({ ...d, over, extra: d.extra.map((e) => fix(e.id === id ? { ...e, id: n } : e)) });
+    // os efeitos continuam na peça de nome novo
+    const swap = (L?: string[]) => L?.map((q) => (q === id ? n : q));
+    let fx = d.fx;
+    for (const e of effectsOf(d))
+      if (e.peca === id || e.camadas.some((l) => l.pecas?.includes(id)))
+        fx = putOn(fx, {
+          ...e,
+          ...(e.peca === id && { peca: n }),
+          camadas: e.camadas.map((l) => (l.pecas ? { ...l, pecas: swap(l.pecas) } : l)),
+        });
+    if (d.extra.some((e) => e.id === id))
+      this.commit({ ...d, fx, over, extra: d.extra.map((e) => fix(e.id === id ? { ...e, id: n } : e)) });
     else {
       over[id] = { ...over[id], gone: true };
-      this.commit({ ...d, over, extra: [...d.extra.map(fix), { ...o, id: n }] });
+      this.commit({ ...d, fx, over, extra: [...d.extra.map(fix), { ...o, id: n }] });
     }
     this.sel.value = [n];
   }

@@ -53,6 +53,7 @@ export interface ShotView {
   ];
   /** pose de animação desta vista */ pose?: Map<string, Pose> | null;
   /** efeitos desta vista, cada um no seu instante; sem isto valem os que estão na janela */ fx?: Live[];
+  /** efeitos que também precisam caber no quadro */ hug?: Live[];
 }
 export interface ShotOpts {
   w: number;
@@ -64,6 +65,7 @@ export interface ShotOpts {
   alpha?: boolean;
   cam?: Partial<CamState>;
   /** segundos de obturador aberto para os efeitos: borra o que corre */ shutter?: number;
+  /** ambiente só desta sessão de fotos */ env?: Partial<EnvState>;
 }
 const plain: MatSpec = { layers: [{ glsl: 's.color=$c; s.rough=0.55;', p: { c: '#cbc6bb' }, label: 'Base' }], phys: {} };
 const D = Math.PI / 180;
@@ -286,6 +288,12 @@ export class View {
   private pose: Map<string, Pose> | null = null;
   /** desloca as peças animadas a partir do repouso; null devolve tudo ao lugar */
   setPose(p: Map<string, Pose> | null) {
+    // no meio de uma foto a animação da janela espera
+    if (this.paused) this.later.pose = p;
+    else this.posed(p);
+  }
+  private later: { pose?: Map<string, Pose> | null; fx?: Live[] } = {};
+  private posed(p: Map<string, Pose> | null) {
     const ids = new Set([...(this.pose?.keys() ?? []), ...(p?.keys() ?? [])]);
     this.pose = p;
     this.fx.touch();
@@ -299,6 +307,10 @@ export class View {
   }
   /** efeitos que aparecem na janela, cada um no seu instante; running = estão correndo */
   setFx(list: Live[], running = false) {
+    if (this.paused) {
+      this.later.fx = list;
+      return;
+    }
     if (!list.length && !this.fx.busy) return;
     this.fx.set(list);
     this.invalidate(running);
@@ -513,7 +525,8 @@ export class View {
       a.baked = '';
     }
     this.fx.reset();
-    this.stage.setEnv({ power: this.stage.es.power + 1e-6 });
+    this.stage.forget();
+    this.stage.setEnv({});
     this.A?.dispose();
     this.A = null;
     void this.bake();
@@ -555,15 +568,34 @@ export class View {
     }
     return Float32Array.from(out);
   }
-  /** pad: faixa de baixo coberta pela interface, em pixels */
-  focus(ids?: string[], o: Partial<CamState> & { fit?: number; now?: boolean; pad?: number } = {}) {
+  /** pontos das peças e, junto, até onde os efeitos vão. Uma bala que voa 30 metros não pode sumir com a arma: o alcance tem teto */
+  private around(ids: string[] | undefined, hug?: Live[]): Float32Array {
+    const P = this.points(ids);
+    if (!hug?.length) return P;
+    const Q = this.fx.reach(hug),
+      b = new THREE.Box3().setFromArray(P.length ? P : Q),
+      c = b.getCenter(new THREE.Vector3()),
+      R = P.length ? 1.6 * Math.max(b.getSize(new THREE.Vector3()).length() / 2, 0.02) : Infinity,
+      out = new Float32Array(P.length + Q.length);
+    out.set(P);
+    for (let i = 0; i < Q.length; i += 3) {
+      const d = [Q[i] - c.x, Q[i + 1] - c.y, Q[i + 2] - c.z],
+        k = Math.min(1, R / (Math.hypot(...d) || 1));
+      out[P.length + i] = c.x + d[0] * k;
+      out[P.length + i + 1] = c.y + d[1] * k;
+      out[P.length + i + 2] = c.z + d[2] * k;
+    }
+    return out;
+  }
+  /** pad: faixa de baixo coberta pela interface, em pixels; hug: efeitos que também precisam caber */
+  focus(ids?: string[], o: Partial<CamState> & { fit?: number; now?: boolean; pad?: number; hug?: Live[] } = {}) {
     const s = this.cam.state,
-      { fit, now, pad = 0, ...c } = o,
+      { fit, now, pad = 0, hug, ...c } = o,
       az = c.az ?? s.az,
       el = c.el ?? s.el,
       fov = c.fov ?? s.fov,
       f = frame(
-        this.points(ids),
+        this.around(ids, hug),
         az,
         el,
         fov,
@@ -791,14 +823,17 @@ export class View {
   private queue: Promise<unknown> = Promise.resolve();
   private async shoot(views: ShotView[], o: ShotOpts, step?: (i: number, n: number) => void): Promise<ImageData[]> {
     this.paused++;
+    this.later = {};
     const was = this.pose,
       wasFx = this.fx.playing,
       out: ImageData[] = [],
       S = this.stage,
       md = S.mode,
+      es = { ...S.es },
       N = o.samples ?? 32;
     try {
       await this.baking.catch(() => {});
+      if (o.env) S.setEnv(o.env);
       S.mode = o.mode ?? 'final';
       this.wires(S.mode === 'malha');
       const flat = !lit(S.mode),
@@ -836,7 +871,7 @@ export class View {
           S.floor.visible = fl && !o.alpha && v.el > -1;
           S.fit();
           const fov = v.fov ?? o.cam?.fov ?? 30,
-            f = frame(this.points(v.focus ?? v.only), v.az, v.el, fov, w / h, v.margin ?? 1.1),
+            f = frame(this.around(v.focus ?? v.only, v.hug), v.az, v.el, fov, w / h, v.margin ?? 1.1),
             c: CamState = {
               az: v.az,
               el: v.el,
@@ -856,7 +891,7 @@ export class View {
           cam.updateMatrixWorld();
           // o quadro vem do repouso, para a câmera não pular entre os instantes
           if (v.pose !== undefined) {
-            this.setPose(v.pose);
+            this.posed(v.pose);
             this.home0.updateMatrixWorld(true);
           }
           if (v.fx) this.fx.set(v.fx);
@@ -885,9 +920,12 @@ export class View {
         S.floor.visible = fl;
       }
     } finally {
-      if (views.some((v) => v.pose !== undefined)) this.setPose(was);
+      const L = this.later;
+      this.later = {};
+      if (L.pose !== undefined || views.some((v) => v.pose !== undefined)) this.posed(L.pose !== undefined ? L.pose : was);
       this.fx.shutter = 0;
-      this.fx.set(wasFx);
+      this.fx.set(L.fx ?? wasFx);
+      if (o.env) S.setEnv(es);
       S.mode = md;
       this.wires(md === 'malha');
       S.fit();

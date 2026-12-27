@@ -254,28 +254,13 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
     const e = this.es,
       k = `${e.id}|${e.turn}|${e.power}`;
     if (k !== this.envKey) {
+      const old = this.envs.get(k);
       this.envKey = k;
-      this.env = makeEnv(e.id, { turn: e.turn, power: e.power });
-      const half = new Uint16Array(this.env.data.length),
-        H = THREE.DataUtils.toHalfFloat;
-      for (let i = 0; i < half.length; i++) half[i] = H(Math.min(6e4, this.env.data[i]));
-      const t = new THREE.DataTexture(half, this.env.w, this.env.h, THREE.RGBAFormat, THREE.HalfFloatType);
-      t.mapping = THREE.EquirectangularReflectionMapping;
-      t.minFilter = t.magFilter = THREE.LinearFilter;
-      t.wrapS = THREE.RepeatWrapping;
-      t.flipY = false;
-      t.colorSpace = THREE.LinearSRGBColorSpace;
-      // o equirretangular do three tem o topo em v=1
-      const w4 = this.env.w * 4,
-        f = new Uint16Array(half.length);
-      for (let j = 0; j < this.env.h; j++) f.set(half.subarray(j * w4, (j + 1) * w4), (this.env.h - 1 - j) * w4);
-      t.image.data = f;
-      t.needsUpdate = true;
-      const rt = this.pm.fromEquirectangular(t);
-      this.pmTex?.dispose();
-      this.pmTex = rt.texture;
-      this.scene.environment = rt.texture;
-      t.dispose();
+      if (old) {
+        this.env = old.env;
+        this.pmTex = old.tex;
+      } else this.cookEnv(k);
+      this.scene.environment = this.pmTex;
       for (let i = 0; i < 9; i++) this.U.uSH.value[i].fromArray(this.env.shRest, 3 * i);
       (this.floor.material as THREE.ShaderMaterial).uniforms.uUp.value.fromArray(this.env.up);
     }
@@ -284,6 +269,40 @@ for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
     for (let i = 0; i < 3; i++) this.bgU['uBg' + i].value.copy(this.hdr(c[i]));
     this.floor.visible = e.floor;
     (this.floor.material as THREE.ShaderMaterial).uniforms.uGrid.value = e.grid ? 1 : 0;
+  }
+  /** os últimos ambientes usados: ir e voltar entre as áreas de trabalho não calcula a luz de novo */
+  private envs = new Map<string, { env: EnvData; tex: THREE.Texture }>();
+  /** a placa perdeu as texturas */
+  forget() {
+    this.envs.clear();
+    this.envKey = '';
+  }
+  private cookEnv(k: string) {
+    const e = this.es;
+    this.env = makeEnv(e.id, { turn: e.turn, power: e.power });
+    const half = new Uint16Array(this.env.data.length),
+      H = THREE.DataUtils.toHalfFloat;
+    for (let i = 0; i < half.length; i++) half[i] = H(Math.min(6e4, this.env.data[i]));
+    const t = new THREE.DataTexture(half, this.env.w, this.env.h, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.wrapS = THREE.RepeatWrapping;
+    t.flipY = false;
+    t.colorSpace = THREE.LinearSRGBColorSpace;
+    // o equirretangular do three tem o topo em v=1
+    const w4 = this.env.w * 4,
+      f = new Uint16Array(half.length);
+    for (let j = 0; j < this.env.h; j++) f.set(half.subarray(j * w4, (j + 1) * w4), (this.env.h - 1 - j) * w4);
+    t.image.data = f;
+    t.needsUpdate = true;
+    this.pmTex = this.pm.fromEquirectangular(t).texture;
+    t.dispose();
+    this.envs.set(k, { env: this.env, tex: this.pmTex });
+    if (this.envs.size > 3) {
+      const [o, v] = this.envs.entries().next().value!;
+      v.tex.dispose();
+      this.envs.delete(o);
+    }
   }
   /** recalcula limites da cena e ajusta sombras e chão */
   fit() {

@@ -152,7 +152,7 @@ export async function look(s: Studio, o: Look = {}, onStep?: (t: string) => void
   }
   const shots = await v.shots(
     views,
-    { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 96 : 64, ms: o.tamanho === 'grande' ? 7000 : 2600, mode: o.modo },
+    { w: t.w, h: t.h, samples: o.tamanho === 'grande' ? 96 : 64, ms: o.tamanho === 'grande' ? 7000 : 2600, mode: o.modo, env: s.env.value },
     (i, n) => onStep?.(`Vista ${i} de ${n}`),
   );
   const c = sheet(shots, labels, { cols: t.cols });
@@ -521,6 +521,7 @@ const RUN: Record<string, Run> = {
           h: 1440,
           samples: 96,
           ms: 20000,
+          env: s.env.value,
         }),
         c = document.createElement('canvas');
       c.width = im.width;

@@ -94,3 +94,12 @@ export function value(c: Ctl, v: any, who: string): Value {
     throw new Error(`${who}: "${c.k}" precisa ser um número; veio ${JSON.stringify(v)}.`);
   return Math.min(c.max ?? Infinity, Math.max(c.min ?? -Infinity, n));
 }
+/** lista de nomes: aceita texto com vírgulas, nomes ou as próprias peças da receita; vazia vira nada */
+export const names = (v: any, who: string): string[] | undefined => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const L = (Array.isArray(v) ? v : String(v?.name ?? v).split(',')).map((x) => String(x?.name ?? x).trim()).filter(Boolean);
+  if (L.length > 400) throw new Error(`${who}: lista longa demais.`);
+  return L.length ? [...new Set(L)] : undefined;
+};
+/** o mesmo acontecimento, escrito com ou sem acento, maiúscula ou traço */
+export const hears = (L: string[] | undefined, ev: string): boolean => !!L && L.some((q) => plain(q) === plain(ev));

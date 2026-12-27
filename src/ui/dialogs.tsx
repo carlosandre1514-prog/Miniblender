@@ -206,6 +206,7 @@ export function ExportDialog({ s, onClose }: { s: Studio; onClose: () => void })
         samples: 128,
         alpha: clear,
         cam: c,
+        env: s.env.value,
       });
       const cv = document.createElement('canvas');
       cv.width = w;

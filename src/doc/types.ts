@@ -2,7 +2,10 @@ import type { V3 } from '../kernel/math.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { EnvState } from '../render/stage.ts';
 import type { CamState } from '../render/camera.ts';
+import type { Effect } from '../fx/engine.ts';
+import type { Sound } from '../sound/engine.ts';
 import type { Clip } from './anim.ts';
+import { type Shelf, shelved } from './shelf.ts';
 
 /** Peça da cena. A malha é citada pelo resumo do conteúdo, então cópias e refações idênticas não custam nada. */
 export interface Obj {
@@ -46,6 +49,8 @@ export interface Doc {
   env: Partial<EnvState>;
   cam: Partial<CamState> | null;
   /** animações prontas do modelo */ anims?: Clip[];
+  /** efeitos de luz, fogo, fumaça e skin */ fx?: Shelf<Effect>;
+  /** sons */ sons?: Shelf<Sound>;
   note?: string;
 }
 export const emptyDoc = (name = 'Sem título'): Doc => ({
@@ -132,5 +137,9 @@ export function refs(d: Doc, out = new Set<string>()): Set<string> {
   d.base.forEach(f);
   d.extra.forEach(f);
   Object.values(d.over).forEach(f);
+  // gravações trazidas para os sons
+  for (const x of [...(d.sons?.base ?? []), ...(d.sons?.own ?? [])]) for (const l of x.camadas) if (l.dados) out.add(l.dados);
   return out;
 }
+export const effectsOf = (d: Doc): Effect[] => shelved(d.fx);
+export const soundsOf = (d: Doc): Sound[] => shelved(d.sons);

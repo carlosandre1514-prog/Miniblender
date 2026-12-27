@@ -560,7 +560,8 @@ export class FxScene {
     G.forEach((g, i) => {
       const L = this.family(g.pecas),
         // pediu só onde já há luz e nada acende: vale para a peça toda, em vez de não aparecer
-        onde = g.onde === 1 && !L.some((n) => n.a?.tex?.emissive) ? 0 : g.onde;
+        dark = g.onde === 1 && !L.some((n) => n.a?.tex?.emissive),
+        onde = dark ? 0 : g.onde;
       for (const n of L) {
         const M = n.m;
         if (!M || !n.a) continue;
@@ -607,7 +608,8 @@ export class FxScene {
         u.uCor.value.set(...g.cor);
         u.uCor2.value.set(...g.cor2);
         u.uAlvo.value.set(...g.alvo);
-        u.uK.value = g.forca;
+        // numa peça inteira a mesma força ofuscaria: era para uns veios só
+        u.uK.value = g.forca * (dark ? 0.35 : 1);
         u.uAnda.value = g.anda;
         u.uFase.value = g.fase;
         u.uEsc.value = g.escala;

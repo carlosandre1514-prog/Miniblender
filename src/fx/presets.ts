@@ -791,8 +791,8 @@ export const FX_PRESETS: FxPreset[] = [
         P('anel', {
           quantos: 2,
           emissao: 0.04,
-          tamanho: 0.05,
-          cresce: 7,
+          tamanho: 0.028,
+          cresce: 5.5,
           vida: 0.2,
           varia: 0,
           velocidade: 2.4,
@@ -1824,7 +1824,7 @@ export const FX_PRESETS: FxPreset[] = [
     nota: 'fogo subindo pela arma',
     e: skin(
       'fogo',
-      { cor: '#ff3a06', cor2: '#ffe08a', brilho: 5, escala: 0.06, largura: 0.55, velocidade: 0.12, fundo: 0, varia: 0.1, borda: 0.5 },
+      { cor: '#ff3a06', cor2: '#ffe08a', brilho: 5, escala: 0.06, largura: 0.55, velocidade: 0.12, fundo: 0, varia: 0.1, borda: 0.12 },
       [
         P('lingua', {
           nome: 'Labaredas',
@@ -1896,7 +1896,7 @@ export const FX_PRESETS: FxPreset[] = [
     nota: 'nebulosa com estrelas piscando',
     e: skin(
       'galaxia',
-      { cor: '#3a14c8', cor2: '#ff3aa8', brilho: 2.2, escala: 0.03, velocidade: 0.01, curva: 'constante', fundo: 0.06, borda: 0.5 },
+      { cor: '#2a12b4', cor2: '#c02cff', brilho: 1.15, escala: 0.03, velocidade: 0.01, curva: 'constante', fundo: 0.05, borda: 0.14 },
       [mote('estrela', '#a8b4ff', '#ffffff', { quantos: 14, tamanho: 0.022, vida: 0.9, velocidade: 0.004, brilho: 8 })],
       6,
     ),
@@ -1906,7 +1906,7 @@ export const FX_PRESETS: FxPreset[] = [
     nome: 'Skin arco-íris',
     grupo: 'Skins',
     nota: 'cores correndo de ponta a ponta',
-    e: skin('arcoiris', { brilho: 0.75, escala: 0.4, velocidade: 0.16, curva: 'constante', fundo: 0, borda: 0.2 }, [], 5),
+    e: skin('arcoiris', { brilho: 0.3, escala: 0.4, velocidade: 0.16, curva: 'constante', fundo: 0, borda: 0.06 }, [], 5),
   },
   {
     id: 'skin_gelo',
@@ -1916,16 +1916,16 @@ export const FX_PRESETS: FxPreset[] = [
     e: skin(
       'gelo',
       {
-        cor: '#4ab8f4',
-        cor2: '#ffffff',
-        brilho: 1.1,
-        escala: 0.055,
-        largura: 0.42,
+        cor: '#2f9ce8',
+        cor2: '#e8f8ff',
+        brilho: 0.75,
+        escala: 0.04,
+        largura: 0.3,
         curva: 'pulso',
         ritmo: 0.25,
         varia: 0.25,
         fundo: 0.06,
-        borda: 0.5,
+        borda: 0.16,
       },
       [
         P('fumaca', {
@@ -1965,7 +1965,7 @@ export const FX_PRESETS: FxPreset[] = [
         velocidade: 0.15,
         curva: 'constante',
         fundo: 0,
-        borda: 0.25,
+        borda: 0.08,
       },
       [],
       3,
@@ -2051,13 +2051,13 @@ export const FX_PRESETS: FxPreset[] = [
       {
         cor: '#ffb52e',
         cor2: '#fff6dc',
-        brilho: 2.6,
-        escala: 1.3,
-        largura: 0.12,
+        brilho: 3.4,
+        escala: 1.1,
+        largura: 0.16,
         velocidade: 0.45,
         curva: 'constante',
         fundo: 0,
-        borda: 0.25,
+        borda: 0.07,
       },
       [mote('estrela', '#ffcf5a', '#ffffff', { quantos: 16, tamanho: 0.026, vida: 0.8, velocidade: 0.004, brilho: 7 })],
       3,
@@ -2083,7 +2083,7 @@ export const FX_PRESETS: FxPreset[] = [
     e: {
       quando: 'tiro',
       camadas: [
-        SKIN('pulso', { onde: 'luz', cor: '#9a48ff', cor2: '#ffffff', brilho: 9, curva: 'clarao', varia: 1, dura: 0.45, fundo: 1 }),
+        SKIN('pulso', { onde: 'luz', cor: '#9a48ff', cor2: '#ffffff', brilho: 6, curva: 'clarao', varia: 1, dura: 0.45, fundo: 1 }),
       ],
     },
   },
