@@ -11,6 +11,7 @@ import * as Sh from '../kernel/shape2d.ts';
 import * as Op from '../kernel/ops.ts';
 import * as Cs from '../kernel/csg.ts';
 import * as De from '../kernel/detail.ts';
+import { chisel } from '../kernel/chisel.ts';
 import { bevel } from '../kernel/bevel.ts';
 import { type InstOpts, type Spot, BVH, bvhOf, instance, placements, scatter, shrinkwrap } from '../kernel/bvh.ts';
 import { Sdf, sdf } from '../kernel/sdf.ts';
@@ -544,6 +545,8 @@ export function scope(run: Run): Record<string, any> {
     /** relevo: relief(mapa, {at:(x,y,h,borda)=>ponto, back}) transforma mapa de altura com máscara em malha */
     relief: Re.relief,
     reliefMaps: Re.reliefMaps,
+    /** placa talhada: chisel(contorno, {rise, top, wall, step}) sobe das bordas até uma aresta viva no meio */
+    chisel,
     superLoop: Su.superLoop,
     curve: Cu.toCurve,
     Curve: Cu.Curve,
