@@ -321,7 +321,9 @@ export class Procura {
       fora(b.pediu.vira, LIMITES.vira[0] + 10, LIMITES.vira[1] - 8) / 6 +
       fora(b.pediu.dobra, LIMITES.dobra[0] + 14, LIMITES.dobra[1] - 14) / 6 +
       fora(b.pediu.desvia, LIMITES.desvia[0] + 6, LIMITES.desvia[1] - 4) / 4;
-    return 1.2 * b.esforco + 4e4 * q2(b.falta) + 1.4 * q2(passa) + 0.8 * q2(fora(b.ang.cotovelo, 26, l === 'R' ? 128 : 124) / 12);
+    // a pistola vai longe do rosto com os braços quase esticados; a arma longa pede o cotovelo dobrado
+    const reto = this.d.geo.solta ? 11 : 26;
+    return 1.2 * b.esforco + 4e4 * q2(b.falta) + 1.4 * q2(passa) + 0.8 * q2(fora(b.ang.cotovelo, reto, l === 'R' ? 128 : 124) / 12);
   }
   /** quanto a arma entra no colete, em metros, somado pelos pontos */
   entra(folga = 0.004) {
@@ -582,7 +584,7 @@ const PISTOLA: Record<string, () => Alvo> = {
   mira: () => ({
     base: {
       peito: [9, 0, 0],
-      soleira: [-0.03, 1.6, 0.56],
+      soleira: [-0.03, 1.6, 0.6],
       segue: 1,
       mira: 1,
       dedo: 1,
@@ -600,7 +602,7 @@ const PISTOLA: Record<string, () => Alvo> = {
       'peito.1': [-6, 6, 3],
       'peito.2': [-1, 1, 1],
       'soleira.0': [-0.06, 0, 0.01],
-      'soleira.2': [0.5, 0.65, 0.01],
+      'soleira.2': [0.54, 0.7, 0.01],
       'rosto.0': [0, 8, 4],
       'rosto.1': [0, 3, 2],
       'rosto.2': [-0.004, 0.004, 0.004],
@@ -1034,16 +1036,14 @@ async function faz(id: string, guardada: Dados | null) {
   if (guardada)
     pg = Object.fromEntries(['D', 'E', 'P', 'N', 'F', 'G', 'R', 'C', 'medidas'].filter((k) => guardada[k]).map((k) => [k, guardada[k]]));
   else if (x.tipo === 'pistola') {
-    // as duas mãos saem do que os braços aguentam com a pistola na frente do olho
+    // cada jeito das mãos vale o que a melhor mira com ele vale: os braços têm de aguentar a pistola na frente do olho
     const vazia = { p: [0, 0, 0], q: [0, 0, 0, 1], d: [] },
-      P = new Procura(m, { geo: m.geo, nos: m.nos, posturas: {}, D: vazia, E: vazia } as unknown as Dados, solta),
-      a = PISTOLA.mira(),
-      v = lista(a.base, undefined);
-    P.quadril();
+      a = PISTOLA.mira();
     pg = (
-      await pegadaDePistola(id, M_, (l, p) => {
-        P.nota(v, a);
-        return P.notaBraco(P.braco(l, { em: 'arma', p: p.p, q: p.q }, v), l);
+      await pegadaDePistola(id, M_, (l, p, D) => {
+        const P = new Procura(m, { geo: m.geo, nos: m.nos, posturas: {}, D: D ?? p, E: D ? p : vazia } as unknown as Dados, solta);
+        P.quadril();
+        return P.acha(D ? a : { ...a, L: [] }, 1, 500).nota;
       })
     ).pegada;
   } else {

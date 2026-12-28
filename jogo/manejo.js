@@ -98,6 +98,79 @@ export function alonga(malhas) {
   return andou;
 }
 
+/** tronco por baixo da camisa: altura (m) e raio (cm) de 15 em 15 graus, da frente até as costas, em volta de z = 2 cm */
+const TRONCO = [
+  [1.08, 11.4, 11.6, 12.2, 13.5, 14.8, 15.1, 15.2, 14.9, 14, 12.4, 10.4, 10.2, 10.1],
+  [1.14, 11.8, 12, 12.5, 13.6, 14.5, 15, 15.3, 15, 14.2, 11.8, 10.8, 10.2, 10.2],
+  [1.2, 11.6, 12, 12.6, 13.6, 14.4, 14.7, 15.4, 15.1, 14.7, 12.8, 11.8, 11, 10.9],
+  [1.26, 11.2, 11.8, 12.6, 13.9, 15, 15.8, 16.7, 16.6, 16, 14.2, 13.3, 11.2, 10.8],
+  [1.32, 10.9, 11.5, 12.4, 14.6, 16.3, 17.2, 18, 17.8, 17.4, 15.8, 14, 11.6, 11],
+  [1.37, 10.4, 10.8, 11.8, 13.6, 16, 17.4, 17.8, 17.8, 17.6, 16.4, 13.8, 11, 10.8],
+  [1.42, 9.6, 9.8, 10.4, 12, 13.6, 14.6, 15, 15.4, 15.6, 14.4, 12.4, 10.2, 9.8],
+  [1.46, 5, 5.2, 5.8, 6.8, 8, 9, 9.4, 9.2, 8.6, 7.6, 6.6, 5.6, 5.2],
+];
+/** o pedaço de tronco que a manga e o colete tapam com o braço baixo e que faltava na malha: com o braço erguido via-se através dele */
+function forro(camisa, R, quadril) {
+  const g = camisa.geometry,
+    { position: X, skinIndex: J, skinWeight: W, uv, parte: K } = g.attributes,
+    B = camisa.skeleton.bones.map((b) => parte(b.name)[0] >= 0),
+    casa = (x, i) => (x - quadril[i]) * R.u + R.p.hips[i],
+    P = [],
+    I = [],
+    si = [],
+    sw = [],
+    tronco = [];
+  for (let i = 0; i < X.count; i++) {
+    let w = 0;
+    for (let c = 0; c < 4; c++) if (B[J.getComponent(i, c)]) w += W.getComponent(i, c);
+    if (w < 0.02) tronco.push(i);
+  }
+  const perto = (x, y, z) =>
+    tronco.reduce(
+      (m, i) => {
+        const d = (X.getX(i) - x) ** 2 + (X.getY(i) - y) ** 2 + (X.getZ(i) - z) ** 2;
+        return d < m[0] ? [d, i] : m;
+      },
+      [Infinity, 0],
+    )[1];
+  TRONCO.forEach(([y, ...r], k) => {
+    for (let j = 0; j < 24; j++) {
+      const a = (j * Math.PI) / 12,
+        l = r[j > 12 ? 24 - j : j] / 100,
+        p = [Math.sin(a) * l, y, 0.02 + Math.cos(a) * l].map(casa),
+        i = perto(...p),
+        n = 24 * k + j,
+        d = 24 * k + ((j + 1) % 24);
+      P.push(...p);
+      for (let c = 0; c < 4; c++) {
+        si.push(J.getComponent(i, c));
+        sw.push(W.getComponent(i, c));
+      }
+      if (k) I.push(n - 24, d - 24, n, d - 24, d, n);
+    }
+  });
+  // a cor é a de um ponto da camisa, do lado, embaixo do braço
+  const n = P.length / 3,
+    i = perto(...[0.178, 1.25, 0].map(casa)),
+    f = new T.BufferGeometry();
+  f.setIndex(I);
+  f.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+  f.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4));
+  f.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4));
+  f.setAttribute('uv', new T.Float32BufferAttribute(Array.from({ length: n }, () => [uv.getX(i), uv.getY(i)]).flat(), 2));
+  if (K) f.setAttribute('parte', new T.BufferAttribute(new Uint8Array(n).fill(K.getX(i)), 1));
+  f.computeVertexNormals();
+  const m = new T.SkinnedMesh(f, camisa.material);
+  m.name = 'forro';
+  m.frustumCulled = false;
+  m.position.copy(camisa.position);
+  m.quaternion.copy(camisa.quaternion);
+  m.scale.copy(camisa.scale);
+  camisa.parent.add(m);
+  m.bind(camisa.skeleton, camisa.bindMatrix);
+  return m;
+}
+
 const Q = () => [0, 0, 0, 1],
   V = () => [0, 0, 0];
 /** giro a caminho do repouso: k = 1 inteiro, 0 = nenhum */
@@ -147,6 +220,8 @@ export class Manejo extends Manejador {
       em = (b) => R.p[no(b)].map((x, i) => (x - R.p.hips[i]) / R.u + quadril[i]);
     super(crescido(em), { L: contra(Q(), R.q.hand_L), R: contra(Q(), R.q.hand_R) }, null);
     this.op = op;
+    const camisa = malhas.find((v) => /bracos/i.test(v.material.name));
+    if (camisa) op.malhas.push(forro(camisa, R, quadril));
     const m = alonga(malhas),
       q = new T.Quaternion(),
       e = new T.Vector3();
@@ -158,7 +233,7 @@ export class Manejo extends Manejador {
       if (e.lengthSq() > 1e-12) b.position.add(e.applyQuaternion(q.fromArray(m.q[p]).invert()));
     }
     /** giro de cada osso no repouso */
-    this.g = m.q;
+    this.giro0 = m.q;
     this.dedo = {};
     this.apoio = {};
     for (const l of ['L', 'R']) {
@@ -193,16 +268,16 @@ export class Manejo extends Manejador {
     this.m.decompose(this.mv, this.mq, this.lixo);
     this.mv.toArray(corpo.quadrilP);
     this.mq.toArray(A);
-    contra(B, this.g.hips);
+    contra(B, this.giro0.hips);
     vezes(corpo.quadrilQ, A, B);
   }
   /** escreve num osso o giro G (nos eixos do corpo), sendo F o giro do osso de cima */
   osso(b, G, F, cima) {
-    contra(A, this.g[cima]);
+    contra(A, this.giro0[cima]);
     contra(B, F);
     vezes(D, A, B);
     vezes(A, D, G);
-    vezes(D, A, this.g[b]);
+    vezes(D, A, this.giro0[b]);
     this.op.o[b].quaternion.set(D[0], D[1], D[2], D[3]);
   }
   /** giro próprio de um osso de torção: parte do que o osso ref gira em torno do eixo */
@@ -229,9 +304,9 @@ export class Manejo extends Manejador {
   }
   /** escreve um giro dado nos eixos do corpo num osso filho de cima que no repouso não gira em relação a ele */
   noLocal(b, q, cima) {
-    contra(B, this.g[cima]);
+    contra(B, this.giro0[cima]);
     vezes(D, B, q);
-    vezes(B, D, this.g[cima]);
+    vezes(B, D, this.giro0[cima]);
     b.quaternion.set(B[0], B[1], B[2], B[3]);
   }
   /** passa a pose do corpo para os ossos */
@@ -270,39 +345,40 @@ export class Manejo extends Manejador {
   /** na primeira pessoa o ombro sai do lugar para acompanhar a câmera; no corpo inteiro ele volta ao dele */
   poeOmbros() {
     const { corpo, op } = this;
+    if (!this.primeira) return this.voltaOmbros();
     for (const l of ['L', 'R']) {
       const b = op.o['upperarm_' + l],
         c = 'clavicle_' + l;
-      if (!this.primeira) {
-        b.position.copy(this.ombro0[l]);
-        continue;
-      }
       // do corpo para dentro da clavícula
       contra(A, corpo.q[c]);
       for (let i = 0; i < 3; i++) this.w3[i] = corpo.p['ombro_' + l][i] - corpo.p[c][i];
       gira(this.x3, A, this.w3);
-      contra(A, this.g[c]);
+      contra(A, this.giro0[c]);
       gira(this.w3, A, this.x3);
       b.position.fromArray(this.w3);
     }
   }
+  voltaOmbros() {
+    for (const l of ['L', 'R']) this.op.o['upperarm_' + l].position.copy(this.ombro0[l]);
+  }
   w3 = [0, 0, 0];
   x3 = [0, 0, 0];
-  /** um quadro, com as pernas já no lugar: postura, mãos, peças da arma e ossos. e = { estado, yaw, pitch, fase, passo, vira, sobe }, em graus */
+  /** um quadro, com as pernas já no lugar: postura, mãos, peças da arma e ossos. e = { estado, yaw, pitch, fase, passo }, em graus */
   quadro(dt, e) {
-    const { op } = this,
-      w = op.w;
+    const { op } = this;
     this.anda(dt, e);
+    // a ação que acabou agora pode ter trocado de arma
+    const w = op.w;
     for (let i = 0; i < this.avisos.length; i++) if (this.avisos[i][0] === 'clipe') op.clipeArma(this.avisos.splice(i--, 1)[0][1]);
     this.leQuadril();
-    if (this.coldre.k > 0) this.leColdre(w);
+    if (this.coldre.k > 0 && !this.primeira) this.leColdre(w);
     this.poePecas(w);
     this.lePecas(w);
     const b = op.o['Eixo_do_braço'];
     if (b) this.nvg = ((2 * Math.atan2(b.quaternion.x, b.quaternion.w)) / Math.PI) * 180 + 17.14;
     this.monta();
     this.poePentes(w);
-    if (op.o.Carregador_3) op.o.Carregador_3.visible = this.bolso > 0;
+    op.o.Carregador_3?.scale.setScalar(this.bolso ? 1 : 1e-4);
     this.escreve();
     op.o.spine.updateWorldMatrix(false, true);
     this.matriz(op.arma.matrix);

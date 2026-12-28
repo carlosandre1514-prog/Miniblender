@@ -420,12 +420,8 @@ function cartuchoNaMao(H: HandModel, raio: number, meio: number, olha: V3): Grip
         });
   return melhor(L);
 }
-/** as pegadas de uma pistola: a direita no punho, a esquerda por cima dela e a esquerda no carregador */
-export async function pegadaDePistola(
-  id: string,
-  M_: Maos,
-  /** quanto o braço sofre com uma pegada: soma-se à nota dela */ braco: (s: Side, p: Pose) => number = () => 0,
-): Promise<{ pegada: Pegada; hold: ReturnType<typeof fullHold> }> {
+/** as pegadas possíveis numa pistola, com o que se sabe da forma dela */
+export async function gripsDaPistola(id: string, M_: Maos) {
   const g = await Glb.open(`${DADOS}${id}.glb`),
     dir = g.at('soquete_mao_direita')!,
     P = g.parts().filter((p) => !/capsula|cartucho|municao/.test(p.name)),
@@ -456,13 +452,22 @@ export async function pegadaDePistola(
       o,
       { mag, trigger: gatilho },
     ),
-    hold = fullHold({ ...o, shape }),
-    G = new Grips((s) => M_.mao[s], hold),
-    com = <T extends Grip>(l: Side, L: (() => T)[]) =>
+    hold = fullHold({ ...o, shape });
+  return { grip: new Grips((s) => M_.mao[s], hold), hold, pente: M.sub(g.at('eixo_carregador')!, dir) as V3 };
+}
+/** as pegadas de uma pistola: a direita no punho, a esquerda por cima dela e a esquerda no carregador */
+export async function pegadaDePistola(
+  id: string,
+  M_: Maos,
+  /** quanto os braços sofrem com uma pegada: soma-se à nota dela. Para a esquerda, D é a direita já escolhida */
+  braco: (s: Side, p: Pose, D?: Pose) => number = () => 0,
+): Promise<{ pegada: Pegada; hold: ReturnType<typeof fullHold> }> {
+  const { grip: G, hold, pente } = await gripsDaPistola(id, M_),
+    com = <T extends Grip>(l: Side, L: (() => T)[], D?: Grip) =>
       melhor(
         L.map((f) => () => {
           const r = f();
-          return [r, braco(l, M_.pose(l, r))] as [T, number];
+          return [r, braco(l, M_.pose(l, r), D && M_.pose('R', D))] as [T, number];
         }),
       ),
     D = com(
@@ -476,9 +481,10 @@ export async function pegadaDePistola(
         com(
           'L',
           [2, 12, 24].flatMap((d) => [8, 20].flatMap((i) => [-25, -8].map((r) => () => G.both(d, i, r, D)))),
+          D,
         ),
       ),
-      P: M_.pose('L', G.magazine(), M.sub(g.at('eixo_carregador')!, dir)),
+      P: M_.pose('L', G.magazine(), pente),
     };
   return { pegada: r, hold };
 }

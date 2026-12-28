@@ -151,8 +151,7 @@ export function recarga(id, { vazia = false, faltam = 1 } = {}) {
 const solta = (r, tom) =>
   r.em(0, 'peca', FERROLHO, [0, 0, 0], 0.045).em(0.03, 'som', tom, 0.3).em(0.03, 'vazia', false).em(0.03, 'soco', 0.1, -14, 0);
 function porCartucho(M, r, vazia, faltam) {
-  const l = M.mao,
-    volta = l === 'L' ? 'guarda' : 'cabo';
+  const l = M.mao;
   r.anda(0.04);
   for (let i = 0; i < Math.max(1, faltam); i++) {
     r.em(0, l, 'cinto', i ? 0.2 : 0.28)
@@ -167,11 +166,16 @@ function porCartucho(M, r, vazia, faltam) {
       .em(0.13, 'conta', 1)
       .anda(0.14);
   }
-  r.em(0, l, volta, 0.27).anda(0.28);
-  // sem bala na câmara: bomba ou alavanca, com as mãos já no lugar
-  if (vazia) r.em(0, 'clipe', M.ciclo).em(0.12, 'som', 700, 0.3).em(0.36, 'som', 900, 0.3).anda(0.55);
+  return fechaCartucho(M, r, vazia);
+}
+/** a mão volta para a arma e, sem bala na câmara, uma bombada ou uma volta da alavanca põe a primeira lá */
+function fechaCartucho(M, r, vazia) {
+  r.em(0, M.mao, M.mao === 'L' ? 'guarda' : 'cabo', 0.27).anda(0.28);
+  if (vazia) r.em(0, 'clipe', M.ciclo).em(0.12, 'som', 700, 0.3).em(0.36, 'som', 900, 0.3).em(0.4, 'vazia', false).anda(0.55);
   return r.em(-0.1, 'postura', null).fim(0.05);
 }
+/** quem municia um por um pode parar no meio e atirar com o que já entrou */
+export const fecha = (id, vazia) => fechaCartucho(MANEJO[id], roteiro(), vazia);
 function daPistola(r, vazia) {
   if (vazia) {
     // o polegar solta o vazio enquanto a esquerda pega o novo no cinto
@@ -212,6 +216,13 @@ export const visor = (liga) =>
     .em(0, 'L', 'nvg', 0.44)
     .em(liga ? 1.05 : 1, 'L', 'guarda', 0.36)
     .fim(1.44);
+/** trocar de arma: a longa desce do ombro e a outra sobe do mesmo lugar */
+export const abaixa = () => roteiro().em(0, 'postura', 'baixa').fim(0.3);
+export const levanta = () => roteiro().em(0.02, 'postura', null).fim(0.3);
+/** saque: a mão que atira já está no cabo, no coldre, e a outra espera no peito; a pistola sobe, vai à frente e as duas se encontram */
+export const saca = () =>
+  roteiro().em(0, 'coldre', 1, 0).em(0, 'L', 'lado', 0.24).em(0.25, 'coldre', 0, 0.34).em(0.36, 'L', 'guarda', 0.22).fim(0.62);
+export const guarda = () => roteiro().em(0, 'L', 'lado', 0.22).em(0.06, 'coldre', 1, 0.34).fim(0.44);
 /** quanto cada arma empurra: soleira para trás (m/s), cano para cima (graus/s) e tronco para trás (graus/s) */
 export const TRANCO = {
   m4a1mk2: [0.42, 42, 13],
@@ -310,6 +321,7 @@ export class Manejador {
     this.pecas = {};
     this.bolso = 1;
     this.soltaDedo = this.querDedo = this.aperto = 0;
+    Object.assign(this.coldre, { k: 0, dur: 0 });
     const E = (this.E = {}),
       no = (n) => d.nos[n] ?? NADA,
       M = this.M,
@@ -358,13 +370,13 @@ export class Manejador {
   }
   /** põe a postura de uma vez, sem caminho até ela */
   poe(nome) {
-    this.v.set(this.d.posturas[nome]);
+    this.v.set(this.d.posturas[nome] ?? this.d.posturas.pronta);
     this.alvo.set(this.v);
     this.vv.fill(0);
     this.tranco.fill(0);
   }
   /** pose de um quadro nos eixos do corpo, em FP e FQ */
-  quadro(em) {
+  moldura(em) {
     const { corpo } = this,
       { p, q } = corpo;
     if (em === 'arma') return this.copia(corpo.armaP, corpo.armaQ);
@@ -411,7 +423,7 @@ export class Manejador {
   }
   /** pose da mão numa estação: pulso e giro do osso, nos eixos do corpo */
   estacao(e, oP, oQ) {
-    this.quadro(e.em);
+    this.moldura(e.em);
     if (!e.bola) return dentro(oP, oQ, FP, FQ, e.p, e.q);
     // a mão vai junto com o ponto que ela segura, mas gira só uma parte do que a peça gira: o resto rola entre os dedos
     const { corpo } = this,
@@ -428,7 +440,7 @@ export class Manejador {
   /** guarda a mão parada onde ela está agora, num quadro */
   congela(l, em) {
     const { gelo } = this.mao[l];
-    this.quadro(em);
+    this.moldura(em);
     contra(B, FQ);
     for (let i = 0; i < 3; i++) C[i] = this.P[l][i] - FP[i];
     gira(gelo.p, B, C);
@@ -458,6 +470,7 @@ export class Manejador {
     // quem estava no meio de um ciclo (ferrolho, bomba) volta a mão antes
     if (this.acao && this.mao.R.para !== this.E.cabo) this.vai('R', 'cabo', 0.16);
     this.pecas = {};
+    this.bala.modo = 'fora';
     this.acao = { nome, fila, dur, fim, t: 0, i: 0, postura: null };
   }
   /** interrompe: as mãos voltam para a arma */
@@ -469,6 +482,7 @@ export class Manejador {
     this.bala.modo = 'fora';
     this.novo.modo = 'fora';
     Object.assign(this.velho, { modo: this.d.P ? 'arma' : 'fora', u: 0, dur: 0 });
+    Object.assign(this.coldre, { k: 0, dur: 0 });
     this.querDedo = 0;
     this.bolso = 1;
     this.pecas = {};
@@ -503,7 +517,7 @@ export class Manejador {
     else if (o === 'dedo') this.querDedo = a;
     else if (o === 'vazia') this.vazia = a;
     else if (o === 'bolso') this.bolso = a;
-    else if (o === 'coldre') Object.assign(this.coldre, { de: this.coldre.k, para: a, t: 0, dur: b });
+    else if (o === 'coldre') Object.assign(this.coldre, b ? { de: this.coldre.k, para: a, t: 0, dur: b } : { k: a, dur: 0 });
     else this.avisos.push([o, a, b]);
   }
   ordemPente(p, modo, de, [para, dur] = []) {

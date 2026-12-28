@@ -54,6 +54,7 @@ export class Operador {
     for (const v of this.malhas) if (/bracos/i.test(v.material.name)) {
       const g = v.geometry, J = g.attributes.skinIndex, W = g.attributes.skinWeight, X = g.index, B = v.skeleton.bones.map((b) => /upperarm|UpperArm/.test(b.name)), I = [], q = (i) => { let k = 0; for (let c = 0; c < 4; c++) if (B[J.getComponent(i, c)]) k += W.getComponent(i, c); return k; };
       for (let i = 0; i < X.count; i += 3) { const t = [X.getX(i), X.getX(i + 1), X.getX(i + 2)], k = t.map(q); if (Math.min(...k) > 0.3 && k[0] + k[1] + k[2] > 1.35) I.push(...t); }
+      if (!I.length) continue;
       const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(I); const m = new T.SkinnedMesh(n, v.material); v.parent.add(m); m.position.copy(v.position); m.quaternion.copy(v.quaternion); m.scale.copy(v.scale); m.bind(v.skeleton, v.bindMatrix); m.frustumCulled = false; m.visible = false; L.push(m);
     }
   }
@@ -89,15 +90,15 @@ export class Operador {
   anima(dt) { this.ossos ??= Object.values(this.o).filter((o) => o.isBone).map((o) => ({ o, q: o.quaternion.clone() })); for (const x of this.ossos) x.o.quaternion.copy(x.q); this.baixo.anda(dt); this.cima.anda(dt); this.mix.update(dt); for (const x of this.ossos) x.q.copy(x.o.quaternion); this.corpo.updateWorldMatrix(true, true); }
   /** pernas para onde ele anda: o quadril vira até metade do caminho e o resto é da coxa, como numa pessoa */
   viraPernas(dt, alvo) { const o = this.o; this.giroPernas += (alvo - this.giroPernas) * Math.min(1, dt * 9); const g = this.giroPernas; if (Math.abs(g) < 0.01) return; this.gira(o.hips, Q().setFromAxisAngle(Y, g * 0.55)); this.gira(o.spine, Q().setFromAxisAngle(Y, -g * 0.55)); for (const k of ['thigh_L', 'thigh_R']) this.gira(o[k], Q().setFromAxisAngle(Y, g * 0.45)); }
-  /** um quadro: pernas do clipe, e tronco, braços e arma do manejo. e = { estado, yaw, pitch, vira, sobe, fase, passo (manejo.js), giroPernas, passoAgachado, rumo, temArma } */
+  /** um quadro: pernas do clipe, e tronco, braços e arma do manejo. e = { estado, yaw, pitch, fase, passo (manejo.js), giroPernas, passoAgachado, rumo, temArma, vel } */
   quadro(dt, e) {
     this.anima(dt); this.viraPernas(dt, e.giroPernas ?? 0); if (e.passoAgachado > 0.01) this.andaAgachado(dt, e); this.recuo = Math.max(0, this.recuo - dt * 7);
-    const w = this.w; if (!(this.arma.visible = !!w && !!this.pegadas && e.temArma !== false)) return;
-    if (this.propria > 0) { this.propria -= dt; w.mix.update(dt); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } }
-    this.manejo.quadro(dt, e); this.mE.copy(this.arma.matrix); this.uni.uGrude.value.copy(this.mE).invert(); if (w.pentes) { andaCristal(dt); w.pentes.anda(dt, this.aoQuebrar); }
+    const w = this.w; if (!(this.arma.visible = !!w && !!this.pegadas && e.temArma !== false)) return this.manejo.voltaOmbros();
+    const d = dt * (e.vel ?? 1); if (this.propria > 0) { this.propria -= d; w.mix.update(d); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } }
+    this.manejo.quadro(d, e); this.mE.copy(this.arma.matrix); this.uni.uGrude.value.copy(this.mE).invert(); if (this.w.pentes) { andaCristal(dt); this.w.pentes.anda(dt, this.aoQuebrar); }
   }
   /** a recarga usa dois carregadores, o que cai e o que entra; a arma traz um só, então o segundo é uma cópia que divide a mesma malha */
-  pente2(w) { const c = w.n.eixo_carregador; if (!c || w.pistola) return; const n = c.clone(true); n.name = 'eixo_carregador_novo'; n.visible = false; c.parent.add(n); w.n.eixo_carregador_novo = n; w.rep.eixo_carregador_novo = { p: c.position.clone(), q: c.quaternion.clone() }; }
+  pente2(w) { const c = w.n.eixo_carregador; if (!c) return; const n = c.clone(true); n.name = 'eixo_carregador_novo'; n.visible = false; c.parent.add(n); w.n.eixo_carregador_novo = n; w.rep.eixo_carregador_novo = { p: c.position.clone(), q: c.quaternion.clone() }; }
   /** como cada arma é segura, medido por ferramentas/postura.ts */
   usaPegadas(j) { this.pegadas = j.armas; this.manejo.descanso = j.soltas; }
   /** agachado andando: os pés dão a passada por baixo do corpo parado */
