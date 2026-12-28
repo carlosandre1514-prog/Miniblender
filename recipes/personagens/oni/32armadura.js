@@ -1,16 +1,16 @@
 /* ---------- armadura do peito, medida na folha do peitoral: gola alta, guarda do pescoço, peitos com o Y de ouro, lâminas da barriga, laterais e costas ---------- */
-const VA = 7; // mude o número quando mexer nas ferramentas daqui de cima
+const VA = 8; // mude o número quando mexer nas ferramentas daqui de cima
 // ponto da folha (x, y para baixo) → [largura, altura] no corpo; 1 ponto = 1,32 mm na largura
 const LA = 0.00132, ALT_A = [[10, 1.846], [52, 1.79], [83, 1.748], [128, 1.703], [160, 1.665], [258, 1.545], [287, 1.514], [362, 1.446], [400, 1.408], [420, 1.389]], altA = (y) => lerTab(ALT_A, y)[0];
 const fA = (L, eixo = 241.5) => L.map(([x, y, c]) => [(x - eixo) * LA, altA(y), ...(c ? [1] : [])]), fB = (L) => fA(L, 979.5);
 // altura: meia largura, frente e costas da armadura
-const TORSO = [[1.36, 0.154, 0.202, -0.078], [1.408, 0.159, 0.21, -0.084], [1.446, 0.166, 0.214, -0.091], [1.48, 0.172, 0.217, -0.098], [1.514, 0.179, 0.221, -0.106], [1.545, 0.187, 0.226, -0.113], [1.58, 0.195, 0.228, -0.119], [1.62, 0.204, 0.217, -0.127], [1.665, 0.211, 0.186, -0.133], [1.7, 0.205, 0.153, -0.132], [1.74, 0.176, 0.121, -0.12], [1.78, 0.126, 0.094, -0.1]];
+const TORSO = [[1.36, 0.154, 0.202, -0.078], [1.408, 0.159, 0.21, -0.084], [1.446, 0.166, 0.214, -0.091], [1.48, 0.172, 0.217, -0.098], [1.514, 0.179, 0.221, -0.106], [1.545, 0.187, 0.226, -0.113], [1.58, 0.195, 0.2275, -0.119], [1.62, 0.204, 0.2195, -0.127], [1.665, 0.211, 0.186, -0.133], [1.7, 0.205, 0.153, -0.132], [1.74, 0.176, 0.121, -0.12], [1.78, 0.126, 0.094, -0.1]];
 const emTorno = (a, Y) => { const [w, f, b] = lerTab(TORSO, Y), zc = (f + b) / 2 - 0.01, c = Math.cos(a), s = Math.sin(a), g = (v) => Math.sign(v) * Math.abs(v) ** 0.8; return [w * g(s), Y, zc + (c > 0 ? f - zc : zc - b) * g(c)]; };
 // largura vista de frente → ângulo; perto do lado passa a contar pelo comprimento, para a peça abraçar o corpo
 const anguloA = (x, Y) => { const w = lerTab(TORSO, Y)[0], q = Math.abs(x), l = 0.9 * w; return q < l ? Math.asin((q / w) ** 1.25) : Math.asin(0.9 ** 1.25) + (q - l) / 0.16; };
 // superfície qualquer P(x, y) → ponto deslocado h para fora
 const sup = (P) => (x, y, h = 0) => { const e = 0.003, n = vn(vx(vs(P(x + e, y), P(x - e, y)), vs(P(x, y + e), P(x, y - e)))); return va(P(x, y), vm(n, h)); };
-const frenteA = (x, Y) => { const p = emTorno(anguloA(x, Y), Y), k = S01(0.8, 0.45, Math.abs(x) / 0.21); p[0] *= Math.sign(x) || 1; p[2] += 0.009 * Math.exp(-(((Math.abs(x) - 0.088) / 0.07) ** 2) - ((Y - 1.602) / 0.052) ** 2) * (0.4 + 0.6 * k) - 0.004 * Math.exp(-((x / 0.012) ** 2)) * S01(1.53, 1.56, Y); return p; };
+const frenteA = (x, Y) => { const p = emTorno(anguloA(x, Y), Y), k = S01(0.8, 0.45, Math.abs(x) / 0.21); p[0] *= Math.sign(x) || 1; p[2] += 0.0045 * Math.exp(-(((Math.abs(x) - 0.1) / 0.075) ** 2) - ((Y - 1.61) / 0.05) ** 2) * (0.4 + 0.6 * k) - 0.004 * Math.exp(-((x / 0.012) ** 2)) * S01(1.53, 1.56, Y); return p; };
 const noA = sup(frenteA), noLadoA = sup((p, Y) => emTorno(p / 0.17, Y));
 // costas: x cresce para a direita de quem olha as costas
 const noCs = sup((x, Y) => { const p = emTorno(Math.PI - anguloA(x, Y), Y); return [-p[0] * (Math.sign(x) || 1), Y, p[2] - 0.006 * Math.exp(-(((Math.abs(x) - 0.09) / 0.05) ** 2) - ((Y - 1.63) / 0.05) ** 2) + 0.004 * Math.exp(-((x / 0.03) ** 2))]; });
@@ -45,7 +45,7 @@ const peitoral = cache('oni-peitoral', { TORSO, ALT_A, VA }, () => {
   C([[338, 97], [357, 88], [374, 95, 1], [388, 118], [393, 160, 1], [388, 206], [377, 187, 1], [363, 162, 1], [348, 147, 1], [334, 137]], -0.0085, { alto: 0.003, aresta: 0.006, esp: 0.012 });
   // peitos: almofada de couro com quina viva junto do Y e chanfro largo embaixo
   const LB = distL(fA([[251.5, 226], [254, 234], [262, 240], [280, 246.5], [298, 253], [318, 261], [335, 268], [351, 273]]));
-  C([[251.8, 188], [253, 181, 1], [259, 176.5, 1], [272, 170.5, 1], [300, 158, 1], [329, 143.5], [338, 146.5, 1], [350, 155, 1], [363, 169, 1], [375, 187], [379.5, 204, 1], [379.5, 225, 1], [374, 245, 1], [364, 262, 1], [351, 273], [335, 268, 1], [318, 261, 1], [298, 253, 1], [280, 246.5, 1], [262, 240, 1], [254, 234.5, 1], [251.8, 227]], 0, { alto: 0.0046, bisel: 0.0042, aresta: 0.0044, rel: (x, y, d) => 0.0082 * S01(0, 0.03, Math.min(LB(Math.abs(x), y), d * 1.5)) });
+  C([[251.8, 188], [253, 181, 1], [259, 176.5, 1], [272, 170.5, 1], [300, 158, 1], [329, 143.5], [338, 146.5, 1], [350, 155, 1], [363, 169, 1], [375, 187], [379.5, 204, 1], [379.5, 225, 1], [374, 245, 1], [364, 262, 1], [351, 273], [335, 268, 1], [318, 261, 1], [298, 253, 1], [280, 246.5, 1], [262, 240, 1], [254, 234.5, 1], [251.8, 227]], 0, { alto: 0.0046, bisel: 0.0042, aresta: 0.0044, rel: (x, y, d) => 0.0074 * S01(0, 0.021, Math.min(LB(Math.abs(x), y), d * 1.6)) });
   // Y de ouro: calha dupla do decote, junção cheia, duas barras com o vão no meio e o nó de baixo
   risco([[262, 157.6], [275, 152.8, 1], [290, 146.2, 1], [305, 138.8, 1], [320.5, 130]], 0.0026, 0.0056, 0.0062, ouro, { ponta: 0 }); risco([[266, 168.6], [285, 160.2, 1], [300, 153.2, 1], [315, 144.7, 1], [329.5, 136.2]], 0.0026, 0.0044, 0.0052, ouro, { ponta: 0 }); risco([[319.5, 130.4], [324.5, 131.2, 1], [327.5, 134.2, 1], [328.8, 136.6]], 0.0026, 0.004, 0.0056, ouro, { ponta: 0 });
   O([[244.7, 158.2], [262, 155], [277, 150.2], [273, 157.6, 1], [267.6, 161.6], [271, 167], [263, 171.6, 1], [255.6, 176.6, 1], [251.7, 183, 1], [250.7, 193], [244.7, 193]], 0.0022, { a: 0.0074 });
@@ -184,7 +184,7 @@ const medalha = cache('oni-medalha-ombro', { MED, VA }, () => {
 const nuvemA = (nome, M, alto = 1.5) => { const R = RL[nome], f = reliefAt(R, 'tom'), D = beiraDe(R, 1.32), fb = reliefAt(D, 'beira'); return relief(R, { at: (x, y, h) => [x, y, h], step: 2 }).mask('tom', (v) => f(v.x, v.y)).mask('beira', (v) => 1 + fb(v.x, v.y)).warp((v) => M(v.x * LA, altA(-v.y), (alto * (0.85 * S01(0, 1.7, fb(v.x, v.y)) + 0.35 * v.z) - 0.2) / 1000)).shade(50); };
 const cordaoTira = cache('oni-cordao-tira', { TORSO, ALT_A, VA }, () => corda([[364, 94], [357, 110], [348, 124], [338, 132.6], [326, 133.4], [314, 130]].map(([x, y]) => { const [[X, Y]] = fA([[x, y]]); return noA(X, Y, 0.0065); }), { r: 0.0062, pernas: 2, ponta: true }));
 const nuvensA = cache('oni-nuvens-armadura', { TORSO, ALT_A, VA }, () => {
-  const LB = distL(fA([[251.5, 226], [254, 234], [262, 240], [280, 246.5], [298, 253], [318, 261], [335, 268], [351, 273]])), peito = (x, y, h) => noA(x, y, h + 0.0046 + 0.0082 * S01(0, 0.03, LB(Math.abs(x), y))), ventre = sobreA(noA, 0.0006), tras = sobreA(noCs, 0.0026), baixo = sobreA(noCs, 0.0022), L = [nuvemA('armPE', peito), nuvemA('armPD', peito), nuvemA('armVE', ventre), nuvemA('armVD', ventre)];
+  const LB = distL(fA([[251.5, 226], [254, 234], [262, 240], [280, 246.5], [298, 253], [318, 261], [335, 268], [351, 273]])), peito = (x, y, h) => noA(x, y, h + 0.0046 + 0.0074 * S01(0, 0.021, LB(Math.abs(x), y))), ventre = sobreA(noA, 0.0006), tras = sobreA(noCs, 0.0026), baixo = sobreA(noCs, 0.0022), L = [nuvemA('armPE', peito), nuvemA('armPD', peito), nuvemA('armVE', ventre), nuvemA('armVD', ventre)];
   for (const [n, M] of [['armCA', tras], ['armCB', tras], ['armCC', tras], ['armCD', baixo]]) { const m = nuvemA(n, M); L.push(m, espelha(m)); }
   return join(L);
 });
