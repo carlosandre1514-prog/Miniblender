@@ -160,7 +160,7 @@ export class Mat {
       s.layers.push({ glsl: code, p: cleanParams(p, 'glsl'), ...o });
     });
   }
-  decal(o: DecalOpts): Mat {
+  decal(o: DecalOpts, label?: string): Mat {
     if (!o?.at) throw new Error('decal(): informe at:[x,y,z].');
     const n = norm(o.normal ?? [0, 0, 1]),
       up = o.up ?? ((Math.abs(n[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0]) as V3);
@@ -205,7 +205,7 @@ export class Mat {
       flat: o.flat,
     };
     return this.with((s) => {
-      s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: o.text ?? 'Decalque' });
+      s.layers.push({ decal: d, p: {}, opacity: o.opacity, mask: o.mask, label: label ?? o.text ?? 'Decalque' });
     });
   }
   /** de onde vêm as coordenadas 2D da última camada: box, st (forma), uv, cyl, cylx, cylz, sph */

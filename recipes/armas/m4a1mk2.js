@@ -1,6 +1,6 @@
-// M4A1 SOPMOD Block II ("MK2"), 5,56×45 mm. 838 mm com a coronha aberta, cano de 368 mm, trilho RIS II de 12,25". Milímetros, x = 0 na frente da caixa superior.
-const g = gun('M4A1 MK2', { finish: 'Anodizado', stock: 'Preto', stockColor: '#26282b', wear: 0.3 });
-const mira = param('mira', 'Luneta SU-230', { options: ['Luneta SU-230', 'Só as miras de ferro'], label: 'Mira' });
+// CARCARÁ 5,56 (carabina de quatro trilhos, no estilo da M4A1), 5,56×45 mm. 838 mm com a coronha aberta, cano de 368 mm, trilho de 311 mm. Milímetros, x = 0 na frente da caixa superior.
+const g = gun('Carcará', { finish: 'Anodizado', stock: 'Preto', stockColor: '#26282b', wear: 0.3 });
+const mira = param('mira', 'Luneta curta', { options: ['Luneta curta', 'Só as miras de ferro'], label: 'Mira' });
 const laser = param('laser', true, { label: 'Laser e lanterna' });
 const punhoV = param('punhoV', true, { label: 'Punho vertical' });
 const supressor = param('supressor', false, { label: 'Supressor' });
@@ -72,8 +72,8 @@ let inf = g.plate(perInf, 22.4, { r: 1.2, b: 1, seg: 2 }).subtract(g.both((s) =>
 inf = inf.subtract(g.bar(circle(14.4, 48), -212, -150), g.box(-81.6, -18.8, -95, -10, 23.2, { r: 1.6 }), g.box(-172, -94, -40, -10, 17.6, { r: 2 }), g.box(-132, -112, -60, -38, 8.4, { r: 1 }), g.box(-16.4, -1, -40, -10, 13), g.box(-180, -162, -29, -10, 13),
   g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 }), g.box(-88, -80, -40, -13, 5, { z: -13.4 }));
 let mInf = g.hollow(M, -81.8, -18.6, -80, -9, 11.9);
-mInf = g.mark(g.mark(g.mark(g.mark(mInf, 'M4A1 CARBINE', -48, -43, -14, 40), 'CAL 5.56MM', -48, -49, -14, 30), 'W 482617', -48, -57, -14, 26), 'PROPERTY OF U.S. GOVT', -48, -37, -14, 44);
-mInf = g.mark(g.mark(g.mark(mInf, 'SAFE', -134, -27.6, -11.2, 9), 'SEMI', -152, -20.6, -11.2, 9), 'AUTO', -168, -29.4, -11.2, 9);
+mInf = g.brand(mInf, -50, -45.6, -14, 54, { model: 'CARCARÁ', cal: '5,56x45', serial: 'FB-26-002' });
+mInf = g.mark(g.mark(g.mark(mInf, 'SEG', -134, -27.6, -11.2, 7), '1', -152, -21, -11.2, 1.6), 'AUT', -168, -29.4, -11.2, 7);
 g.part('Caixa inferior', inf.bevel({ width: 0.45, segments: 2, angle: 42 }), mInf);
 g.part('Pinos', [pino(-10.2, -20.2, 5, 26.4, { b: 1.4 }), pino(-172, -20.2, 5, 27, { b: 1.4 }), pino(-123, -37.8, 1.95, 23.2), pino(-102, -29.6, 1.95, 23.2), pino(-151.8, -17.7, 1.3, 23)], g.metal(undefined, 0));
 g.part('Botão do carregador', [g.plate([[-92.2, -28.2], [-85.2, -28.2], [-85.2, -41.4], [-92.2, -41.4]], 7, { r: 3.4, b: 0.7, seg: 3, z: 12 }), cylinder(2, 20, { segments: 16 }).rotate(90, 0, 0).move(-88.7, -34.8, 2)], g.grip(F, 'bars', [[-93, -28], [-84, -28], [-84, -42], [-93, -42]], { pitch: 1.5, border: false, side: 1 }));
@@ -87,7 +87,7 @@ g.part('Seletor', [cylinder(4.7, 25.6, { segments: 36, bevel: 0.4 }).rotate(90, 
 g.part('Gatilho', g.trigger(-127, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
 g.part('Guarda-mato', [g.plate([[-91, -75.4], [-129.4, -75.4], [-129.4, -78.6], [-91, -78.6]], 12.6, { r: 0.8, b: 0.8, seg: 3 }), pino(-134.4, -75.8, 1.7, 15.6), pino(-88.2, -75.6, 1.7, 15.6)], M);
 
-/* ---------- punho A2 ---------- */
+/* ---------- punho ---------- */
 let p = g.post([[-137.7, -228.4, -171.4, 27.4, 3], [-130, -225, -165.6, 28, 3], [-118, -216.6, -157.8, 28, 2.8], [-108, -211, -153.4, 27.8, 2.8], [-101.4, -207, -149, 27.4, 2.8], [-97, -204.6, -150.6, 27.2, 2.8], [-91, -201, -151.6, 27, 2.8], [-85, -196.6, -147.6, 26.4, 2.9], [-79, -191.4, -141.6, 25.6, 3], [-70, -183.6, -140.9, 24.6, 3.4], [-60, -179.4, -140.9, 23.8, 3.8], [-47.9, -177.6, -140.9, 23.2, 4]], { cap: [2.4, 0], steps: 8, seg: 88 });
 // sola inclinada: a traseira fica mais alta que a frente
 p = p.warp((v) => [v.x, v.y - (v.x + 199) * 0.27 * (1 - smoothstep(-137.7, -104, v.y)), v.z]);
@@ -100,13 +100,13 @@ g.part('Tubo da coronha', [
 ], M);
 g.part('Porca do tubo', [g.turn([[-225, 16.8], [-224, 18], [-214.6, 18], [-213.4, 17]], { seg: 72, bore: 14.4 }).subtract(...[0, 60, 120, 180, 240, 300].map((a) => g.box(-227, -219.6, 14, 24, 5).rotate(a, 0, 0))), g.plate([[-213.2, 17.4], [-209.2, 17.4], [-209.2, -21], [-213.2, -21]], 33, { r: 0.8, b: 0.6 }).intersect(g.bar(circle(19.6, 60).union(rect(14, 10).move(0, -17)), -220, -200))].map((m) => m.move(6, 0, 0)), F);
 
-/* ---------- cano SOCOM, bloco de gases baixo e quebra-chama ---------- */
+/* ---------- cano, bloco de gases baixo e quebra-chama ---------- */
 g.part('Cano', g.barrel([[-19, 12.6], [0, 12.6], [2, 11.9], [30, 11.9], [32, 10.4], [172, 10.2], [173, 9.52], [214, 9.52], [216, 9.4], [332, 9.4], [333, 6.4], [347, 6.4]], 5.56), F);
 g.part('Bloco de gases', [g.turn([[180, 12.4], [181, 13], [205, 13], [206, 12.4]], { seg: 48, bore: 9.4 }), g.box(180, 206, 8, 21.4, 10.6, { r: 1.4 }), g.turn([[-16, 2.35], [184, 2.35]], { y: 17, seg: 18 })], F);
 g.birdcage(333.4, { len: 44 });
 g.part('Arruela', g.turn([[330.4, 10.6], [333.2, 10.6]], { bore: 6.6, seg: 40 }), F);
 
-// supressor KAC, com a chapa perfurada em volta e o anel de trava
+// supressor, com a chapa perfurada em volta e o anel de trava
 if (supressor) {
   const N = mat({ color: claro ? '#3b3831' : '#26282b', rough: 0.45, metal: 0.8 }).glsl('float c=P.x*1000.0, a=atan(P.z,P.y)*19.0; float k=floor(c/5.2); vec2 q=vec2(fract(c/5.2)-0.5, fract(a/6.63+0.5*mod(k,2.0))-0.5)*vec2(5.2,6.63); float d=smoothstep(2.1,1.7,length(q))*step(372.0,c)*step(c,500.0); s.height-=0.0006*d; s.color*=1.0-0.75*d; s.rough=sat(s.rough+0.2*d);', {}, { label: 'Chapa perfurada' })
     .layer('edgewear', { color: '#a59c8c', amount: 0.05 + g.wear * 0.4, metal: 1, rough: 0.34, scale: 5 }).name('Supressor');
@@ -114,7 +114,7 @@ if (supressor) {
   g.part('Trava do supressor', [g.turn([[347, 18.6], [348, 19.6], [352, 19.6], [353, 18.6]], { seg: 72, bore: 16.4 }), g.box(346, 356, -24, -17, 5, { r: 1 })], F);
 }
 
-/* ---------- trilho RIS II: corpo de cima e trilho de baixo desmontável ---------- */
+/* ---------- trilho: corpo de cima e trilho de baixo desmontável ---------- */
 const X0 = 0.8, X1 = 311.8;
 const casca = shape([[-9.8, 22.3], [9.8, 22.3], [20.4, 11], [20.4, -9.6], [9.8, -18.6], [-9.8, -18.6], [-20.4, -9.6], [-20.4, 11]]).round(0.8);
 const oco = shape([[-8.2, 18.8], [8.2, 18.8], [17.5, 9.5], [17.5, -8.6], [8.4, -15.8], [-8.4, -15.8], [-17.5, -8.6], [-17.5, 9.5]]).round(1.6);
@@ -125,7 +125,7 @@ const cimaV = [1, -1].flatMap((s) => [...furos(46 * s, 18.9, 13 * s, 28, 30, 9.9
 const furoP = (s) => [55, 303].map((x) => cylinder(5.6, 12, { segments: 40 }).rotate(90, 0, 0).move(x, 0, 31 * s));
 let mT = T;
 for (let i = 0; i < 8; i++) mT = g.mark(mT, 'R' + (17 + i * 4), 20.4 + i * 40.04, 0, 25, 7, { rot: -90, fill: '#c9c8c2' });
-g.part('Trilho RIS II', [inteiro.subtract(g.box(-5, 320, -30, -10.4, 60), ...cimaV), g.rail(X0, X1, 22.3, { base: 3 }), g.rail(X0 + 6, X1, 0, { side: 'right', z: 19.9, base: 1 }).subtract(...furoP(1)), g.rail(X0 + 6, X1, 0, { side: 'left', z: -19.9, base: 1 }).subtract(...furoP(-1))], mT);
+g.part('Trilho', [inteiro.subtract(g.box(-5, 320, -30, -10.4, 60), ...cimaV), g.rail(X0, X1, 22.3, { base: 3 }), g.rail(X0 + 6, X1, 0, { side: 'right', z: 19.9, base: 1 }).subtract(...furoP(1)), g.rail(X0 + 6, X1, 0, { side: 'left', z: -19.9, base: 1 }).subtract(...furoP(-1))], mT);
 g.part('Trilho de baixo', [inteiro.subtract(g.box(-5, 320, -9.9, 60, 60), g.box(-5, 34, -30, 0, 60), ...baixoV), g.rail(34, X1, -18.1, { side: 'down', base: 1 })], T);
 g.part('Base do trilho', [g.bar(casca, 3, 33, { b: 0.6 }).subtract(g.bar(oco, 0, 40), g.box(-5, 40, -9.9, 60, 60)), g.box(6, 32, -21.4, -15, 17, { r: 1.4 })], T);
 g.part('Parafusos do trilho', [...[8, 18, 28].flatMap((x) => [1, -1].map((s) => g.screw(0, 0, 0, 3.1, 'hex', 10 * x).rotate(s > 0 ? 41 : 139, 0, 0).move(x, -14.6, 15.4 * s))), ...[55, 303].flatMap((x) => [1, -1].map((s) => g.screw(x, 0, 25 * s, 5, 'slot', x)))], F);
@@ -134,7 +134,7 @@ g.part('Porca do cano', g.turn([[0.4, 16.2], [26, 16.2]], { bore: 12.6, seg: 64 
 /* ---------- carregador STANAG de 30 tiros ---------- */
 const c = g.mag({ x: -50.2, y: -14, len: 186, d: 61.4, w: 22.4, lean: 1.6, straight: 62, radius: 390, steps: 40,
   sec: shape([[-8.4, -30.7], [8.4, -30.7], [11.2, -28], [11.2, 25], [9.4, 29.2], [6.4, 30.7], [-6.4, 30.7], [-9.4, 29.2], [-11.2, 25], [-11.2, -28]]), foot: [4.4, 1.6],
-  lines: [-15.4, -5, 5.4, 15.8].map((u) => ({ p: Array.from({ length: 21 }, (_, i) => [lerp(26, 172, i / 20), u]), w: 3.6, h: 0.75 })) });
+  lines: [...[-19.6, 19.6].map((u) => ({ p: Array.from({ length: 21 }, (_, i) => [lerp(24, 174, i / 20), u]), w: 4.6, h: 0.9 })), ...[70, 92, 114].map((q) => ({ p: [[q, -10], [q + 13, 0], [q, 10]], w: 4, h: 0.85 }))] });
 g.part('Carregador', [c.body, c.foot, g.box(-80.6, -20, -18, -9.4, 21.6, { r: 1 }).subtract(g.box(-78.8, -13, -40, 0, 18.6)), g.both((s) => g.plate([[-78.6, -10.4], [-53, -10.4], [-45, -13], [-45, -15], [-78.6, -15]], 3.4, { b: 0.5, z: 8.9 * s }))], g.metal('Anodizado', 0.05));
 const r1 = g.round(-78.2, -13.4, -2.6, { r: 4.75, len: 44.7, bullet: 2.84, tip: 12.4, neck: 3.2 }), r2 = g.round(-78, -20.6, 3.4, { r: 4.75, len: 44.7, bullet: 2.84, tip: 12.4, neck: 3.2 });
 g.part('Estojos no carregador', [r1.shell, r2.shell], g.brass());
@@ -176,8 +176,8 @@ if (deitada) {
   const bloco = g.plate([[-81.7, 57], [-39.6, 57], [-39.6, 87.4], [-81.7, 87.4]], 51.4, { r: 2, b: 1.4, seg: 3 });
   const corpo = tubo.union(garfo, bloco, g.box(-121.4, -28, 88, 92.8, 13, { r: 2 }), g.box(-109, -87.6, 44, 56, 25, { r: 2.6 }), g.box(-145, -131.4, 86, 97.4, 15, { r: 2.4 }), g.box(-43, -28.8, 86, 97.4, 14, { r: 2.4 }))
     .subtract(g.turn([[-160, 18.6], [-147, 17]], { y: by, seg: 72 }), g.turn([[-19, 19], [-5, 20.6]], { y: by, seg: 72 }), g.both((s) => join([g.pin(-148.8, 72, 1, 6, { b: 0 }), g.pin(-28.4, 73, 1, 6, { b: 0 })]).move(0, 0, 25 * s)));
-  let mH = g.mark(H, 'specterDR', -65, 80.6, 26, 25, { font: 'sans', fill: '#e9e6df' });
-  for (const [t, x, y, w] of [['by ELCAN', -68.6, 74.6, 16], ['SU-230/PVS', -69, 69.8, 15.4], ['5.56', -47.8, 69.8, 5], ['ARTICULATED TELESCOPE', -60.6, 66.8, 31], ['1240-01-533-0939', -60.6, 63.8, 21], ['MFR 36126', -60.6, 60.8, 12]]) mH = g.mark(mH, t, x, y, 26, w, { font: 'sans', fill: '#e9e6df' });
+  let mH = g.brand(H, -61, 79, 26, 34, { look: 'nome', fill: '#e9e6df' });
+  for (const [t, x, y, w] of [['OLHO DE CARCARÁ', -61, 70.6, 30], ['1x / 4x', -69, 66.8, 9], ['5,56', -47.8, 66.8, 5], ['FB-26-002', -61, 62.8, 17]]) mH = g.mark(mH, t, x, y, 26, w, { font: 'sans', fill: '#e9e6df' });
   g.part('Luneta', corpo.bevel({ width: 0.5, segments: 2, angle: 46 }), H);
   // face gravada à parte: ganha textura própria e as letras miúdas saem nítidas
   g.part('Gravação da luneta', g.plate([[-80.2, 58.6], [-41, 58.6], [-41, 85.8], [-80.2, 85.8]], 0.5, { r: 0.6, b: 0.1, z: 25.72 }), mH);
@@ -194,14 +194,14 @@ if (deitada) {
   g.part('Lentes da luneta', [g.turn([[-150.6, 0.01], [-148.6, 9], [-146, 17.6]], { y: by, seg: 64 }), g.turn([[-19.4, 19.4], [-16.6, 9], [-15.8, 0.01]], { y: by, seg: 64 })], g.lens('#5a3a20'));
 }
 
-/* ---------- punho vertical, laser PEQ-15 e lanterna M600 ---------- */
+/* ---------- punho vertical, laser e lanterna ---------- */
 if (punhoV) {
   const V = A, px = 208.6, an = [13.3, 28.6, 46, 63.5, 81].flatMap((d) => [[d - 1.6, 15.3], [d - 0.9, 16.4], [d + 1.1, 16.4], [d + 1.8, 15.3]]);
   g.part('Punho vertical', [
     g.turn([[0, 21], [3, 18.4], [7, 16.4], [10, 15.6], ...an, [85.6, 15.3], [86, 14.8]], { seg: 88 }).rotate(0, 0, -90).move(px, -31, 0),
     g.turn([[86.4, 15.4], [87.4, 15.8], [98.6, 15], [101.6, 12.6]], { seg: 88 }).subtract(...Array.from({ length: 10 }, (_, i) => g.box(89.4, 106, 14.1, 20, 4.6, { r: 1 }).rotate(i * 36, 0, 0))).rotate(0, 0, -90).move(px, -31, 0),
     g.plate([[px - 25, -20], [px + 25, -20], [px + 25, -29], [px + 19, -36], [px - 19, -36], [px - 25, -29]], 31, { r: 3, b: 3, seg: 4 }).subtract(g.box(px - 40, px + 40, -27.8, -8, 21.6), g.both((s) => join([-9.8, 9.8].map((d) => g.box(px + d - 3, px + d + 3, -28.6, -20.4, 8, { z: 15 * s, r: 0.8 }))))),
-  ], g.mark(V, 'TANGODOWN', px, -104, 15.4, 15, { font: 'sans' }));
+  ], g.brand(V, px, -100, 15.4, 13, { look: 'emblema' }));
   g.part('Travas do punho', g.both((s) => join([-9.8, 9.8].map((d) => g.box(px + d - 2.6, px + d + 2.6, -24.6, -20.8, 4, { z: 13.4 * s, r: 0.8 })))), F);
 }
 if (laser) {
@@ -209,7 +209,7 @@ if (laser) {
   let q = g.plate([[x, y + 5], [x + 100, y + 5], [x + 104, y + 9], [x + 104, y + 27], [x + 98, y + 32], [x + 30, y + 33.6], [x + 6, y + 31], [x, y + 26]], 42, { r: 2.4, b: 2.6, seg: 4, z: -4 })
     .union(g.plate([[x + 4, y + 5], [x + 84, y + 5], [x + 88, y + 9], [x + 88, y + 21], [x + 82, y + 25], [x + 10, y + 25], [x + 4, y + 20]], 24, { r: 2.4, b: 2.4, seg: 4, z: 24 }));
   q = q.subtract(...[[y + 21, 5], [y + 21, -14]].map(([a, z]) => g.turn([[x + 101, 6], [x + 110, 6]], { y: a, z, seg: 36 })), g.turn([[x + 85, 5], [x + 92, 5]], { y: y + 15, z: 24, seg: 36 }), g.box(x + 34, x + 62, y + 30.6, y + 40, 20, { z: -4, r: 2 }));
-  g.part('Laser PEQ-15', q.bevel({ width: 0.4, segments: 2, angle: 48 }), g.mark(g.mark(L, 'AN/PEQ-15', x + 46, y + 19, 36, 22, claro ? {} : { fill: '#b4b5b0' }), 'INVISIBLE LASER', x + 46, y + 13, 36, 26, claro ? {} : { fill: '#b4b5b0' }));
+  g.part('Laser', q.bevel({ width: 0.4, segments: 2, angle: 48 }), g.mark(g.mark(L, 'FERRABRÁS', x + 46, y + 19, 36, 22, claro ? {} : { fill: '#b4b5b0' }), 'LASER INVISÍVEL', x + 46, y + 13, 36, 26, claro ? {} : { fill: '#b4b5b0' }));
   g.part('Botões do laser', [cylinder(6.2, 4, { segments: 40, bevel: 1 }).move(x + 48, y + 32.4, -4), ...[[x + 84, -14], [x + 84, 6]].map(([a, z]) => cylinder(5, 7, { segments: 32, bevel: 0.8 }).move(a, y + 34, z)),
     g.turn([[x - 7, 10], [x - 6, 11.4], [x + 3, 11.4]], { y: y + 15, z: 24, seg: 44 })], g.knurl(g.furniture(), x - 7, x + 2, 11.4, { y: y + 15, z: 24, pitch: 1.6 }));
   g.part('Lentes do laser', [[y + 21, 5, 101.4], [y + 21, -14, 101.4]].map(([a, z, k]) => g.turn([[x + k, 0.01], [x + k + 0.8, 5.8]], { y: a, z, seg: 32 })).concat(g.turn([[x + 85.4, 0.01], [x + 86, 4.8]], { y: y + 15, z: 24, seg: 32 })), g.lens('#2a0d0a'));

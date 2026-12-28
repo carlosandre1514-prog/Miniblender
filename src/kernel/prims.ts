@@ -219,13 +219,14 @@ export function cylinder(
   if (caps) {
     // tampas n-gon ligadas ao anel de baixo e de cima
     const nV = m.nV,
-      lowY = -y + 1e-7,
+      // folga proporcional: os pontos ficam em 32 bits, e em milímetros o arredondamento passa de 1e-7
+      tol = Math.max(1e-7, Math.abs(y) * 1e-6),
       faces: number[][] = Array.from({ length: m.nF }, (_, f) => m.face(f)),
       ring = (lo: boolean) => {
         const L: [number, number][] = [];
         for (let i = 0; i < nV; i++) {
           const p = m.p(i);
-          if (lo ? p[1] <= lowY : p[1] >= y - 1e-7) L.push([Math.atan2(p[0], p[2]), i]);
+          if (lo ? p[1] <= -y + tol : p[1] >= y - tol) L.push([Math.atan2(p[0], p[2]), i]);
         }
         return L.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
       };

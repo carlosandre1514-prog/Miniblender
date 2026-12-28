@@ -1,5 +1,5 @@
-// HK MP5A3, 9×19 mm. 700 mm com a coronha aberta e 550 mm fechada, cano de 225 mm, 30 tiros. Milímetros, x = 0 na boca do cano, y = 0 no eixo do cano.
-const g = gun('HK MP5A3', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1d2022', wear: 0.3 });
+// QUATI 9 mm (submetralhadora de coronha retrátil, no estilo da MP5A3), 9×19 mm. 700 mm com a coronha aberta e 550 mm fechada, cano de 225 mm, 30 tiros. Milímetros, x = 0 na boca do cano, y = 0 no eixo do cano.
+const g = gun('Quati', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1d2022', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.4), F = g.metal(), P = g.furniture(), aco = g.steel('#7f8487', 0.3), S = (m, res = 0.8) => m.mesh({ res });
 const polF = mat('plastic', { color: '#1d2022', rough: 0.54, grain: 0.7 }).layer('bump', { size: 0.0007, depth: 0.00002, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: '#6f7072', amount: 0.06 }).name('Polímero');
 
@@ -37,7 +37,7 @@ cx = cx.subtract(
   g.plate([[-287, -5.4], [-236, -5.4], [-236, 13.4], [-283, 13.4], [-287, 9.6]], 20, { r: 2.4, b: 0, z: 15 }), g.both((s) => g.box(-475, -297, 3.6, 12.6, 2.6, { z: s * 17.2, r: 1 })),
   g.both((s) => g.bar(shape([[-1.6, -1.3], [1.6, -1.3], [1.6, 1.3], [-1.6, 1.3]]).round(0.6).move(s * 12.9, 22.6), -452, -224)));
 let mCx = g.hollow(M, -464, -222, -14, 36, 11.4);
-mCx = g.mark(g.mark(g.mark(mCx, 'MP5 A3', -240, 31, -12, 22, { font: 'sans', fill: '#c9c9c4' }), 'Kal. 9mm x 19', -283, 31, -12, 28, { font: 'sans', fill: '#c9c9c4' }), '62-348127', -330, 31, -12, 28, { font: 'mono', fill: '#c9c9c4' });
+mCx = g.brand(mCx, -288, 31, -12, 118, { look: 'linha', model: 'QUATI', cal: '9x19', serial: 'FB-26-005', fill: '#c9c9c4' });
 g.part('Caixa', cx.bevel({ width: 0.35, segments: 2, angle: 46 }), mCx);
 g.part('Ressaltos da luneta', [...[-250, -300, -352, -388].map((x) => g.both((s) => g.box(x - 6, x + 6, 33.6, 37.6, 3.4, { z: s * 9.6, r: 0.8 }).rotate(0, 0, 0))), g.both((s) => g.bead([[-456, -6.4], [-292, -6.4]], 16.4 * s, { w: 3, h: 0.9, flat: 0.4 })), g.both((s) => g.bead([[-231, 6], [-214, 6]], 16.4 * s, { w: 9, h: 1, flat: 0.5 }))], g.metal(undefined, 0));
 g.part('Rebites', [[-216, -8], [-216, 15], [-224, -8], [-448, 30]].flatMap(([x, y]) => [1, -1].map((s) => g.rivet(x, y, s * (y > 25 ? 11.8 : 16), 2.2, 0.9))), M);

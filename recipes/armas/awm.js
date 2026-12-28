@@ -1,5 +1,5 @@
-// Accuracy International AWM (L115A3), .338 Lapua Magnum, ação de ferrolho. 1.230 mm, cano de 686 mm, 5 tiros. Milímetros, x = 0 na frente da ação, y = 0 no eixo do cano.
-const g = gun('AWM .338', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1f2224', wear: 0.3 });
+// SUINDARA .338 (fuzil de precisão de ferrolho, no estilo do AWM), .338. 1.230 mm, cano de 686 mm, 5 tiros. Milímetros, x = 0 na frente da ação, y = 0 no eixo do cano.
+const g = gun('Suindara', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1f2224', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.4), F = g.metal(), liso = g.metal(undefined, 0), aco = g.steel('#8a8e91', 0.28), anod = g.metal('Anodizado', 0);
 const base = g.stock === 'Preto' ? { color: '#202325', dust: '#6f7072' } : null;
 const pol = base ? mat('plastic', { color: base.color, rough: 0.55, grain: 0.8 }).layer('bump', { size: 0.0008, depth: 0.00003, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: base.dust, amount: 0.06 }).name('Polímero') : g.furniture();
@@ -18,7 +18,7 @@ acao = acao.subtract(g.turn([[-240, 11.1], [-20, 11.1], [-20, 13.05], [4, 13.05]
   g.box(-240, -211, -14, 3, 20, { z: 16 }), g.box(-240, -216, -40, -4, 14));
 g.part('Ação', acao.bevel({ width: 0.4, segments: 2, angle: 44 }), g.hollow(M, -240, -14, -14, 12.6, 11.4));
 // gravação em peça própria, rente à lateral, para a textura caber nítida
-g.part('Gravação', g.box(-161, -75, -5.6, 4.4, 1, { z: -17 }), g.mark(g.mark(M, 'ACCURACY INTERNATIONAL  ENGLAND', -118, 2.2, -17.5, 80, { font: 'sans', fill: '#a9adb0', depth: 0.1 }), '.338 LAPUA MAG   03L1157', -118, -2.6, -17.5, 56, { font: 'mono', fill: '#a9adb0', depth: 0.1 }).res(4));
+g.part('Gravação', g.box(-161, -75, -5.6, 4.4, 1, { z: -17 }), g.brand(M, -118, -0.6, -17.5, 82, { look: 'linha', model: 'SUINDARA', cal: '.338', serial: 'FB-26-007', fill: '#a9adb0', depth: 0.6 }).res(4));
 
 /* ---------- ferrolho: corpo que gira com a alavanca, e a carcaça que só corre ---------- */
 let corpo = g.turn([[-240, 10.4], [-238, 10.9], [-34, 10.9], [-33.4, 9.4], [-31, 9.4], [-30.6, 10.9], [-21, 10.9], [-20.4, 10.4]], { seg: 72 }).subtract(g.turn([[-22.4, 7.9], [-18, 7.9]], { seg: 48 }), ...[0, 60, 120, 180, 240, 300].map((a) => g.turn([[-29, 0.4], [-26, 3.4], [-19, 3.4]], { y: 13, seg: 20 }).rotate(a, 0, 0)));
@@ -79,7 +79,7 @@ g.part('Bala de baixo', r2.bullet, g.copper());
 const LY = 63, X = -300, tubo = (p, o = {}) => g.turn(p.map(([x, r]) => [x + X, r]), { y: LY, seg: 88, ...o });
 g.part('Base da luneta', [g.plate([[-196, 17.4], [-196, 25], [-22, 25], [-22, 17.4]], 21, { r: 1.4, b: 1 }).union(g.both((s) => g.box(-190, -28, 11.6, 19, 4, { z: 11.6 * s, r: 0.8 }))).subtract(...[-140, -100, -60].map((x) => g.box(x - 13, x + 13, 21, 30, 8, { r: 2 }))), ...[-178, -46].flatMap((x) => [
   g.bar(circle(21.4, 72).move(0, LY).union(shape([[-14, 22], [14, 22], [21.4, LY - 6], [-21.4, LY - 6]]), rect(52, 13, 3).move(0, LY)).round(1), x - 11.5, x + 11.5, { b: 0.9 }).subtract(g.turn([[x - 20, 16.95], [x + 20, 16.95]], { y: LY, seg: 72 }), g.box(x - 20, x + 20, LY - 0.5, LY + 0.5, 80), g.bar(shape([[-8.6, 27], [8.6, 27], [12.6, 40], [-12.6, 40]]).round(2), x - 20, x + 20)),
-])], g.mark(anod, 'AI  34 mm', -178, 30, 15, 12, { font: 'sans', fill: '#a9adb0' }).res(2));
+])], g.mark(anod, 'FERRABRÁS', -178, 30, 15, 12, { font: 'sans', fill: '#a9adb0' }).res(2));
 g.part('Parafusos dos anéis', [-178, -46].flatMap((x) => [-5.6, 5.6].flatMap((d) => [1, -1].map((s) => cylinder(2.7, 3, { segments: 28, bevel: 0.3 }).subtract(cylinder(1.4, 4, { segments: 6 }).move(0, 1.6, 0)).move(x + d, LY + 7, 23.4 * s)))), aco);
 g.part('Luneta', [
   tubo([[2, 19.4], [4, 22], [40, 22], [42, 21.4], [43, 20.4]]).subtract(tubo([[-4, 18.6], [9, 18.6]])), tubo([[67, 20.6], [74, 20.4], [88, 17.4], [92, 17], [156, 17]]), tubo([[204, 17], [286, 17], [292, 17.6], [334, 29.4], [340, 30.4], [408, 30.4], [409, 31], [418, 31], [419, 30.2]]).subtract(tubo([[400, 24], [406, 27.6], [430, 28.6]])),

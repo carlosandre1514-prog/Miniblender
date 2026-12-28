@@ -1,5 +1,5 @@
-// HK UMP45, .45 ACP. 690 mm com a coronha aberta e 450 mm dobrada, cano de 200 mm, 25 tiros. Milímetros, x = 0 na boca do cano, y = 0 no eixo do cano.
-const g = gun('HK UMP45', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1e2022', wear: 0.3 });
+// CAITITU .45 (submetralhadora de polímero de coronha dobrável, no estilo da UMP45), .45 ACP. 690 mm com a coronha aberta e 450 mm dobrada, cano de 200 mm, 25 tiros. Milímetros, x = 0 na boca do cano, y = 0 no eixo do cano.
+const g = gun('Caititu', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1e2022', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.4), liso = g.metal('Anodizado', 0), aco = g.steel('#7d8184', 0.32);
 const pol = mat('plastic', { color: '#202224', rough: 0.55, grain: 0.8 }).layer('bump', { size: 0.0008, depth: 0.00003, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: '#6f7072', amount: 0.06 }).name('Polímero');
 const placa = (q, w, r = 2, k = 2) => sdf.extrude(shape(q).round(k), w, r), secao = (q, x0, x1, r = 2, k = 2) => sdf.extrude(shape(q).round(k), x1 - x0, r).rotate(0, 90, 0).move((x0 + x1) / 2, 0, 0);
@@ -20,7 +20,7 @@ const furos = [g.turn([[-80, 12.9], [-20, 12.9]], { seg: 72 }), g.box(-426, -66,
   ...[0, 1, 2, 3].map((i) => g.both((s) => g.box(-399.5 - i * 9, -396.5 - i * 9, 15.6, 28.4, 8, { z: 17.6 * s, r: 1.4 })))];
 let mCx = g.hollow(pol, -426, -66, -13, 25.6, 12.4);
 g.part('Caixa', g.sculpt(cx, 1.6).subtract(...furos).refine({ edge: 9 }).shade(38), mCx);
-g.part('Gravação', [g.box(-364, -294, -11.6, 2.4, 1, { z: -16.54, r: 0.6 }), g.box(-352, -300, -10, 0.6, 1, { z: 16.54, r: 0.6 })], g.mark(g.mark(g.mark(pol, 'UMP  cal. .45 ACP', -329, -1.6, -17.04, 58, { font: 'sans', fill: '#c4c6c4', depth: 0.14 }), 'HECKLER & KOCH GMBH  MADE IN GERMANY', -329, -8.2, -17.04, 62, { font: 'sans', fill: '#a2a5a5', depth: 0.1 }), '162-004813', -326, -4.7, 17.04, 40, { font: 'mono', fill: '#c4c6c4', depth: 0.12 }).res(4));
+g.part('Gravação', [g.box(-364, -294, -11.6, 2.4, 1, { z: -16.54, r: 0.6 }), g.box(-352, -300, -10, 0.6, 1, { z: 16.54, r: 0.6 })], g.mark(g.brand(pol, -329, -4.6, -17.04, 40, { model: 'CAITITU', cal: '.45', serial: 'FB-26-011', fill: '#c4c6c4', depth: 0.6 }), 'FB-26-011', -326, -4.7, 17.04, 40, { font: 'mono', fill: '#c4c6c4', depth: 0.12 }).res(4));
 
 /* ---------- guarda-mão: parte de baixo com furos para trilhos ---------- */
 let gm = placa([[-41, -10], [-44, -26], [-52, -31], [-188, -31], [-196, -34], [-205, -40], [-205, -10]], 60, 2, 3).and(secao([[-19, 0], [-19, -24], [-14, -36], [14, -36], [19, -24], [19, 0]], -210, -30, 0, 4), 2.4);

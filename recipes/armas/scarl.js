@@ -1,5 +1,5 @@
-// FN SCAR-L (Mk 16 STD), 5,56×45 mm. 889 mm com a coronha aberta, cano de 355 mm. Milímetros, x = 0 na face do culote (câmara), y = 0 no eixo do cano.
-const g = gun('FN SCAR-L', { finish: 'Anodizado', stock: 'Preto', stockColor: '#26282b', wear: 0.3 });
+// ONÇA 5,56 (carabina de coronha dobrável, no estilo da SCAR-L), 5,56×45 mm. 889 mm com a coronha aberta, cano de 355 mm. Milímetros, x = 0 na face do culote (câmara), y = 0 no eixo do cano.
+const g = gun('Onça', { finish: 'Anodizado', stock: 'Preto', stockColor: '#26282b', wear: 0.3 });
 const cor = param('cor', 'Toda preta', { options: ['Toda preta', 'Toda areia'], label: 'Cor' }), areia = cor !== 'Toda preta';
 const casco = areia ? mat({ color: '#8d7a5f', rough: 0.52, metal: 0.2 }).glsl('float a=fbm(P*24.0,4), b=noise(P*2400.0); s.color*=1.0+0.08*a+0.05*b; s.rough=sat(s.rough+0.06*a+0.05*b);', {}, { label: 'Anodizado fosco' }).layer('cavitycolor', { color: '#1c140c', amount: 0.5 }).layer('scratch', { amount: 0.1, scale: 3, depth: 0.12 }).name('Alumínio areia') : g.metal(undefined, 0);
 const F = g.metal('Fosfatizado', 0), liso = g.metal(undefined, 0), aco = g.steel('#7d8184', 0.34);
@@ -8,7 +8,8 @@ const d = (m) => m.move(17.4, 0, 0), pino = (x, y, r, w, o) => g.pin(x, y, r, w,
 
 /* ---------- caixa superior: um perfil só de alumínio, da coronha ao bloco de gases ---------- */
 const meia = [[18.4, -16.4], [18.4, 21.6], [17.4, 24], [12.4, 32.4], [10.4, 34.6]], sec = shape([...meia, ...meia.slice().reverse().map(([z, y]) => [-z, y])]).round(0.8);
-const obl = (x, y, l, h, s, a = 0, z = 18) => extrudeShape(rect(l, h, h / 2 - 0.05), 14, { axis: 'y' }).move(0, -7, 0).rotate(90 * s, 0, 0).rotate(a * s, 0, 0).move(x, y, z * s);
+// respiros inclinados, com as pontas a favor da boca: desenho nosso
+const obl = (x, y, l, h, s, a = 0, z = 18) => extrudeShape(shape([[-l / 2 - h * 0.35, h / 2], [l / 2 - h * 0.65, h / 2], [l / 2 + h * 0.35, -h / 2], [-l / 2 + h * 0.65, -h / 2]].map(([p, q]) => [p, q * s])).round(h * 0.22), 14, { axis: 'y' }).move(0, -7, 0).rotate(90 * s, 0, 0).rotate(a * s, 0, 0).move(x, y, z * s);
 let sup = g.bar(sec, -188, 186, { b: 0.7 }).subtract(
   g.bar(shape([[14.8, -30], [14.8, 20.4], [9.4, 29.6], [-9.4, 29.6], [-14.8, 20.4], [-14.8, -30]]).round(1.4), -184, 180), g.bar(circle(9.2, 56), 170, 200), g.bar(circle(6.2, 40).move(0, 22), 170, 200),
   // janela de ejeção e o rasgo da alavanca, dos dois lados
@@ -45,9 +46,9 @@ let inf = g.plate(perInf, 25.4, { r: 1.4, b: 1.4, seg: 3 }).union(
   // aba que veste a caixa de alumínio e o muro do botão do carregador
   g.box(-187, 7, -21.4, -16.4, 34, { r: 1.4 }), d(g.plate([[-96.8, -24.6], [-79, -24.6], [-79, -48.4], [-96.8, -48.4]], 5, { r: 2.4, b: 1.6, seg: 3, z: 13.4 })));
 inf = inf.subtract(g.box(-64.2, -1.4, -95, -10, 23.2, { r: 1.6 }), g.box(-168, -76, -40, -10, 17.6, { r: 2 }), g.box(-114.6, -94.6, -60, -38, 8.4, { r: 1 }), d(g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 })), g.box(-71, -62, -43, -16, 5, { z: -13.8 }),
-  g.both((s) => join([-10, -20, -30, -40, -50].map((x) => g.plate([[x, -53], [x - 4, -53], [x - 4, -66 - (4 - x) * 0.14], [x, -66 + x * 0.14]], 1.4, { r: 1, b: 0, z: 15 * s })))));
+  g.both((s) => join([-6, -16, -26, -36, -46].map((x) => g.plate([[x, -53], [x - 4, -53], [x - 12, -66 + (x - 12) * 0.14], [x - 8, -66 + (x - 8) * 0.14]], 1.4, { r: 1, b: 0, z: 15 * s })))));
 g.part('Caixa inferior', inf.bevel({ width: 0.45, segments: 2, angle: 44 }), g.hollow(pol, -64.4, -1.2, -80, -9, 11.9));
-g.part('Gravação', [g.box(-55, -9, -46.6, -27.4, 1, { z: -14.5, r: 0.3 })], g.mark(g.mark(g.mark(pol, 'FN HERSTAL', -32, -31, -15, 34, { font: 'sans', fill: '#8b8e90', depth: 0.1 }), 'SCAR-L  CAL. 5.56x45', -32, -37, -15, 40, { font: 'sans', fill: '#8b8e90', depth: 0.1 }), 'BELGIUM   L 048217', -32, -43, -15, 36, { font: 'mono', fill: '#8b8e90', depth: 0.1 }).res(4));
+g.part('Gravação', [g.box(-55, -9, -46.6, -27.4, 1, { z: -14.5, r: 0.3 })], g.brand(pol, -32, -37, -15, 43, { model: 'ONÇA', cal: '5,56x45', serial: 'FB-26-008', fill: areia ? '#3f3527' : '#a4a6a4', depth: 0.6 }).res(4));
 g.part('Marcas do seletor', [g.box(-154, -112, -28, -21.8, 0.8, { z: -12.8, r: 0.3 })], g.mark(g.mark(g.mark(pol, 'S', -118, -25, -13.2, 3, { fill: '#d8d8d4' }), '1', -134.6, -25, -13.2, 2, { fill: '#c0392b' }), 'A', -151, -25, -13.2, 3, { fill: '#c0392b' }).res(3));
 g.part('Pinos', [pino(2, -22, 4, 35, { b: 1.2 }), pino(-176, -26, 4.4, 27.4, { b: 1.2 }), pino(-105.6, -37.8, 1.95, 26.4), pino(-84.6, -30, 1.95, 26.4)], liso);
 g.part('Botão do carregador', [d(g.plate([[-92.2, -28.2], [-85.2, -28.2], [-85.2, -41.4], [-92.2, -41.4]], 7, { r: 3.4, b: 0.7, seg: 3, z: 13 })), d(cylinder(2, 20, { segments: 16 }).rotate(90, 0, 0).move(-88.7, -34.8, 2)), d(g.plate([[-92, -31], [-74, -31], [-72.4, -33], [-72.4, -37], [-74, -38.6], [-92, -38.6]], 2.8, { r: 1.4, b: 0.6, z: -13.6 }))], F);
@@ -63,7 +64,7 @@ g.part('Punho', d(p), g.grip(pol, 'checker', [[-161, -71], [-140, -78], [-160, -
 /* ---------- carregador STANAG de 30 tiros ---------- */
 const c = g.mag({ x: -32.8, y: -14, len: 186, d: 61.4, w: 22.4, lean: 1.6, straight: 62, radius: 390, steps: 40,
   sec: shape([[-8.4, -30.7], [8.4, -30.7], [11.2, -28], [11.2, 25], [9.4, 29.2], [6.4, 30.7], [-6.4, 30.7], [-9.4, 29.2], [-11.2, 25], [-11.2, -28]]), foot: [4.4, 1.6],
-  lines: [-15.4, -5, 5.4, 15.8].map((u) => ({ p: Array.from({ length: 21 }, (_, i) => [lerp(26, 172, i / 20), u]), w: 3.6, h: 0.75 })) });
+  lines: [...[-19.6, 19.6].map((u) => ({ p: Array.from({ length: 21 }, (_, i) => [lerp(24, 174, i / 20), u]), w: 4.6, h: 0.9 })), ...[70, 92, 114].map((q) => ({ p: [[q, -10], [q + 13, 0], [q, 10]], w: 4, h: 0.85 }))] });
 g.part('Carregador', [c.body, c.foot, d(g.box(-80.6, -20, -18, -9.4, 21.6, { r: 1 }).subtract(g.box(-78.8, -13, -40, 0, 18.6))), d(g.both((s) => g.plate([[-78.6, -10.4], [-53, -10.4], [-45, -13], [-45, -15], [-78.6, -15]], 3.4, { b: 0.5, z: 8.9 * s })))], g.metal('Anodizado', 0.05));
 const bal = { r: 4.75, len: 44.7, bullet: 2.84, tip: 12.4, neck: 3.2 }, r1 = g.round(-60.8, -13.4, -2.6, bal), r2 = g.round(-60.6, -20.6, 3.4, bal);
 g.part('Estojos no carregador', [r1.shell, r2.shell], g.brass());
@@ -82,7 +83,7 @@ g.part('Coronha', g.sculpt(fixa, 1.2), pol);
 const bota = [[-336, 25], [-332, 21], [-332, -23], [-336, -28], [-384, -31], [-416, -39], [-436, -55], [-448, -78], [-456, -96], [-464, -101], [-481, -101], [-481, 28], [-476, 31], [-442, 31], [-436, 25]];
 let pe = placa(bota, 43, 7, 3).sub(sdf.box(140, 54.4, 35.6, 0).move(-350, 5, 0), 0.6)
   .sub(placa([[-428, 14], [-428, -34], [-446, -58], [-458, -86], [-470, -86], [-470, 14]], 6, 0, 4).move(0, 0, 21.6), 1.2).sub(placa([[-428, 14], [-428, -34], [-446, -58], [-458, -86], [-470, -86], [-470, 14]], 6, 0, 4).move(0, 0, -21.6), 1.2)
-  .sub(placa([[-452, -22], [-446, -22], [-446, -44], [-452, -44]], 80, 0, 2.8), 0.6);
+  .sub(placa([[-471, -26], [-441, -26], [-446, -48], [-456, -72], [-463, -88], [-471, -88]], 80, 0, 4), 1);
 for (let i = 0; i < 3; i++) pe = pe.add(sdf.box(36, 3, 39.4, 0.8).move(-449, 6 - i * 10, 0), 0.8);
 g.part('Bota da coronha', g.sculpt(pe, 1.2), pol);
 g.part('Soleira', g.plate(smooth2([[-479, -4], [-479, -40], [-479, -92], [-480.6, -101], [-485, -103], [-488.4, -97], [-488, -70], [-487, -36], [-488, 4], [-489, 24], [-486.4, 31], [-481.6, 31], [-479.4, 26]], 6, true), 41, { b: 2.4, seg: 4 }).subtract(...Array.from({ length: 14 }, (_, i) => g.box(-496, -485.4, -91 + i * 8.6, -89 + i * 8.6, 32, { r: 0.6 }))), g.rubber());

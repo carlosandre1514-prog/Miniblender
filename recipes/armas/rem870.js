@@ -1,5 +1,5 @@
-// Remington 870 Police, calibre 12, ação de bomba. 978 mm, cano de 470 mm (18,5 pol), 4+1 tiros. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
-const g = gun('Remington 870 Police', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1d2022', wear: 0.3 });
+// BACAMARTE 12 (escopeta de bomba, no estilo da Remington 870), calibre 12. 978 mm, cano de 470 mm (18,5 pol), 4+1 tiros. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
+const g = gun('Bacamarte', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1d2022', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.4), F = g.metal(), liso = g.metal(undefined, 0), aco = g.steel('#8a8e91', 0.28);
 const pol = mat('plastic', { color: '#1d2022', rough: 0.54, grain: 0.7 }).layer('bump', { size: 0.0007, depth: 0.00002, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: '#6f7072', amount: 0.06 }).name('Polímero');
 const TB = -27.5; // eixo do tubo do depósito
@@ -27,7 +27,7 @@ cx = cx.subtract(
 // janela de ejeção, só do lado direito
 cx = cx.subtract(g.plate([[-24, -9.6], [-24, 12.6], [-100, 12.6], [-104, 8.6], [-104, -5.6], [-100, -9.6]], 20, { r: 3, b: 0, z: 17 }));
 let mCx = g.hollow(M, -203, -10, -38, 12.6, 12.4);
-mCx = g.mark(g.mark(g.mark(mCx, 'Remington', -62, 1, -16.2, 74, { font: 'serif', fill: '#a9adb0', depth: 0.15 }), '870 POLICE MAGNUM', -62, -12.6, -16.2, 72, { font: 'sans', fill: '#a9adb0', depth: 0.12 }), 'D348127M', -36, -35, -16.2, 34, { font: 'mono', fill: '#a9adb0', depth: 0.12 });
+mCx = g.brand(mCx, -66, -4, -16.2, 82, { model: 'BACAMARTE', cal: '12', serial: 'FB-26-006', fill: '#a9adb0', depth: 0.6 });
 g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 46 }), mCx.res(2));
 g.part('Pinos da caixa', [g.pin(-124, -31, 3.1, 33.2, { b: 0.5 }), g.pin(-188, -26, 3.1, 33.2, { b: 0.5 })], aco);
 
@@ -51,7 +51,7 @@ const fora = smooth2([[-116, -42], [-121, -48], [-129, -60], [-138, -69], [-150,
 let gg = g.plate(shape([...fora, [-213.4, -43], [-213.4, -40], [-206, -36], [-116, -36]]).subtract(shape(dentro)), 24.8, { b: 1.4, seg: 3 });
 // o arco é mais estreito que a base
 gg = gg.subtract(g.both((s) => g.plate([[-108, -47.6], [-220, -47.6], [-220, -90], [-108, -90]], 8, { b: 0, z: 12.6 * s })), g.box(-182, -158, -52, -30, 7.6));
-g.part('Guarda-mato', gg.bevel({ width: 1, segments: 3, angle: 60 }), g.mark(pol, '870', -207, -40, 12.5, 6, { depth: 0.1 }));
+g.part('Guarda-mato', gg.bevel({ width: 1, segments: 3, angle: 60 }), g.mark(pol, '12', -207, -40, 12.5, 4, { depth: 0.1 }));
 g.part('Gatilho', g.trigger(-168, -42, { h: 27, w: 7, curve: 7, d: 7 }), aco);
 g.part('Botão da trava', [cylinder(3.7, 22, { segments: 36, bevel: 0.6 }).rotate(90, 0, 0).move(-204.6, -52, 0)], F);
 g.part('Anel vermelho da trava', cylinder(3.78, 1.6, { segments: 36 }).rotate(90, 0, 0).move(-204.6, -52, -8.6), mat({ color: '#c02a1c', rough: 0.4 }).name('Vermelho'));

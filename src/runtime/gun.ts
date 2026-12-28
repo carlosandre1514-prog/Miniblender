@@ -13,6 +13,7 @@ import { extrudeShape, gridSurface, lathe, tube } from '../kernel/surface.ts';
 import { Mat, mat } from '../material/spec.ts';
 import type { Ease } from '../doc/anim.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
+import { type BrandText, brandAspect, brandShape } from './marca.ts';
 
 const mm = 0.001;
 export type Pts = V2[] | Shape;
@@ -2181,6 +2182,27 @@ export class Gun {
         return poly(own ?? '#1c1d1f', '#53565a').name('Polímero');
     }
   }
+  /** polímero de arma moderna: fosco acetinado, com grão fino, que ainda pega um reflexo suave da luz */
+  polymer(color = '#1d1f22', rough = 0.5): Mat {
+    return mat('plastic', { color, rough, grain: 0.75 })
+      .layer('bump', { size: 0.0008, depth: 0.00003, oct: 2 })
+      .layer('cavitycolor', { color: '#08080a', amount: 0.38 })
+      .layer('scratch', { amount: 0.05 + this.wear * 0.16, scale: 1.6, depth: 0.2 })
+      .layer('smudge', { amount: 0.12 + this.wear * 0.25 })
+      .name('Polímero');
+  }
+  /** plástico fumê de carregador: deixa ver os cartuchos por dentro */
+  smoked(color = '#4a3a22', opacity = 0.5): Mat {
+    return mat('plastic', { color, rough: 0.24, grain: 0.1 })
+      .glsl(
+        'float f=1.0-abs(N.z); s.alpha=mix($op,min(1.0,$op+0.4),smoothstep(0.25,0.85,f)); s.color*=0.92+0.16*fbm(P*30.0,3);',
+        { op: opacity },
+        { label: 'Fumê' },
+      )
+      .layer('scratch', { amount: 0.05 + this.wear * 0.2, scale: 2, depth: 0.15 })
+      .phys({ alpha: 'blend' })
+      .name('Plástico fumê');
+  }
   /**
    * Zequim, granulado ou estrias dentro de um contorno [x, y] em milímetros, nas duas laterais.
    * kind: 'checker' (losangos), 'stipple' (pontilhado), 'lines' (frisos em pé) ou 'bars' (frisos deitados)
@@ -2269,5 +2291,35 @@ export class Gun {
       metal: o.fill ? 0 : 0.3,
       height: -0.00012,
     } as any);
+  }
+  /**
+   * Gravação da nossa marca, com modelo, calibre e número de série, num decalque só. w é a largura em milímetros.
+   * look: 'placa' (emblema e três linhas), 'linha' (tudo numa linha), 'nome' (emblema e nome) ou 'emblema'.
+   */
+  brand(
+    m: Mat,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    o: BrandText & { fill?: string; rot?: number; depth?: number; normal?: V3; up?: V3 } = {},
+  ): Mat {
+    const s = Math.sign(z) || 1,
+      a = ((o.rot ?? 0) * Math.PI) / 180;
+    return m.decal(
+      {
+        shape: brandShape(o),
+        at: [x * mm, y * mm, z * mm],
+        normal: o.normal ?? [0, 0, s],
+        up: o.up ?? ([-Math.sin(a) * s, Math.cos(a), 0] as V3),
+        size: [w * mm, (w * mm) / brandAspect(o)],
+        depth: (o.depth ?? 3) * mm,
+        color: o.fill ?? '#0a0b0c',
+        rough: o.fill ? 0.55 : 0.8,
+        metal: o.fill ? 0 : 0.3,
+        height: -0.00014,
+      } as any,
+      `Marca ${[o.model, o.serial].filter(Boolean).join(' ')}`.trim(),
+    );
   }
 }

@@ -1,5 +1,5 @@
-// Glock 17 (4ª geração), 9×19 mm. 202 mm de comprimento, 139 mm de altura com o carregador, ferrolho de 186 × 25,5 mm. Milímetros, x = 0 na frente do ferrolho, y = 0 no eixo do cano.
-const g = gun('Glock 17', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1f2327', wear: 0.28 });
+// MUTUCA 9 mm (pistola de armação de polímero, no estilo da Glock 17), 9×19 mm. 202 mm de comprimento, 139 mm de altura com o carregador, ferrolho de 186 × 25,5 mm. Milímetros, x = 0 na frente do ferrolho, y = 0 no eixo do cano.
+const g = gun('Mutuca', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1f2327', wear: 0.28 });
 const preto = (w = g.wear) => mat({ color: '#3a3d41', rough: 0.46, metal: 0.6 })
   .glsl('float a=fbm(P*22.0,4), b=noise(P*2600.0); s.color*=1.0+0.08*a+0.06*b; s.rough=sat(s.rough+0.06*a+0.05*b); s.height+=0.000004*b;', {}, { label: 'Nitreto fosco' })
   .layer('cavitycolor', { color: '#060607', amount: 0.45 }).layer('edgewear', { color: '#a9adb1', amount: 0.03 + w * 0.5, metal: 1, rough: 0.32, scale: 7 })
@@ -22,7 +22,7 @@ f = f.subtract(
   g.both((s) => g.cuts(11, -178.4, -150.4, -9.6, 5.2, s * 12.75, { w: 1.35, d: 0.75 })),
   // alojamento do extrator e encaixe das miras
   g.box(-123.4, -99, -0.7, 5, 3, { z: 12.6 }));
-g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 32 }), g.mark(g.mark(g.mark(g.mark(M, 'GLOCK', -45, 1, -12.75, 22, { font: 'sans' }), '17', -25.6, 1, -12.75, 5.6, { font: 'sans' }), 'Gen4  AUSTRIA  9x19', -92, 1, -12.75, 46, { font: 'sans' }), 'BXP 417', -44, -5.4, 12.75, 15));
+g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 32 }), g.mark(g.brand(M, -62, 1, -12.75, 74, { look: 'linha', model: 'MUTUCA', cal: '9x19', serial: 'FB-26-003', fill: '#a9acae' }), 'FB-26-003', -44, -5.4, 12.75, 17));
 g.part('Tampa traseira', [g.bar(shape([[-9.4, -11.6], [9.4, -11.6], [9.4, 4.4], [6.4, 7], [-6.4, 7], [-9.4, 4.4]]).round(1), -187.2, -184.6, { b: 0.5 }).subtract(g.box(-189, -186.6, -7, 1.6, 7, { r: 0.6 }))], poli);
 g.part('Extrator', [g.plate([[-122.8, -0.3], [-101, -0.3], [-98.2, 0.5], [-98.2, 3.4], [-101, 4.5], [-122.8, 4.5]], 3, { r: 0.5, b: 0.35, z: 11.75 }), g.box(-121, -114, 1.2, 3, 1, { z: 13.2, r: 0.2 })], M);
 g.part('Face do ferrolho', [g.box(-103, -99.2, -5.4, 9.4, 17).subtract(g.turn([[-101, 5.1], [-98, 5.1]], { seg: 40 }).move(0, 0, 0)), g.turn([[-101.4, 1.1], [-100.8, 1.1]], { seg: 20 })], aco);
@@ -34,7 +34,7 @@ g.part('Pontos de mira', [g.pin(0, 0, 1.25, 0.5).rotate(0, 90, 0).move(-20.7, 14
 let cano = g.barrel([[-68, 6.9], [-1, 6.9], [1.6, 6.9]], 9.01, { crown: 1.4 });
 let bloco = g.plate([[-98.6, -6.6], [-66, -6.6], [-64.8, -5.2], [-64.8, 10.2], [-98.6, 10.2]], 17.2, { r: 0.4, b: 1.2, seg: 3 }).union(g.plate([[-98, -6], [-74, -6], [-78, -15.4], [-88, -15.4], [-94, -9]], 9, { r: 1, b: 0.5 }));
 bloco = bloco.subtract(g.turn([[-100, 5], [-79.6, 4.95], [-78, 4.5], [-64, 4.5]], { seg: 40 }), g.plate([[-100, -8], [-94, -5], [-94, -3], [-100, -3]], 8, { b: 0 }));
-g.part('Cano', [cano, bloco], g.mark(g.mark(aco, '9x19', -82, 1.6, 8.6, 12), 'BXP 417', -82, 6.2, 8.6, 13));
+g.part('Cano', [cano, bloco], g.mark(g.mark(aco, '9x19', -82, 1.6, 8.6, 12), 'FB-26-003', -82, 6.2, 8.6, 14));
 g.part('Guia da mola', [g.turn([[-74, 3.1], [-4.4, 3.1], [-4, 4.4], [-1.4, 4.4], [-1, 4]], { y: -9.4, seg: 36 }).subtract(g.turn([[-2.6, 2.2], [2, 2.2]], { y: -9.4, seg: 24 })), g.turn([[-76, 5.6], [-73.4, 5.6]], { y: -9.4, seg: 32 })], poli);
 g.part('Mola recuperadora', [g.spring(-73, -5, -9.4, 5.1, 0.55, 19)], aco);
 
@@ -63,8 +63,8 @@ a = a.subtract(g.box(-30.4, -25.4, -30, -23.6, 40), g.both((s) => g.plate([[-49,
 // pontos por igual e um bojo leve nas laterais do punho (depois dos cortes, que juntam faces planas)
 a = a.refine({ edge: 4 }).warp((v) => [v.x, v.y, v.z * (1 + 0.035 * Math.exp(-(((v.y + 82) / 34) ** 2)) * Math.max(0, 1 - ((v.x + 165) / 60) ** 2))]);
 const lado = [[-174.4, -50], [-131, -50], [-133.4, -62], [-141, -84], [-150, -109], [-194.6, -109], [-187.4, -84], [-178.6, -62]];
-g.part('Armação', a, g.grip(g.grip(g.mark(g.mark(poli, 'GLOCK', -163, -113, -14.6, 14, { font: 'sans' }), 'MADE IN AUSTRIA', -40, -22.3, 14.2, 15, { font: 'sans' }), 'checker', lado, { pitch: 2.5, depth: 0.5, angle: 45 }), 'bars', [[-203, -108], [-194.6, -108], [-179.6, -62], [-175.6, -47], [-181, -47]], { pitch: 2.5, depth: 0.45, border: false }));
-g.part('Placa do número', g.box(-24, -8.6, -26.9, -25.2, 6.4, { r: 0.3 }).rotate(0, 0, 0), g.mark(aco, 'BXP417', -16, -26, 3.2, 10));
+g.part('Armação', a, g.grip(g.grip(g.mark(g.brand(poli, -163, -112, -14.6, 9, { look: 'emblema' }), 'FEITA NO BRASIL', -40, -22.3, 14.2, 15, { font: 'sans' }), 'checker', lado, { pitch: 2.5, depth: 0.5, angle: 45 }), 'bars', [[-203, -108], [-194.6, -108], [-179.6, -62], [-175.6, -47], [-181, -47]], { pitch: 2.5, depth: 0.45, border: false }));
+g.part('Placa do número', g.box(-24, -8.6, -26.9, -25.2, 6.4, { r: 0.3 }).rotate(0, 0, 0), g.mark(aco, '26-003', -16, -26, 3.2, 10));
 g.part('Pinos da armação', [g.pin(-91.4, -21.4, 2.1, 28.9), g.pin(-83.4, -17.6, 1.5, 28.9), g.pin(-163.4, -23.6, 1.5, 27.2)], poli);
 // por dentro, à vista com o ferrolho aberto: trilhos, bloco de travamento, ejetor e a caixa do gatilho
 g.part('Bloco de travamento', [g.box(-100, -72, -19, -12.2, 16.4, { r: 0.6 }).subtract(g.box(-96, -76, -30, 0, 9.6)), g.both((s) => g.box(-96, -86, -13, -10.6, 2, { z: s * 10 })), g.both((s) => g.box(-176, -166, -13, -10.6, 2, { z: s * 10 }))], aco);
@@ -83,7 +83,7 @@ const eixo = 21.4, sn = Math.sin(eixo * Math.PI / 180), cn = Math.cos(eixo * Mat
 let tubo = g.box(-16.6, 16.6, -60, 46, 21.6, { r: 1.6 }).union(g.both((s) => g.plate([[-16, 40], [9, 40], [6, 51.4], [-16, 51.4]], 3.2, { r: 1, b: 0.9, z: s * 7.2 })), g.box(-16.4, -13, 40, 51, 15, { r: 0.8 }));
 tubo = tubo.subtract(g.box(-15, 15, 30, 60, 11.6));
 g.part('Carregador', T(tubo.bevel({ width: 0.3, segments: 2, angle: 45 })), poli);
-g.part('Base do carregador', T(g.plate([[-23.4, 1.4], [27.4, 1.4], [29.6, -1.4], [28, -5.8], [-22, -5.8], [-24.6, -2]], 30.6, { r: 1.2, b: 2, seg: 3 }).rotate(0, 0, eixo + 0.6).move(2.4, -59.6, 0)), g.mark(poli, 'GLOCK', -168, -119, -15.3, 11, { font: 'sans' }));
+g.part('Base do carregador', T(g.plate([[-23.4, 1.4], [27.4, 1.4], [29.6, -1.4], [28, -5.8], [-22, -5.8], [-24.6, -2]], 30.6, { r: 1.2, b: 2, seg: 3 }).rotate(0, 0, eixo + 0.6).move(2.4, -59.6, 0)), g.mark(poli, 'FERRABRÁS', -168, -119, -15.3, 15, { font: 'sans' }));
 const bala = (x, y, z, giro = 0) => ['s', 'b'].map((k) => (k === 's' ? g.turn([[0, 4.6], [0.6, 4.96], [1.2, 4.96], [1.4, 4.4], [2.4, 4.4], [3, 4.95], [18.8, 4.84], [19.15, 4.7], [18.9, 4.5], [12, 4.4], [11.8, 0.01]], { seg: 32 }) : g.turn([[17, 4.51], [21.6, 4.51], [24.6, 4.1], [27.2, 3], [28.9, 1.6], [29.7, 0.01]], { seg: 32 })).rotate(0, 0, giro).move(x, y, z));
 const [s1, b1] = bala(-14.6, 47.6, 0, eixo - 4), [s2, b2] = bala(-15, 39.6, 4.2, eixo - 6), [s3, b3] = bala(-15, 39.6, -4.2, eixo - 6);
 g.part('Estojos no carregador', [s1, s2, s3].map(T), g.brass());

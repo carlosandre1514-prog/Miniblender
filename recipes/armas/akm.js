@@ -1,5 +1,5 @@
-// AKM soviético (Izhevsk, 1959), 7,62×39 mm. 880 mm no total, cano de 415 mm. Milímetros, x = 0 na frente da caixa.
-const g = gun('AKM', { finish: 'Oxidado', stock: 'Laminado', wear: 0.35 });
+// SERTÃO 7,62 (fuzil de caixa estampada e madeira, no estilo do AKM), 7,62×39 mm. 880 mm no total, cano de 415 mm. Milímetros, x = 0 na frente da caixa.
+const g = gun('Sertão', { finish: 'Oxidado', stock: 'Laminado', wear: 0.35 });
 const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => g.sculpt(m, res), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
 
 /* ---------- caixa em chapa estampada de 1,5 mm ---------- */
@@ -16,17 +16,14 @@ caixa = caixa.subtract(g.both((s) => extrudeShape(pilula(23, 9), 2.6, { bevel: 1
 let mCaixa = g.spots(g.metal(), [
   [-142, -12.5, 2.9, 1], [-135.7, -23.2, 2.8, 1], [-176.5, -29.7, 3, 1], [-90.2, -9.6, 3, 1], [-76.5, -8.6, 3, 1], [-159, -11.5, 2.6, -1], [-147.4, -11.5, 2.6, -1], [-134, -11.5, 2.6, -1],
   [-118.3, -11.5, 2.6, -1], [-88.2, -12.4, 2.6, -1], [-78.5, -11.5, 2.6, -1], [-175.4, -34, 3, -1, 1], [-136.7, -26.1, 3, -1, 1], [-121.9, -29, 3, -1, 1]]);
-mCaixa = g.mark(g.mark(mCaixa, 'AB', -99, -9.5, 16, 6.4, { font: 'sans' }), 'O', -101.2, -21.5, 16, 3.2, { font: 'sans' });
-// o Д cirílico, que a fonte não tem
-const de = shape([[-1.9, -2.2], [-1.45, -2.2], [-1.45, -1.55], [1.45, -1.55], [1.45, -2.2], [1.9, -2.2], [1.9, -1.1], [1.35, -1.1], [1.35, 2.2], [-0.85, 2.2], [-0.95, 0], [-1.35, -1.1], [-1.9, -1.1]]).subtract([[0.85, 1.7], [-0.42, 1.7], [-0.5, 0], [-0.85, -1.1], [0.85, -1.1]]);
-mCaixa = mCaixa.decal({ shape: de, at: [-0.0972, -0.0215, 0.016], normal: [0, 0, 1], up: [0, 1, 0], size: 0.0036, depth: 0.003, color: '#08090a', rough: 0.8, metal: 0.3, height: -0.00012 });
+mCaixa = g.brand(g.mark(g.mark(mCaixa, 'A', -99, -9.5, 16, 3.2, { font: 'sans' }), '1', -99, -21.5, 16, 2, { font: 'sans' }), -186, -11, -16, 40, { model: 'SERTÃO', cal: '7,62x39', serial: 'FB-26-001', fill: '#a9aaa6' });
 for (const y of [-10.5, -22.5]) mCaixa = g.mark(mCaixa, '—', -109, y, 16, 7, { font: 'sans' });
 g.part('Caixa', caixa.bevel({ width: 0.35, segments: 2, angle: 50 }), g.hollow(mCaixa, -258, -19, -28, 14, 14.9));
 // munhão dianteiro, à vista entre a chapa e o bloco da alça
 g.part('Munhão', [
   g.plate([[-20, -20], [-0.5, -20], [-0.5, 15.2], [-18.5, 20], [-20, 20]], 28.6, { b: 0.8 }).subtract(g.turn([[-21, 8.6], [-15, 8.6], [-14, 5.6], [-6, 5.6]])),
   g.box(-64, -18, -6, 8, 6, { r: 0.6, z: -12.6 }),
-], g.mark(g.spots(g.metal(), [[-10.7, 9.8, 2.9, 1], [-10.7, 9.8, 2.9, -1]]), 'EK 2817', -10.4, 5.2, -14.3, 12, { font: 'sans' }));
+], g.mark(g.spots(g.metal(), [[-10.7, 9.8, 2.9, 1], [-10.7, 9.8, 2.9, -1]]), '26-001', -10.4, 5.2, -14.3, 12, { font: 'sans' }));
 const reb = [[-12, -3.6], [-29, -3.6], [-60.4, -21.7], [-244.8, -4.9], [-219.3, -17.7]];
 g.part('Rebites', [g.both((s) => join(reb.map(([x, y]) => g.rivet(x, y, 16 * s, 3.4, 2)))), g.rivet(-118.3, -17, 16, 3.5, 2), g.rivet(-119.3, -18.8, -16, 3.3, 1.9)], g.metal(undefined, g.wear * 0.35));
 

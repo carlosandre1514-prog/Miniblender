@@ -1,5 +1,5 @@
-// ParaFAL (FN FAL 50.61, no Brasil Fz 7,62 M964 A1), 7,62×51 mm. 1.095 mm com a coronha aberta e 845 mm rebatida, cano de 533 mm. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
-const g = gun('ParaFAL', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1f2224', wear: 0.3 });
+// BOITATÁ 7,62 (fuzil de coronha rebatível, no estilo do ParaFAL), 7,62×51 mm. 1.095 mm com a coronha aberta e 845 mm rebatida, cano de 533 mm. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
+const g = gun('Boitatá', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1f2224', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.35), aco = g.steel('#7c8083', 0.32), F = g.metal(), poli = g.furniture(), S = (m, res = 0.8) => m.mesh({ res });
 const aoX = (r, x0, x1, y, c = 0, z = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, z);
 const espelha = (l) => [...l, ...l.slice().reverse().map(([z, y]) => [-z, y])];
@@ -20,7 +20,7 @@ sup = sup.subtract(
   // rebaixos usinados para aliviar peso, nos dois lados
   g.both((s) => g.plate([[-211, -12.6], [-211, 7], [-160, 7], [-146, -1], [-146, -17.6]], 2, { r: 3.4, b: 0, z: 16.4 * s })), g.both((s) => g.plate([[-94, -18], [-94, -7.4], [-66, -7.4], [-66, -18]], 2, { r: 3, b: 0, z: 16.4 * s })));
 let mSup = g.hollow(M, -218, -54, -12, 30, 13.7);
-mSup = g.mark(g.mark(g.mark(g.mark(mSup, 'IMBEL', -36, -29.4, -15.8, 22, { font: 'sans' }), 'Fz 7,62 M964 A1', -52, -36.6, -15.8, 46), 'MADE IN BRAZIL', -52, -45.6, -16.8, 30), '147528', -82, -29.4, -15.8, 20);
+mSup = g.brand(mSup, -54, -35.6, -15.8, 58, { model: 'BOITATÁ', cal: '7,62x51', serial: 'FB-26-004', fill: '#a9aaa6' });
 g.part('Caixa superior', sup.bevel({ width: 0.45, segments: 2, angle: 42 }), mSup);
 // relevos usinados dos dois lados
 g.part('Reforços da caixa', [g.both((s) => g.bead([[-103, -21.6], [-10, -21.6]], 16.2 * s, { w: 5, h: 1.5, flat: 0.4 })), g.bead([[-126, 1.2], [-12, 1.2]], -16.4, { w: 3, h: 1.4, flat: 0.4 }), g.bead([[-126, 14.6], [-60, 14.6]], -15.9, { w: 3, h: 1.4, flat: 0.4 })], M);

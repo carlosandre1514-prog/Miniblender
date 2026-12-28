@@ -1,5 +1,5 @@
-// Rossi Puma (modelo 92), carabina de alavanca calibre .357 Magnum. 952 mm, cano de 508 mm (20 pol), 10 tiros no tubo. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
-const g = gun('Carabina Rossi Puma .357', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.35 });
+// BOIADEIRA .357 (carabina de alavanca, no estilo das de vaqueiro de 1892), calibre .357 Magnum. 952 mm, cano de 508 mm (20 pol), 10 tiros no tubo. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
+const g = gun('Boiadeira', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.35 });
 const brilho = (m) => m.glsl('s.rough*=0.74;', {}, { label: 'Oxidação polida' });
 const M = brilho(g.metal(undefined, g.wear * 0.4)), liso = brilho(g.metal(undefined, 0)), pol = g.steel('#9a9ea1', 0.22), aco = g.steel('#83878a', 0.3);
 // madeira brasileira escura, com óleo; o desgaste fica só nas quinas
@@ -10,7 +10,7 @@ const MU = 490; // boca do cano
 /* ---------- cano e tubo ---------- */
 const rC = (x) => (x < 20 ? 11.1 : lerp(11.1, 8.7, clamp((x - 20) / 440, 0, 1)));
 const cano = g.barrel([[-18, 10.6], [0, 10.6], [0.4, 11.4], [6, 11.3], [20, 11.1], ...[60, 120, 200, 300, 400, 460].map((x) => [x, rC(x)]), [MU - 1.6, 8.7], [MU, 7.4]], 9.07).subtract(g.turn([[-19, 5.75], [-17, 5.75], [-16.8, 4.9], [14, 4.85], [16, 4.5]], { seg: 48 }));
-g.part('Cano', cano, g.mark(liso, 'AMADEO ROSSI S.A.  SÃO LEOPOLDO RS  BRASIL    CAL .357 MAG', 316, 0.6, -9.4, 128, { font: 'sans', fill: '#8d9194', depth: 0.1 }).res(2));
+g.part('Cano', cano, g.mark(liso, 'FERRABRÁS  ·  BOIADEIRA  ·  BRASIL    CAL .357', 316, 0.6, -9.4, 128, { font: 'sans', fill: '#8d9194', depth: 0.1 }).res(2));
 g.part('Tubo do depósito', g.turn([[-8, 8.3], [478, 8.3]], { y: TB, seg: 72, bore: 7.3 }), liso);
 g.part('Tampa do tubo', g.turn([[474, 7.2], [478, 7.2], [478, 8.6], [481.6, 8.6], [483, 7.8], [483.6, 5]], { y: TB, seg: 72 }).subtract(g.box(482.2, 486, TB - 0.8, TB + 0.8, 11)), M);
 
@@ -46,7 +46,7 @@ cx = cx.subtract(
   g.plate(janela, 16, { b: 0, z: 14 }));
 let mCx = g.hollow(liso, -103, -16, -27, 12, 7);
 g.part('Caixa', cx.bevel({ width: 0.55, segments: 2, angle: 46 }).refine({ edge: 9 }), mCx.res(2));
-g.part('Gravação', [g.box(-86, -22, -5.4, 8.4, 1, { z: -14.54, r: 0.3 }), g.box(-32, -5, -29.4, -24, 1, { z: -14.54, r: 0.3 })], g.mark(g.mark(g.mark(liso, 'PUMA', -54, 3.2, -15.04, 34, { font: 'serif', fill: '#b4b8bb', depth: 0.16 }), 'CARABINA MOD. 92  -  CAL .357 MAGNUM', -54, -3.2, -15.04, 56, { font: 'sans', fill: '#a3a7aa', depth: 0.12 }), 'K 104872', -18.5, -26.7, -15.04, 21, { font: 'mono', fill: '#a3a7aa', depth: 0.12 }).res(4));
+g.part('Gravação', [g.box(-86, -22, -5.4, 8.4, 1, { z: -14.54, r: 0.3 }), g.box(-32, -5, -29.4, -24, 1, { z: -14.54, r: 0.3 })], g.mark(g.brand(liso, -54, 1.5, -15.04, 46, { model: 'BOIADEIRA', cal: '.357', serial: 'FB-26-010', fill: '#b4b8bb', depth: 0.6 }), 'FB-26-010', -18.5, -26.7, -15.04, 21, { font: 'mono', fill: '#a3a7aa', depth: 0.12 }).res(4));
 g.part('Portinhola de carga', g.plate(janela.offset(-0.3), 2, { b: 0.35, z: 13.7 }).subtract(sphere(1, { segments: 40, rings: 24 }).scale([15, 6.2, 2]).move(-83, -18.6, 15.2)), M);
 g.part('Parafusos da caixa', [g.screw(-108, -18, 15, 3.4, 'slot', 35), g.screw(-104, -12.4, 15, 2.2, 'slot', -20), g.screw(-44, -17.6, 15, 2.8, 'slot', 60), g.screw(-108, -18, -15, 2.6, 'slot', 10), g.screw(-44, -21, -15, 2.8, 'slot', -40), g.pin(-60, -28.2, 2, 30.3, { b: 0.4 })], aco);
 g.part('Argola de sela', [cylinder(4.6, 2.4, { segments: 36, bevel: 0.6 }).rotate(90, 0, 0).move(-116, -21, -16), cylinder(2.6, 7, { segments: 32, bevel: 0.6 }).rotate(90, 0, 0).move(-116, -21, -19.6), g.wire(Array.from({ length: 33 }, (_, i) => { const a = Math.PI / 2 + i / 32 * TAU; return [-116 + 12.6 * Math.cos(a), -33.2 + 12.6 * Math.sin(a), -20.4]; }), 1.5, { seg: 18 })], M);
