@@ -221,9 +221,14 @@ export class Grips {
   }
   /**
    * Palma atrás da empunhadura, três dedos em volta dela, polegar do outro lado. outward = quanto os nós dos dedos abrem para fora;
-   * down = quanto os dedos descem em relação ao cano; from = de onde a mão começa a se ajeitar, em relação ao centro do cabo
+   * down = quanto os dedos descem em relação ao cano; from = de onde a mão começa a se ajeitar, em relação ao centro do cabo (o terceiro
+   * número afasta o pulso para a direita, para a palma que fica mais por trás)
    */
-  right(outward = this.h.stock ? 4 : 16, down = this.h.rake - (this.h.stock ? 18 : 28), from: [number, number] = [0, 0]): TriggerGrip {
+  right(
+    outward = this.h.stock ? 4 : 16,
+    down = this.h.rake - (this.h.stock ? 18 : 28),
+    from: [number, number, number?] = [0, 0],
+  ): TriggerGrip {
     return this.once(`right ${outward} ${down} ${from}`, () => {
       const H = this.hand('R'),
         k = H.long / 0.109,
@@ -238,8 +243,8 @@ export class Grips {
         // a pistola fica na linha do antebraço, com o punho mais atrás e o polegar passando pelas costas do cabo
         start: Reach = {
           at: pistol
-            ? [from[0] - 0.106 * k, from[1] - 0.018 * k, 0.014 * k]
-            : [from[0] - 0.088 * k * Math.cos(tilt), from[1] + 0.088 * k * Math.sin(tilt), 0.024 * k],
+            ? [from[0] - 0.106 * k, from[1] - 0.018 * k, 0.014 * k + (from[2] ?? 0)]
+            : [from[0] - 0.088 * k * Math.cos(tilt), from[1] + 0.088 * k * Math.sin(tilt), 0.024 * k + (from[2] ?? 0)],
           fingers: f,
           palm: [Math.sin(out), 0, -Math.cos(out)],
         },

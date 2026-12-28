@@ -3,6 +3,7 @@ import * as T from './lib/tres.js';
 import { comLuz, comTom, pinta } from './mundo.js';
 import { uniformesDaRoupa, poeParte, parteDosBracos, pintaRoupa } from './visual.js';
 import { poeEnergia, doisPentes, anda as andaCristal } from './cristal.js';
+import { alonga, Manejo } from './manejo.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
@@ -43,11 +44,11 @@ export class Operador {
     this.E = this.o['Encaixe_da_arma']; this.rep = {}; for (const n of ['eixo_carregador', 'eixo_carregador_novo', 'eixo_ferrolho', 'eixo_gatilho', 'eixo_retem', 'eixo_retem_ferrolho', 'eixo_alavanca', 'eixo_capsula']) { const o = this.o[n]; if (o) this.rep[n] = { o, p: o.position.clone(), q: o.quaternion.clone() }; }
     this.P = this.o['Pistola']; this.repP = {}; for (const [a, b] of [['Ferrolho_da_pistola', 'eixo_ferrolho'], ['Gatilho_da_pistola', 'eixo_gatilho'], ['Cápsula_da_pistola', 'eixo_capsula']]) { const o = this.o[a]; if (o) this.repP[b] = { o, p: o.position.clone(), q: o.quaternion.clone() }; }
     for (const m of this.malhas) if (/istola/.test(m.name)) m.userData.pistola = true;
-    this.arma = new T.Group(); this.arma.matrixAutoUpdate = false; cena.add(this.arma); this.armas = new Map(); this.mira = 0; this.alvo = { yaw: 0, pitch: 0 }; this.giroPernas = 0; this.recuo = 0; this.mE = new T.Matrix4(); this.passada = 0;
+    this.arma = new T.Group(); this.arma.matrixAutoUpdate = false; cena.add(this.arma); this.armas = new Map(); this.mira = 0; this.alvo = { yaw: 0, pitch: 0 }; this.giroPernas = 0; this.recuo = 0; this.mE = new T.Matrix4(); this.passada = 0; this.raiz.updateMatrixWorld(true); this.manejo = new Manejo(this);
   }
   /** braços com mais malha e textura, para a primeira pessoa: mesmos ossos, mesmo movimento */
   bracosDePerto(gltf) {
-    const L = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((m) => m.isSkinnedMesh && L.push(m)); this.perto = L;
+    const L = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((m) => { if (m.isSkinnedMesh) { L.push(m); for (const b of m.skeleton.bones) b.name = OSSO[b.name] ?? b.name; } }); this.perto = L; alonga(L);
     for (const m of L) { const ossos = m.skeleton.bones.map((b) => this.o[OSSO[b.name] ?? b.name]); if (ossos.some((b) => !b)) throw new Error('braços: osso que falta'); const k = m.skeleton.boneInverses; this.corpo.add(m); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); m.bind(new T.Skeleton(ossos, k), new T.Matrix4()); parteDosBracos(m); this.veste(m); m.visible = false; }
     // do cotovelo para cima o braço é parte da camisa: entra só o pedaço preso ao braço, sem o tronco
     for (const v of this.malhas) if (/bracos/i.test(v.material.name)) {

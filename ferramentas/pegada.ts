@@ -106,8 +106,18 @@ export interface Jeito {
   /** onde a mão de apoio fica, à frente do cabo */ apoio?: number;
   pistola?: boolean;
   /** peça do ferrolho que a mão direita pega */ ferrolho?: string;
+  /** a mão de apoio que a postura pediu: por onde abraça, través e distância do cabo (ferramentas/postura.ts) */ E?: [
+    number,
+    number,
+    number,
+  ];
+  /** a mão do gatilho: quanto os dedos descem e quanto abrem para fora */ D?: [number, number];
 }
-export async function pegadaDe(id: string, M_: Maos, o: Jeito = {}): Promise<{ pegada: Pegada; medida: WeaponMeasure; grips: Grips; D: Grip; E: Grip }> {
+export async function pegadaDe(
+  id: string,
+  M_: Maos,
+  o: Jeito = {},
+): Promise<{ pegada: Pegada; medida: WeaponMeasure; grips: Grips; D: Grip; E: Grip }> {
   const g = await Glb.open(`${DADOS}${id}.glb`),
     P = g.parts().filter((p) => !/capsula|cartucho|municao/.test(p.name)),
     junta = (ok: (n: string) => boolean) => {
@@ -132,29 +142,43 @@ export async function pegadaDe(id: string, M_: Maos, o: Jeito = {}): Promise<{ p
       },
       dir,
       esq,
-      o.apoio ? { reach: o.apoio, support: undefined } : {},
+      o.E ? { reach: o.E[2], support: undefined } : o.apoio ? { reach: o.apoio, support: undefined } : {},
     ),
     G = new Grips((s) => M_.mao[s], m.hold, m.field),
     a = (90 - m.hold.rake) * M.DEG,
     desce = Math.min(46, m.hold.rake - 18),
     alturas = [-0.005, 0.005, 0.015, 0.025, 0.035].filter((t) => t <= m.top),
+    k = M_.mao.R.long / 0.109,
+    // sem pedido da postura, a mão assenta do jeito mais reto; com ele, procura em volta do que o braço quer
+    giros = o.D
+      ? [-4, 0, 5].flatMap((e) => [-3, 0, 5].map((f) => [o.D![0] + e, o.D![1] + f, 0.4 * (e / 5) ** 2 + 0.4 * (f / 5) ** 2]))
+      : [-6, 0, 6].flatMap((e) => [0, 7].map((f) => [desce + e, f, 0.4 * (e / 6) ** 2])),
     D = melhor(
       alturas.flatMap((t) =>
-        [-6, 0, 6].flatMap((e) =>
-          [0, 7].map((abre) => () => {
-            const r = G.right(abre, desce + e, [m.centre[0] - 0.01 + Math.cos(a) * t, m.centre[1] + 0.003 + Math.sin(a) * t]);
-            return [r, 0.4 * (e / 6) ** 2] as [typeof r, number];
-          }),
-        ),
+        giros.map(([d, abre, pena]) => () => {
+          const f = Math.min(0, abre) * M.DEG,
+            // palma mais por trás do cabo: o pulso sai para a direita
+            r = G.right(abre, d, [
+              m.centre[0] -
+                0.01 +
+                Math.cos(a) * t +
+                0.088 * k * Math.cos(Math.max(0, d - 4) * M.DEG) * (1 - Math.cos(f)) -
+                0.024 * k * Math.sin(f),
+              m.centre[1] + 0.003 + Math.sin(a) * t,
+              -0.088 * k * Math.sin(f) + 0.024 * k * (Math.cos(f) - 1),
+            ]);
+          return [r, pena] as [typeof r, number];
+        }),
       ),
     ),
     sx = m.hold.support[0],
+    [w0, s0] = o.E ?? [35, 53],
     E = melhor(
       [-0.012, 0, 0.012].flatMap((x) =>
-        [25, 35, 45].flatMap((w) =>
-          [45, 53, 60].map((s) => () => {
-            const r = G.support(w, s, sx + x);
-            return [r, 0.5 * ((w - 35) / 12) ** 2 + 0.5 * ((s - 53) / 10) ** 2 + 0.2 * (x / 0.012) ** 2] as [typeof r, number];
+        [-9, 0, 9].flatMap((w) =>
+          [-7, 0, 7].map((s) => () => {
+            const r = G.support(w0 + w, s0 + s, sx + x);
+            return [r, 0.5 * (w / 10) ** 2 + 0.5 * (s / 9) ** 2 + 0.2 * (x / 0.012) ** 2] as [typeof r, number];
           }),
         ),
       ),
