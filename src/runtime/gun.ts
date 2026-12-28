@@ -2864,7 +2864,7 @@ export class Gun {
     if (w > 0.01)
       m = m
         .glsl(
-          'float a=fbm(P*130.0,4), g=fbm(P*21.0+5.0,3), n=noise(P*1500.0); float e=smoothstep(0.34,0.95,EDGE); float k=e*sat(0.30+1.25*g+0.45*a)*(0.35+0.65*$w); k=max(k,0.92*smoothstep(0.80,0.92,EDGE*(0.52+0.42*$w)+0.30*a+0.16*g+0.05*n)*e); s.color=mix(s.color,$color*(1.0+0.12*n),k); s.metal=mix(s.metal,1.0,k); s.rough=mix(s.rough,0.31+0.08*a,k*0.8); s.height-=k*0.00004;',
+          'float a=fbm(P*130.0,4), g=fbm(P*21.0+5.0,3), n=noise(P*1500.0); float e=smoothstep(0.34,0.95,EDGE); float k=e*sat(0.42+1.25*g+0.45*a)*(0.45+0.8*$w); k=max(k,0.92*smoothstep(0.80,0.92,EDGE*(0.52+0.42*$w)+0.30*a+0.16*g+0.05*n)*e); s.color=mix(s.color,$color*(1.0+0.12*n),k); s.metal=mix(s.metal,1.0,k); s.rough=mix(s.rough,0.31+0.08*a,k*0.8); s.height-=k*0.00004;',
           { w, color: f.wear },
           { label: 'Desgaste nas arestas' },
         )
@@ -2909,13 +2909,18 @@ export class Gun {
       .name('Aço');
   }
   brass(): Mat {
-    return mat({ color: '#c99a45', rough: 0.24, metal: 1 })
+    return mat({ color: '#c9aa6c', rough: 0.29, metal: 1 })
+      .glsl(
+        'float a=fbm(P*60.0,4), b=fbm(vec3(P.x*1900.0,1.0,2.0),2); s.color*=1.0+0.12*a; s.color=mix(s.color,s.color*vec3(0.80,0.66,0.46),sat(0.25+0.9*a)*0.45); s.rough=sat(s.rough+0.09*a+0.03*b);',
+        {},
+        { label: 'Latão manuseado' },
+      )
       .layer('smudge', { amount: 0.5 })
       .layer('cavitycolor', { color: '#3a240c', amount: 0.5 })
       .name('Latão');
   }
   copper(): Mat {
-    return mat({ color: '#b86a42', rough: 0.25, metal: 1 }).layer('smudge', { amount: 0.4 }).name('Cobre');
+    return mat({ color: '#b97a56', rough: 0.28, metal: 1 }).layer('smudge', { amount: 0.4 }).name('Cobre');
   }
   rubber(color = '#17181a'): Mat {
     return mat('rubber', { color, rough: 0.78 })
