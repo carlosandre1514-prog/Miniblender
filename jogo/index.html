@@ -31,7 +31,7 @@
   </div>
 </div>
 <section id="folha" hidden><header><h2 id="fTit">Armas</h2><button id="fFecha">Fechar</button></header><div id="fCorpo"></div></section>
-<main id="lobby">
+<main id="lobby" class="abrindo">
   <div id="lCartaz"></div>
   <div id="lPalco" aria-label="Personagem em 3D: arraste para girar, toque nele para ver um movimento"></div>
   <header id="lTopo">
@@ -62,6 +62,11 @@
   </section>
   <section id="lPainel" hidden></section>
   <p id="lAviso" role="status"></p>
+  <section id="abertura">
+    <p role="status"><b id="aTitulo">Abrindo</b><span id="aQuanto"></span></p>
+    <i id="aBarra" role="progressbar" aria-label="Quanto do jogo já chegou" aria-valuemin="0" aria-valuemax="100"></i>
+    <div><small id="aLinha"></small><button id="aDeNovo" hidden>Tentar agora</button></div>
+  </section>
 </main>
 <dialog id="lTeclado"><form method="dialog"><label for="lEscreve"></label><input id="lEscreve" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="acao">Pronto</button></form></dialog>
 <div id="comporta" aria-hidden="true"><i></i><i></i></div>

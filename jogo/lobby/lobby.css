@@ -108,6 +108,92 @@
   z-index: 2;
 }
 
+/* ---------- abertura: baixa o jogo na primeira entrada e abre nas outras ---------- */
+#lobby.abrindo > :not(#lCartaz, #abertura),
+#lobby:not(.abrindo) > #abertura {
+  display: none !important;
+}
+#abertura {
+  left: var(--e);
+  right: var(--d);
+  bottom: calc(22px + var(--sb));
+}
+#abertura p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 9px;
+}
+#abertura b {
+  font: 900 34px/1 var(--titulo);
+  text-transform: uppercase;
+}
+#abertura span {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#abertura > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin-top: 4px;
+}
+#abertura small {
+  font-size: 15px;
+  color: var(--suave);
+}
+#abertura button {
+  min-height: 44px;
+  padding: 0 20px;
+  font: 800 20px/1 var(--titulo);
+  text-transform: uppercase;
+  color: #17130a;
+  background: var(--sinal);
+}
+#aBarra {
+  --p: 0;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  background: #ffffff2e;
+}
+#aBarra::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--sinal);
+  transform: scaleX(var(--p));
+  transform-origin: 0 50%;
+  transition: transform 0.25s linear;
+}
+.parada #aBarra::before {
+  background: #e0533f;
+}
+/* tudo pronto: as placas chegam pelas beiradas */
+#lobby.abriu > :is(#lTopo, #lOferta, #lArma, #lPortas, #lPartida) {
+  animation: chega 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+#lobby.abriu > #lTopo {
+  --de: translateY(-24px);
+}
+#lobby.abriu > :is(#lOferta, #lArma) {
+  --de: translateX(-40px);
+}
+#lobby.abriu > #lPartida {
+  --de: translateX(40px);
+}
+@keyframes chega {
+  from {
+    opacity: 0;
+    transform: var(--de, translateY(30px));
+  }
+}
+
 /* ---------- topo ---------- */
 #lTopo {
   left: 0;
@@ -406,8 +492,8 @@
   width: 66px;
   height: 30px;
   background: currentColor;
-  -webkit-mask: url(../dados/lobby/arma-m4a1mk2.webp) center/contain no-repeat;
-  mask: url(../dados/lobby/arma-m4a1mk2.webp) center/contain no-repeat;
+  -webkit-mask: var(--fuzil) center/contain no-repeat;
+  mask: var(--fuzil) center/contain no-repeat;
 }
 #lPortas b {
   font: 800 17px/1 var(--titulo);

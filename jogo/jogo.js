@@ -12,6 +12,7 @@ import { Fotos } from './lobby/fotos.js';
 import { PAGA, FARDAS } from './lobby/itens.js';
 import { NIVEIS, detecta, Resolucao } from './nivel.js';
 import { devolve } from './piscina.js';
+import { Deposito } from './deposito.js';
 import { abrePecas } from './visual.js';
 import * as memoria from './memoria.js';
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = T.MathUtils.clamp, mis = T.MathUtils.lerp, URLQ = new URLSearchParams(location.search);
@@ -20,18 +21,11 @@ const Aj = { escala: 1, sens: 1, auto: true, nivel: 'auto' }; try { Object.assig
 /* ---------- nível do aparelho ---------- */
 const APARELHO = await (async () => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return { nivel: 'baixo' }; const r = await detecta(g); g.getExtension('WEBGL_lose_context')?.loseContext(); return r; })();
 let N = NIVEIS[URLQ.get('nivel')] ?? NIVEIS[Aj.nivel] ?? NIVEIS[APARELHO.nivel]; const fraco = N.id !== 'alto';
-/* ---------- baixar com progresso ---------- */
-let LISTA = {}, baixado = 0, total = 1, tFase = 'Carregando';
-const anota = () => lobby.progresso(Math.min(0.97, baixado / total), tFase);
-/** nos níveis Baixo e Médio, o que tem versão leve vem dela */
-const real = (u) => (N.pacote !== 'alto' && LISTA.leves?.includes(u) ? u.replace('dados/', 'dados/leve/') : u);
-/** lê um arquivo aos pedaços, para o progresso andar de verdade; tenta de novo quando a rede falha */
-async function baixa(url, conta = true) {
-  let e; for (let k = 0; k < 4; k++) { let li = 0; try {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!conta || !r.body) { const b = await r.arrayBuffer(); if (conta) { baixado += b.byteLength; anota(); } return b; }
-    const L = r.body.getReader(), P = []; for (;;) { const { done, value } = await L.read(); if (done) break; P.push(value); li += value.length; baixado += value.length; anota(); } const b = new Uint8Array(li); let o = 0; for (const p of P) { b.set(p, o); o += p.length; } return b.buffer;
-  } catch (x) { e = x; baixado -= li; await new Promise((f) => setTimeout(f, 400 * 2 ** k)); } } throw e; }
-async function passo(url, tipo, conta = true) { const b = await baixa(real(url), conta); if (tipo === 'json') return JSON.parse(new TextDecoder().decode(b)); if (tipo === 'img') return createImageBitmap(new Blob([b], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return b; }
+/* ---------- arquivos: do aparelho quando já estão nele, da internet quando não ---------- */
+const deposito = new Deposito(N.pacote); await deposito.abre(); await deposito.figuras();
+let LISTA = {}, lido = 0, total = 1, tFase = 'Abrindo';
+const anota = () => (lobby.abrindo ? lobby.abertura('Abrindo', Math.min(1, lido / total)) : lobby.progresso(Math.min(0.97, lido / total), tFase)), chegou = (n) => { lido += n; anota(); };
+async function passo(url, tipo, conta = true) { const b = await deposito.pega(url, conta ? chegou : null); if (tipo === 'json') return JSON.parse(new TextDecoder().decode(b)); if (tipo === 'img') return createImageBitmap(new Blob([b], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return b; }
 const fase = (t) => { tFase = t; anota(); };
 /* ---------- cena ---------- */
 fundoCristal.camadas = { baixo: 2, medio: 3, alto: 5 }[N.id];
@@ -49,10 +43,10 @@ const EN = { x: 0, y: 0, corre: false, teclas: new Set() };
 /* ---------- armas ---------- */
 const modelos = new Map();
 const GRAVADOS = { akcristal: ['cristal_tiro1', 'cristal_tiro2', 'cristal_tiro3', 'cristal_tiro4', 'cristal_quebra', 'cristal_forma'] };
-async function modelo(id) { if (!modelos.has(id)) for (const n of GRAVADOS[id] ?? []) passo(`dados/sons/${n}.wav`, 'bin', false).then((b) => grava(n, b)).catch(() => {}); if (!modelos.has(id)) modelos.set(id, passo(`dados/${id}.glb`, 'bin', id === 'm4a1mk2').then((b) => gltf.parseAsync(b, ''))); return modelos.get(id); }
+async function modelo(id) { if (!modelos.has(id)) for (const n of GRAVADOS[id] ?? []) passo(`dados/sons/${n}.wav`, 'bin', false).then((b) => grava(n, b)).catch(() => {}); if (!modelos.has(id)) modelos.set(id, passo(`dados/${id}.glb`, 'bin', id === 'm4a1mk2' && lobby.abrindo).then((b) => gltf.parseAsync(b, ''))); return modelos.get(id); }
 async function troca(a) {
   if (a === arma || J.acao || carregando) return; const antes = arma;
-    carregando = true; $('nomeArma').textContent = 'Baixando ' + a.nome; let g; try { g = await modelo(a.id); } catch { modelos.delete(a.id); carregando = false; mostraMunicao(); lobby.falhouArma(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false; const poe = () => { arma = a; op.poeArma(a, g); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); if (a.pistola) age('Sacar pistola', { fim: () => {} }); };
+    carregando = true; $('nomeArma').textContent = 'Abrindo ' + a.nome; let g; try { g = await modelo(a.id); } catch { modelos.delete(a.id); carregando = false; mostraMunicao(); lobby.falhouArma(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false; const poe = () => { arma = a; op.poeArma(a, g); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); if (a.pistola) age('Sacar pistola', { fim: () => {} }); };
   if (antes.pistola) { op.info = antes; age('Guardar pistola', { fim: poe }); } else poe();
 }
 const mostraMunicao = () => { $('nomeArma').textContent = arma.nome; $('tiros').textContent = cofre[arma.id]; $('pente').textContent = '/ ' + arma.tiros; };
@@ -165,7 +159,7 @@ function niveisNa(alvo) {
   diz(); alvo.append(el('p', { className: 'faixa' }, 'Desempenho'), l, t);
 }
 const pintaArma = (id) => { const p = lobby.bolsa.pintura(id); op.pintaArma(id, p.tons, p.p); };
-const lobby = new Lobby({
+const lobby = new Lobby({ figura: (u) => deposito.endereco(u),
   armas: ARMAS, toque: dedo, arma: () => arma, ocupado: () => !!J.acao || carregando || !op, troca, ajustes: faixas, perfil: Aj, guarda,
   clique: () => { ligaSom(); som.clique(1500, 0.2); }, caixa: () => som.caixa(), veste: (f, brilha) => { op?.farda(f.partes); if (brilha && !calmo) D.brilho = 1; }, foto: (i, w, h) => fotos.pede(i, w, h), semFotos: () => fotos.esvazia(), pinta: (id, p) => op?.pintaArma(id, p.tons, p.p),
   hora: () => (trocaHora = 1.6), vista: (p) => { cais?.vai(p); tLivre = 0; }, comeca: () => entraNaPartida(), tentaDeNovo: () => carregaPartida(),
@@ -223,7 +217,7 @@ async function abreLobby() {
 }
 /** operador e arma na cena da doca, com a hora escolhida */
 async function levaParaDoca() {
-  if (!cais.pronto) await cais.carrega(); for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(0)); camadaFp = null; cais.cena.add(op.raiz, op.arma); op.raiz.visible = op.arma.visible = true; mede(); cais.hora(lobby.hora); cais.ilumina(mundo.uni); cais.salta = true; op.baixo.nome = op.cima.nome = ''; passoLobby(0.016); lobby.cenaPronta();
+  if (!cais.pronto) await cais.carrega(); for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(0)); camadaFp = null; cais.cena.add(op.raiz, op.arma); op.raiz.visible = op.arma.visible = true; mede(); cais.hora(lobby.hora); cais.ilumina(mundo.uni); cais.salta = true; op.baixo.nome = op.cima.nome = ''; passoLobby(0.016); lobby.cenaPronta(); area = null; cais.salta = true; /* agora as placas estão na tela: ele se enquadra entre elas */
 }
 const paraFx = () => { if (clarao) clarao.visible = false; if (luzTiro) luzTiro.intensity = 0; };
 /* ---------- laço ---------- */
@@ -298,17 +292,35 @@ function passoJogo(dt) {
 /* ---------- começa ---------- */
 /** o reflexo do mapa nos metais é uma foto da arena: muda a hora, tira outra */
 let horaDoReflexo = ''; function refaz() { const h = lobby.hora; if (h === horaDoReflexo) return; horaDoReflexo = h; const e = render.toneMappingExposure, v = [...alvos.map((q) => q.o), op.raiz, op.arma].map((o) => [o, o.visible]); v.forEach(([o]) => (o.visible = false)); mundo.reflexo(); v.forEach(([o, k]) => (o.visible = k)); render.toneMappingExposure = e; }
-/** primeiro a doca com o operador; a partida desce por trás, com o botão mostrando quanto falta */
+const DOCA = ['operador.glb', 'm4a1mk2.glb', 'pecas.bin', 'pegadas.json', 'lista.json', 'lobby/cena.json', 'lobby/cena.bin', 'lobby/luz.webp', ...['aco_d', 'aco_n', 'piso_d', 'piso_n', 'chao_m', 'casco_d'].map((n) => `lobby/${n}.ktx2`)], ARENA = ['mapa.json', 'mapa.bin', 'luz.webp', 'bracos.glb', ...[0, 1, 2, 3, 4, 5].map((n) => `texturas${n}.bin`)];
+/** o progresso passa a contar estes arquivos */
+const conta = (l, t) => { lido = 0; total = deposito.tamanho(l.map((u) => deposito.acha('dados/' + u))) || 1; fase(t); };
+/** na primeira entrada baixa o jogo inteiro e guarda; nas outras, só o que uma atualização mudou. Se a rede cair, continua de onde parou */
+async function trazTudo() {
+  let quando; for (;;) try {
+    quando ??= await deposito.atualiza(); const falta = deposito.falta(); if (!deposito.db || !falta.length) break; const ja = quando === 'primeira' ? deposito.tamanho(deposito.usa()) - deposito.tamanho(falta) : 0;
+    const [t, linha] = { primeira: ['Baixando o jogo', 'Só desta vez. Fica guardado no aparelho e depois abre direto.'], atualizou: ['Baixando a atualização', 'Só o que mudou. O resto já está no aparelho.'], igual: [`Baixando o nível ${N.nome}`, 'Só os arquivos que este nível usa e ainda não estão no aparelho.'] }[quando];
+    let vez = 0; await deposito.baixaTudo((f, tot) => { const a = performance.now(); if (a - vez < 90 && f < tot) return; vez = a; lobby.abertura(t, (ja + f) / (ja + tot), { feito: ja + f, total: ja + tot, linha }); }); break;
+  } catch (e) { console.warn(e); await lobby.esperaRede(navigator.onLine === false ? 'Sem internet' : 'A internet falhou', quando === 'primeira' ? 'O que já baixou está guardado: continua de onde parou.' : 'Assim que voltar, o jogo continua sozinho.'); }
+  await deposito.figuras(); if (deposito.cheio) lobby.avisa('O aparelho está sem espaço para guardar o jogo: ele vai baixar de novo a cada entrada.');
+}
+/** o leitor das texturas também vem do aparelho: é o que o KTX2Loader faz sozinho, sem a parte de buscar lib/basis_transcoder.* na internet */
+async function leitorDeTexturas() {
+  const K = T.KTX2Loader, [js, wasm] = await Promise.all(['js', 'wasm'].map((e) => deposito.pega('lib/basis_transcoder.' + e))), f = K.BasisWorker.toString();
+  const fonte = URL.createObjectURL(new Blob([['EngineFormat', 'EngineType', 'TranscoderFormat', 'BasisFormat'].map((n) => `let _${n} = ${JSON.stringify(K[n])}`).join('\n'), '\n', js, '\n', f.slice(f.indexOf('{') + 1, f.lastIndexOf('}'))]));
+  ktx.workerPool.setWorkerCreator(() => { const w = new Worker(fonte), t = wasm.slice(0); w.postMessage({ type: 'init', config: ktx.workerConfig, transcoderBinary: t }, [t]); return w; });
+}
+/** primeiro a doca com o operador; a partida se prepara por trás, com o botão mostrando quanto falta */
 async function comeca() {
-  mundo = new Mundo(render, cena, fraco); LISTA = await passo('dados/lista.json', 'json', false); total = LISTA.totais[N.pacote]; const pegadas = passo('dados/pegadas.json', 'json', false);
+  await trazTudo(); ktx.transcoderPending = leitorDeTexturas(); conta(DOCA, 'Abrindo'); mundo = new Mundo(render, cena, fraco); LISTA = await passo('dados/lista.json', 'json'); const pegadas = passo('dados/pegadas.json', 'json');
   const [, g, a, pc] = await Promise.all([cais.carrega(), passo('dados/operador.glb', 'bin').then((b) => gltf.parseAsync(b, '')), modelo('m4a1mk2'), passo('dados/pecas.bin', 'bin')]);
   op = new Operador(g, mundo.uni, cais.cena, abrePecas(pc)); op.nvg = op.camadaNoite(); op.usaPegadas(await pegadas); for (const m of op.malhas) if (/bracos/i.test(m.material.name)) m.userData.braco = true; lun = new Luneta(render, cena); op.poeArma(ARMAS[0], a); lun.poe(ARMAS[0], op.w); op.farda(lobby.bolsa.farda().partes); pintaArma(ARMAS[0].id); op.baixo.toca('Arma baixa', { some: 0 }); op.cima.toca('Arma baixa', { some: 0 });
   guardado = { p: J.p.clone(), v: J.v.clone(), yaw: J.yaw, pitch: 0, corpo: J.corpo, primeira: false, agachado: false, chao: true, noite: false }; cais.liga($('lPalco'), tocou); await levaParaDoca(); antes = performance.now(); requestAnimationFrame(quadro); if (!URLQ.has('semmapa')) await carregaPartida();
 }
 async function carregaPartida() {
   try {
-    fase('Baixando o mapa'); lobby.erro = null; $('entrar').classList.remove('erro'); if (!mundo.J) await mundo.carrega(passo); fis ??= new Fisica(mundo.colisao, mundo.J.colisao.tipos); if (!clarao) efeitos(); if (!alvos.length) poeAlvos(); for (const l of [mundo.luzSol, luzTiro]) l.layers.enable(1); somb.cam.layers.enable(1); await document.fonts?.load('800 34px "Big Shoulders Display"').catch(() => {}); planta(); fase('Baixando texturas');
-    const [bp] = await Promise.all([op.perto ? null : passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')), mundo.texturas(abreK, passo, LISTA.texturas)]); if (bp) op.bracosDePerto(bp); fase('Preparando a luz'); await umQuadro();
+    conta(ARENA, 'Preparando a partida'); lobby.erro = null; $('entrar').classList.remove('erro'); if (!mundo.J) await mundo.carrega(passo); fis ??= new Fisica(mundo.colisao, mundo.J.colisao.tipos); if (!clarao) efeitos(); if (!alvos.length) poeAlvos(); for (const l of [mundo.luzSol, luzTiro]) l.layers.enable(1); somb.cam.layers.enable(1); await document.fonts?.load('800 34px "Big Shoulders Display"').catch(() => {}); planta();
+    const [bp] = await Promise.all([op.perto ? null : passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')), mundo.texturas(abreK, passo, LISTA.texturas)]); if (bp) op.bracosDePerto(bp); await umQuadro();
     mundo.luzSol.shadow.needsUpdate = true; const e = render.toneMappingExposure; cam.position.set(2, 7.5, 25); cam.lookAt(6, 1.5, -6); await render.compileAsync(cena, cam).catch(() => {}); render.toneMappingExposure = e; mundo.hora(lobby.hora); refaz(); pronto = true; lobby.partidaPronta();
   } catch (e) { console.error(e); lobby.falhou('A internet falhou. Toque para tentar de novo.'); }
 }

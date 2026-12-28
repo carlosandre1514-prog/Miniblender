@@ -23,7 +23,9 @@ const icone = (n) => {
   return s;
 };
 const moeda = (n, velho) => el('span', { className: 'moeda' }, el('i'), velho ? el('s', {}, num(velho)) : null, num(n));
-const retrato = (id) => `dados/lobby/retrato-${id}.webp`;
+const retrato = (id) => `dados/lobby/retrato-${id}.webp`,
+  daArma = (id) => `dados/lobby/arma-${id}.webp`;
+const emMB = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: b < 10485760 ? 1 : 0 });
 
 const TECLADO = [
   ['W A S D', 'andar'],
@@ -100,7 +102,8 @@ const FOTO = 'doca7-foto',
 
 /**
  * jogo: { toque, armas, arma(), ocupado(), troca(a), baixando(), clique(), perfil, guarda(), ajustes(destino),
- *         veste(farda, agora), pinta(idArma, pintura), hora(nome), vista(pagina), foto(item, w, h), semFotos(), comeca() }
+ *         veste(farda, agora), pinta(idArma, pintura), hora(nome), vista(pagina), foto(item, w, h), semFotos(), comeca(),
+ *         figura(caminho): endereço da imagem, do aparelho quando ela já está nele }
  */
 export class Lobby {
   constructor(jogo) {
@@ -133,6 +136,7 @@ export class Lobby {
       };
     }
     $('entrar').onclick = () => this.entra();
+    this.raiz.style.setProperty('--fuzil', `url("${new URL(jogo.figura(daArma('m4a1mk2')), location.href)}")`);
     this.mostraTudo();
     this.mostraHora();
     this.cartaz();
@@ -146,12 +150,12 @@ export class Lobby {
   cartaz() {
     if (this.cena3d) return;
     const d = Giro.w > Giro.h ? 'deitado' : 'em-pe';
-    $('lCartaz').style.backgroundImage = `url(dados/lobby/cartaz-${this.hora}-${d}.webp)`;
+    $('lCartaz').style.backgroundImage = `url(${this.jogo.figura(`dados/lobby/cartaz-${this.hora}-${d}.webp`)})`;
   }
   mostraHora() {
     for (const b of $('lHora').children) b.setAttribute('aria-pressed', b.dataset.hora === this.hora);
     this.raiz.dataset.hora = this.hora;
-    $('lLocal').style.backgroundImage = `url(dados/lobby/mapa-${this.hora}.webp)`;
+    $('lLocal').style.backgroundImage = `url(${this.jogo.figura(`dados/lobby/mapa-${this.hora}.webp`)})`;
   }
   mostraTudo() {
     const { nivel, tem, de } = nivelDe(this.P.derrubados),
@@ -161,7 +165,7 @@ export class Lobby {
     $('lBarra').style.setProperty('--p', tem / de);
     $('lLinha').textContent = `${tem}/${de} alvos`;
     for (const i of this.raiz.querySelectorAll('[data-foto]'))
-      i.src = this.foto ?? retrato(RETRATOS.includes(this.P.retrato) ? this.P.retrato : RETRATOS[0]);
+      i.src = this.foto ?? this.jogo.figura(retrato(RETRATOS.includes(this.P.retrato) ? this.P.retrato : RETRATOS[0]));
     $('lNome').textContent = t;
     $('lNome').hidden = !t;
     $('lMapa').textContent = MAPA;
@@ -181,7 +185,7 @@ export class Lobby {
       c = $('lArma');
     $('lArmaNome').textContent = a.curto ?? a.nome;
     $('lArmaCor').textContent = p.id === 'fabrica' ? CLASSES[a.id] : p.nome;
-    c.style.backgroundImage = `url(dados/lobby/arma-${a.id}.webp)`;
+    c.style.backgroundImage = `url(${this.jogo.figura(daArma(a.id))})`;
     this.poeImagem(c, p, 232, 104);
   }
   /** a primeira oferta de hoje que ainda falta a ele; com tudo comprado, o cartão some */
@@ -196,13 +200,57 @@ export class Lobby {
   }
 
   /* ---------- carregamento ---------- */
+  get abrindo() {
+    return this.raiz.classList.contains('abrindo');
+  }
+  /** a tela de abertura: título, quanto já foi (0 a 1), bytes que chegaram e que são no total, linha de explicação */
+  abertura(titulo, parte, { feito = 0, total = 0, linha = '' } = {}) {
+    const p = Math.floor(parte * 100),
+      agora = performance.now(),
+      R = (this.ritmo ??= { t: agora, b: feito });
+    let falta = '';
+    if (total && agora - R.t > 2500 && feito > R.b) {
+      const s = ((total - feito) * (agora - R.t)) / (feito - R.b) / 1000;
+      falta = s < 5 ? '' : s < 55 ? `, faltam ${Math.ceil(s / 5) * 5} s` : `, faltam ${Math.ceil(s / 60)} min`;
+    }
+    for (const [id, t] of [
+      ['aTitulo', titulo],
+      ['aQuanto', total ? `${emMB(feito)} de ${emMB(total)} MB${falta}` : `${p}%`],
+      ['aLinha', linha],
+    ])
+      if ($(id).textContent !== t) $(id).textContent = t;
+    $('aBarra').style.setProperty('--p', parte.toFixed(4));
+    $('aBarra').setAttribute('aria-valuenow', p);
+    $('abertura').classList.remove('parada');
+    $('aDeNovo').hidden = true;
+  }
+  /** a rede caiu: espera a pessoa tocar ou a internet voltar */
+  esperaRede(titulo, linha) {
+    $('aTitulo').textContent = titulo;
+    $('aQuanto').textContent = $('aQuanto').textContent.split(',')[0];
+    $('aLinha').textContent = linha;
+    $('abertura').classList.add('parada');
+    $('aDeNovo').hidden = false;
+    this.ritmo = null;
+    return new Promise((f) => {
+      const vai = () => {
+        removeEventListener('online', vai);
+        f();
+      };
+      $('aDeNovo').onclick = vai;
+      addEventListener('online', vai);
+    });
+  }
+  abriu() {
+    this.raiz.classList.replace('abrindo', 'abriu');
+  }
   progresso(parte, texto) {
     this.parte = Math.max(this.parte, parte);
     this.texto = texto;
     const p = Math.floor(this.parte * 100);
     $('entrar').style.setProperty('--p', this.parte.toFixed(3));
     if (!this.partida)
-      $('fase').textContent = this.erro ?? (this.quer ? `Começa assim que carregar: ${p}%` : `${texto ?? 'Carregando a partida'}: ${p}%`);
+      $('fase').textContent = this.erro ?? (this.quer ? `Começa assim que carregar: ${p}%` : `${texto ?? 'Preparando a partida'}: ${p}%`);
   }
   falhou(t) {
     this.erro = t;
@@ -210,6 +258,7 @@ export class Lobby {
     $('entrar').classList.add('erro');
   }
   cenaPronta() {
+    this.abriu();
     this.cena3d = true;
     this.raiz.classList.add('viva');
     this.mostraTudo();
@@ -549,7 +598,7 @@ export class Lobby {
             },
             dados: { arma: a.id },
           },
-          el('img', { src: `dados/lobby/arma-${a.id}.webp`, alt: '', loading: 'lazy' }),
+          el('img', { src: this.jogo.figura(daArma(a.id)), alt: '' }),
           el('span', {}, a.curto ?? a.nome),
         ),
       );
@@ -667,7 +716,7 @@ export class Lobby {
             },
             dados: { r },
           },
-          el('img', { src: retrato(r), alt: 'Operador, skin ' + FARDAS.find((f) => f.id === r).nome }),
+          el('img', { src: this.jogo.figura(retrato(r)), alt: 'Operador, skin ' + FARDAS.find((f) => f.id === r).nome }),
         ),
       );
     this.painel.append(
