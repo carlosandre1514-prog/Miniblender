@@ -1,11 +1,11 @@
-// CZ 75 B (1975), 9×19 mm. 206 mm de comprimento, 138 mm de altura, cano de 120 mm. x = 0 na boca.
-const g = gun('CZ 75', { finish: 'Oxidado', stock: 'Preto', wear: 0.35 });
+// Rascunho, pistola 9 mm de aço: 9×19 mm. 206 mm de comprimento, 138 mm de altura, cano de 120 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola 9 mm de aço', { finish: 'Oxidado', stock: 'Preto', wear: 0.35 });
 const M = g.metal(), aco = g.steel('#7d8184', 0.28);
 // ferrolho baixo que corre por dentro da armação
 const sec = shape([[-12.6, -9], [12.6, -9], [12.6, 3], [11, 8], [7, 12], [-7, 12], [-11, 8], [-12.6, 3]]).round(1);
 let f = g.bar(sec, -186, -2, { b: 0.8 });
 f = f.subtract(g.plate([[-104, 0], [-66, 0], [-66, 24], [-104, 24]], 18, { r: 1, b: 0, z: 7 }), g.turn([[-14, 7.4], [4, 7.4]], { seg: 40 }), g.both((s) => g.cuts(13, -182, -156, -8.4, 5.6, s * 12.6, { w: 1, d: 0.8 })), g.both((s) => g.plate([[-46, 2], [4, 2], [4, 14], [-52, 14]], 4, { r: 1, b: 0, z: s * 13.6 })));
-g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 32 }), g.mark(M, 'CZ 75 B  CAL. 9 LUGER', -84, -4, -12.6, 48, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 32 }), g.mark(M, 'FERRABRÁS  CAL. 9x19', -84, -4, -12.6, 48, { font: 'sans' }));
 g.part('Cano', [g.barrel([[-60, 7.2], [-1, 7.2], [1.6, 7.2]], 9.01), g.plate([[-103, -6], [-66.6, -6], [-66.6, 11.2], [-103, 11.2]], 17, { r: 0.8, b: 3 })], aco);
 g.part('Guia da mola', g.turn([[-8, 4.4], [-3, 4.4], [-2, 3.6]], { y: -10, seg: 28 }), aco);
 g.part('Extrator', g.box(-122, -104, -1.6, 2.6, 3, { z: 11.6, r: 0.7 }), aco);

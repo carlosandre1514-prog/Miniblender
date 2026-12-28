@@ -78,8 +78,8 @@ describe('motor de som', () => {
 describe('tiro real', () => {
   // medidas de uma gravação de fuzil a céu aberto, com o microfone perto; dB por oitava de 40 Hz a 20 kHz
   const NEAR = [-11, -6, -12, -16, -15, -13, -13, -17, -22],
-    AK = soundOf('AK-47', 'ak47');
-  it('o AK-47 tem o espectro de um fuzil gravado de perto', () => {
+    AK = soundOf('Fuzil 7,62×39', 'ak47');
+  it('o 7,62×39 tem o espectro de um fuzil gravado de perto', () => {
     const b = octaves(AK, 0, 50);
     NEAR.forEach((v, i) => expect(Math.abs(b[i] - v), `oitava ${i}: ${b[i].toFixed(1)} dB contra ${v}`).toBeLessThan(8));
   });

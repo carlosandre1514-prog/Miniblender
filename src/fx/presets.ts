@@ -574,7 +574,7 @@ export const FX_PRESETS: FxPreset[] = [
   /* ---------- tiros ---------- */
   {
     id: 'tiro_ak47',
-    nome: 'Tiro de AK-47',
+    nome: 'Tiro de fuzil 7,62',
     grupo: 'Tiros',
     nota: 'bola de gás à frente e jatos irregulares, sem quebra-chamas',
     soquete: BOCA,
@@ -582,7 +582,7 @@ export const FX_PRESETS: FxPreset[] = [
   },
   {
     id: 'tiro_m4',
-    nome: 'Tiro de M4',
+    nome: 'Tiro de fuzil 5,56',
     grupo: 'Tiros',
     nota: 'quebra-chamas: estrela curta e quase sem bola',
     soquete: BOCA,

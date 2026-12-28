@@ -1,5 +1,5 @@
-// Colt Single Action Army (1873), .45 Colt, cano de 5½ polegadas. 279 mm de comprimento. A boca do cano fica em x = -10.
-const g = gun('Colt Single Action Army', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.5 });
+// Rascunho, revólver de ação simples: .45 Colt, cano de 5½ polegadas. 279 mm de comprimento. A boca do cano fica em x = -10.
+const g = gun('Rascunho, revólver de ação simples', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.5 });
 const M = g.metal(), aco = g.steel('#9a9da0', 0.24);
 // caixa de têmpera colorida, em tons de azul, palha e cinza
 const temp = mat({ color: '#7d7468', rough: 0.3, metal: 1 }).glsl('float a=fbm(warp(P*34.0,0.9,1.1),5), b=fbm(warp(P*58.0+7.0,0.7,1.4),4); vec3 k=mix(vec3(0.30,0.24,0.17),vec3(0.07,0.10,0.19),smoothstep(-0.10,0.22,a)); k=mix(k,vec3(0.34,0.33,0.33),smoothstep(0.08,0.34,b)); k=mix(k,vec3(0.16,0.07,0.08),smoothstep(0.24,0.4,a-b)); s.color=k; s.rough=sat(0.3+0.08*b);', {}, { label: 'Têmpera colorida' }).layer('cavitycolor', { color: '#0b0a09', amount: 0.5 }).layer('edgewear', { color: '#b7b6b2', amount: 0.25, metal: 1, rough: 0.3, scale: 3 }).layer('scratch', { amount: 0.25, scale: 2, depth: 0.2 });
@@ -10,7 +10,7 @@ g.part('Extrator', [g.turn([[-140, 4.6], [-139, 5.2], [-44, 5.2], [-42, 4.2]], {
 // armação com ponte superior fina
 let a = shape([[-141, 12], [-152, 15.6], [-206, 15.6], [-216, 13], [-219, 2], [-218, -22], [-222, -30], [-216, -35], [-150, -34], [-141, -26]]).round(2);
 a = a.subtract(shape([[-149, 10], [-197, 10], [-197, -29], [-149, -29]]).round(1));
-g.part('Armação', g.plate(a, 15, { b: 1.6, seg: 3 }).subtract(g.turn([[-224, 4.6], [-196, 4.6]], { seg: 24 }).subtract(g.box(-300, -199, -20, 20, 40)), g.both((s) => g.plate([[-199, 12], [-214, 11], [-216, -4], [-199, -4]], 1, { r: 3, b: 0, z: s * 7.6 }))).bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(temp, 'PAT. SEPT. 19. 1871', -174, -31.6, -7.5, 26, { font: 'serif', fill: '#0c0b0a' }));
+g.part('Armação', g.plate(a, 15, { b: 1.6, seg: 3 }).subtract(g.turn([[-224, 4.6], [-196, 4.6]], { seg: 24 }).subtract(g.box(-300, -199, -20, 20, 40)), g.both((s) => g.plate([[-199, 12], [-214, 11], [-216, -4], [-199, -4]], 1, { r: 3, b: 0, z: s * 7.6 }))).bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(temp, 'FERRABRÁS', -174, -31.6, -7.5, 26, { font: 'serif', fill: '#0c0b0a' }));
 // escudo de recuo redondo e a portinhola de carga
 g.part('Escudo de recuo', [g.turn([[-205, 14], [-203, 17.4], [-198.4, 18.6], [-197, 18.4]], { y: -9.4, seg: 64 }).intersect(g.box(-210, -190, -27, 11, 60)), g.plate(shape([[-197, 2], [-207, -1], [-209, -10], [-206, -20], [-197, -23]]).round(3), 7, { b: 2, z: 13.4 })], temp);
 g.drum(-196, -150, -9.4, 20.6, 6, 11.6, { ang: 30, pitch: 12.6, flute: 4.6 });

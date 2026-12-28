@@ -1,5 +1,5 @@
-// PPSh-41 (1941), 7,62×25 mm. 843 mm de comprimento, cano de 269 mm, tambor de 71 tiros. x = 0 na boca.
-const g = gun('PPSh-41', { finish: 'Oxidado', stock: 'Faia', wear: 0.6 });
+// Rascunho, submetralhadora de tambor: 7,62×25 mm. 843 mm de comprimento, cano de 269 mm, tambor de 71 tiros. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora de tambor', { finish: 'Oxidado', stock: 'Faia', wear: 0.6 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28), W = g.furniture();
 g.part('Cano', g.barrel([[-280, 9], [-60, 8], [-16, 7.6]], 7.62, { crown: false }), aco);
 // camisa perfurada com a boca chanfrada, que serve de freio
@@ -13,7 +13,7 @@ g.part('Maça de mira', [g.plate([[-34, 18], [-30, 25], [-18, 25], [-14, 18]], 1
 // caixa de tampa redonda, com a janela de ejeção em cima
 let cx = g.bar(shape([[-17.4, -20], [17.4, -20], [18, 6], [13, 16], [6, 19.6], [-6, 19.6], [-13, 16], [-18, 6]]).round(3), -556, -300, { b: 0.8 });
 cx = cx.subtract(g.plate([[-392, 8], [-392, 30], [-344, 30], [-344, 8]], 20, { r: 3, b: 0 }), g.box(-470, -334, 1, 7, 8, { z: 17, r: 2 }));
-g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 34 }), g.mark(M, 'ИЖ 1943 г.  4871', -430, -8, -17.3, 46, { font: 'serif' }));
+g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 34 }), g.mark(M, 'FB  4871', -430, -8, -17.3, 46, { font: 'serif' }));
 g.part('Ferrolho', [g.turn([[-478, 14], [-336, 14]], { seg: 48 })], aco);
 g.part('Alavanca de armar', [g.plate([[-352, 0], [-338, 0], [-338, 8], [-352, 8]], 9, { r: 1, b: 0.8, z: 20 }), g.plate(shape([[-354, -3], [-336, -3], [-334, 4], [-337, 11], [-353, 11], [-356, 4]]).round(2), 11, { b: 2.4, z: 28 }), g.box(-350, -340, 9, 13, 7, { z: 26, r: 1 })], M);
 g.part('Tampa traseira', [g.plate(shape([[-552, 19], [-562, 16], [-568, 6], [-568, -14], [-560, -20], [-552, -20]]).round(3), 35, { b: 5, seg: 4 }), g.box(-572, -560, 8, 14, 16, { r: 1.4 })], M);

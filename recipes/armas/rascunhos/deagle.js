@@ -1,11 +1,11 @@
-// Desert Eagle Mark XIX (1989), .50 AE. 270 mm de comprimento, 159 mm de altura, cano de 152 mm com trilho Picatinny. x = 0 na boca.
-const g = gun('Desert Eagle', { finish: 'Niquelado', stock: 'Preto', wear: 0.2 });
+// Rascunho, pistola .50: .50 AE. 270 mm de comprimento, 159 mm de altura, cano de 152 mm com trilho Picatinny. x = 0 na boca.
+const g = gun('Rascunho, pistola .50', { finish: 'Niquelado', stock: 'Preto', wear: 0.2 });
 const M = g.metal(), aco = g.steel('#6b6f72', 0.3);
 // cano: bloco facetado em trapézio com o trilho em cima
 const sc = shape([[-13, -15], [13, -15], [15.4, -8], [15.4, 1], [10, 13.4], [-10, 13.4], [-15.4, 1], [-15.4, -8]]);
 let c = g.bar(sc, -152, 0, { b: 0.8 }).subtract(g.turn([[-60, 6.35], [4, 6.35]], { seg: 40 }), g.turn([[-3, 6.35], [-1.4, 7.6], [2, 9]], { seg: 40 }), g.turn([[-60, 2.4], [-30, 2.4]], { y: -9 }));
 c = c.subtract(g.both((s) => g.plate([[-146, -9.4], [-6, -9.4], [-6, -6.6], [-146, -6.6]], 2, { r: 1.2, b: 0, z: s * 15.6 })));
-g.part('Cano', c.bevel({ width: 0.5, segments: 2, angle: 28 }), g.mark(g.mark(M, 'DESERT EAGLE .50 AE', -74, -2.4, -15.4, 62, { font: 'sans' }), '.50 AE', -30, -2.4, 15.4, 18, { font: 'sans' }));
+g.part('Cano', c.bevel({ width: 0.5, segments: 2, angle: 28 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. .50', -74, -2.4, -15.4, 62, { font: 'sans' }), '.50 AE', -30, -2.4, 15.4, 18, { font: 'sans' }));
 g.part('Trilho', g.rail(-150, -4, 15.4, { base: 3 }), M);
 // ferrolho com braços laterais e estrias largas
 let f = g.bar(shape([[-16.4, -15], [16.4, -15], [16.4, 0], [11, 14.4], [-11, 14.4], [-16.4, 0]]), -246, -152, { b: 0.8 });
@@ -17,7 +17,7 @@ g.part('Cabeça do ferrolho', [g.turn([[-206, 11.6], [-160, 11.6], [-159, 10.6]]
 let a = g.plate([[-54, -15.4], [-55, -29], [-60, -32], [-112, -34], [-114, -40], [-168, -42], [-172, -56], [-188, -138], [-191, -144], [-243, -144], [-246, -138], [-232, -70], [-228, -50], [-234, -40], [-252, -30], [-262, -24.4], [-262, -20], [-250, -15.4]], 28, { r: 2.4, b: 2.8, seg: 3 });
 a = a.union(g.plate([[-108, -34], [-112, -50], [-119, -64], [-130, -69], [-152, -68], [-164, -61], [-170, -40]], 14.4, { r: 3, b: 2.6, seg: 3 }).subtract(g.plate([[-116, -38], [-119, -52], [-125, -60], [-134, -63], [-150, -62], [-160, -54], [-163, -38]], 40, { r: 5, b: 0 })));
 a = a.subtract(g.box(-163, -116, -38, -28, 9));
-g.part('Armação', a.bevel({ width: 0.5, segments: 2, angle: 45 }), g.mark(M, 'MARK XIX', -88, -24, 15, 24, { font: 'sans' }));
+g.part('Armação', a.bevel({ width: 0.5, segments: 2, angle: 45 }), g.mark(M, 'FB', -88, -24, 15, 24, { font: 'sans' }));
 // punho de borracha envolvente
 g.part('Punho', g.post([[-143, -247, -188, 33, 3.2], [-136, -246, -186, 34, 3], [-110, -238, -181, 34, 2.8], [-80, -231, -175, 33, 2.8], [-54, -227, -170, 32, 3], [-44, -227, -168, 31, 3.4]], { cap: [2.4, 1], steps: 7 }), g.grip(g.grip(g.rubber(), 'checker', [[-222, -56], [-180, -56], [-192, -132], [-240, -132]], { pitch: 1.7 }), 'bars', [[-184, -60], [-168, -60], [-182, -134], [-196, -134]], { pitch: 6, border: false }));
 g.part('Parafusos do punho', [g.screw(-208, -94, 17, 3.4, 'hex'), g.screw(-208, -94, -17, 3.4, 'hex')], aco);

@@ -1,68 +1,176 @@
 [
   {
     "id": "akm",
-    "name": "AKM",
+    "name": "Sertão",
     "tipo": "Fuzis",
-    "note": "União Soviética, 1959 · 7,62×39 mm · 880 mm · 3,1 kg"
+    "note": "Estilo AKM · 7,62×39 mm · 880 mm · 30 tiros"
   },
   {
     "id": "m4a1mk2",
-    "name": "M4A1 MK2 (Block II)",
+    "name": "Carcará",
     "tipo": "Fuzis",
-    "note": "Estados Unidos, SOPMOD Block II · 5,56×45 mm · 838 mm · trilho RIS II, luneta SU-230"
+    "note": "Estilo M4A1 · 5,56×45 mm · 838 mm · quatro trilhos, luneta curta e punho na frente"
   },
   {
     "id": "glock17",
-    "name": "Glock 17",
+    "name": "Mutuca",
     "tipo": "Pistolas",
-    "note": "Áustria, 4ª geração · 9×19 mm · 202 mm · 17 tiros · desmontável"
+    "note": "Estilo G17 · 9×19 mm · 202 mm · 17 tiros · desmontável"
   },
   {
     "id": "parafal",
-    "name": "ParaFAL (M964 A1)",
+    "name": "Boitatá",
     "tipo": "Fuzis",
-    "note": "Brasil, IMBEL · 7,62×51 mm · 1.095 mm (845 mm rebatido) · coronha dobrável"
+    "note": "Estilo ParaFAL · 7,62×51 mm · 1.095 mm (845 mm rebatido) · coronha dobrável"
   },
   {
     "id": "mp5a3",
-    "name": "HK MP5A3",
+    "name": "Quati",
     "tipo": "Submetralhadoras",
-    "note": "Alemanha · 9×19 mm · 700 mm (550 mm recolhida) · 30 tiros"
+    "note": "Estilo MP5A3 · 9×19 mm · 700 mm (550 mm recolhida) · 30 tiros"
   },
   {
     "id": "rem870",
-    "name": "Remington 870 Police",
+    "name": "Bacamarte",
     "tipo": "Escopetas",
-    "note": "EUA · calibre 12 · 978 mm · bomba, 4+1 cartuchos"
+    "note": "Estilo 870 · calibre 12 · 978 mm · bomba, 4+1 cartuchos"
   },
   {
     "id": "awm",
-    "name": "Accuracy International AWM",
+    "name": "Suindara",
     "tipo": "Fuzis",
-    "note": "Reino Unido · .338 Lapua Magnum · 1.230 mm · ferrolho, 5 tiros, luneta 5-25x56"
+    "note": "Estilo AWM · .338 · 1.230 mm · ferrolho, 5 tiros, luneta 5-25×56"
   },
   {
     "id": "scarl",
-    "name": "FN SCAR-L",
+    "name": "Onça",
     "tipo": "Fuzis",
-    "note": "Bélgica · 5,56×45 mm · 889 mm (coronha dobra) · 30 tiros"
+    "note": "Estilo SCAR-L · 5,56×45 mm · 889 mm (coronha dobra) · 30 tiros"
   },
   {
     "id": "ak47dragao",
-    "name": "AK-47 Dragão Supremo",
+    "name": "Dragão Supremo",
     "tipo": "Fuzis",
     "note": "Edição especial preta e ouro · dragão em relevo 3D dos dois lados · 880 mm · 30 tiros"
   },
   {
     "id": "puma",
-    "name": "Carabina Rossi Puma .357",
+    "name": "Boiadeira",
     "tipo": "Fuzis",
-    "note": "Brasil · .357 Magnum · 954 mm · ação de alavanca, 10 tiros"
+    "note": "Estilo das carabinas de vaqueiro · .357 Magnum · 954 mm · ação de alavanca, 10 tiros"
   },
   {
     "id": "ump45",
-    "name": "HK UMP45",
+    "name": "Caititu",
     "tipo": "Submetralhadoras",
-    "note": "Alemanha · .45 ACP · 690 mm, 450 mm dobrada · 25 tiros"
+    "note": "Estilo UMP45 · .45 ACP · 690 mm, 450 mm dobrada · 25 tiros"
+  },
+  {
+    "id": "gaviao",
+    "name": "Gavião",
+    "tipo": "Fuzis",
+    "note": "Estilo M16A4 · 5,56×45 mm · 1.007 mm · alça destacável, 30 tiros"
+  },
+  {
+    "id": "harpia",
+    "name": "Harpia",
+    "tipo": "Fuzis",
+    "note": "Estilo HK416 · 5,56×45 mm · 900 mm · pistão, guarda-mão de quatro trilhos, 30 tiros"
+  },
+  {
+    "id": "oncapreta",
+    "name": "Onça-Preta",
+    "tipo": "Fuzis",
+    "note": "Estilo SCAR-H · 7,62×51 mm · 965 mm · coronha dobrável, 20 tiros"
+  },
+  {
+    "id": "arara",
+    "name": "Arara",
+    "tipo": "Fuzis",
+    "note": "Estilo FAMAS · 5,56×45 mm · 758 mm · alça comprida, 25 tiros"
+  },
+  {
+    "id": "araponga",
+    "name": "Araponga",
+    "tipo": "Fuzis",
+    "note": "Estilo AUG · 5,56×45 mm · 804 mm · luneta curta na alça, 30 tiros"
+  },
+  {
+    "id": "jaguatirica",
+    "name": "Jaguatirica",
+    "tipo": "Fuzis",
+    "note": "Estilo SG 553 · 5,56×45 mm · 735 mm (504 mm dobrada) · 30 tiros"
+  },
+  {
+    "id": "guara",
+    "name": "Guará",
+    "tipo": "Fuzis",
+    "note": "Estilo G36C · 5,56×45 mm · 720 mm (500 mm dobrada) · 30 tiros"
+  },
+  {
+    "id": "arraia",
+    "name": "Arraia",
+    "tipo": "Fuzis",
+    "note": "Estilo F2000 · 5,56×45 mm · 691 mm · ejeta pela frente, luneta embutida, 30 tiros"
+  },
+  {
+    "id": "surucucu",
+    "name": "Surucucu",
+    "tipo": "Fuzis",
+    "note": "Estilo TAR-21 · 5,56×45 mm · 721 mm · mira de ponto vermelho, 30 tiros"
+  },
+  {
+    "id": "jiboia",
+    "name": "Jiboia",
+    "tipo": "Fuzis",
+    "note": "Estilo QBZ-95 · 5,8×42 mm · 746 mm · alça de transporte, 30 tiros"
+  },
+  {
+    "id": "corisco",
+    "name": "Corisco",
+    "tipo": "Fuzis",
+    "note": "Estilo Groza · 9×39 mm · 652 mm · punho dianteiro, 20 tiros"
+  },
+  {
+    "id": "marimbondo",
+    "name": "Marimbondo",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo M249 (Minimi) · 5,56×45 mm · 1.031 mm · cinta de 200 tiros"
+  },
+  {
+    "id": "queixada",
+    "name": "Queixada",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo M60 · 7,62×51 mm · 1.107 mm · cinta de 100 tiros"
+  },
+  {
+    "id": "lacraia",
+    "name": "Lacraia",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo PKM · 7,62×54 mm · 1.206 mm · cinta de 100 tiros"
+  },
+  {
+    "id": "agreste",
+    "name": "Agreste",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo RPK · 7,62×39 mm · 1.053 mm · carregador de 40 ou tambor de 75"
+  },
+  {
+    "id": "motosserra",
+    "name": "Motosserra",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo MG3 · 7,62×51 mm · 1.234 mm · 1.200 tiros por minuto"
+  },
+  {
+    "id": "caatinga",
+    "name": "Caatinga",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo Negev · 5,56×45 mm · 1.038 mm · bolsa de lona com 150 tiros"
+  },
+  {
+    "id": "tatu",
+    "name": "Tatu",
+    "tipo": "Metralhadoras leves",
+    "note": "Estilo RPD · 7,62×39 mm · 1.047 mm · tambor com cinta de 100 tiros"
   }
 ]

@@ -14,8 +14,10 @@ const placas = base.glsl('vec3 q=vec3(P.x*52.0+P.y*30.0, P.y*88.0-P.x*18.0, P.z*
 const escamas = base.glsl('vec2 q=rot2(P.xy*1000.0-vec2(-60.0,-60.0),24.0)/vec2(9.0,8.0); float best=0.0, bt=0.0; for(int k=0;k<3;k++){ float r=floor(q.y)+float(k)-1.0; float o=0.5*mod(r,2.0); vec2 c=vec2(floor(q.x-o)+0.5+o, r+0.9); vec2 d=(q-c)/vec2(0.56,1.0); float e=1.0-length(d); if(e>0.0&&q.y<c.y+0.02){ float h=1.0-0.25*float(k)+0.25*sqrt(e); if(h>best){ best=h; bt=smoothstep(0.0,0.12,e); } } } float n=noise(P*700.0); s.height+=0.0006*best; s.color*=mix(0.3,1.35,bt)*(1.0+0.15*n); s.rough=sat(s.rough+0.1*n);', {}, { label: 'Escamas' }).layer('cavitycolor', { color: '#020202', amount: 0.6 }).name('Escamas');
 const VISTE = { ouro: ['Botão da mola', 'Freio de boca', 'Vareta', 'Trava do tubo de gases', 'Cursor da alça', 'Tubo de gases', 'Bloco de gases', 'Bloco da massa', 'Massa de mira', 'Anel do guarda-mão', 'Argola dianteira', 'Rebites', 'Chapa da soleira', 'Portinhola da soleira', 'Espiga da coronha', 'Argola da coronha', 'Retém do carregador', 'Eixo do seletor'],
   placas: ['Caixa', 'Tampa', 'Guarda-mão', 'Telha', 'Coronha', 'Punho'], escamas: ['Carregador'], liso: ['Pino do guarda-mão', 'Seletor', 'Munhão', 'Cano', 'Bloco da alça', 'Alça de mira', 'Guarda-mato', 'Gatilho', 'Transportador do ferrolho'] };
+// a nossa marca corre pelo cano, em ouro, dos dois lados
+const gravado = [1, -1].reduce((m, s) => g.brand(m, 298, 0.4, 7 * s, 62, { model: 'DRAGÃO SUPREMO', cal: '7,62', serial: 'FB-26-009', look: 'linha', fill: '#ffb52e', depth: 4 }), liso).res(2);
 const BASE = {}, posta = g.part.bind(g), vista = (n) => (VISTE.ouro.includes(n) ? liga : VISTE.placas.includes(n) ? placas : VISTE.escamas.includes(n) ? escamas : VISTE.liso.includes(n) ? liso : null);
-g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], n === 'Caixa' ? g.hollow(placas, -258, -19, -28, 14, 14.9) : (vista(n) ?? k), o); };
+g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], n === 'Caixa' ? g.hollow(placas, -258, -19, -28, 14, 14.9) : n === 'Cano' ? gravado : (vista(n) ?? k), o); };
 const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => g.sculpt(m, res), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
 
 /* ---------- caixa em chapa estampada de 1,5 mm ---------- */
@@ -39,7 +41,7 @@ g.part('Caixa', caixa.bevel({ width: 0.35, segments: 2, angle: 50 }), g.hollow(m
 g.part('Munhão', [
   g.plate([[-20, -20], [-0.5, -20], [-0.5, 15.2], [-18.5, 20], [-20, 20]], 28.6, { b: 0.8 }).subtract(g.turn([[-21, 8.6], [-15, 8.6], [-14, 5.6], [-6, 5.6]])),
   g.box(-64, -18, -6, 8, 6, { r: 0.6, z: -12.6 }),
-], g.mark(g.spots(g.metal(), [[-10.7, 9.8, 2.9, 1], [-10.7, 9.8, 2.9, -1]]), '26-009', -10.4, 5.2, -14.3, 12, { font: 'sans' }));
+], g.mark(g.spots(g.metal(), [[-10.7, 9.8, 2.9, 1], [-10.7, 9.8, 2.9, -1]]), 'FB-26-009', -10.4, 5.2, -14.3, 13, { font: 'sans' }));
 const reb = [[-12, -3.6], [-29, -3.6], [-60.4, -21.7], [-244.8, -4.9], [-219.3, -17.7]];
 
 /* ---------- tampa da caixa, em dois andares ---------- */

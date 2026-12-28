@@ -1,11 +1,11 @@
-// Glock 17 (4ª geração), 9×19 mm. 202 mm de comprimento, 138 mm de altura com as miras, cano de 114 mm. x = 0 na boca do ferrolho.
-const g = gun('Glock 17', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.3 });
+// Rascunho, pistola de polímero 9 mm: 9×19 mm. 202 mm de comprimento, 138 mm de altura com as miras, cano de 114 mm. x = 0 na boca do ferrolho.
+const g = gun('Rascunho, pistola de polímero 9 mm', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.3 });
 const aco = g.steel('#6f7376', 0.32);
 // ferrolho: bloco de 25,5 mm com as quinas de cima chanfradas
 const sec = shape([[-12.7, -12.5], [12.7, -12.5], [12.7, 6.5], [10.6, 10.8], [-10.6, 10.8], [-12.7, 6.5]]);
 let f = g.bar(sec, -186, 0, { b: 0.7 });
 f = f.subtract(g.plate([[-99, -1.6], [-66, -1.6], [-66, 20], [-97, 20]], 16, { b: 0, z: 9 }), g.turn([[-14, 7.1], [4, 7.1]], { seg: 40 }), g.turn([[-14, 4.6], [4, 4.6]], { y: -8.6, seg: 32 }), g.both((s) => g.cuts(9, -178, -152, -10.4, 5.4, s * 12.7, { w: 1.6, d: 0.7 })), g.both((s) => g.plate([[-3, -13], [1, -13], [1, -8], [-1, -8]], 8, { b: 0, z: s * 14 })));
-g.part('Ferrolho', f.bevel({ width: 0.5, segments: 2, angle: 30 }), g.mark(g.mark(g.metal(), '9x19', -82, -6.5, 12.7, 13), 'MOD. 17', -40, -2, -12.7, 24, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.5, segments: 2, angle: 30 }), g.mark(g.mark(g.metal(), '9x19', -82, -6.5, 12.7, 13), 'FB', -40, -2, -12.7, 24, { font: 'sans' }));
 g.part('Tampa traseira', g.bar(sec.offset(-0.7), -186.9, -185, { b: 0.4 }), g.furniture('Preto'));
 // cano e capa sobre a janela
 g.part('Cano', [g.barrel([[-60, 6.9], [-1, 6.9], [1.2, 6.9]], 9.01), g.plate([[-97, -5], [-66.4, -5], [-66.4, 10.4], [-97, 10.4]], 15.4, { r: 0.8, b: 1.6 }).move(0, 0, 3.2)], aco);

@@ -6,6 +6,8 @@ import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
 import type { Studio } from '../doc/studio.ts';
 import type { Obj } from '../doc/types.ts';
 import type { Asset } from '../render/assets.ts';
+import { AVISO } from '../runtime/marca.ts';
+import { assina, dadosDe, seloDe, type Selo } from './assinatura.ts';
 import type { Frames } from './jogo.ts';
 import type { View } from '../render/view.ts';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -513,12 +515,13 @@ function clips(s: Studio, scene: THREE.Object3D, frames?: Frames): THREE.Animati
     return k;
   });
 }
-/** dá às imagens de um GLB o nome das texturas: é por ele que os motores chamam os arquivos que tiram de lá */
-export function nameImages(b: ArrayBuffer): Uint8Array {
+/** dá às imagens de um GLB o nome das texturas: é por ele que os motores chamam os arquivos que tiram de lá. Com selo, põe o aviso de direitos */
+export function nameImages(b: ArrayBuffer, selo?: Selo | null): Uint8Array {
   const d = new DataView(b),
     n = d.getUint32(12, true),
     J = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n)));
   for (const t of J.textures ?? []) if (t.name && J.images[t.source]) J.images[t.source].name ??= t.name;
+  if (selo) Object.assign(J.asset, dadosDe(selo));
   const s = strToU8(JSON.stringify(J)),
     m = Math.ceil(s.length / 4) * 4,
     out = new Uint8Array(b.byteLength - n + m),
@@ -547,6 +550,9 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
       if ((q as THREE.Mesh).isMesh) any = true;
     });
     if (!any) throw new Error('Não há nenhuma peça visível para exportar.');
+    // modelo com a marca gravada sai assinado: aviso e série nos dados do arquivo e o código escondido na malha
+    const selo = seloDe(s.objs.value);
+    if (selo) assina(scene, selo);
     o.onStep?.('Gravando o arquivo');
     await new Promise((r) => setTimeout(r, 10));
     if (o.format === 'glb') {
@@ -556,7 +562,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
         onlyVisible: true,
         maxTextureSize: o.tex ?? 2048,
       } as any)) as ArrayBuffer;
-      return { name: name + '.glb', data: nameImages(b), type: 'model/gltf-binary' };
+      return { name: name + '.glb', data: nameImages(b, selo), type: 'model/gltf-binary' };
     }
     if (o.format === 'usdz') {
       scene.traverse((q) => {
@@ -594,6 +600,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
       for (const w of L) n += w.i.length / 3;
       const b = new ArrayBuffer(84 + 50 * n),
         d = new DataView(b);
+      if (selo) new Uint8Array(b).set(strToU8(`FERRABRAS ${selo.serie} (c) 2026. Todos os direitos reservados.`));
       d.setUint32(80, n, true);
       let q = 84;
       for (const w of L)
@@ -623,7 +630,7 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
         nt += w.i.length / 3;
       }
       const h = strToU8(
-          `ply\nformat binary_little_endian 1.0\nelement vertex ${nv}\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face ${nt}\nproperty list uchar int vertex_indices\nend_header\n`,
+          `ply\nformat binary_little_endian 1.0\n${selo ? `comment ${selo.modelo} ${selo.serie}. ${AVISO}\n` : ''}element vertex ${nv}\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face ${nt}\nproperty list uchar int vertex_indices\nend_header\n`,
         ),
         out = new Uint8Array(h.length + nv * 27 + nt * 13),
         d = new DataView(out.buffer);
@@ -670,12 +677,13 @@ export async function exportModel(s: Studio, o: ExportOpts): Promise<OutFile> {
     }
     if (o.format === 'texturas') {
       files['LEIA.txt'] = strToU8(
-        'cor = cor de base (sRGB)\norm = R oclusão, G rugosidade, B metal (linear)\nnormal = mapa normal OpenGL (+Y)\nluz = emissão (sRGB)\n',
+        'cor = cor de base (sRGB)\norm = R oclusão, G rugosidade, B metal (linear)\nnormal = mapa normal OpenGL (+Y)\nluz = emissão (sRGB)\n' +
+          (selo ? `\n${selo.modelo}, série ${selo.serie}\n${AVISO}\n` : ''),
       );
       return { name: name + '_texturas.zip', data: zipSync(files, { level: 0 }), type: 'application/zip' };
     }
     // OBJ + MTL com mapas PBR
-    let obj = `# ${s.doc.value.name}\nmtllib ${name}.mtl\n`,
+    let obj = `# ${s.doc.value.name}\n${selo ? `# ${selo.modelo} ${selo.serie}. ${AVISO}\n` : ''}mtllib ${name}.mtl\n`,
       mtl = '',
       vo = 1;
     const f = (x: number) => +x.toFixed(6),

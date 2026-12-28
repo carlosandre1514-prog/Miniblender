@@ -1,12 +1,12 @@
-// HK UMP45 (1999), .45 ACP. 690 mm com a coronha aberta, cano de 200 mm. x = 0 na boca.
-const g = gun('HK UMP45', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.25 });
+// Rascunho, submetralhadora .45: .45 ACP. 690 mm com a coronha aberta, cano de 200 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora .45', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.25 });
 const M = g.metal(), P = g.furniture(), aco = g.steel('#6d7174', 0.32), preto = g.furniture('Preto');
 g.part('Cano', [g.barrel([[-180, 10], [-34, 9.4], [-2, 9.4], [0, 8.6]], 11.43), ...[90, 210, 330].map((a) => g.box(-24, -15, 8, 12.4, 6.4, { r: 0.8 }).rotate(a, 0, 0))], M);
 // caixa de polímero em seção de caixa, com o topo reto
 const sec = shape([[-17, -20], [17, -20], [18.6, -8], [18.6, 14], [14, 30], [9, 36], [-9, 36], [-14, 30], [-18.6, 14], [-18.6, -8]]).round(2.6);
 let cx = g.bar(sec, -404, -32, { b: 1.6 });
 cx = cx.subtract(g.bar(circle(12.4, 40), -60, 0), g.plate([[-252, 1], [-196, 1], [-196, 20], [-248, 20], [-252, 16]], 20, { r: 2, b: 0, z: 18 }), g.box(-176, -62, 15, 23, 12, { z: -20, r: 3 }), g.both((s) => g.plate(shape([[-46, -10], [-142, -10], [-142, 6], [-46, 6]]).round(4), 2, { b: 0.6, z: s * 19 })), g.both((s) => g.plate(shape([[-268, -14], [-392, -14], [-392, 4], [-268, 4]]).round(4), 2, { b: 0.6, z: s * 19 })), g.both((s) => g.cuts(7, -132, -56, -8, 4, s * 17.8, { w: 4, d: 1, round: true })));
-g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 42 }), g.mark(g.mark(P, 'UMP  .45 ACP', -300, 12, -17.8, 40, { font: 'sans' }), '162 - 004813', -330, -8, 17.6, 28, { font: 'mono' }));
+g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 42 }), g.mark(g.mark(P, 'FERRABRÁS  .45', -300, 12, -17.8, 40, { font: 'sans' }), '162 - 004813', -330, -8, 17.6, 28, { font: 'mono' }));
 g.part('Ferrolho', [g.turn([[-256, 13.6], [-190, 13.6]], { y: 8, seg: 48 }), g.box(-250, -226, 7, 15, 6, { z: 12.4, r: 1 })], aco);
 g.part('Manopla de armar', [g.turn([[0, 4], [3, 4.8], [22, 5.8], [25, 5]], { seg: 32 }).rotate(0, 90, 0).rotate(-14, 0, 0).move(-84, 19, -14)], preto);
 g.part('Guarda-mão inferior', g.body([[-146, -8, -30, 37, 4, 3], [-140, -8, -32, 38, 4, 3], [-70, -8, -30, 37, 4, 3], [-40, -8, -22, 33, 3.4, 2.8]], { cap: [1, 3], steps: 5 }).subtract(g.both((s) => g.cuts(6, -128, -62, -26, -12, s * 18.6, { w: 4, d: 1.1, round: true }))), P);

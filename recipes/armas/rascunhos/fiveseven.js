@@ -1,11 +1,11 @@
-// FN Five-seveN MK2 (2004), 5,7×28 mm. 208 mm de comprimento, 137 mm de altura, cano de 122 mm. x = 0 na boca.
-const g = gun('FN Five-seveN', { finish: 'Anodizado', stock: 'Preto', wear: 0.25 });
+// Rascunho, pistola 5,7: 5,7×28 mm. 208 mm de comprimento, 137 mm de altura, cano de 122 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola 5,7', { finish: 'Anodizado', stock: 'Preto', wear: 0.25 });
 const P = g.furniture(), aco = g.steel('#6d7174', 0.32);
 // ferrolho coberto de polímero
 const sec = shape([[-14, -13], [14, -13], [14.4, -2], [13, 6], [9, 12.4], [-9, 12.4], [-13, 6], [-14.4, -2]]).round(1.4);
 let f = g.bar(sec, -186, -5, { b: 1.2 });
 f = f.subtract(g.plate([[-110, 1], [-70, 1], [-70, 24], [-110, 24]], 18, { r: 1.4, b: 0, z: 7.6 }), g.turn([[-18, 6.4], [4, 6.4]], { seg: 40 }), g.both((s) => g.cuts(8, -182, -158, -11, 4, s * 14.4, { w: 1.8, d: 1, lean: -14 })), g.both((s) => g.plate([[-150, -5.4], [-20, -5.4], [-12, -8.4], [-150, -8.4]], 1.8, { r: 1, b: 0, z: s * 14.6 })));
-g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 34 }), g.mark(P, 'Five-seveN  Cal. 5.7x28', -76, -10.4, -14.2, 44, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 34 }), g.mark(P, 'FERRABRÁS  CAL. 5,7x28', -76, -10.4, -14.2, 44, { font: 'sans' }));
 g.part('Cano', [g.barrel([[-60, 6], [-1, 6], [0, 6]], 5.7), g.plate([[-109, -4], [-70.6, -4], [-70.6, 11], [-109, 11]], 17, { r: 0.8, b: 3 })], aco);
 g.part('Extrator', g.box(-128, -110, 1, 5, 3, { z: 13, r: 0.8 }), aco);
 let a = g.plate(shape([[-6, -13.4], [-5, -22], [-10, -28], [-62, -31], [-68, -36], [-128, -37], [-134, -56], [-150, -112], [-152, -115], [-200, -115], [-203, -110], [-195, -72], [-189, -50], [-190, -38], [-198, -26], [-203, -19], [-200, -14.4], [-188, -13.4]]).round(2.6), 30, { b: 4.4, seg: 4 });

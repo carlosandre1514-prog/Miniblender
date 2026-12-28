@@ -1,5 +1,5 @@
-// Škorpion vz. 61 (1961), 7,65×17 mm. 517 mm com a coronha aberta (270 mm fechada), cano de 115 mm. x = 0 na boca.
-const g = gun('Škorpion vz. 61', { finish: 'Oxidado', stock: 'Faia', wear: 0.35, stockColor: '#8a4a22' });
+// Rascunho, pistola automática 7,65: 7,65×17 mm. 517 mm com a coronha aberta (270 mm fechada), cano de 115 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola automática 7,65', { finish: 'Oxidado', stock: 'Faia', wear: 0.35, stockColor: '#8a4a22' });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28), W = g.furniture(undefined, 1);
 g.part('Cano', g.barrel([[-60, 7], [-18, 6.6], [-17, 6], [-2, 6], [0, 5.4]], 7.65), M);
 // caixa superior com o tubo do ferrolho e a janela de ejeção em cima
@@ -11,7 +11,7 @@ g.part('Botões de armar', g.both((s) => g.turn([[0, 3.4], [3, 3.4], [4, 6.2], [
 // caixa inferior com o alojamento do carregador
 let inf = g.plate(shape([[-34, -7.4], [-36, -20], [-44, -24], [-74, -26], [-78, -46], [-84, -50], [-112, -52], [-117, -46], [-117, -30], [-150, -31], [-186, -33], [-196, -40], [-220, -40], [-232, -30], [-254, -24], [-260, -16], [-260, -7.4]]).round(2.4), 25, { b: 1.8, seg: 3 });
 inf = inf.subtract(g.plate([[-82, -20], [-86, -70], [-112, -70], [-108, -20]], 17, { b: 0 }), g.both((s) => g.box(-108, -86, -42, -24, 1.4, { z: s * 12.6, r: 3 })), g.box(-160, -138, -36, -22, 6.4));
-g.part('Caixa inferior', inf.bevel({ width: 0.4, segments: 2, angle: 46 }), g.mark(g.mark(M, 'vz. 61   7,65', -206, -15, -12.6, 30, { font: 'sans' }), 'E 1744', -172, -15, 12.6, 16, { font: 'mono' }));
+g.part('Caixa inferior', inf.bevel({ width: 0.4, segments: 2, angle: 46 }), g.mark(g.mark(M, 'FB   7,65', -206, -15, -12.6, 30, { font: 'sans' }), 'E 1744', -172, -15, 12.6, 16, { font: 'mono' }));
 g.part('Guarda-mato', g.strip([[-117, -46], [-124, -56], [-136, -61], [-160, -60], [-176, -54], [-190, -42]], 3, 11, { smooth: 7, b: 1 }), M);
 g.part('Gatilho', g.trigger(-150, -30, { h: 23, w: 7, curve: 6, d: 6 }), M);
 const c = g.mag({ x: -97.4, y: -34, len: 102, d: 26, w: 16.4, lean: 3, radius: 260, ribs: [0.5], rib: 0.7, ribw: 5, r: 2.4, foot: [2, 1.6] });

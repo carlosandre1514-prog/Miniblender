@@ -29,6 +29,9 @@ describe('formas básicas', () => {
     solid(K.cylinder(0.5, 1, { segments: 64 }), { vol: PI / 4, euler: 2 });
     solid(K.cylinder(0.5, 1, { hole: 0.3, segments: 64 }), { vol: PI * 0.16, euler: 0 });
     solid(K.cylinder(0.5, 1, { hole: 0.3, bevel: 0.02 }), { euler: 0 });
+    // em milímetros o arredondamento de 32 bits não pode abrir a tampa
+    solid(K.cylinder(3, 58.8, { segments: 32 }), { euler: 2 });
+    solid(K.cylinder(7.62, 414.3, { segments: 48, bevel: 0.3 }), { euler: 2 });
     solid(K.cone(0.5, 1, { segments: 64 }), { vol: PI / 12, euler: 2 });
     solid(K.capsule(0.25, 1), { vol: PI * 0.0625 * 0.5 + (4 / 3) * PI * 0.015625, tol: 0.03, euler: 2 });
     solid(K.torus(0.5, 0.15), { vol: 2 * PI ** 2 * 0.5 * 0.0225, tol: 0.03, euler: 0 });
@@ -246,6 +249,40 @@ describe('campos de distância', () => {
         .sub(sdf.cylinder(0.1, 2))
         .mesh({ detail: 60 }),
     );
+  });
+  test('distância de contorno com muitos lados e furos igual à conta feita lado por lado', () => {
+    const anel = (n: number, r: number, k: number, cx = 0): [number, number][] =>
+        Array.from({ length: n }, (_, i) => {
+          const a = (i / n) * 2 * PI,
+            q = r * (1 + 0.25 * Math.cos(k * a));
+          return [cx + q * Math.cos(a), q * Math.sin(a)];
+        }),
+      L = [anel(97, 1, 5), anel(40, 0.22, 3, 0.35), anel(11, 0.12, 0, -0.4)],
+      forma = new H.Shape(L),
+      campo = sdf.extrude(forma, 0.6);
+    // distância com sinal calculada do jeito mais simples possível
+    const certo = (x: number, y: number, z: number) => {
+      let d = Infinity,
+        dentro = false;
+      for (const l of L)
+        l.forEach(([ax, ay], i) => {
+          const [bx, by] = l[(i + 1) % l.length],
+            ux = bx - ax,
+            uy = by - ay,
+            t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy)));
+          d = Math.min(d, Math.hypot(x - ax - ux * t, y - ay - uy * t));
+          if (ay > y !== by > y && x < ax + ((y - ay) / uy) * ux) dentro = !dentro;
+        });
+      const a = dentro ? -d : d,
+        b = Math.abs(z) - 0.3;
+      return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0));
+    };
+    let err = 0;
+    for (let i = 0; i < 4000; i++) {
+      const p = [((i * 0.618034) % 1) * 3.2 - 1.6, ((i * 0.754878) % 1) * 3.2 - 1.6, ((i * 0.56984) % 1) * 1.2 - 0.6] as const;
+      err = Math.max(err, Math.abs(campo.dist(...p) - certo(...p)));
+    }
+    expect(err).toBeLessThan(1e-5);
   });
 });
 

@@ -1,5 +1,5 @@
-// IMI Uzi (1954), 9×19 mm. 640 mm com a coronha metálica aberta, cano de 260 mm. x = 0 na boca.
-const g = gun('Uzi', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.45 });
+// Rascunho, submetralhadora de ferrolho envolvente: 9×19 mm. 640 mm com a coronha metálica aberta, cano de 260 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora de ferrolho envolvente', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.45 });
 const M = g.metal(), P = g.furniture(), aco = g.steel('#6d7174', 0.32);
 g.part('Cano', g.barrel([[-120, 9], [-30, 8.4], [-2, 8.4], [0, 7.6]], 9.01), g.metal('Oxidado'));
 // porca do cano, recartilhada
@@ -10,7 +10,7 @@ g.part('Trava da porca', g.plate([[-76, 17], [-60, 19], [-56, 22], [-64, 24.6], 
 const sec = shape([[-22, -26], [22, -26], [22.4, 14], [19, 26], [15, 29], [-15, 29], [-19, 26], [-22.4, 14]]).round(2.4);
 let cx = g.bar(sec, -368, -74, { b: 0.8 });
 cx = cx.subtract(g.plate([[-214, 2], [-154, 2], [-154, 20], [-214, 20]], 20, { r: 3, b: 0, z: 20 }), g.both((s) => g.bar(circle(2.6, 20).scale(0.8, 1), -360, -226, { y: 9, z: s * 23.4 })), g.both((s) => g.bar(circle(2.6, 20).scale(0.8, 1), -360, -226, { y: -6, z: s * 23.6 })), g.both((s) => g.bar(circle(2.6, 20).scale(0.8, 1), -146, -84, { y: 9, z: s * 23.4 })), g.both((s) => g.bar(circle(2.6, 20).scale(0.8, 1), -146, -84, { y: -6, z: s * 23.6 })), g.plate([[-318, 24], [-172, 24], [-172, 40], [-318, 40]], 9, { r: 3, b: 0 }));
-g.part('Caixa', cx.bevel({ width: 0.6, segments: 2, angle: 40 }), g.mark(g.mark(M, 'UZI  SMG  CAL. 9 mm PARA', -262, -16, 22.1, 52, { font: 'sans' }), '073416', -330, 1.4, -22.3, 22, { font: 'mono' }));
+g.part('Caixa', cx.bevel({ width: 0.6, segments: 2, angle: 40 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. 9x19', -262, -16, 22.1, 52, { font: 'sans' }), '073416', -330, 1.4, -22.3, 22, { font: 'mono' }));
 g.part('Ferrolho', [g.bar(shape([[-18, -20], [18, -20], [18, 18], [-18, 18]]).round(5), -330, -156), g.box(-196, -172, 4, 12, 5, { z: 17, r: 1 })], aco);
 // tampa com a alavanca de armar entalhada para a linha de mira
 g.part('Tampa superior', [g.bar(shape([[-19, 26.4], [19, 26.4], [18, 30.6], [14, 32.4], [-14, 32.4], [-18, 30.6]]).round(1), -340, -98, { b: 0.8 }).subtract(g.plate([[-306, 24], [-176, 24], [-176, 40], [-306, 40]], 7.6, { r: 3, b: 0 }))], M);

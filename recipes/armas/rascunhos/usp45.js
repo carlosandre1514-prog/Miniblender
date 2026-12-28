@@ -1,11 +1,11 @@
-// HK USP (1993), .45 ACP. 200 mm de comprimento, 141 mm de altura, cano de 112 mm. x = 0 na boca.
-const g = gun('HK USP .45', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.3 });
+// Rascunho, pistola .45 de polímero: .45 ACP. 200 mm de comprimento, 141 mm de altura, cano de 112 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola .45 de polímero', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.3 });
 const M = g.metal(), aco = g.steel('#6d7174', 0.32), P = g.furniture();
 const sec = shape([[-14.6, -13], [14.6, -13], [14.6, 4], [11, 12.4], [-11, 12.4], [-14.6, 4]]);
 let f = g.bar(sec, -184, 0, { b: 0.8 });
 f = f.subtract(g.plate([[-104, -1], [-66, -1], [-66, 24], [-104, 24]], 20, { r: 1, b: 0, z: 8 }), g.turn([[-14, 8], [4, 8]], { seg: 40 }), g.turn([[-14, 5.4], [4, 5.4]], { y: -9.4, seg: 32 }), g.both((s) => g.cuts(9, -180, -156, -12.2, 6, s * 14.6, { w: 1.5, d: 0.9 })), g.plate([[-6, -14], [2, -14], [2, -6]], 60, { b: 0 }));
 f = f.subtract(g.both((s) => g.plate([[-40, 6], [2, 6], [2, 14], [-46, 14]], 4, { b: 0, z: s * 15.2 })));
-g.part('Ferrolho', f.bevel({ width: 0.5, segments: 2, angle: 28 }), g.mark(M, 'USP  .45 Auto', -44, -5, -14.6, 34, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.5, segments: 2, angle: 28 }), g.mark(M, 'FERRABRÁS  .45', -44, -5, -14.6, 34, { font: 'sans' }));
 g.part('Cano', [g.barrel([[-60, 7.8], [-1, 7.8], [1, 7.8]], 11.43), g.plate([[-103, -6], [-66.6, -6], [-66.6, 11.8], [-103, 11.8]], 20, { r: 0.8, b: 2 })], aco);
 g.part('Anel de vedação', g.turn([[-3, 8.2], [-2.4, 8.4], [-1, 8.4], [-0.4, 8]], { bore: 7.6, seg: 40 }), g.rubber('#6a2418'));
 g.part('Guia da mola', g.turn([[-6, 5], [-1.4, 5], [-0.4, 4.2]], { y: -9.4, seg: 28 }), g.furniture('Preto'));

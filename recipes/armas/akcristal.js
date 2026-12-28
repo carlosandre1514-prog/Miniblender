@@ -1,6 +1,6 @@
 // AK "Dragão de Cristal": cristal roxo aceso, placas de osso e espinhos sobre uma AK de pedra negra, feita a partir da ficha enviada pelo usuário.
 // 880 mm de comprimento, 70 mm de largura. Milímetros, x = 0 na frente da caixa.
-const g = gun('AK Dragão de Cristal', { finish: 'Oxidado', stock: 'Preto', wear: 0 });
+const g = gun('Dragão de Cristal', { finish: 'Oxidado', stock: 'Preto', wear: 0 });
 /* ---------- controles e materiais ---------- */
 const brilho = param('brilho', 1, { min: 0, max: 3, label: 'Brilho dos cristais' });
 const corC = param('cor', '#8a1cff', { label: 'Cor do cristal' });
@@ -36,8 +36,10 @@ const placas = brasa, preto = mat({ color: '#4d465c', rough: 0.4, metal: 0.55 })
   .layer('cavitycolor', { color: '#050308', amount: 0.5 }).layer('edgewear', { color: '#a39ab8', amount: 0.55, metal: 1, rough: 0.28 }).name('Metal negro');
 const PEDRA = ['Tampa', 'Guarda-mão', 'Telha', 'Punho'], PRETO = ['Caixa', 'Botão da mola', 'Vareta', 'Trava do tubo de gases', 'Alça de mira', 'Cursor da alça', 'Massa de mira', 'Transportador do ferrolho', 'Anel do guarda-mão', 'Cano', 'Freio de boca', 'Bloco da massa', 'Bloco de gases', 'Tubo de gases', 'Bloco da alça', 'Seletor', 'Eixo do seletor', 'Guarda-mato', 'Retém do carregador', 'Munhão', 'Rebites', 'Pino do guarda-mão'];
 const gatilho = mat({ color: '#2a1140', rough: 0.25, metal: 0.4 }).glsl(`s.emit=mix(${v3(0.8)},vec3(0.7,0.03,0.9),0.4)*(0.25+0.75*smoothstep(0.2,0.9,CAV+0.4*fbm(P*90.0,3)))*$b;`, { b: 0.8 * brilho }, { label: 'Gatilho aceso' }).name('Gatilho');
+// a nossa marca, clara no metal negro, dos dois lados do bloco da massa de mira
+const gravado = [1, -1].reduce((m, s) => g.brand(m, 345, -4.2, 8 * s, 19, { model: 'DRAGÃO DE CRISTAL', cal: '7,62', serial: 'FB-26-030', look: 'placa', fill: '#cdbcf0', depth: 5 }), preto).res(2.5);
 const BASE = {}, posta = g.part.bind(g);
-g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], n === 'Caixa' ? g.hollow(preto, -258, -19, -28, 14, 14.9) : PEDRA.includes(n) ? placas : n === 'Gatilho' ? gatilho : PRETO.includes(n) ? preto : k, o); };
+g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], n === 'Caixa' ? g.hollow(preto, -258, -19, -28, 14, 14.9) : PEDRA.includes(n) ? placas : n === 'Bloco da massa' ? gravado : n === 'Gatilho' ? gatilho : PRETO.includes(n) ? preto : k, o); };
 const aco = g.steel(), escuro = g.steel('#6d6f70', 0.36), S = (m, res = 0.7) => g.sculpt(m, res), aoX = (r, x0, x1, y, c = 0) => sdf.cylinder(r, x1 - x0, c).rotate(0, 0, 90).move((x0 + x1) / 2, y, 0);
 
 /* ---------- caixa em chapa estampada de 1,5 mm ---------- */

@@ -1,5 +1,5 @@
-// Thompson M1928 (1928), .45 ACP, tambor de 50 tiros. 857 mm de comprimento, cano de 267 mm mais o compensador. x = 0 na boca.
-const g = gun('Thompson M1928', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.4 });
+// Rascunho, submetralhadora .45 de tambor: .45 ACP, tambor de 50 tiros. 857 mm de comprimento, cano de 267 mm mais o compensador. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora .45 de tambor', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.4 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 // compensador Cutts com rasgos em cima e a massa de mira
 let cutts = g.turn([[-54, 11], [-53, 12.4], [-46, 12.4], [-45, 11.4], [-8, 11.4], [-6, 12.2], [-1, 12.2], [0, 11]], { seg: 64 });
@@ -13,7 +13,7 @@ g.part('Cano', g.barrel([...alet, [-196, 9.6], [-190, 9.3], [-56, 8.4], [-50, 8.
 // caixa usinada
 let cx = g.plate([[-318, 15], [-318, -26], [-322, -29], [-622, -29], [-634, -26], [-636, -12], [-620, 6], [-606, 17], [-596, 20], [-322, 20]], 33, { r: 2, b: 2, seg: 3 });
 cx = cx.subtract(g.plate([[-476, 4], [-476, 24], [-404, 24], [-400, 18], [-400, 4]], 22, { r: 2, b: 0, z: 14 }), g.plate([[-560, 14], [-380, 14], [-380, 26], [-560, 26]], 9, { r: 3, b: 0 }), g.both((s) => g.box(-588, -492, -20, -14, 1.6, { z: s * 16.8, r: 2 })));
-g.part('Caixa', cx.bevel({ width: 0.45, segments: 2, angle: 40 }), g.mark(g.mark(g.mark(M, 'THOMPSON SUBMACHINE GUN', -540, 8, -16.5, 86, { font: 'sans' }), 'CALIBRE .45 AUTOMATIC CARTRIDGE', -540, 1, -16.5, 86, { font: 'sans' }), 'AUTO-ORDNANCE CORPORATION', -556, 0, 16.5, 80, { font: 'sans' }));
+g.part('Caixa', cx.bevel({ width: 0.45, segments: 2, angle: 40 }), g.mark(g.mark(g.mark(M, 'FERRABRÁS', -540, 8, -16.5, 86, { font: 'sans' }), 'CALIBRE .45 AUTOMATIC CARTRIDGE', -540, 1, -16.5, 86, { font: 'sans' }), 'AUTO-ORDNANCE CORPORATION', -556, 0, 16.5, 80, { font: 'sans' }));
 g.part('Ferrolho', g.plate([[-478, 2], [-402, 2], [-402, 17], [-478, 17]], 24, { r: 2, b: 1 }), aco);
 // alavanca de armar em cima, com o entalhe da mira
 g.part('Alavanca de armar', [g.turn([[0, 5], [4, 5], [5, 9.6], [7, 10.8], [13, 10.8], [15, 9.6]], { seg: 56 }).rotate(0, 0, 90).move(-424, 19, 0).subtract(g.box(-440, -410, 28.6, 44, 5)), g.box(-438, -410, 15, 22, 8, { r: 1 })], M);

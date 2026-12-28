@@ -1,4 +1,4 @@
-// BACAMARTE 12 (escopeta de bomba, no estilo da Remington 870), calibre 12. 978 mm, cano de 470 mm (18,5 pol), 4+1 tiros. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
+// BACAMARTE 12 (escopeta de bomba, no estilo 870), calibre 12. 978 mm, cano de 470 mm (18,5 pol), 4+1 tiros. Milímetros, x = 0 na frente da caixa, y = 0 no eixo do cano.
 const g = gun('Bacamarte', { finish: 'Oxidado', stock: 'Preto', stockColor: '#1d2022', wear: 0.3 });
 const M = g.metal(undefined, g.wear * 0.4), F = g.metal(), liso = g.metal(undefined, 0), aco = g.steel('#8a8e91', 0.28);
 const pol = mat('plastic', { color: '#1d2022', rough: 0.54, grain: 0.7 }).layer('bump', { size: 0.0007, depth: 0.00002, oct: 2 }).layer('cavitycolor', { color: '#0a0a09', amount: 0.35 }).layer('scratch', { amount: 0.08, scale: 1.6, depth: 0.2 }).layer('dust', { color: '#6f7072', amount: 0.06 }).name('Polímero');

@@ -1,7 +1,7 @@
-// M16A4 (1998), 5,56×45 mm. 1006 mm de ponta a ponta, cano de 508 mm, alça de transporte destacável.
-const g = gun('M16A4', { finish: 'Anodizado', stock: 'Preto', wear: 0.4 });
+// Rascunho, fuzil longo 5,56: 5,56×45 mm. 1006 mm de ponta a ponta, cano de 508 mm, alça de transporte destacável.
+const g = gun('Rascunho, fuzil longo 5,56', { finish: 'Anodizado', stock: 'Preto', wear: 0.4 });
 const M = g.metal(), F = g.metal('Fosfatizado');
-g.ar15({ mark: 'M16A4  CAL 5.56MM', tube: 0 });
+g.ar15({ mark: 'FERRABRÁS  CAL. 5,56x45', tube: 0 });
 g.stanag(-55, -17);
 g.part('Cano', g.barrel([[-4, 12], [20, 8], [306, 8], [307, 9.5], [340, 9.5], [341, 9.2], [470, 9.2], [471, 6.4], [486, 6.4]], 5.56), F);
 g.birdcage(471, { len: 44 });

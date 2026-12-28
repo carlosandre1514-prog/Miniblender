@@ -1,5 +1,5 @@
-// Ingram MAC-10 (1970), .45 ACP. 548 mm com a coronha aberta (269 mm sem ela), cano de 146 mm. x = 0 na boca.
-const g = gun('Ingram MAC-10', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.5 });
+// Rascunho, submetralhadora .45 compacta: .45 ACP. 548 mm com a coronha aberta (269 mm sem ela), cano de 146 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora .45 compacta', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.5 });
 const M = g.metal(), aco = g.steel('#6d7174', 0.32);
 // cano com a rosca grossa do silenciador
 const rosca = [[-46, 11]];
@@ -8,7 +8,7 @@ g.part('Cano', g.barrel([[-90, 11], ...rosca, [-8, 9.4], [-2, 9.4], [0, 8.4]], 1
 // caixa superior de chapa: tampo reto com a fresta da alavanca
 let sup = g.bar(shape([[-23, -14], [23, -14], [23, 21], [20, 24], [-20, 24], [-23, 21]]).round(1.2), -266, -44, { b: 0.7 });
 sup = sup.subtract(g.plate([[-168, -3], [-108, -3], [-108, 15], [-168, 15]], 16, { r: 3, b: 0, z: 23 }), g.plate([[-214, 16], [-88, 16], [-88, 30], [-214, 30]], 8.4, { r: 3, b: 0 }));
-g.part('Caixa superior', sup.bevel({ width: 0.5, segments: 2, angle: 40 }), g.mark(g.mark(M, 'INGRAM  M10  CAL .45 AUTO', -196, 6, 23.1, 56, { font: 'sans' }), 'MILITARY ARMAMENT CORP.  POWDER SPRINGS, GA. U.S.A.', -156, 8, -23.1, 104, { font: 'sans' }));
+g.part('Caixa superior', sup.bevel({ width: 0.5, segments: 2, angle: 40 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. .45', -196, 6, 23.1, 56, { font: 'sans' }), 'FERRABRÁS', -156, 8, -23.1, 104, { font: 'sans' }));
 g.part('Ferrolho', [g.bar(shape([[-18, -11], [18, -11], [18, 19], [-18, 19]]).round(2), -236, -96), g.box(-150, -128, 0, 8, 5, { z: 17.6, r: 1 })], aco);
 g.part('Alavanca de armar', [g.turn([[0, 4], [5, 4], [6, 9], [8, 10], [15, 10], [17, 8.6]], { seg: 48 }).rotate(0, 0, 90).move(-112, 22, 0).subtract(g.box(-126, -98, 32, 48, 4.6))], g.knurl(M, -130, -90, 10));
 // caixa inferior com o punho e o alojamento do carregador

@@ -567,7 +567,7 @@ export function SoundDialogs({ s, edit }: { s: Studio; edit: () => void }) {
       <input
         class="find"
         type="search"
-        placeholder="Procurar: AK-47, passos, vidro…"
+        placeholder="Procurar: fuzil, passos, vidro…"
         aria-label="Procurar som"
         value={q}
         onInput={(e) => setQ(e.currentTarget.value)}

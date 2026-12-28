@@ -1,11 +1,11 @@
-// KRISS Vector SMG (2009), .45 ACP. 617 mm com a coronha aberta, cano de 140 mm. x = 0 na boca.
-const g = gun('KRISS Vector', { finish: 'Anodizado', stock: 'Preto', wear: 0.2 });
+// Rascunho, submetralhadora .45 de recuo baixo: .45 ACP. 617 mm com a coronha aberta, cano de 140 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora .45 de recuo baixo', { finish: 'Anodizado', stock: 'Preto', wear: 0.2 });
 const M = g.metal(), P = g.furniture(), aco = g.steel('#6d7174', 0.32), preto = g.furniture('Preto');
 g.part('Cano', g.barrel([[-120, 9.4], [-12, 9.4], [-11.4, 8.4], [-2, 8.4], [0, 7.6]], 11.43), M);
 // caixa inferior: bloco alto na frente, onde o ferrolho desce, e alojamento do carregador
 let inf = g.plate(shape([[-22, 22], [-20, 6], [-24, -16], [-36, -34], [-40, -80], [-46, -94], [-54, -98], [-104, -106], [-110, -98], [-106, -62], [-112, -50], [-128, -36], [-206, -26], [-262, -20], [-326, -14], [-332, -4], [-332, 22]]).round(4), 38, { b: 3.4, seg: 4 });
 inf = inf.subtract(g.bar(circle(12, 40), -44, 10), g.plate([[-54, -60], [-60, -130], [-102, -130], [-96, -60]], 30, { b: 0 }), g.both((s) => g.plate(shape([[-40, 14], [-42, -18], [-52, -32], [-54, -74], [-92, -80], [-92, -54], [-104, -38], [-104, 14]]).round(4), 2.4, { b: 1, z: s * 19.4 })), g.both((s) => g.plate(shape([[-122, 14], [-122, -22], [-196, -14], [-196, 14]]).round(4), 2, { b: 0.8, z: s * 19.4 })));
-g.part('Caixa inferior', inf.bevel({ width: 0.4, segments: 2, angle: 46 }), g.mark(g.mark(P, 'KRISS', -90, -4, -18, 26, { font: 'display' }), 'VECTOR .45', -90, -4, 18, 28, { font: 'display' }));
+g.part('Caixa inferior', inf.bevel({ width: 0.4, segments: 2, angle: 46 }), g.mark(g.mark(P, 'FB', -90, -4, -18, 26, { font: 'display' }), 'CAL. .45', -90, -4, 18, 28, { font: 'display' }));
 g.part('Placas laterais', g.both((s) => g.plate(shape([[-46, 8], [-47, -16], [-56, -30], [-58, -68], [-86, -72], [-86, -50], [-98, -34], [-98, 8]]).round(3), 1.6, { b: 0.5, z: s * 18.6 })), M);
 // caixa superior com janela de ejeção e trilho de ponta a ponta
 let sup = g.plate(shape([[-18, 20], [-18, 44], [-24, 52], [-318, 52], [-334, 46], [-340, 34], [-340, 20]]).round(3), 34, { b: 3, seg: 3 });
@@ -21,7 +21,7 @@ g.part('Gatilho', g.trigger(-186, -28, { h: 30, w: 8, curve: 6.4, d: 7 }), preto
 g.part('Seletor', g.both((s) => join([cylinder(5.6, 4, { segments: 32, bevel: 0.8 }).rotate(90, 0, 0).move(-246, -6, s * 19.4), g.plate([[-244, -2.6], [-226, -3], [-224, -6], [-226, -9], [-244, -9.4]], 3.4, { r: 1.6, b: 1, z: s * 21 })])), preto);
 g.part('Retém do carregador', g.both((s) => cylinder(5, 4, { segments: 32, bevel: 0.8 }).rotate(90, 0, 0).move(-116, -44, s * 18)), preto);
 g.part('Retém do ferrolho', g.plate([[-150, -4], [-132, -4], [-130, 6], [-138, 10], [-150, 8]], 3.4, { r: 2, b: 1, z: -19.6 }), preto);
-// carregador do tipo Glock, levemente inclinado
+// carregador reto de pistola, levemente inclinado
 const c = g.mag({ x: -78, y: -70, len: 122, d: 36, w: 25, lean: 4, r: 3, foot: [3, 7] });
 g.part('Carregador', [c.body, c.foot], preto);
 g.part('Pinos', [g.pin(-52, 14, 3.4, 39.4, { b: 0.8 }), g.pin(-204, 2, 3.4, 39.4, { b: 0.8 }), g.pin(-318, 6, 3.4, 39.4, { b: 0.8 }), g.pin(-196, -22, 1.8, 37)], aco);

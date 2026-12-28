@@ -1,12 +1,12 @@
-// Luger P08 (1908), 9×19 mm. 222 mm de comprimento, 135 mm de altura, cano de 100 mm. x = 0 na boca.
-const g = gun('Luger P08', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.4 });
+// Rascunho, pistola de ferrolho articulado: 9×19 mm. 222 mm de comprimento, 135 mm de altura, cano de 100 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola de ferrolho articulado', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.4 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 g.part('Cano', [g.barrel([[-104, 9.4], [-99, 9.4], [-92, 8.4], [-20, 6.8], [-19, 7.8], [-3, 7.6], [0, 7.4]], 9.01), g.turn([[-104, 11], [-102.6, 11.6], [-99, 11.6], [-98, 10.6]], { seg: 48 })], M);
 g.part('Massa de mira', [g.plate([[-18, 6.6], [-16, 9.6], [-10, 14], [-7.6, 14], [-5, 9.4], [-4, 6.6]], 3, { r: 0.8, b: 0.6 }), g.box(-18, -4, 6, 9, 7, { r: 0.8 })], M);
 // receptor com o garfo de trás
 let r = g.plate([[-102, 9.6], [-126, 9.6], [-150, 9.8], [-160, 7], [-178, 5], [-196, 6.6], [-207, 6], [-211, 0], [-208, -9], [-102, -9.6]], 21, { r: 2, b: 2.6, seg: 3 });
 r = r.subtract(g.box(-215, -128, -2, 20, 13), g.turn([[-140, 7], [-108, 7]], { seg: 32 }));
-g.part('Receptor', r.bevel({ width: 0.35, segments: 2, angle: 40 }), g.mark(M, 'S/42', -122, 1.6, 10.5, 9, { font: 'serif' }));
+g.part('Receptor', r.bevel({ width: 0.35, segments: 2, angle: 40 }), g.mark(M, 'FB', -122, 1.6, 10.5, 9, { font: 'serif' }));
 // ferrolho de joelho: corpo, elo da frente, botões serrilhados e elo de trás
 g.part('Ferrolho', [g.turn([[-150, 6.4], [-128, 6.4], [-127, 5.6]], { seg: 36 }), g.plate([[-150, -4], [-150, 8.6], [-146, 12], [-132, 12], [-128, 9], [-128, -4]], 13, { r: 1.6, b: 1.6 })], aco);
 g.part('Extrator', g.box(-146, -126, 11, 13.4, 5, { r: 0.8 }), M);

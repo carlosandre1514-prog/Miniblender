@@ -1,0 +1,247 @@
+{
+  "marca": "FERRABRÁS",
+  "segredo_sha256": "4a259cbcb7e88b8f32f747ee759eeb2d7e452af6a5263c0c1ba3a13f4fc1ab45",
+  "criado": "2026-12-28",
+  "armas": [
+    {
+      "serie": "FB-26-001",
+      "nome": "Sertão",
+      "receita": "recipes/armas/akm.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "8c84c2a2f208902b16d2438291edd2efea22676ffc9808b6ee892174e3a5e152"
+    },
+    {
+      "serie": "FB-26-002",
+      "nome": "Carcará",
+      "receita": "recipes/armas/m4a1mk2.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "82ef34a227b335f7fc8077697142cf7168d9039403e5384eb6689588372233d2"
+    },
+    {
+      "serie": "FB-26-003",
+      "nome": "Mutuca",
+      "receita": "recipes/armas/glock17.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "7baac991ad4ca89756eb9b09b7facc680735411807b0fbc59eeb5ea390c10ee2"
+    },
+    {
+      "serie": "FB-26-004",
+      "nome": "Boitatá",
+      "receita": "recipes/armas/parafal.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "beaa44221d2718998c9af546710ad832c6918e8eef91fb9a32d25b86e91fc8d6"
+    },
+    {
+      "serie": "FB-26-005",
+      "nome": "Quati",
+      "receita": "recipes/armas/mp5a3.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "4df29f7d43b773527c29325a6570749c0ee19c08cefc4128d415dd0cca9075d7"
+    },
+    {
+      "serie": "FB-26-006",
+      "nome": "Bacamarte",
+      "receita": "recipes/armas/rem870.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "e3c5b74d16aeb2b2079dc0bf5ca2e1b0d990bd5737b82bd2ff7bf59e315af696"
+    },
+    {
+      "serie": "FB-26-007",
+      "nome": "Suindara",
+      "receita": "recipes/armas/awm.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "57dd32db2c94c40729c6a206d4bf4046e12290551ac0585c46c10cdf5f095e25"
+    },
+    {
+      "serie": "FB-26-008",
+      "nome": "Onça",
+      "receita": "recipes/armas/scarl.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "6306e949da68d12ce8fb6b66963ad8c358005f257b969e9e9d3f3c213cfe7a9b"
+    },
+    {
+      "serie": "FB-26-009",
+      "nome": "Dragão Supremo",
+      "receita": "recipes/armas/ak47dragao.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "7a099540e6905e3633a4376e94e035a5296c7ab8b3cfec51f2c778d198ad8d12"
+    },
+    {
+      "serie": "FB-26-010",
+      "nome": "Boiadeira",
+      "receita": "recipes/armas/puma.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "443681833be6f49426310fafb6ea2816ef215e0e442e0dedc945d41811358f19"
+    },
+    {
+      "serie": "FB-26-011",
+      "nome": "Caititu",
+      "receita": "recipes/armas/ump45.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "841e3b1f6dfba5fcb8fae30a54893c45f3604552fe8be2ab01fcbfb77eea43c8"
+    },
+    {
+      "serie": "FB-26-012",
+      "nome": "Gavião",
+      "receita": "recipes/armas/gaviao.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "64fa97525e9a6d7981a00cae5d95daf7fcb2d94c7a47536504ea79f27d006a83"
+    },
+    {
+      "serie": "FB-26-013",
+      "nome": "Harpia",
+      "receita": "recipes/armas/harpia.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "6376585f00cf3c0c4231c7e0e34f892b3847c138995a06141be3161c3d401289"
+    },
+    {
+      "serie": "FB-26-014",
+      "nome": "Onça-Preta",
+      "receita": "recipes/armas/oncapreta.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "9ac3bc04d35f7bf6fc17add9cead0ffb5aa4fc49cb1b3e1f25d55041ede3581f"
+    },
+    {
+      "serie": "FB-26-015",
+      "nome": "Arara",
+      "receita": "recipes/armas/arara.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "7fb2994df3362895e4abe24e0419a0df139c3b02ac818409fdf63c66a5afdb54"
+    },
+    {
+      "serie": "FB-26-016",
+      "nome": "Araponga",
+      "receita": "recipes/armas/araponga.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "38d1ca5e79721973f7f442062d043fd4b272b944a2990ed8c7a21770283bcebf"
+    },
+    {
+      "serie": "FB-26-017",
+      "nome": "Jaguatirica",
+      "receita": "recipes/armas/jaguatirica.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "264a1f6649f86986754bdae4d3d5181cdce65137d408f16004a1256f3d77845d"
+    },
+    {
+      "serie": "FB-26-018",
+      "nome": "Guará",
+      "receita": "recipes/armas/guara.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "a6d4189782368c94bd8cd299271d78a6bd29274415679cd736eeea82ac512ca2"
+    },
+    {
+      "serie": "FB-26-019",
+      "nome": "Arraia",
+      "receita": "recipes/armas/arraia.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "06cf1f27d36a0eac98c8cd785c340cdcba6f666118b7222288dea84a01e18996"
+    },
+    {
+      "serie": "FB-26-020",
+      "nome": "Surucucu",
+      "receita": "recipes/armas/surucucu.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "9e8b73c8e6d95faddaa8b5f2561054767790b63005c5e3784af755a6e7957f5e"
+    },
+    {
+      "serie": "FB-26-021",
+      "nome": "Jiboia",
+      "receita": "recipes/armas/jiboia.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "d2cf22a2408d86ecad1364c8f5375ef1c21e8fec3336879d36dc53e2c5aa860f"
+    },
+    {
+      "serie": "FB-26-022",
+      "nome": "Corisco",
+      "receita": "recipes/armas/corisco.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "9267072c8fb972d16c1a87971859d6b52d651835bcbc81afb681de3513f5101b"
+    },
+    {
+      "serie": "FB-26-023",
+      "nome": "Marimbondo",
+      "receita": "recipes/armas/marimbondo.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "69bb3817bf1ca13106be44494e951d7fd922bec95e57d9357bfd72f0146ccd73"
+    },
+    {
+      "serie": "FB-26-024",
+      "nome": "Queixada",
+      "receita": "recipes/armas/queixada.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "576059e7b64d2e6230952434a3d3321281b97ee87aeedf5d0ab2c7df6d3f379a"
+    },
+    {
+      "serie": "FB-26-025",
+      "nome": "Lacraia",
+      "receita": "recipes/armas/lacraia.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "c202bcce27e4dad701c9b88ddffd03e880904eea11b4f4b43dfb3618eb12d660"
+    },
+    {
+      "serie": "FB-26-026",
+      "nome": "Agreste",
+      "receita": "recipes/armas/agreste.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "75c15eb135dfa80d7465594fc0cf9798340be39f6d27c502ec5cfc67eae83d8c"
+    },
+    {
+      "serie": "FB-26-027",
+      "nome": "Motosserra",
+      "receita": "recipes/armas/motosserra.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "405a3be5369c3334ca4e2698d527e3fb83a03d3360eca70ccebd5011ad12cc63"
+    },
+    {
+      "serie": "FB-26-028",
+      "nome": "Caatinga",
+      "receita": "recipes/armas/caatinga.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "92833b99afee238a2f850d8e67715b9911ebdc917d840642e32d0e8783140e0a"
+    },
+    {
+      "serie": "FB-26-029",
+      "nome": "Tatu",
+      "receita": "recipes/armas/tatu.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "18efd41bdd4fbf1a0c9eab09c20f63d4dd9a2ee264073e59ab36ab20933126d0"
+    },
+    {
+      "serie": "FB-26-030",
+      "nome": "Dragão de Cristal",
+      "receita": "recipes/armas/akcristal.js",
+      "registrada": "2026-12-28",
+      "mudou": "2026-12-28",
+      "receita_sha256": "ea1d779d78e4bad444175a02be1bc03f863d3e4f625ef3da9a2254e0ce7a0a85"
+    }
+  ]
+}

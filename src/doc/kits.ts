@@ -35,13 +35,19 @@ const K = (
   estojo,
 });
 export const KITS: Kit[] = [
-  K('ak47', 'AK-47', '7,62×39, sem quebra-chamas', 'tiro_ak47', 'bala', 'ak47', 'ak', [39, 'aco']),
-  K('m4a1', 'M4A1', '5,56×45, quebra-chamas de fendas', 'tiro_m4', 'bala', 'm4a1', 'ar', [45, 'latao']),
-  K('scarl', 'SCAR-L', '5,56×45, cadência baixa', 'tiro_m4', 'bala', 'scarl', 'ar', [45, 'latao']),
-  K('parafal', 'Parafal', '7,62×51, pancada pesada', { modelo: 'tiro_m4', tamanho: 1.25 }, 'bala', 'parafal', 'ar', [51, 'latao']),
-  K('awm', 'AWM', '.338, fuzil de ferrolho', 'tiro_sniper', 'bala', 'awm', 'ferrolho', [70, 'latao']),
-  K('mp5', 'MP5', '9 mm automática', { modelo: 'tiro_pistola', tamanho: 0.9 }, 'bala', 'mp5', 'submetralhadora', [19, 'latao']),
-  K('ump45', 'UMP45', '.45 automática', { modelo: 'tiro_pistola', tamanho: 1.1 }, 'bala', 'ump45', 'submetralhadora', [23, 'latao']),
+  K('ak47', 'Fuzil 7,62×39', 'sem quebra-chamas', 'tiro_ak47', 'bala', 'ak47', 'ak', [39, 'aco']),
+  K('m4a1', 'Carabina 5,56×45', 'quebra-chamas de fendas', 'tiro_m4', 'bala', 'm4a1', 'ar', [45, 'latao']),
+  K('scarl', 'Fuzil 5,56×45', 'cadência baixa', 'tiro_m4', 'bala', 'scarl', 'ar', [45, 'latao']),
+  K('parafal', 'Fuzil 7,62×51', 'pancada pesada', { modelo: 'tiro_m4', tamanho: 1.25 }, 'bala', 'parafal', 'ar', [51, 'latao']),
+  K('awm', 'Fuzil de precisão .338', 'ferrolho', 'tiro_sniper', 'bala', 'awm', 'ferrolho', [70, 'latao']),
+  K('mp5', 'Submetralhadora 9 mm', 'automática, seca', { modelo: 'tiro_pistola', tamanho: 0.9 }, 'bala', 'mp5', 'submetralhadora', [
+    19,
+    'latao',
+  ]),
+  K('ump45', 'Submetralhadora .45', 'automática, grave', { modelo: 'tiro_pistola', tamanho: 1.1 }, 'bala', 'ump45', 'submetralhadora', [
+    23,
+    'latao',
+  ]),
   K('glock17', 'Pistola 9 mm', 'estalo curto', 'tiro_pistola', 'bala', 'glock17', 'pistola', [19, 'latao']),
   K('deagle', 'Pistola pesada', '.50 AE', { modelo: 'tiro_pistola', tamanho: 1.6 }, 'bala', 'deagle', 'pistola', [33, 'latao']),
   K('escopeta', 'Escopeta calibre 12', 'chumbo e muita fumaça', 'tiro_escopeta', '', 'calibre12', 'escopeta', [70, 'plastico']),

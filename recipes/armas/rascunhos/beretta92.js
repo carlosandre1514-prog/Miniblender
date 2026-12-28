@@ -1,12 +1,12 @@
-// Beretta 92FS (1987), 9×19 mm. 217 mm de comprimento, 137 mm de altura, cano de 125 mm exposto pelo ferrolho aberto. x = 0 na boca.
-const g = gun('Beretta 92FS', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.35 });
+// Rascunho, pistola 9 mm: 9×19 mm. 217 mm de comprimento, 137 mm de altura, cano de 125 mm exposto pelo ferrolho aberto. x = 0 na boca.
+const g = gun('Rascunho, pistola 9 mm', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.35 });
 const M = g.metal(), aco = g.steel('#6d7174', 0.32);
 // ferrolho aberto em cima: anel da frente, trilhos dos lados e bloco traseiro
 const sec = shape([[-13.4, -10.4], [13.4, -10.4], [14.2, -4], [13, 6], [9.6, 12.4], [5, 14], [-5, 14], [-9.6, 12.4], [-13, 6], [-14.2, -4]]).round(1.2);
 let f = g.bar(sec, -190, -4, { b: 0.8 });
 f = f.subtract(g.plate([[-117, 30], [-117, 13], [-107, 0.4], [-32, 0.4], [-20, 13], [-20, 30]], 60, { r: 1.5, b: 0 }), g.bar(circle(8.1, 40), -120, 4), g.turn([[-30, 5.4], [4, 5.4]], { y: -9.6, seg: 32 }));
 f = f.subtract(g.both((s) => g.cuts(12, -186, -160, -9.6, 9, s * 13.2, { w: 1.1, d: 0.9 })), g.both((s) => g.plate([[-104, -5.4], [-22, -5.4], [-8, -7], [-8, -12], [-104, -12]], 2, { r: 0.5, b: 0, z: s * 14.6 })));
-g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 32 }), g.mark(M, 'MOD. 92FS  CAL. 9 PARABELLUM', -64, -2.8, -13.8, 62, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 32 }), g.mark(M, 'FERRABRÁS  CAL. 9x19', -64, -2.8, -13.8, 62, { font: 'sans' }));
 g.part('Cano', [g.barrel([[-116, 8], [-92, 8], [-90, 7.4], [-2, 7.4], [0, 7.4]], 9.01), g.plate([[-116, -4], [-90, -4], [-90, 8.6], [-116, 8.6]], 17.4, { r: 1, b: 3 })], aco);
 g.part('Guia da mola', g.turn([[-40, 3.6], [-6, 3.6], [-4.4, 4.6], [-2.6, 4.6], [-2, 3.8]], { y: -9.8, seg: 28 }), aco);
 g.part('Extrator', g.box(-118, -98, -3.6, 0.4, 3, { z: 12.6, r: 0.8 }), aco);

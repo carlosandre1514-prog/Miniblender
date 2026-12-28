@@ -1,4 +1,4 @@
-// MUTUCA 9 mm (pistola de armação de polímero, no estilo da Glock 17), 9×19 mm. 202 mm de comprimento, 139 mm de altura com o carregador, ferrolho de 186 × 25,5 mm. Milímetros, x = 0 na frente do ferrolho, y = 0 no eixo do cano.
+// MUTUCA 9 mm (pistola de armação de polímero, no estilo G17), 9×19 mm. 202 mm de comprimento, 139 mm de altura com o carregador, ferrolho de 186 × 25,5 mm. Milímetros, x = 0 na frente do ferrolho, y = 0 no eixo do cano.
 const g = gun('Mutuca', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1f2327', wear: 0.28 });
 const preto = (w = g.wear) => mat({ color: '#3a3d41', rough: 0.46, metal: 0.6 })
   .glsl('float a=fbm(P*22.0,4), b=noise(P*2600.0); s.color*=1.0+0.08*a+0.06*b; s.rough=sat(s.rough+0.06*a+0.05*b); s.height+=0.000004*b;', {}, { label: 'Nitreto fosco' })

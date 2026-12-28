@@ -1,5 +1,5 @@
-// MP 40 (1940), 9×19 mm. 833 mm com a coronha aberta, cano de 251 mm. x = 0 na boca.
-const g = gun('MP 40', { finish: 'Oxidado', stock: 'Baquelite', wear: 0.45, stockColor: '#3a1a10' });
+// Rascunho, submetralhadora de coronha dobrável: 9×19 mm. 833 mm com a coronha aberta, cano de 251 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora de coronha dobrável', { finish: 'Oxidado', stock: 'Baquelite', wear: 0.45, stockColor: '#3a1a10' });
 const M = g.metal(), B = g.furniture(), aco = g.steel('#8a8d90', 0.28);
 // cano, gancho de apoio e barra de resina
 g.part('Cano', g.barrel([[-246, 12], [-196, 11.4], [-190, 9.6], [-60, 8.4], [-58, 8.4], [-24, 8]], 9.01, { crown: false }), M);
@@ -10,7 +10,7 @@ g.part('Porca do cano', [g.bar(shape(gearShape({ teeth: 28, radius: 20.4, depth:
 // tubo da caixa com a ranhura da alavanca de armar
 let tubo = g.turn([[-508, 18], [-507, 19], [-263, 19], [-262, 18]], { seg: 72 });
 tubo = tubo.subtract(g.plate([[-438, -2], [-300, -2], [-300, 5], [-430, 5], [-430, 12], [-438, 12]], 22, { r: 1, b: 0, z: -16 }), g.plate([[-352, -7], [-296, -7], [-296, 10], [-352, 10]], 16, { r: 3, b: 0, z: 17 }));
-g.part('Caixa', tubo.bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(g.mark(M, 'M.P. 40', -470, 8, 17.2, 26, { font: 'serif' }), 'bnz 41   4482', -386, 13, 13.6, 30, { font: 'serif' }));
+g.part('Caixa', tubo.bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(g.mark(M, 'FB', -470, 8, 17.2, 26, { font: 'serif' }), 'FB 4482', -386, 13, 13.6, 30, { font: 'serif' }));
 g.part('Ferrolho', g.turn([[-420, 16.6], [-290, 16.6]], { seg: 48 }), aco);
 g.part('Alavanca de armar', [g.turn([[0, 4], [14, 4], [16, 6.4], [28, 7], [31, 5]], { seg: 32 }).rotate(0, 90, 0).move(-322, 1.4, -14), g.box(-334, -312, -2, 4.8, 6, { z: -18, r: 1 })], M);
 // receptáculo do carregador

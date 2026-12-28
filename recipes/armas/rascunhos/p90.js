@@ -1,5 +1,5 @@
-// FN P90 (1991), 5,7×28 mm. 500 mm de comprimento, 210 mm de altura, 55 mm de largura, cano de 263 mm. x = 0 na boca.
-const g = gun('FN P90', { finish: 'Anodizado', stock: 'Preto', wear: 0.2 });
+// Rascunho, submetralhadora 5,7: 5,7×28 mm. 500 mm de comprimento, 210 mm de altura, 55 mm de largura, cano de 263 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora 5,7', { finish: 'Anodizado', stock: 'Preto', wear: 0.2 });
 const P = g.furniture(), M = g.metal(), aco = g.steel('#6d7174', 0.32);
 // quebra-chamas com furos em espiral
 let qc = g.turn([[-52, 9], [-50, 10.4], [-44, 10.4], [-42, 9.6], [-3, 9.6], [-1, 8.8], [0, 8]], { seg: 56 }).subtract(g.turn([[-34, 6.4], [4, 6.4]], { seg: 40 }));
@@ -17,7 +17,7 @@ g.part('Soleira', g.plate([[-497, 18], [-502, 12], [-503, -60], [-499, -108], [-
 // caixa superior com a mira em anel
 let cs = g.bar(shape([[-20, 8], [20, 8], [20, 22], [15, 31], [-15, 31], [-20, 22]]).round(3), -208, -66, { b: 1.4 });
 cs = cs.subtract(g.both((s) => g.box(-196, -92, 14.6, 20, 3, { z: s * 21, r: 1.6 })));
-g.part('Caixa superior', cs.bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(M, 'FN P90  Cal. 5.7 x 28', -140, 11, 19.8, 46, { font: 'sans' }));
+g.part('Caixa superior', cs.bevel({ width: 0.4, segments: 2, angle: 40 }), g.mark(M, 'FERRABRÁS  CAL. 5,7x28', -140, 11, 19.8, 46, { font: 'sans' }));
 g.part('Alavanca de armar', g.both((s) => join([g.plate([[-122, 14], [-110, 14], [-106, 17.4], [-110, 21], [-122, 21]], 9, { r: 2, b: 1.2, z: s * 25 })])), g.furniture('Preto'));
 let torre = g.plate(shape([[-96, 30], [-104, 40], [-122, 62], [-136, 76], [-196, 78], [-214, 72], [-226, 48], [-230, 30]]).round(5), 26, { b: 3, seg: 3 });
 torre = torre.subtract(g.bar(circle(9.4, 40), -240, -80, { y: 61 }), g.both((s) => g.plate(shape([[-140, 38], [-150, 54], [-200, 54], [-212, 38]]).round(4), 6, { b: 0.8, z: s * 13 })));

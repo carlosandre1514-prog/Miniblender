@@ -1,12 +1,12 @@
-// Mauser C96 (1896), 7,63×25 mm. 312 mm de comprimento, 155 mm de altura, cano de 140 mm, cabo de vassoura. x = 0 na boca.
-const g = gun('Mauser C96', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.45 });
+// Rascunho, pistola 7,63: 7,63×25 mm. 312 mm de comprimento, 155 mm de altura, cano de 140 mm, cabo de vassoura. x = 0 na boca.
+const g = gun('Rascunho, pistola 7,63', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.45 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 g.part('Cano', g.barrel([[-142, 11], [-136, 10], [-120, 8.6], [-30, 7], [-29, 7], [-2, 6.8], [0, 6.6]], 7.63), M);
 g.part('Massa de mira', [g.plate([[-22, 6], [-18, 9], [-13, 14.4], [-10.6, 14.4], [-9, 9], [-7, 6]], 3, { r: 0.8, b: 0.5 }), g.turn([[-22, 7.4], [-21, 7.9], [-8, 7.9], [-7, 7.4]], { seg: 40 })], M);
 // extensão do cano com o ferrolho por dentro
 let ext = g.plate([[-136, 10.6], [-146, 12.4], [-206, 12.4], [-210, 14], [-240, 14], [-262, 11], [-272, 8], [-272, -8], [-136, -10]], 21, { r: 1.6, b: 2, seg: 3 });
 ext = ext.subtract(g.box(-206, -168, 3, 24, 13), g.turn([[-300, 6.4], [-168, 6.4]], { y: 2, seg: 32 }), g.both((s) => g.plate([[-150, 2], [-196, 2], [-196, -5], [-150, -5]], 1.6, { r: 2, b: 0, z: s * 10.8 })));
-g.part('Extensão do cano', ext.bevel({ width: 0.35, segments: 2, angle: 40 }), g.mark(g.mark(M, 'WAFFENFABRIK MAUSER  OBERNDORF A/N', -198, -3, -10.4, 62, { font: 'serif' }), '7,63', -160, 6.6, 10.5, 10, { font: 'serif' }));
+g.part('Extensão do cano', ext.bevel({ width: 0.35, segments: 2, angle: 40 }), g.mark(g.mark(M, 'FERRABRÁS', -198, -3, -10.4, 62, { font: 'serif' }), '7,63', -160, 6.6, 10.5, 10, { font: 'serif' }));
 g.part('Ferrolho', [g.turn([[-286, 5.4], [-285, 6.2], [-170, 6.2], [-168, 5]], { y: 2, seg: 32 }), g.box(-205, -169, 1, 8.6, 11.6, { r: 1.6 }), g.plate([[-288, -5], [-288, 9], [-276, 9], [-274, -5]], 17, { r: 2, b: 1.8 })], g.grip(aco, 'lines', [[-289, 9], [-275, 9], [-275, -5], [-289, -5]], { pitch: 1.5, border: false }));
 g.part('Alça de mira', [g.plate([[-150, 12], [-206, 12], [-208, 15.6], [-198, 17.4], [-150, 14.6]], 11, { r: 0.8, b: 0.7 }), g.box(-207, -203, 15, 20, 11, { r: 0.6 }).subtract(g.box(-212, -200, 18, 24, 2)), g.box(-184, -174, 14, 19.4, 14.4, { r: 1 })], M);
 // armação: caixa do carregador à frente do gatilho

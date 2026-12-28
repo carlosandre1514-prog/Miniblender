@@ -1,9 +1,9 @@
-// Smith & Wesson Modelo 29 (1955), .44 Magnum, cano de 6½ polegadas. 305 mm de comprimento. A boca do cano fica em x = -7.
-const g = gun('S&W Model 29', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.25, stockColor: '#7a4226' });
+// Rascunho, revólver .44: .44 Magnum, cano de 6½ polegadas. 305 mm de comprimento. A boca do cano fica em x = -7.
+const g = gun('Rascunho, revólver .44', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.25, stockColor: '#7a4226' });
 const M = g.metal(), aco = g.steel('#9a9da0', 0.24);
 let cano = g.barrel([[-166, 11.2], [-160, 10.8], [-9, 9.4], [-7, 9]], 10.9);
 cano = join([cano, g.plate([[-166, 6], [-166, 15], [-13, 15], [-10, 12], [-10, 6]], 7, { r: 0.8, b: 0.6 }).subtract(...Array.from({ length: 38 }, (_, i) => g.box(-162 + i * 3.6, -161 + i * 3.6, 14.6, 16, 5))), g.plate([[-166, -4], [-166, -17], [-160, -19], [-114, -19], [-106, -14], [-104, -8]], 11, { r: 2, b: 2.4, seg: 3 })]);
-g.part('Cano', cano, g.mark(g.mark(M, 'SMITH & WESSON', -70, -1, -9.8, 48, { font: 'serif' }), '44 MAGNUM', -66, -1, 9.8, 32, { font: 'serif' }));
+g.part('Cano', cano, g.mark(g.mark(M, 'FERRABRÁS', -70, -1, -9.8, 48, { font: 'serif' }), 'CAL. .44', -66, -1, 9.8, 32, { font: 'serif' }));
 g.part('Massa de mira', [g.plate([[-41, 14.6], [-19, 23], [-14, 23], [-14, 14.6]], 3.2, { r: 0.6, b: 0.4 })], M);
 g.part('Rampa vermelha', g.plate([[-30, 18.4], [-19.4, 22.6], [-18.6, 18.4]], 3.3, { b: 0 }), mat({ color: '#c2281c', rough: 0.4 }));
 g.part('Vareta do extrator', g.turn([[-162, 2.8], [-116, 2.8], [-115, 3.8], [-106, 3.8], [-105, 3]], { y: -13, seg: 24 }), g.knurl(aco, -116, -104, 3.8, { y: -13 }));

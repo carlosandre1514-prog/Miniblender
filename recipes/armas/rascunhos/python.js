@@ -1,12 +1,12 @@
-// Colt Python (1955), .357 Magnum, cano de 6 polegadas. 292 mm de comprimento, 140 mm de altura. A boca do cano fica em x = -7.
-const g = gun('Colt Python', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.25 });
+// Rascunho, revólver .357: .357 Magnum, cano de 6 polegadas. 292 mm de comprimento, 140 mm de altura. A boca do cano fica em x = -7.
+const g = gun('Rascunho, revólver .357', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.25 });
 const M = g.metal(), aco = g.steel('#9a9da0', 0.24);
 // cano com alojamento inteiro da vareta e fita ventilada
 let cano = g.bar(shape([[-8.6, 0], [-8.6, -12], [-7.4, -18], [7.4, -18], [8.6, -12], [8.6, 0]]).round(3).union(circle(9.4, 48)), -152, -7, { b: 0.9 });
 cano = cano.subtract(g.turn([[-77, 4.53], [-3, 4.53]], { seg: 32 }), g.turn([[-10, 4.5], [-8.6, 6], [-5, 8]], { seg: 32 }), g.bar(circle(4.4, 32), -158, -96, { y: -11.4 }));
 let fita = g.plate([[-152, 7], [-152, 17], [-17, 17], [-11, 14], [-9, 7]], 8, { r: 1, b: 0.8 });
 fita = fita.subtract(...[-134, -100, -66].map((x) => g.plate([[x, 9.4], [x, 12.6], [x + 22, 12.6], [x + 22, 9.4]], 20, { r: 1.5, b: 0 })), ...Array.from({ length: 32 }, (_, i) => g.box(-148 + i * 3.6, -147 + i * 3.6, 16.6, 18, 5)));
-g.part('Cano', join(cano.bevel({ width: 0.4, segments: 2, angle: 40 }), fita), g.mark(g.mark(M, 'PYTHON 357', -74, -2, -9.2, 40, { font: 'serif' }), '.357 MAGNUM CTG', -84, -10, 8.6, 44, { font: 'serif' }));
+g.part('Cano', join(cano.bevel({ width: 0.4, segments: 2, angle: 40 }), fita), g.mark(g.mark(M, 'FERRABRÁS', -74, -2, -9.2, 40, { font: 'serif' }), 'CAL. .357', -84, -10, 8.6, 44, { font: 'serif' }));
 g.part('Massa de mira', g.plate([[-31, 16], [-16, 23], [-12, 23], [-12, 16]], 3.2, { r: 0.6, b: 0.4 }), M);
 g.part('Vareta do extrator', g.turn([[-150, 2.6], [-104, 2.6], [-103, 3.6], [-94, 3.6], [-93, 2.8]], { y: -11.4, seg: 24 }), g.knurl(aco, -104, -92, 3.6, { y: -11.4 }));
 // armação com a janela do tambor

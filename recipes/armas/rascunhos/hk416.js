@@ -1,7 +1,7 @@
-// HK416 D (2004), 5,56×45 mm, pistão de gases. 885 mm aberto, cano de 368 mm, guarda-mão com quatro trilhos.
-const g = gun('HK416', { finish: 'Anodizado', stock: 'Preto', wear: 0.3 });
+// Rascunho, carabina de pistão: 5,56×45 mm, pistão de gases. 885 mm aberto, cano de 368 mm, guarda-mão com quatro trilhos.
+const g = gun('Rascunho, carabina de pistão', { finish: 'Anodizado', stock: 'Preto', wear: 0.3 });
 const M = g.metal(), F = g.metal('Fosfatizado');
-g.ar15({ mark: 'HK416  Kal. 5,56mm x 45', tube: 172 });
+g.ar15({ mark: 'FERRABRÁS  CAL. 5,56x45', tube: 172 });
 g.stanag(-55, -17, { len: 186, look: g.metal('Fosfatizado') });
 g.part('Cano', g.barrel([[-4, 14], [150, 10.4], [208, 10.4], [210, 9.6], [330, 9.6], [331, 7], [346, 7]], 5.56), F);
 g.birdcage(330, { len: 47, r: 11 });

@@ -1,10 +1,10 @@
-// Walther PPK (1931), 7,65 mm. 155 mm de comprimento, 100 mm de altura, cano de 83 mm. x = 0 na boca.
-const g = gun('Walther PPK', { finish: 'Oxidado', stock: 'Preto', wear: 0.3 });
+// Rascunho, pistola compacta 7,65: 7,65 mm. 155 mm de comprimento, 100 mm de altura, cano de 83 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola compacta 7,65', { finish: 'Oxidado', stock: 'Preto', wear: 0.3 });
 const M = g.metal(), aco = g.steel('#7d8184', 0.28);
 const sec = shape([[-10.6, -9.6], [10.6, -9.6], [10.8, 0], [9.6, 6], [6, 10], [2.8, 11], [-2.8, 11], [-6, 10], [-9.6, 6], [-10.8, 0]]).round(1);
 let f = g.bar(sec, -136, -1, { b: 0.8 });
 f = f.subtract(g.plate([[-86, -0.6], [-58, -0.6], [-58, 24], [-86, 24]], 16, { r: 1, b: 0, z: 7 }), g.turn([[-14, 6], [4, 6]], { seg: 40 }), g.both((s) => g.cuts(12, -133, -113, -8.6, 5.4, s * 10.7, { w: 0.9, d: 0.7 })), g.both((s) => g.plate([[-10, -10], [2, -10], [2, -5], [-5, -6]], 4, { b: 0, z: s * 12 })));
-g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 34 }), g.mark(g.mark(M, 'Mod. PPK  Cal. 7.65 m/m', -52, -2, -10.7, 44, { font: 'serif' }), '103725', -100, -5, 10.7, 15, { font: 'mono' }));
+g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 34 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. 7,65', -52, -2, -10.7, 44, { font: 'serif' }), '103725', -100, -5, 10.7, 15, { font: 'mono' }));
 g.part('Cano', [g.barrel([[-60, 5.8], [-1, 5.8], [1.4, 5.8]], 7.65), g.plate([[-85.4, -3], [-58.6, -3], [-58.6, 9.6], [-85.4, 9.6]], 14, { r: 0.8, b: 3 })], aco);
 let a = g.plate([[-4, -9.9], [-4, -16], [-8, -19.4], [-46, -21], [-50, -25], [-91, -27], [-94, -40], [-106, -84], [-108, -87], [-143, -87], [-146, -82], [-139, -56], [-134.6, -42], [-136, -30], [-146, -20], [-155, -13], [-154, -10], [-147, -8.6], [-138, -9.9]], 19.6, { r: 1.8, b: 2.4, seg: 3 });
 a = a.union(g.strip([[-48, -22], [-49, -32], [-53, -42], [-62, -46.4], [-78, -46.4], [-88, -43], [-95, -37]], 4.4, 9.4, { smooth: 6, b: 1.4 }));

@@ -99,7 +99,7 @@ describe('efeitos prontos', () => {
     // a arma que tem o soquete recebe o efeito nele sem pedir
     expect(effectOf('x', 'tiro_ak47', undefined, (s) => s === 'soquete_boca').peca).toBe('soquete_boca');
     expect(effectOf('x', 'tiro_ak47', undefined, () => false).peca).toBeUndefined();
-    expect(fxPreset('Tiro de AK-47')?.id).toBe('tiro_ak47');
+    expect(fxPreset('Tiro de fuzil 7,62')?.id).toBe('tiro_ak47');
   });
 });
 

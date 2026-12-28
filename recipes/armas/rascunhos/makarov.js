@@ -1,5 +1,5 @@
-// Makarov PM (1951), 9×18 mm. 161 mm de comprimento, 127 mm de altura, cano de 93 mm. x = 0 na boca.
-const g = gun('Makarov PM', { finish: 'Oxidado', stock: 'Baquelite', wear: 0.4 });
+// Rascunho, pistola 9×18: 9×18 mm. 161 mm de comprimento, 127 mm de altura, cano de 93 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola 9×18', { finish: 'Oxidado', stock: 'Baquelite', wear: 0.4 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 const sec = shape([[-11, -10.6], [11, -10.6], [11.2, 0], [10, 6], [6.4, 10], [3, 11], [-3, 11], [-6.4, 10], [-10, 6], [-11.2, 0]]).round(1);
 let f = g.bar(sec, -146, -1, { b: 0.9 });

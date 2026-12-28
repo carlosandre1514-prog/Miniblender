@@ -78,6 +78,9 @@ describe('catálogo de armas', () => {
       expect(A.length).toBeGreaterThan(1);
       expect(r.objs.filter((o) => /^eixo_/.test(o.id)).length).toBeGreaterThan(1);
       expect(r.objs.some((o) => /^soquete_/.test(o.id))).toBe(true);
+      // toda arma leva a nossa marca com número de série, e o cano onde entra a assinatura escondida
+      expect(seloDe(r.objs)?.serie).toMatch(/^FB-26-\d{3}$/);
+      expect(r.objs.some((o) => o.id === 'Cano' && o.mesh)).toBe(true);
       // tirar e colocar são metades: uma termina fora e a outra começa fora
       for (const c of A.filter((c) => !c.loop && !/^Tirar /.test(c.name)))
         for (const [k, p] of poseAt(c, c.seconds)) {

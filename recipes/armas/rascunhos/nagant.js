@@ -1,5 +1,5 @@
-// Nagant M1895, 7,62×38 mm R. 235 mm de comprimento, cano de 114 mm, sete tiros. A boca do cano fica em x = -7.
-const g = gun('Nagant M1895', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.5 });
+// Rascunho, revólver 7,62: 7,62×38 mm R. 235 mm de comprimento, cano de 114 mm, sete tiros. A boca do cano fica em x = -7.
+const g = gun('Rascunho, revólver 7,62', { finish: 'Oxidado', stock: 'Nogueira', wear: 0.5 });
 const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 g.part('Cano', g.barrel([[-118, 9.6], [-112, 9.2], [-104, 8.4], [-9, 6.6], [-7, 6.3]], 7.62), M);
 g.part('Massa de mira', [g.plate([[-27, 5.6], [-26, 9], [-20, 15], [-16, 15], [-13, 9], [-12, 5.6]], 3, { r: 1.4, b: 0.5 }), g.turn([[-28, 7], [-27, 7.8], [-12, 7.6], [-11, 6.8]], { seg: 40 })], M);

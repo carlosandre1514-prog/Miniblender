@@ -1,9 +1,9 @@
-// M4A1 (1994), 5,56×45 mm. 838 mm com a coronha aberta, cano de 368 mm. x = 0 na frente da caixa superior.
-const g = gun('M4A1', { finish: 'Anodizado', stock: 'Preto', wear: 0.35 });
+// Rascunho, carabina 5,56: 5,56×45 mm. 838 mm com a coronha aberta, cano de 368 mm. x = 0 na frente da caixa superior.
+const g = gun('Rascunho, carabina 5,56', { finish: 'Anodizado', stock: 'Preto', wear: 0.35 });
 const frente = param('frente', 'Trilhos', { options: ['Trilhos', 'Redonda'], label: 'Guarda-mão' });
 const mira = param('mira', 'Ponto vermelho', { options: ['Ponto vermelho', 'Só a alça'], label: 'Mira' });
 const M = g.metal(), F = g.metal('Fosfatizado');
-g.ar15({ mark: 'M4A1  CAL 5.56MM' });
+g.ar15({ mark: 'FERRABRÁS  CAL. 5,56x45' });
 g.stanag(-55, -17);
 // cano perfil M4: rebaixo para o lançador e 19 mm no bloco
 g.part('Cano', g.barrel([[-4, 12], [172, 9.5], [173, 9.5], [208, 9.5], [210, 8], [252, 8], [254, 9.5], [330, 9.5], [331, 6.4], [346, 6.4]], 5.56), F);

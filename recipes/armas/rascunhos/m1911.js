@@ -1,11 +1,11 @@
-// Colt M1911A1 (1924), .45 ACP. 216 mm de comprimento, 133 mm de altura, cano de 127 mm. x = 0 na boca.
-const g = gun('M1911A1', { finish: 'Fosfatizado', stock: 'Nogueira', wear: 0.45 });
+// Rascunho, pistola .45: .45 ACP. 216 mm de comprimento, 133 mm de altura, cano de 127 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola .45', { finish: 'Fosfatizado', stock: 'Nogueira', wear: 0.45 });
 const M = g.metal(), aco = g.steel('#84888b', 0.3);
 // ferrolho de topo redondo
 const sec = shape([[-11.6, -13], [11.6, -13], [11.6, 2.4], [10.6, 6.6], [7.4, 10], [3, 11.4], [-3, 11.4], [-7.4, 10], [-10.6, 6.6], [-11.6, 2.4]]).round(1.4);
 let f = g.bar(sec, -187, -1.5, { b: 0.7 });
 f = f.subtract(g.plate([[-112, -1.6], [-66, -1.6], [-66, 24], [-108, 24], [-112, 12]], 14, { r: 1, b: 0, z: 7.4 }), g.turn([[-12, 8.9], [4, 8.9]], { seg: 48 }), g.turn([[-12, 7.4], [4, 7.4]], { y: -13.4, seg: 40 }), g.both((s) => g.cuts(17, -184, -160, -12.4, 5.6, s * 11.6, { w: 0.75, d: 0.55 })), g.both((s) => g.plate([[-34, -14], [2, -14], [2, -7.4], [-30, -7.4]], 2.4, { r: 1.2, b: 0, z: s * 12.2 })), g.plate([[-75, -14], [-70, -14], [-70, -9.4], [-75, -9.4]], 4, { r: 2, b: 0, z: -11.6 }));
-g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 35 }), g.mark(g.mark(M, 'M1911A1  U.S. ARMY', -88, -4, -11.6, 46, { font: 'sans' }), 'CAL .45', -36, 0, 11.6, 14, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.35, segments: 2, angle: 35 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. .45', -88, -4, -11.6, 46, { font: 'sans' }), 'CAL .45', -36, 0, 11.6, 14, { font: 'sans' }));
 // bucha do cano, tampão da mola e cano
 g.part('Cano', g.barrel([[-60, 7.3], [-3, 7.3], [0, 7.3]], 11.43), aco);
 g.part('Bucha do cano', [g.turn([[-3, 10.6], [-1.6, 10.6], [-0.8, 9.6]], { bore: 7.4, seg: 48 }), g.plate([[-7, -4], [7, -4], [6, -16], [3, -19], [-3, -19], [-6, -16]], 1.6, { r: 1.6, b: 0.4 }).rotate(0, 90, 0).move(-2.2, 0, 0).subtract(g.turn([[-8, 7.4], [4, 7.4]], { seg: 40 }), g.turn([[-8, 5.4], [4, 5.4]], { y: -13.4, seg: 32 }))], M);
@@ -18,7 +18,7 @@ a = a.union(g.bar(shape([[-10, -13.4], [10, -13.4], [9.8, -20], [6, -23.6], [-6,
 // guarda-mato redondo
 a = a.union(g.strip([[-78, -24], [-80, -34], [-86, -46], [-98, -52.6], [-112, -51], [-122, -45], [-128, -38]], 4, 12.4, { smooth: 7, b: 1.6 }));
 a = a.subtract(g.plate([[-86, -26], [-90, -40], [-100, -47], [-112, -46], [-121, -40], [-120, -26]], 7.4, { r: 3, b: 0 }), g.both((s) => g.plate([[-118, -34], [-129, -28], [-134, -40], [-125, -48]], 3, { r: 5, b: 0, z: s * 11 })));
-g.part('Armação', a.bevel({ width: 0.4, segments: 2, angle: 45 }), g.mark(M, 'UNITED STATES PROPERTY', -60, -18.6, 10, 42, { font: 'sans' }));
+g.part('Armação', a.bevel({ width: 0.4, segments: 2, angle: 45 }), g.mark(M, 'FERRABRÁS', -60, -18.6, 10, 42, { font: 'sans' }));
 // trava do punho com rabo de castor curto e caixa da mola arqueada
 g.part('Trava do punho', g.plate([[-172, -36], [-190, -22], [-205, -16.4], [-212, -17], [-214, -20], [-209, -24], [-197, -31], [-189.6, -42], [-187, -52], [-188, -63], [-178, -66]], 15.4, { r: 1.6, b: 4, seg: 4 }), M);
 g.part('Caixa da mola', g.post([[-122, -194, -168, 14.6, 3.4], [-112, -197, -166, 15, 3.2], [-96, -196.4, -160, 15, 3], [-80, -192, -156, 15, 3], [-64, -188, -152, 15, 3]], { cap: [1.6, 0] }), g.grip(M, 'bars', [[-200, -66], [-180, -66], [-186, -116], [-200, -116]], { pitch: 1.6, depth: 0.4, border: false }));

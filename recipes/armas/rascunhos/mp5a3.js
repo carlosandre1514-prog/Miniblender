@@ -1,5 +1,5 @@
-// HK MP5A3 (1966), 9×19 mm. 700 mm com a coronha aberta, cano de 225 mm. x = 0 na boca.
-const g = gun('HK MP5A3', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.35 });
+// Rascunho, submetralhadora 9 mm: 9×19 mm. 700 mm com a coronha aberta, cano de 225 mm. x = 0 na boca.
+const g = gun('Rascunho, submetralhadora 9 mm', { finish: 'Fosfatizado', stock: 'Preto', wear: 0.35 });
 const M = g.metal(), P = g.furniture(), aco = g.steel('#6d7174', 0.32), preto = g.furniture('Preto');
 // cano com os três ressaltos do silenciador
 g.part('Cano', [g.barrel([[-214, 9], [-66, 8.6], [-34, 8.2], [-2, 8.2], [0, 7.4]], 9.01), ...[90, 210, 330].map((a) => g.box(-27, -17, 6.6, 11, 6.4, { r: 0.8 }).rotate(a, 0, 0))], M);
@@ -18,7 +18,7 @@ g.part('Guarda-mão', gm.subtract(g.turn([[-220, 9.4], [-50, 9.4]], { seg: 40 })
 const sec = shape([[-10, 37], [-12.4, 31], [-11.6, 23], [-15.8, 18], [-16.4, 4], [-15.4, -14], [15.4, -14], [16.4, 4], [15.8, 18], [11.6, 23], [12.4, 31], [10, 37], [4, 39.4], [-4, 39.4]]).round(2);
 let cx = g.bar(sec, -452, -206, { b: 0.6 });
 cx = cx.subtract(g.plate([[-316, 3], [-266, 3], [-266, 21], [-312, 21], [-316, 17]], 20, { r: 2, b: 0, z: 15 }), g.both((s) => g.bar(shape([[-1.4, -1.6], [1.4, -1.6], [1.4, 1.6], [-1.4, 1.6]]).move(s * 12.6, 22.4), -392, -226)), g.both((s) => g.box(-448, -330, 5.4, 13.4, 3, { z: s * 16.4, r: 1 })), g.both((s) => g.box(-262, -214, 2, 12, 1.6, { z: s * 16.4, r: 2 })));
-g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 40 }), g.mark(g.mark(M, 'MP5A3   Kal. 9mm x 19', -262, 28.6, -12.4, 46, { font: 'sans', fill: '#c9c9c4' }), '62 · 348127', -236, -6, 15.6, 20, { font: 'mono' }));
+g.part('Caixa', cx.bevel({ width: 0.5, segments: 2, angle: 40 }), g.mark(g.mark(M, 'FERRABRÁS  CAL. 9x19', -262, 28.6, -12.4, 46, { font: 'sans', fill: '#c9c9c4' }), '62 · 348127', -236, -6, 15.6, 20, { font: 'mono' }));
 g.part('Ferrolho', g.turn([[-318, 11.4], [-262, 11.4]], { y: 12, seg: 48 }).union(g.box(-312, -292, 5, 13, 6, { z: 10.4, r: 1 })), aco);
 g.part('Rebites', [[-222, -9], [-250, -9], [-330, -9], [-436, 28]].map(([x, y]) => g.both((s) => g.pin(x, y, 1.7, 1.4, { dome: 0.5 }).move(0, 0, s * 15.6))), M);
 // alojamento do carregador

@@ -1,10 +1,10 @@
-// SIG Sauer P226 (1984), 9×19 mm. 196 mm de comprimento, 140 mm de altura, cano de 112 mm. x = 0 na boca.
-const g = gun('SIG P226', { finish: 'Oxidado', stock: 'Preto', wear: 0.35 });
+// Rascunho, pistola 9 mm de trilho: 9×19 mm. 196 mm de comprimento, 140 mm de altura, cano de 112 mm. x = 0 na boca.
+const g = gun('Rascunho, pistola 9 mm de trilho', { finish: 'Oxidado', stock: 'Preto', wear: 0.35 });
 const M = g.metal(), A = g.metal('Anodizado'), aco = g.steel('#6d7174', 0.32);
 const sec = shape([[-13, -12.4], [13, -12.4], [13, 3], [11.4, 7], [8.4, 11.6], [-8.4, 11.6], [-11.4, 7], [-13, 3]]);
 let f = g.bar(sec, -180, -1, { b: 0.7 });
 f = f.subtract(g.plate([[-98, -0.4], [-64, -0.4], [-64, 24], [-98, 24]], 18, { r: 0.8, b: 0, z: 7 }), g.turn([[-14, 7.4], [4, 7.4]], { seg: 40 }), g.turn([[-14, 5], [4, 5]], { y: -9, seg: 32 }), g.both((s) => g.cuts(10, -176, -151, -11.8, 5.6, s * 13, { w: 1.2, d: 0.8 })), g.both((s) => g.plate([[-60, -13], [2, -13], [2, -9.4], [-60, -9.4]], 1.6, { b: 0, z: s * 13.4 })));
-g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 28 }), g.mark(M, 'P226  9mm', -46, 0, -13, 28, { font: 'sans' }));
+g.part('Ferrolho', f.bevel({ width: 0.4, segments: 2, angle: 28 }), g.mark(M, 'FERRABRÁS  9 mm', -46, 0, -13, 28, { font: 'sans' }));
 g.part('Cano', [g.barrel([[-60, 7], [-1, 7], [1, 7]], 9.01), g.plate([[-97, -6], [-64.6, -6], [-64.6, 11], [-97, 11]], 17, { r: 0.8, b: 2 })], aco);
 g.part('Guia da mola', g.turn([[-6, 4.6], [-1.4, 4.6], [-0.6, 3.8]], { y: -9, seg: 28 }), aco);
 g.part('Extrator', g.box(-116, -98, -1.6, 2.8, 3, { z: 12, r: 0.7 }), aco);
