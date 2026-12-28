@@ -124,6 +124,8 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
   const armas = (await F(() => window.doca.ARMAS.map((a) => a.id))).filter(
     (id) => !process.env.ARMAS || process.env.ARMAS.split(',').includes(id),
   );
+  /** cristal e osso são claros e têm luz própria: com a luz das outras eles estouram */
+  const LUZ = { akcristal: 0.1 };
   for (const id of armas) {
     if (!quer('arma')) continue;
     await F(async (id) => {
@@ -141,7 +143,7 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
     }, id);
     grava(
       'arma-' + id,
-      await F(() => {
+      await F((k) => {
         const d = window.doca,
           { T, render, cais, op } = d,
           w = 960,
@@ -154,9 +156,12 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
         rt.isXRRenderTarget = true;
         cais.hora('dia');
         cais.ilumina(d.mundo.uni, 0);
-        for (const v of d.mundo.uni.uSonda.value) v.setScalar(0.42); // luz neutra de estúdio
-        cais.luzA.color.setRGB(3.2, 3.2, 3.3);
-        cais.luzB.color.setRGB(1.5, 1.55, 1.7);
+        for (const v of d.mundo.uni.uSonda.value) v.setScalar(0.42 * k); // luz neutra de estúdio
+        cais.luzA.color.setRGB(3.2 * k, 3.2 * k, 3.3 * k);
+        cais.luzB.color.setRGB(1.5 * k, 1.55 * k, 1.7 * k);
+        cais.cena.environmentIntensity = k;
+        cais.luzC.color.setRGB(0, 0, 0);
+        d.mundo.uni.uAmb.value.setScalar(1);
         op.arma.visible = true;
         op.arma.matrix.identity();
         op.arma.updateMatrixWorld(true);
@@ -185,6 +190,7 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
         render.toneMappingExposure = e;
         esc.forEach((o) => (o.visible = true));
         rt.dispose();
+        cais.cena.environmentIntensity = 1;
         const o = document.createElement('canvas');
         o.width = w;
         o.height = h;
@@ -199,7 +205,7 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
         z.imageSmoothingQuality = 'high';
         z.drawImage(o, 0, 0, 320, 128);
         return q.toDataURL('image/webp', 0.86);
-      }),
+      }, LUZ[id] ?? 1),
     );
   }
   await p.close();

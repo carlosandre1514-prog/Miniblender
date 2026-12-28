@@ -1,6 +1,7 @@
 // O mapa: malha compacta, texturas comprimidas, luz assada, sombra do sol e céu.
 import * as T from './lib/tres.js';
 import { GL_DESENHO, GL_ROUPA } from './visual.js';
+import { chave, costura } from './cristal.js';
 /** quantas lâmpadas acesas entram na conta de cada ponto, à noite */
 const LAMPADAS = 4;
 const GL_COMUM = /* glsl */ `
@@ -48,9 +49,9 @@ export function comLuz(m, uni, vivo) {
       .replace('#include <map_fragment>', tom ? '#include <map_fragment>\n if (uTom.x > 0.) diffuseColor.rgb = pintado(diffuseColor.rgb, uClaro);' : roupa ? '#include <map_fragment>\n#include <color_fragment>\n diffuseColor.rgb = roupa(diffuseColor.rgb);' : '#include <map_fragment>').replace('#include <color_fragment>\n#include <alphamap_fragment>', roupa ? '#include <alphamap_fragment>' : '#include <color_fragment>\n#include <alphamap_fragment>')
       .replace('#include <metalnessmap_fragment>', tom ? '#include <metalnessmap_fragment>\n if (uTom.x > 0. && uTom.y >= 0.) { metalnessFactor = mix(metalnessFactor, uTom.y, .85 * uTom.x); roughnessFactor = mix(roughnessFactor, uTom.z, .65 * uTom.x); }' : roupa ? '#include <metalnessmap_fragment>\n if (gCamo.w > 0.) { metalnessFactor = mix(metalnessFactor, 1., gCamo.w); roughnessFactor = mix(roughnessFactor, .30, .8 * gCamo.w); }' : '#include <metalnessmap_fragment>')
       .replace('#include <lights_fragment_begin>', c.lights_fragment_begin.replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '#if UNROLLED_LOOP_INDEX == 0\n directLight.color *= sombraViva();\n#endif\n directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'))
-      .replace('#include <lights_fragment_maps>', mapasLuz(vivo ? 'vec3 q2 = nW * nW; vec3 luzAqui = q2.x * (nW.x > 0. ? uSonda[0] : uSonda[1]) + q2.y * (nW.y > 0. ? uSonda[2] : uSonda[3]) + q2.z * (nW.z > 0. ? uSonda[4] : uSonda[5]);' : 'vec3 luzAqui = abreLuz(mix(vLuz.rgb, texture2D(tLuz, vUvl).rgb, step(.5, vLuz.a)));', vivo ? '1.9' : '1.2'));
+      .replace('#include <lights_fragment_maps>', mapasLuz(vivo ? 'vec3 q2 = nW * nW; vec3 luzAqui = q2.x * (nW.x > 0. ? uSonda[0] : uSonda[1]) + q2.y * (nW.y > 0. ? uSonda[2] : uSonda[3]) + q2.z * (nW.z > 0. ? uSonda[4] : uSonda[5]);' : 'vec3 luzAqui = abreLuz(mix(vLuz.rgb, texture2D(tLuz, vUvl).rgb, step(.5, vLuz.a)));', vivo ? '1.9' : '1.2')); if (m.userData.cristal) costura(s, m.userData.cristal);
   };
-  m.customProgramCacheKey = () => (vivo ? 'vivo' : 'mundo') + (m.userData.tom ? '+tom' : '') + (m.userData.roupa ? '+roupa' : ''); return m;
+  m.customProgramCacheKey = () => (vivo ? 'vivo' : 'mundo') + (m.userData.tom ? '+tom' : '') + (m.userData.roupa ? '+roupa' : '') + chave(m.userData.cristal); return m;
 }
 /** prepara um material para receber tons; claro ajusta o quanto a textura de origem é escura */
 export function comTom(m, claro = 1) { m.userData.tom ??= { uTons: { value: Array.from({ length: 4 }, () => new T.Color()) }, uTom: { value: new T.Vector4(0, -1, 0.5, 0) }, uClaro: { value: claro } }; return m; }

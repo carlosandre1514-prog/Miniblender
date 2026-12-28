@@ -2,11 +2,13 @@
 import * as T from './lib/tres.js';
 import { comLuz, comTom, pinta } from './mundo.js';
 import { uniformesDaRoupa, poeParte, parteDosBracos, pintaRoupa } from './visual.js';
+import { poeEnergia, doisPentes, anda as andaCristal } from './cristal.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
   { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', apoio: [0.215, 0.08], pente: [0.13, 0.06], gatilho: [0.05, 0.019], cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179], capa: '#ff9a4a', reticulo: 0 },
   { id: 'ak47dragao', nome: 'AK-47 Dragão', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
+  { id: 'akcristal', nome: 'AK Dragão de Cristal', curto: 'AK de Cristal', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada', cristal: true },
   { id: 'akm', nome: 'AKM', calibre: '7,62 mm', apoio: [0.262, 0.085], pente: [0.165, 0.047], cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
   { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', apoio: [0.255, 0.075], pente: [0.129, 0.06], cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada', atras: 0.23 },
   { id: 'parafal', nome: 'ParaFAL', calibre: '7,62 mm', apoio: [0.285, 0.085], pente: [0.196, 0.046], cad: 0.09, auto: true, tiros: 20, som: 0.74, tiro: 'Rajada' },
@@ -63,7 +65,7 @@ export class Operador {
   pintaArma(id, tons, p) { this.armas.get(id)?.g.traverse((o) => { if (o.isMesh) for (const k of [o.material].flat()) pinta(k, tons, p); }); }
   poeArma(info, gltf) {
     let w = this.armas.get(info.id);
-    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) { for (const m of [o.material].flat()) if (!m.transparent) comTom(m, 2.4); this.veste(o); } }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])), pistola: !!(info.pistola && this.P) }; if (w.pistola) w.d.set(-0.158, -0.07, 0); else if (this.pg?.armas[info.id]) w.d.add(this.pg.armas[info.id].passo); for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); this.armas.set(info.id, w); }
+    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) { for (const m of [o.material].flat()) if (!m.transparent) { comTom(m, 2.4); if (info.cristal && !m.userData.cristal) poeEnergia(m, /_CRISTAL$/.test(m.name)); } this.veste(o); } }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])), pistola: !!(info.pistola && this.P) }; if (w.pistola) w.d.set(-0.158, -0.07, 0); else if (this.pg?.armas[info.id]) w.d.add(this.pg.armas[info.id].passo); for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); if (info.cristal) w.pentes = doisPentes(w, (o) => this.veste(o)); this.armas.set(info.id, w); }
     if (!w) return false; this.arma.clear(); this.w = w; this.info = info; w.g.position.copy(w.d).negate(); this.arma.add(w.g); w.mix.stopAllAction(); this.solta(); return true;
   }
   /** volta as peças da arma ao lugar */
@@ -96,7 +98,7 @@ export class Operador {
     // a arma fica onde a mão direita está; daqui em diante a mão pode sair dela sem levar a arma junto
     this.mE.copy(this.encaixe()); this.uni.uGrude.value.copy(this.mE).invert(); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);
     if (this.propria > 0) { this.propria -= dt; w.mix.update(dt); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } } else this.copiaPecas(w, pist ? this.repP : this.rep);
-    this.arma.updateMatrixWorld(true); this.alvoE = null; this.solto = !!(e.cotovelo && e.ombro); this.maos(w); this.desceOmbro(e.cotovelo ? e.ombro : null); if (e.cotovelo) for (const [l, k] of [['L', 1], ['R', 0.5]]) this.baixaCotovelo(l, e.cotovelo * k);
+    this.arma.updateMatrixWorld(true); if (w.pentes) { andaCristal(dt); w.pentes.anda(dt, this.aoQuebrar); } this.alvoE = null; this.solto = !!(e.cotovelo && e.ombro); this.maos(w); this.desceOmbro(e.cotovelo ? e.ombro : null); if (e.cotovelo) for (const [l, k] of [['L', 1], ['R', 0.5]]) this.baixaCotovelo(l, e.cotovelo * k);
   }
   encaixe() { return this.info?.pistola && this.naMao ? (this.mP ??= new T.Matrix4()).multiplyMatrices(this.o.hand_R.matrixWorld, this.naMao) : this.E.matrixWorld; }
   cano(v) { return v.set(1, 0, 0).transformDirection(this.encaixe()); }

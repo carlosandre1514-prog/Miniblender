@@ -64,6 +64,7 @@ const CAMUFLAGEM = ['', 'floresta', 'digital', 'tigre', 'nuvem', 'estilhaço', '
 const CLASSES = {
   m4a1mk2: 'Fuzil de assalto',
   ak47dragao: 'Fuzil de assalto',
+  akcristal: 'Fuzil de assalto',
   akm: 'Fuzil de assalto',
   scarl: 'Fuzil de assalto',
   parafal: 'Fuzil de batalha',
@@ -178,7 +179,7 @@ export class Lobby {
     const a = this.jogo.arma(),
       p = { ...this.bolsa.pintura(a.id), tipo: 'pintura' },
       c = $('lArma');
-    $('lArmaNome').textContent = a.nome;
+    $('lArmaNome').textContent = a.curto ?? a.nome;
     $('lArmaCor').textContent = p.id === 'fabrica' ? CLASSES[a.id] : p.nome;
     c.style.backgroundImage = `url(dados/lobby/arma-${a.id}.webp)`;
     this.poeImagem(c, p, 232, 104);
@@ -549,7 +550,7 @@ export class Lobby {
             dados: { arma: a.id },
           },
           el('img', { src: `dados/lobby/arma-${a.id}.webp`, alt: '', loading: 'lazy' }),
-          el('span', {}, a.nome),
+          el('span', {}, a.curto ?? a.nome),
         ),
       );
     this.painel.append(dados, tira, el('div', { className: 'lista' }, el('h3', {}, 'Pintura'), grade));
