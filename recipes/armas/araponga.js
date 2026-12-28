@@ -64,7 +64,7 @@ g.part('Alavanca de armar', [g.box(172, 194, 4, 11, 9, { z: -21, r: 2 }), g.plat
 /* ---------- carregador fumê com almofadas em losango ---------- */
 const c = g.mag({ x: -54, y: -20, len: 168, d: 64, w: 25, lean: 1.5, straight: 60, radius: 520, r: 4, steps: 26, foot: [7, 2.4], lines: Array.from({ length: 6 }, (_, i) => ({ p: [[60 + i * 17, -27], [60 + i * 17, 27]], w: 3, h: 0.8 })) });
 const almofadas = g.both((s) => join(Array.from({ length: 5 }, (_, j) => [-19, 0, 19].map((u) => { const p = c.at(68.5 + j * 17, u), q = c.at(69.5 + j * 17, u), a = Math.atan2(q[1] - p[1], q[0] - p[0]) / DEG; return g.plate(rect(12.4, 15.6, 2.4), 2.4, { b: 1.1, seg: 3, z: 12.4 * s }).rotate(0, 0, a).move(p[0], p[1], 0); })).flat()));
-g.part('Carregador', [c.body, almofadas, g.both((s) => g.plate([[-84, -9], [-58, -9], [-50, -12], [-48, -21], [-84, -21]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#5a4a30', 0.5));
+g.part('Carregador', [c.body, almofadas, g.both((s) => g.plate([[-84, -9], [-58, -9], [-50, -12], [-48, -21], [-84, -21]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#4c402b', 0.62));
 g.part('Base do carregador', c.foot, g.mark(pol, '30', ...c.at(170, 0).slice(0, 2), 13.6, 8, { font: 'sans', fill: '#d8d8d2' }));
 const bal = { r: 4.8, len: 44.7, bullet: 2.85, tip: 12.7 }, fila = Array.from({ length: 9 }, (_, i) => { const p = c.at(8 + i * 15, -30, i % 2 ? 4.6 : -4.6); return g.round(p[0], p[1], p[2], bal); });
 g.part('Estojos no carregador', fila.map((r) => r.shell), g.brass());

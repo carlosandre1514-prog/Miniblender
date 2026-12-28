@@ -829,33 +829,84 @@ const chain = (P: [number, number, number, number][], k = 0) => {
   }
   return new Sdf(new Chain(A, k));
 };
-/** distância com sinal até laços 2D (negativo dentro) */
+/**
+ * Distância com sinal até laços 2D (negativo dentro). Os segmentos andam em grupos de oito com a caixa de cada grupo:
+ * só entra na conta o grupo que ainda pode ganhar, e o último vencedor é testado primeiro.
+ */
 function loopsDist(s: Shape) {
-  const E: number[] = [];
+  const E: number[] = [],
+    G: number[] = [];
   for (const l of s.loops)
-    for (let i = 0; i < l.length; i++) {
-      const a = l[i],
-        b = l[(i + 1) % l.length];
-      E.push(a[0], a[1], b[0], b[1]);
+    for (let i = 0; i < l.length; i += 8) {
+      const from = E.length,
+        end = Math.min(l.length, i + 8);
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity;
+      for (let k = i; k < end; k++) {
+        const a = l[k],
+          b = l[(k + 1) % l.length];
+        E.push(a[0], a[1], b[0], b[1]);
+        x0 = Math.min(x0, a[0], b[0]);
+        x1 = Math.max(x1, a[0], b[0]);
+        y0 = Math.min(y0, a[1], b[1]);
+        y1 = Math.max(y1, a[1], b[1]);
+      }
+      G.push(from, E.length, x0, x1, y0, y1, l[i][1], l[end % l.length][1]);
     }
-  const A = Float64Array.from(E);
+  const A = Float64Array.from(E),
+    B = Float64Array.from(G),
+    n = B.length,
+    near2 = (g: number, x: number, y: number, d: number) => {
+      for (let i = B[g], e = B[g + 1]; i < e; i += 4) {
+        const ax = A[i],
+          ay = A[i + 1],
+          bx = A[i + 2] - ax,
+          by = A[i + 3] - ay,
+          px = x - ax,
+          py = y - ay,
+          t = clamp((px * bx + py * by) / (bx * bx + by * by || 1e-30)),
+          qx = px - bx * t,
+          qy = py - by * t,
+          q = qx * qx + qy * qy;
+        if (q < d) d = q;
+      }
+      return d;
+    };
+  let last = 0;
   return (x: number, y: number) => {
-    let d = Infinity,
-      ins = false;
-    for (let i = 0; i < A.length; i += 4) {
-      const ax = A[i],
-        ay = A[i + 1],
-        bx = A[i + 2] - ax,
-        by = A[i + 3] - ay,
-        px = x - ax,
-        py = y - ay,
-        t = clamp((px * bx + py * by) / (bx * bx + by * by || 1e-30)),
-        qx = px - bx * t,
-        qy = py - by * t,
-        q = qx * qx + qy * qy;
-      if (q < d) d = q;
-      if (ay > y !== ay + by > y && x < (bx * (y - ay)) / by + ax) ins = !ins;
+    if (!n) return Infinity;
+    let d = near2(last, x, y, Infinity),
+      ins = false,
+      win = last;
+    for (let g = 0; g < n; g += 8) {
+      const x0 = B[g + 2],
+        x1 = B[g + 3],
+        y0 = B[g + 4],
+        y1 = B[g + 5],
+        u = x < x0 ? x0 - x : x > x1 ? x - x1 : 0,
+        v = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
+      if (g !== last && u * u + v * v < d) {
+        const q = near2(g, x, y, d);
+        if (q < d) {
+          d = q;
+          win = g;
+        }
+      }
+      // cruzamentos à direita do ponto: grupo inteiro à direita só depende da altura das duas pontas
+      if (v === 0 && x < x1) {
+        if (x < x0) {
+          if (B[g + 6] > y !== B[g + 7] > y) ins = !ins;
+        } else
+          for (let i = B[g], e = B[g + 1]; i < e; i += 4) {
+            const ay = A[i + 1],
+              cy = A[i + 3];
+            if (ay > y !== cy > y && x < ((A[i + 2] - A[i]) * (y - ay)) / (cy - ay) + A[i]) ins = !ins;
+          }
+      }
     }
+    last = win;
     return ins ? -sqrt(d) : sqrt(d);
   };
 }
@@ -1012,10 +1063,20 @@ export const sdf = {
     const q = Shape.of(s as any),
       f = loopsDist(q),
       b = q.bounds() as any,
-      h = depth / 2 - round;
+      h = depth / 2 - round,
+      // a malha visita a mesma coluna (x, y) em várias profundidades: as últimas contas ficam guardadas
+      KX = new Float64Array(1024).fill(NaN),
+      KY = new Float64Array(1024),
+      KD = new Float64Array(1024);
     return S(
       (x, y, z) => {
-        const a = f(x, y) + round,
+        const k = ((x * 8191.3) ^ (y * 524287.7)) & 1023;
+        if (KX[k] !== x || KY[k] !== y) {
+          KX[k] = x;
+          KY[k] = y;
+          KD[k] = f(x, y) + round;
+        }
+        const a = KD[k],
           c = abs(z) - h,
           u = max(a, 0),
           v = max(c, 0);
