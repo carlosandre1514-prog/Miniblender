@@ -110,3 +110,6 @@ g.clips({
   rate: 650, auto: true, kick: 0.95, tilt: { rx: -14, rz: 4 },
 });
 g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bipe: [[0, { rz: 0 }], [0.5, { rz: -90 }], [1.2, { rz: -90 }], [1.7, { rz: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('pkm');
+som('Disparo', { modelo: 'pkm', tiros: 1, cadencia: 650, quando: ['tiro'] });

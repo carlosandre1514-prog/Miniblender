@@ -94,3 +94,6 @@ g.clips({
   rate: 850, auto: true, kick: 0.65, tilt: { rx: 30, rz: 9 },
 });
 g.anim('Abrir a tampa da ejeção', { cues: [[0.3, 'clique'], [1.5, 'clique']] }, { eixo_tampa: [[0, { ry: 0 }], [0.3, { ry: -38 }], [1.1, { ry: -38 }], [1.5, { ry: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m4a1');
+som('Disparo', { modelo: 'm4a1', cano: 400, cadencia: 850, quando: ['tiro'] });

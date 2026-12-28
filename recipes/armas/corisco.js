@@ -92,3 +92,6 @@ g.clips({
   shell: { joint: 'eixo_capsula', at: { x: -40, y: 3, z: 18 }, speed: [-0.4, 1.4, 3.1] },
   rate: 750, auto: true, kick: 0.95, tilt: { rx: 26, rz: 10 },
 });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('ak47');
+som('Disparo', { modelo: 'ak47', calibre: 9.25, bala: 16.2, comprimento: 32, velocidade: 290, polvora: 0.6, cano: 240, cadencia: 750, quando: ['tiro'] });

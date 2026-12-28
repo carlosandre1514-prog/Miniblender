@@ -121,3 +121,6 @@ g.clips({
 });
 const abre = (s) => [[0, { rz: 0, rx: 0 }], [0.45, { rz: 94, rx: 0 }], [0.6, { rz: 94, rx: -19 * s }], [1.8, { rz: 94, rx: -19 * s }], [1.95, { rz: 94, rx: 0 }], [2.4, { rz: 0, rx: 0 }]];
 g.anim('Abrir o bipé', { cues: [[0.45, 'clique'], [0.6, 'clique'], [2.4, 'clique']] }, { eixo_perna_direita: abre(1), eixo_perna_esquerda: abre(-1) });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m4a1');
+som('Disparo', { modelo: 'm4a1', cano: 488, cadencia: 950, quando: ['tiro'] });

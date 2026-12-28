@@ -12,7 +12,7 @@ cx = cx.subtract(g.box(-232, 20, -26, 17, 37, { r: 2 }), g.box(-228, 20, -50, -2
   g.plate([[-108, -26], [-28, -26], [-28, -45], [-108, -45]], 2.4, { r: 3, b: 0.8, z: -22 }));
 g.part('Caixa', cx.bevel({ width: 0.4, segments: 2, angle: 44 }), g.brand(g.hollow(g.spots(M, DOIS.flatMap((s) => [...[-250, -214, -178, -142].map((x) => [x, 7.4, 2.6, s, 2]), ...[-252, -226, -200, -174, -148].map((x) => [x, -38, 2.6, s, 2]), [-18, -4, 3, s, 1], [-18, -14, 3, s, 1], [-258, -3, 3, s, 1]])), -231, 18, -49, 16.6, 18.4), -206, -36.4, -22, 58, { model: 'MARIMBONDO', cal: '5,56x45', serial: 'FB-26-023', fill: '#b1b2ae' }));
 const friso = (x0, x1, y, h, z) => g.both((s) => g.bar(shape([[0, -h], [1.7, -h * 0.45], [1.7, h * 0.45], [0, h]]), x0, x1, { b: 0.4 }).rotate(s > 0 ? 0 : 180, 0, 0).move(0, y, z * s));
-g.part('Trilhos da caixa', [friso(-262, -116, -14.6, 1.8, 21.9), friso(-262, -116, -25.6, 2.2, 21.9), friso(-258, -128, -47.6, 2.4, 21.9), friso(-24, 0, -20, 2, 21.9),
+g.part('Trilhos da caixa', [g.box(-118, -16, -50, -24, 2.4, { r: 0.6, z: -16.6 }), g.box(-118, -16, -51.4, -49.4, 35.6, { r: 0.6 }), friso(-262, -116, -14.6, 1.8, 21.9), friso(-262, -116, -25.6, 2.2, 21.9), friso(-258, -128, -47.6, 2.4, 21.9), friso(-24, 0, -20, 2, 21.9),
   // moldura soldada da janela, com a tampa contra poeira caída e a mola
   g.plate([[-117, -22], [-21, -22], [-21, -49], [-117, -49]], 1.8, { r: 3, b: 0.5, z: 22.6 }).subtract(g.plate([[-111, -26], [-27, -26], [-27, -45], [-111, -45]], 8, { r: 2, b: 0, z: 22 })), g.fix([[-114, -24.6, 1.5, 'rebite'], [-24, -24.6, 1.5, 'rebite'], [-24, -46.4, 1.5, 'rebite'], [-114, -46.4, 1.5, 'rebite']], 47, { side: 1 })], M);
 const caida = (m) => m.move(0, 48, -24).rotate(20, 0, 0).move(0, -48, 24);
@@ -130,3 +130,6 @@ g.clips({
   rate: 800, auto: true, kick: 0.6, tilt: { rx: 16, rz: 4 },
 });
 g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bipe: [[0, { rz: 0 }], [0.5, { rz: -90 }], [1.2, { rz: -90 }], [1.7, { rz: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m249');
+som('Disparo', { modelo: 'm4a1', acao: 'metralhadora', cano: 465, cadencia: 800, quando: ['tiro'] });

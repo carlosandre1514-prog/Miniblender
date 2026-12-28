@@ -163,3 +163,6 @@ g.anim('Tampa da janela', { cues: [[0.3, 'tampa_fecha'], [1.35, 'tampa_abre']] }
   eixo_ferrolho: [[1.25, { x: 0 }], [1.55, { x: -90 }], [1.65, { x: -90 }], [1.72, { x: 0, ease: 'entra' }]], eixo_alavanca: [[1.25, { x: 0 }], [1.55, { x: -90 }], [1.65, { x: -90 }], [1.72, { x: 0, ease: 'entra' }]],
 });
 g.anim('Regular a alça de mira', {}, { eixo_elevacao: [[0, { ry: 0 }], [0.7, { ry: 180 }], [1.3, { ry: 180 }], [2, { ry: 0 }]], eixo_alca: [[0, { y: 0 }], [0.7, { y: 3 }], [1.3, { y: 3 }], [2, { y: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m4a1');
+som('Disparo', { modelo: 'm4a1', cano: 508, cadencia: 800, quando: ['tiro'] });

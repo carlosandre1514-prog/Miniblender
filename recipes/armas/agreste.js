@@ -222,3 +222,6 @@ g.anim('Regular a alça', {}, {
 });
 
 g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bipe: [[0, { rz: 0 }], [0.5, { rz: -90 }], [1.2, { rz: -90 }], [1.7, { rz: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('ak47');
+som('Disparo', { modelo: 'ak47', cano: 590, cadencia: 600, quando: ['tiro'] });

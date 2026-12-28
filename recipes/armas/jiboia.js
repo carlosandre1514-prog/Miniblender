@@ -86,3 +86,6 @@ g.clips({
   shell: { joint: 'eixo_capsula', at: { x: -44, y: 14, z: 18 }, speed: [-0.4, 1.4, 3.1] },
   rate: 650, auto: true, kick: 0.75, tilt: { rx: 30, rz: 9 },
 });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m4a1');
+som('Disparo', { modelo: 'm4a1', calibre: 6, bala: 4.15, velocidade: 930, polvora: 1.8, cano: 463, cadencia: 650, quando: ['tiro'] });

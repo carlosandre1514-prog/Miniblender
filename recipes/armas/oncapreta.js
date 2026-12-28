@@ -124,3 +124,6 @@ g.anim('Dobrar a coronha', { cues: [[0.1, 'clique'], [0.75, 'clique'], [2.1, 'cl
 g.anim('Regular a coronha', { cues: [[0.4, 'clique'], [1, 'clique']] }, { eixo_bota: [[0, { x: 0 }], [0.4, { x: 48 }], [1.6, { x: 48 }], [2, { x: 0 }]], eixo_bochecha: [[0.6, { y: 0 }], [1, { y: 11 }], [1.6, { y: 11 }], [2, { y: 0 }]] });
 g.anim('Dobrar as miras', {}, { eixo_massa: [[0, { rz: 0 }], [0.35, { rz: -92 }], [1.2, { rz: -92 }], [1.6, { rz: 0 }]], eixo_alca: [[0, { rz: 0 }], [0.35, { rz: 90 }], [1.2, { rz: 90 }], [1.6, { rz: 0 }]] });
 g.anim('Regulador de gases', {}, { eixo_regulador: [[0, { rx: 0 }], [0.4, { rx: 90 }], [1, { rx: 90 }], [1.4, { rx: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('parafal');
+som('Disparo', { modelo: 'parafal', cano: 400, cadencia: 575, quando: ['tiro'] });

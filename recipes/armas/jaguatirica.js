@@ -99,3 +99,6 @@ g.clips({
   rate: 700, auto: true, kick: 0.75, tilt: { rx: 30, rz: 9 },
 });
 g.anim('Dobrar a coronha', { cues: [[0.1, 'clique'], [0.75, 'clique'], [2.1, 'clique']] }, { eixo_coronha: [[0, { ry: 0 }], [0.1, { ry: 2 }], [0.72, { ry: 176 }], [1.5, { ry: 176 }], [2.12, { ry: 0 }]] });
+// clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
+kitArma('m4a1');
+som('Disparo', { modelo: 'm4a1', cano: 227, cadencia: 700, quando: ['tiro'] });
