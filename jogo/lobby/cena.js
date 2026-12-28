@@ -100,7 +100,7 @@ export class Cais {
     this.zoomA = 1;
     this.pagina = 'inicio';
     this.faiscas = [];
-    this.livre = () => ({ x: 0, y: 0, w: innerWidth, h: innerHeight });
+    this.livre = () => ({ x: 0, y: 0, w: Giro.w, h: Giro.h });
     this.sonda = Array.from({ length: 6 }, () => V());
     this.luzA = new T.DirectionalLight(0xffffff, PI);
     this.luzB = new T.DirectionalLight(0xffffff, PI);
@@ -490,12 +490,12 @@ export class Cais {
     this.avisa = avisa;
     const dedos = new Map();
     let abre = 0;
-    const em = (e) => [e.clientX, e.clientY];
+    const em = (e) => [Giro.x(e), Giro.y(e)];
     area.addEventListener('pointerdown', (e) => {
       dedos.set(e.pointerId, em(e));
       area.setPointerCapture?.(e.pointerId);
       this.vGiro = 0;
-      if (dedos.size === 1) this.inicioToque = { t: performance.now(), x: e.clientX, y: e.clientY, andou: 0 };
+      if (dedos.size === 1) this.inicioToque = { t: performance.now(), x: Giro.x(e), y: Giro.y(e), andou: 0 };
       if (dedos.size === 2) {
         const [a, b] = [...dedos.values()];
         abre = hypot(a[0] - b[0], a[1] - b[1]);
@@ -506,8 +506,8 @@ export class Cais {
       this.dedo = em(e);
       const a = dedos.get(e.pointerId);
       if (!a) return;
-      const dx = e.clientX - a[0],
-        dy = e.clientY - a[1];
+      const dx = Giro.x(e) - a[0],
+        dy = Giro.y(e) - a[1];
       dedos.set(e.pointerId, em(e));
       if (dedos.size === 2) {
         const [p, q] = [...dedos.values()],

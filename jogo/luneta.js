@@ -49,7 +49,7 @@ export class Luneta {
     const [x0, r0] = info.ocular, c = new T.CylinderGeometry(r0, r * 0.985, x - x0, 72, 1, true).rotateZ(Math.PI / 2), t = new T.Mesh(c, new T.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.8, side: T.BackSide })); t.position.set((x + x0) / 2, y, 0); t.frustumCulled = false; d.add(t); this.discos.set(info.id, d);
   }
   /** quanto o olho fica atrás do ponto de mira para a lente encher a tela na medida certa */
-  static recuo(info, w) { const [x, , r] = info.lente, n = w.n.soquete_mira; return n.position.x - (x - (r / ABRE) * Math.max(1, (0.8 * innerHeight) / innerWidth)); }
+  static recuo(info, w) { const [x, , r] = info.lente, n = w.n.soquete_mira; return n.position.x - (x - (r / ABRE) * Math.max(1, (0.8 * Giro.h) / Giro.w)); }
   textura(k, w, h, mip) { let t = this[k]; if (t && t.image.width === w && t.image.height === h) return t; t?.dispose(); t = this[k] = new T.FramebufferTexture(w, h); t.magFilter = T.LinearFilter; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = !!mip; t.colorSpace = T.NoColorSpace; return t; }
   /** desenha a vista ampliada num canto da tela e guarda a cópia; a tela é apagada em seguida. A câmera da luneta segue o cano; ao mirar, ela casa com o centro da tela */
   vista(cam, camArma, info, d, mira) {

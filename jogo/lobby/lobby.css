@@ -95,8 +95,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  padding: calc(12px + env(safe-area-inset-top)) calc(var(--beira) + env(safe-area-inset-right)) 0
-    calc(var(--beira) + env(safe-area-inset-left));
+  padding: calc(12px + var(--st)) calc(var(--beira) + var(--sr)) 0 calc(var(--beira) + var(--sl));
   pointer-events: none;
 }
 #lTopo > * {
@@ -179,18 +178,18 @@
 #lNome {
   left: var(--beira);
   right: var(--beira);
-  top: calc(84px + env(safe-area-inset-top));
+  top: calc(84px + var(--st));
   text-align: center;
-  font-size: clamp(34px, 11vw, 64px);
+  font-size: clamp(34px, calc(var(--W) * 0.11), 64px);
   text-transform: uppercase;
   pointer-events: none;
   text-shadow: 0 2px 14px #000a;
 }
 
 #lPortas {
-  left: calc(var(--beira) + env(safe-area-inset-left));
-  right: calc(var(--beira) + env(safe-area-inset-right));
-  bottom: calc(158px + env(safe-area-inset-bottom));
+  left: calc(var(--beira) + var(--sl));
+  right: calc(var(--beira) + var(--sr));
+  bottom: calc(158px + var(--sb));
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
@@ -227,9 +226,9 @@
 }
 
 #lPartida {
-  left: calc(var(--beira) + env(safe-area-inset-left));
-  right: calc(var(--beira) + env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: calc(var(--beira) + var(--sl));
+  right: calc(var(--beira) + var(--sr));
+  bottom: calc(16px + var(--sb));
 }
 #lEscolha {
   display: flex;
@@ -378,8 +377,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 2px calc(var(--beira) + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom))
-    calc(var(--beira) + env(safe-area-inset-left));
+  padding: 2px calc(var(--beira) + var(--sr)) calc(16px + var(--sb)) calc(var(--beira) + var(--sl));
   scrollbar-color: #1b141366 #0000;
   scrollbar-width: thin;
 }
@@ -404,8 +402,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 10px calc(var(--beira) + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
-    calc(var(--beira) + env(safe-area-inset-left));
+  padding: 10px calc(var(--beira) + var(--sr)) calc(12px + var(--sb)) calc(var(--beira) + var(--sl));
   background: #dfd5c5;
 }
 #lPe p {
@@ -440,6 +437,10 @@
 }
 .acao .moeda {
   gap: 6px;
+}
+/* moeda escura: amarela sobre o botão amarelo sumiria */
+.acao .moeda i {
+  background: radial-gradient(circle at 50% 50%, #1b1413 0 30%, var(--sinal) 31% 42%, #1b1413 43%);
 }
 
 .abas {
@@ -724,7 +725,7 @@
   width: 100%;
   height: 40px;
   accent-color: var(--casco);
-  touch-action: none;
+  touch-action: pan-y;
 }
 .teclas {
   margin: 0;
@@ -764,7 +765,7 @@
 
 #lAviso {
   left: 50%;
-  top: calc(84px + env(safe-area-inset-top));
+  top: calc(84px + var(--st));
   translate: -50% -14px;
   width: max-content;
   max-width: calc(100% - 32px);
@@ -832,118 +833,108 @@
     background: #fffaf0;
   }
 }
-@media (max-width: 359px) {
-  #lPortas b {
-    font-size: 16px;
-  }
-  #lPerfil b {
-    font-size: 22px;
-  }
+:where(html:not(.deitado).minima) #lPortas b {
+  font-size: 16px;
 }
-@media (max-height: 700px) and (orientation: portrait) {
-  #lPortas button {
-    height: 86px;
-  }
-  #entrar {
-    height: 70px;
-  }
-  #lPortas {
-    bottom: calc(150px + env(safe-area-inset-bottom));
-  }
+:where(html:not(.deitado).minima) #lPerfil b {
+  font-size: 22px;
 }
-@media (min-width: 640px) and (orientation: portrait) {
-  #lobby {
-    --beira: 28px;
-  }
-  #lPortas button {
-    height: 150px;
-  }
-  #lPortas b {
-    font-size: 25px;
-  }
-  #lPainel {
-    height: 46%;
-  }
+:where(html:not(.deitado).curta) #lPortas button {
+  height: 86px;
+}
+:where(html:not(.deitado).curta) #entrar {
+  height: 70px;
+}
+:where(html:not(.deitado).curta) #lPortas {
+  bottom: calc(150px + var(--sb));
+}
+:where(html:not(.deitado).folgada) #lobby {
+  --beira: 28px;
+}
+:where(html:not(.deitado).folgada) #lPortas button {
+  height: 150px;
+}
+:where(html:not(.deitado).folgada) #lPortas b {
+  font-size: 25px;
+}
+:where(html:not(.deitado).folgada) #lPainel {
+  height: 46%;
 }
 
-@media (orientation: landscape) {
-  #lobby::after {
-    height: 34%;
-  }
-  #lPortas {
-    right: auto;
-    width: 196px;
-    top: calc(82px + env(safe-area-inset-top));
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    grid-template-columns: 1fr;
-    grid-auto-rows: minmax(0, 1fr);
-    max-height: 520px;
-  }
-  #lPortas button {
-    height: auto;
-  }
-  #lPortas b {
-    top: 0;
-    right: auto;
-    display: flex;
-    align-items: center;
-    padding: 0 60px 0 14px;
-    font-size: clamp(23px, 5.4vh, 31px);
-    background: linear-gradient(90deg, #1b1413d9 20%, #1b141300);
-  }
-  #lPortas img {
-    object-position: 80% 30%;
-  }
-  #lPartida {
-    left: auto;
-    width: min(330px, 38vw);
-  }
-  #lNome {
-    left: auto;
-    right: calc(var(--beira) + env(safe-area-inset-right));
-    width: min(420px, 44vw);
-    top: calc(74px + env(safe-area-inset-top));
-    text-align: right;
-    font-size: clamp(30px, 5vw, 68px);
-  }
-  #lPainel {
-    left: auto;
-    top: 0;
-    bottom: 0;
-    height: auto;
-    width: min(410px, 48vw);
-    animation-name: entra;
-    clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%, 0 26px);
-  }
-  #lPainel > header {
-    padding: 10px 20px 4px 22px;
-  }
-  #lobby.pagina #lBolsa {
-    margin-right: min(410px, 48vw);
-  }
-  #lAviso {
-    top: 16px;
-  }
+:where(html.deitado) #lobby::after {
+  height: 34%;
 }
-@media (orientation: landscape) and (min-height: 700px) {
-  #lPortas {
-    width: 260px;
-  }
-  #lPartida {
-    width: 400px;
-  }
-  #entrar {
-    height: 92px;
-  }
-  #entrar b {
-    font-size: 46px;
-  }
-  #lPainel {
-    width: 480px;
-  }
-  #lobby.pagina #lBolsa {
-    margin-right: 480px;
-  }
+:where(html.deitado) #lPortas {
+  right: auto;
+  width: 196px;
+  top: calc(82px + var(--st));
+  bottom: calc(16px + var(--sb));
+  grid-template-columns: 1fr;
+  grid-auto-rows: minmax(0, 1fr);
+  max-height: 520px;
+}
+:where(html.deitado) #lPortas button {
+  height: auto;
+}
+:where(html.deitado) #lPortas b {
+  top: 0;
+  right: auto;
+  display: flex;
+  align-items: center;
+  padding: 0 60px 0 14px;
+  font-size: clamp(23px, calc(var(--H) * 0.054), 31px);
+  background: linear-gradient(90deg, #1b1413d9 20%, #1b141300);
+}
+:where(html.deitado) #lPortas img {
+  object-position: 80% 30%;
+}
+:where(html.deitado) #lPartida {
+  left: auto;
+  width: min(330px, calc(var(--W) * 0.38));
+}
+:where(html.deitado) #lNome {
+  left: auto;
+  right: calc(var(--beira) + var(--sr));
+  width: min(420px, calc(var(--W) * 0.44));
+  top: calc(74px + var(--st));
+  text-align: right;
+  font-size: clamp(30px, calc(var(--W) * 0.05), 68px);
+}
+:where(html.deitado) #lPainel {
+  left: auto;
+  top: 0;
+  bottom: 0;
+  height: auto;
+  width: min(410px, calc(var(--W) * 0.48));
+  animation-name: entra;
+  clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%, 0 26px);
+}
+:where(html.deitado) #lPainel > header {
+  padding: 10px 20px 4px 22px;
+}
+:where(html.deitado) #lobby.pagina #lBolsa {
+  margin-right: min(410px, calc(var(--W) * 0.48));
+}
+:where(html.deitado) #lAviso {
+  top: 16px;
+}
+:where(html.grande) #lPortas {
+  width: 260px;
+}
+:where(html.grande) #lPartida {
+  width: 400px;
+}
+:where(html.grande) #entrar {
+  height: 92px;
+}
+:where(html.grande) #entrar b {
+  font-size: 46px;
+}
+:where(html.grande) #lPainel {
+  width: 480px;
+}
+:where(html.grande) #lobby.pagina #lBolsa {
+  margin-right: 480px;
 }
 @keyframes entra {
   from {
@@ -965,4 +956,53 @@
   #entrar::after {
     transition-duration: 0.01s;
   }
+}
+
+/* página girada: o dedo corre no outro sentido da tela, então os dois sentidos rolam */
+html.gira #lCorpo,
+html.gira #lCorpo * {
+  touch-action: pan-x pan-y;
+}
+html.gira #lCorpo input[type='range'] {
+  touch-action: pan-x;
+}
+/* para escrever com o jogo girado: o campo aparece em pé, na mesma posição do teclado do aparelho */
+#lTeclado {
+  width: min(420px, 92vw);
+  margin: 9vh auto auto;
+  padding: 18px;
+  border: 0;
+  background: #ede6da;
+  color: #1b1413;
+}
+#lTeclado::backdrop {
+  background: #1b1413d9;
+}
+#lTeclado form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+#lTeclado label {
+  grid-column: 1/-1;
+  font: 800 28px/1 var(--titulo);
+}
+#lTeclado input {
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border: 2px solid #1b1413;
+  border-radius: 0;
+  background: #fffaf0;
+  color: #1b1413;
+  font:
+    700 19px/1 Barlow,
+    system-ui,
+    sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#lTeclado .acao {
+  --sinal: #ffc400;
+  --carvao: #1b1413;
 }

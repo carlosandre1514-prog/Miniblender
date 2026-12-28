@@ -130,7 +130,7 @@ export class Lobby {
   /** a imagem pronta que aparece enquanto a cena 3D não chega */
   cartaz() {
     if (this.cena3d) return;
-    const d = innerWidth > innerHeight ? 'deitado' : 'em-pe';
+    const d = Giro.w > Giro.h ? 'deitado' : 'em-pe';
     $('lCartaz').style.backgroundImage = `url(dados/lobby/cartaz-${this.hora}-${d}.webp)`;
   }
   mostraHora() {
@@ -631,6 +631,7 @@ export class Lobby {
       el('h3', {}, 'Ou use um retrato'),
       fotos,
     );
+    escreveEmPe(campo, 'Nick');
     pinta();
   }
 
@@ -662,6 +663,7 @@ export class Lobby {
       ),
     );
     campo.setAttribute('aria-label', 'Nome do jogo');
+    escreveEmPe(campo, 'Nome do jogo');
   }
 
   /** a cada quadro: troca de arma pedida e contagem das moedas */
@@ -685,20 +687,41 @@ export class Lobby {
 
   /** o pedaço da tela onde o personagem aparece inteiro */
   livre() {
-    const w = innerWidth,
-      h = innerHeight,
-      t = $('lTopo').getBoundingClientRect().bottom,
+    const { w, h } = Giro,
+      topo = Giro.caixa($('lTopo')),
+      t = topo.y + topo.h,
       deitado = w > h;
     if (this.pagina !== 'inicio') {
-      const p = $('lPainel').getBoundingClientRect();
-      return deitado ? { x: 0, y: 12, w: p.left, h: h - 24 } : { x: 0, y: t, w, h: Math.max(120, p.top - t - 6) };
+      const p = Giro.caixa($('lPainel'));
+      return deitado ? { x: 0, y: 12, w: p.x, h: h - 24 } : { x: 0, y: t, w, h: Math.max(120, p.y - t - 6) };
     }
-    const a = $('lPortas').getBoundingClientRect(),
-      b = $('lPartida').getBoundingClientRect();
+    const a = Giro.caixa($('lPortas')),
+      b = Giro.caixa($('lPartida'));
     return deitado
-      ? { x: a.right, y: 20, w: Math.max(200, b.left - a.right), h: h - 34 }
-      : { x: 0, y: t + 4, w, h: Math.max(160, Math.min(a.top, b.top) - t - 14) };
+      ? { x: a.x + a.w, y: 20, w: Math.max(200, b.x - a.x - a.w), h: h - 34 }
+      : { x: 0, y: t + 4, w, h: Math.max(160, Math.min(a.y, b.y) - t - 14) };
   }
+}
+
+/** com o jogo girado, escreve-se num campo em pé, na mesma posição do teclado do aparelho */
+function escreveEmPe(campo, rotulo) {
+  const olha = () => (campo.readOnly = Giro.gira);
+  olha();
+  campo.addEventListener('pointerdown', olha);
+  campo.addEventListener('click', () => {
+    if (!Giro.gira) return;
+    const d = $('lTeclado'),
+      i = $('lEscreve');
+    d.querySelector('label').textContent = rotulo;
+    Object.assign(i, { maxLength: campo.maxLength, placeholder: campo.placeholder, value: campo.value });
+    d.onclose = () => {
+      campo.value = i.value;
+      campo.dispatchEvent(new Event('input'));
+      campo.blur();
+    };
+    d.showModal();
+    i.focus();
+  });
 }
 
 /** recorta a foto no meio e reduz, para caber no armazenamento do aparelho */
