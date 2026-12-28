@@ -9,10 +9,68 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
 
 /** cada hora: céu, sol alto, sol baixo, lâmpadas, horizonte (perto e longe do sol), alto do céu, névoa, abertura e as duas luzes do personagem [direção, cor] */
 export const HORAS_CAIS = {
-  dia: { ceu: [0.86, 0.95, 1.04], solD: [4.3, 3.62, 2.75], solT: [0, 0, 0], lam: [0.1, 0.1, 0.09], horA: [0.92, 0.88, 0.8], horB: [0.6, 0.69, 0.76], zen: [0.17, 0.33, 0.58], nev: 0.0058, abre: 0.74, luzes: [[0.6, 0.72, -0.34], [4.0, 3.35, 2.5], [-0.35, 0.45, 0.85], [0.85, 0.9, 1]], solda: 0.5 },
-  tarde: { ceu: [0.5, 0.42, 0.46], solD: [0, 0, 0], solT: [7.2, 2.9, 0.92], lam: [0.62, 0.6, 0.56], horA: [2.1, 0.86, 0.3], horB: [0.44, 0.33, 0.38], zen: [0.1, 0.13, 0.27], nev: 0.0078, abre: 0.84, luzes: [[0.74, 0.335, -0.58], [6.6, 2.75, 0.95], [4.6, 3.4, 6.4], [1.35, 1.2, 1.05]], solda: 1 },
-  noite: { ceu: [0.028, 0.04, 0.07], solD: [0.1, 0.15, 0.24], solT: [0, 0, 0], lam: [1, 1, 1], horA: [0.085, 0.07, 0.066], horB: [0.05, 0.055, 0.07], zen: [0.006, 0.01, 0.024], nev: 0.0135, abre: 1.0, luzes: [[4.6, 3.4, 6.4], [2.5, 2.35, 2.1], [-2.15, 1.9, -10.4], [2.9, 2.75, 2.5]], solda: 1 },
+  dia: {
+    ceu: [0.86, 0.95, 1.04],
+    solD: [4.3, 3.62, 2.75],
+    solT: [0, 0, 0],
+    lam: [0.1, 0.1, 0.09],
+    horA: [0.92, 0.88, 0.8],
+    horB: [0.6, 0.69, 0.76],
+    zen: [0.17, 0.33, 0.58],
+    nev: 0.0058,
+    abre: 0.74,
+    luzes: [
+      [0.6, 0.72, -0.34],
+      [4.0, 3.35, 2.5],
+      [-0.35, 0.45, 0.85],
+      [0.85, 0.9, 1],
+    ],
+    solda: 0.5,
+  },
+  tarde: {
+    ceu: [0.5, 0.42, 0.46],
+    solD: [0, 0, 0],
+    solT: [7.2, 2.9, 0.92],
+    lam: [0.62, 0.6, 0.56],
+    horA: [2.1, 0.86, 0.3],
+    horB: [0.44, 0.33, 0.38],
+    zen: [0.1, 0.13, 0.27],
+    nev: 0.0078,
+    abre: 0.84,
+    luzes: [
+      [0.74, 0.335, -0.58],
+      [6.6, 2.75, 0.95],
+      [4.6, 3.4, 6.4],
+      [1.35, 1.2, 1.05],
+    ],
+    solda: 1,
+  },
+  noite: {
+    ceu: [0.028, 0.04, 0.07],
+    solD: [0.1, 0.15, 0.24],
+    solT: [0, 0, 0],
+    lam: [1, 1, 1],
+    horA: [0.085, 0.07, 0.066],
+    horB: [0.05, 0.055, 0.07],
+    zen: [0.006, 0.01, 0.024],
+    nev: 0.0135,
+    abre: 1.0,
+    luzes: [
+      [4.6, 3.4, 6.4],
+      [2.5, 2.35, 2.1],
+      [-2.15, 1.9, -10.4],
+      [2.9, 2.75, 2.5],
+    ],
+    solda: 1,
+  },
 };
+/** onde cada fonte de luz mora na sonda */
+const FONTES = [
+  [0, 'ceu'],
+  [3, 'solD'],
+  [6, 'solT'],
+  [9, 'lam'],
+];
 const VEC = ['ceu', 'solD', 'solT', 'lam', 'horA', 'horB', 'zen'],
   U_DE = { ceu: 'uCeu', solD: 'uSolD', solT: 'uSolT', lam: 'uLam', horA: 'uHorA', horB: 'uHorB', zen: 'uZen' };
 
@@ -53,7 +111,13 @@ export class Cais {
   async carrega() {
     const D = T.MeshoptDecoder,
       p = this.pasta,
-      [J, bin, luz, ...tx] = await Promise.all([this.le(p + 'cena.json', 'json'), this.le(p + 'cena.bin', 'bin'), this.le(p + 'luz.webp', 'img'), ...['aco_d', 'aco_n', 'piso_d', 'piso_n', 'chao_m', 'casco_d'].map((n) => this.le(p + n + '.ktx2', 'bin').then(this.ktx)), D.ready]);
+      [J, bin, luz, ...tx] = await Promise.all([
+        this.le(p + 'cena.json', 'json'),
+        this.le(p + 'cena.bin', 'bin'),
+        this.le(p + 'luz.webp', 'img'),
+        ...['aco_d', 'aco_n', 'piso_d', 'piso_n', 'chao_m', 'casco_d'].map((n) => this.le(p + n + '.ktx2', 'bin').then(this.ktx)),
+        D.ready,
+      ]);
     this.J = J;
     const U = this.U,
       an = min(this.leve ? 4 : 8, this.r.capabilities.getMaxAnisotropy());
@@ -78,7 +142,14 @@ export class Cais {
     U.uDirT.value.fromArray(J.sol.tarde);
     U.uSoldaP.value.fromArray(J.lugar.solda);
     const cam = (this.camadas = new T.Texture(luz));
-    Object.assign(cam, { flipY: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, colorSpace: T.NoColorSpace, needsUpdate: true });
+    Object.assign(cam, {
+      flipY: false,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      generateMipmaps: false,
+      colorSpace: T.NoColorSpace,
+      needsUpdate: true,
+    });
 
     const u8 = new Uint8Array(bin),
       tira = ([o, n]) => u8.subarray(o, o + n),
@@ -137,9 +208,18 @@ export class Cais {
     this.brasas();
     // quadros de uma conta só: o céu inteiro e a luz já misturada
     const meia = { type: T.HalfFloatType, depthBuffer: false };
-    this.rtCeu = new T.WebGLRenderTarget(512, 256, { ...meia, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, wrapS: T.RepeatWrapping });
+    this.rtCeu = new T.WebGLRenderTarget(512, 256, {
+      ...meia,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+      wrapS: T.RepeatWrapping,
+    });
     this.rtLuz = new T.WebGLRenderTarget(1024, 1024, { depthBuffer: false });
-    const n = (this.rtEsp = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, colorSpace: T.SRGBColorSpace }));
+    const n = (this.rtEsp = new T.WebGLRenderTarget(256, 256, {
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+      colorSpace: T.SRGBColorSpace,
+    }));
     n.isXRRenderTarget = true; // o reflexo usa os mesmos programas da tela
     U.tCeu.value = this.rtCeu.texture;
     U.tLuz.value = this.rtLuz.texture;
@@ -156,9 +236,27 @@ export class Cais {
   halos() {
     const H = this.J.halos,
       g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(H.flatMap((h) => h.p), 3));
-    g.setAttribute('a', new T.Float32BufferAttribute(H.flatMap((h) => [h.r, h.frio]), 2));
-    g.setAttribute('d', new T.Float32BufferAttribute(H.flatMap((h) => h.d ?? [0, 0, 0]), 3));
+    g.setAttribute(
+      'position',
+      new T.Float32BufferAttribute(
+        H.flatMap((h) => h.p),
+        3,
+      ),
+    );
+    g.setAttribute(
+      'a',
+      new T.Float32BufferAttribute(
+        H.flatMap((h) => [h.r, h.frio]),
+        2,
+      ),
+    );
+    g.setAttribute(
+      'd',
+      new T.Float32BufferAttribute(
+        H.flatMap((h) => h.d ?? [0, 0, 0]),
+        3,
+      ),
+    );
     const m = new T.ShaderMaterial({
       uniforms: this.U,
       transparent: true,
@@ -194,7 +292,12 @@ export class Cais {
             t = (j / partes) ** 1.5,
             r = 0.16 + t * longe * 0.2,
             n = V().addScaledVector(u, cos(a)).addScaledVector(w, sin(a));
-          P.push(...V(...l.p).addScaledVector(d, t * longe).addScaledVector(n, r).toArray());
+          P.push(
+            ...V(...l.p)
+              .addScaledVector(d, t * longe)
+              .addScaledVector(n, r)
+              .toArray(),
+          );
           N.push(...n.toArray());
           W.push(i / lados, t);
         }
@@ -237,7 +340,13 @@ export class Cais {
     this.brasa.renderOrder = 6;
     this.iB = 0;
     this.G.add(this.brasa);
-    const c = new T.SpriteMaterial({ map: brilhoRedondo(), blending: T.AdditiveBlending, depthWrite: false, transparent: true, color: '#cfe4ff' });
+    const c = new T.SpriteMaterial({
+      map: brilhoRedondo(),
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      color: '#cfe4ff',
+    });
     this.arco = new T.Sprite(c);
     this.arco.position.fromArray(this.J.lugar.solda);
     this.arco.scale.setScalar(5);
@@ -300,18 +409,14 @@ export class Cais {
   }
   /** a luz do lugar sobre o que se mexe: 0 = onde o personagem fica, 1 = bancada das armas */
   ilumina(uni, onde = 0) {
+    if (!this.H) return;
     const S = this.J.sondas[onde],
       H = this.H;
     for (let f = 0; f < 6; f++) {
       const s = S[f],
         v = uni.uSonda.value[f];
       v.set(0, 0, 0);
-      for (const [o, n] of [
-        [0, 'ceu'],
-        [3, 'solD'],
-        [6, 'solT'],
-        [9, 'lam'],
-      ]) {
+      for (const [o, n] of FONTES) {
         v.x += s[o] * H[n][0];
         v.y += s[o + 1] * H[n][1];
         v.z += s[o + 2] * H[n][2];
@@ -321,6 +426,25 @@ export class Cais {
     uni.uLuzes.value = 0;
     uni.uSomb.value = 0;
     uni.uFocoC.value.set(0, 0, 0);
+  }
+
+  /** no arsenal, as luzes do personagem viram as da bancada e a vista abre para o escuro da oficina */
+  vitrine(on, dt) {
+    const k = (this.kV = (this.kV ?? 0) + ((on ? 1 : 0) - (this.kV ?? 0)) * min(1, dt * 6)),
+      L = this.H.luzes,
+      A = this.luzA,
+      B = this.luzB,
+      e = on ? 1 : 0;
+    A.position.set(mis(L[0][0], -2.2, e), mis(L[0][1], 7, e), mis(L[0][2], 4.6, e)).normalize();
+    A.color.setRGB(mis(L[1][0], 2.6, e), mis(L[1][1], 2.35, e), mis(L[1][2], 2, e));
+    B.position.set(mis(L[2][0], 5, e), mis(L[2][1], 2.2, e), mis(L[2][2], -1.5, e)).normalize();
+    B.color.setRGB(mis(L[3][0], 1.5, e), mis(L[3][1], 1.75, e), mis(L[3][2], 2.1, e));
+    // a oficina é escura de dia e acesa à noite: a vista se acostuma até a mesma claridade
+    const S = this.J.sondas[1],
+      H = this.H;
+    let l = 0;
+    for (const f of S) for (const [o, n] of FONTES) l += (f[o] * H[n][0] * 0.3 + f[o + 1] * H[n][1] * 0.55 + f[o + 2] * H[n][2] * 0.15) / 6;
+    this.abre = mis(H.abre, lim(0.34 / (l + 0.02), 0.8, 3.4), k);
   }
 
   /** corpo em cápsulas, para a sombra no chão */
@@ -354,7 +478,10 @@ export class Cais {
       a = max(64, Math.round(w * pr * e)),
       b = max(64, Math.round(h * pr * e));
     if (this.rtEsp && (this.rtEsp.width !== a || this.rtEsp.height !== b)) this.rtEsp.setSize(a, b);
-    for (const o of [this.pontos, this.brasa]) if (o) o.material.defines.ALTO !== (h * pr * 0.5).toFixed(1) && ((o.material.defines.ALTO = (h * pr * 0.5).toFixed(1)), (o.material.needsUpdate = true));
+    for (const o of [this.pontos, this.brasa])
+      if (o)
+        o.material.defines.ALTO !== (h * pr * 0.5).toFixed(1) &&
+          ((o.material.defines.ALTO = (h * pr * 0.5).toFixed(1)), (o.material.needsUpdate = true));
     this.cam.aspect = w / h;
   }
 
@@ -558,7 +685,7 @@ export class Cais {
       e = this.camEsp,
       chao = this.pecas.chao,
       U = this.U;
-    r.toneMappingExposure = this.H.abre;
+    r.toneMappingExposure = this.abre ?? this.H.abre;
     e.position.set(c.position.x, -c.position.y, c.position.z);
     e.up.set(0, -1, 0);
     TA.set(0, 0, -1).applyQuaternion(c.quaternion).add(c.position);
@@ -568,7 +695,10 @@ export class Cais {
     e.projectionMatrix.elements[8] *= -1;
     e.projectionMatrixInverse.copy(e.projectionMatrix).invert();
     e.updateMatrixWorld();
-    U.uEsp.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(e.projectionMatrix).multiply(e.matrixWorldInverse);
+    U.uEsp.value
+      .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(e.projectionMatrix)
+      .multiply(e.matrixWorldInverse);
     chao.visible = false;
     r.setRenderTarget(this.rtEsp);
     r.clear();

@@ -1,6 +1,6 @@
 // Tela inicial: jogador, moedas, as quatro portas (Loja, Mercado, Arsenal, Personagem), a hora do dia e o botão de começar.
 import { nome, mudaNome, MAPA } from '../nome.js';
-import { FARDAS, PINTURAS, PERSONAGENS, RETRATOS, Bolsa, chave, aVenda, ofertas, usado } from './itens.js';
+import { FARDAS, PINTURAS, RETRATOS, Bolsa, chave, aVenda, ofertas, usado } from './itens.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => {
@@ -25,9 +25,40 @@ const icone = (n) => {
 const moeda = (n, velho) => el('span', { className: 'moeda' }, velho ? el('s', {}, num(velho)) : null, el('i'), num(n));
 const retrato = (id) => `dados/lobby/retrato-${id}.webp`;
 
-const TECLADO = [['W A S D', 'andar'], ['Shift', 'correr'], ['Espaço', 'pular'], ['C', 'agachar'], ['Botão esquerdo', 'atirar'], ['Botão direito', 'mirar'], ['R', 'recarregar'], ['1 a 0', 'trocar de arma'], ['Q', 'pistola'], ['V', 'trocar a vista'], ['N', 'visão noturna'], ['B', 'lista de armas'], ['M', 'voltar para cá']];
-const TOQUE = [['Arrastar na esquerda', 'andar'], ['Empurrar até o fim', 'correr'], ['Arrastar na direita', 'olhar'], ['Botão grande', 'atirar'], ['Alvo', 'mirar'], ['Seta para cima', 'pular'], ['Seta para baixo', 'agachar'], ['Seta em volta', 'recarregar'], ['Binóculo', 'visão noturna']];
-const TITULOS = { loja: 'Loja', mercado: 'Mercado', arsenal: 'Arsenal', personagem: 'Personagem', perfil: 'Seu perfil', ajustes: 'Ajustes' };
+const TECLADO = [
+  ['W A S D', 'andar'],
+  ['Shift', 'correr'],
+  ['Espaço', 'pular'],
+  ['C', 'agachar'],
+  ['Botão esquerdo', 'atirar'],
+  ['Botão direito', 'mirar'],
+  ['R', 'recarregar'],
+  ['1 a 0', 'trocar de arma'],
+  ['Q', 'pistola'],
+  ['V', 'trocar a vista'],
+  ['N', 'visão noturna'],
+  ['B', 'lista de armas'],
+  ['M', 'voltar para cá'],
+];
+const TOQUE = [
+  ['Arrastar na esquerda', 'andar'],
+  ['Empurrar até o fim', 'correr'],
+  ['Arrastar na direita', 'olhar'],
+  ['Botão grande', 'atirar'],
+  ['Alvo', 'mirar'],
+  ['Seta para cima', 'pular'],
+  ['Seta para baixo', 'agachar'],
+  ['Seta em volta', 'recarregar'],
+  ['Binóculo', 'visão noturna'],
+];
+const TITULOS = {
+  loja: 'Loja',
+  mercado: 'Mercado',
+  arsenal: 'Arsenal',
+  personagem: 'Personagem',
+  perfil: 'Seu perfil',
+  ajustes: 'Ajustes',
+};
 export const HORAS = [
   ['dia', 'Dia'],
   ['tarde', 'Fim de tarde'],
@@ -53,7 +84,7 @@ const FOTO = 'doca7-foto',
 
 /**
  * jogo: { toque, armas, arma(), ocupado(), troca(a), baixando(), clique(), perfil, guarda(), ajustes(destino),
- *         veste(farda), pinta(idArma, pintura), personagem(id), hora(nome), vista(pagina), comeca() }
+ *         veste(farda), pinta(idArma, pintura), hora(nome), vista(pagina), comeca() }
  */
 export class Lobby {
   constructor(jogo) {
@@ -109,8 +140,9 @@ export class Lobby {
   mostraTudo() {
     $('lNick').textContent = this.P.nick || 'Jogador';
     const n = this.P.derrubados;
-    $('lLinha').textContent = n ? `${num(n)} ${n === 1 ? 'alvo derrubado' : 'alvos derrubados'}` : 'Escolha seu nick';
-    for (const i of this.raiz.querySelectorAll('[data-foto]')) i.src = this.foto ?? retrato(this.P.retrato ?? 'operador');
+    $('lLinha').textContent = n || this.P.nick ? `${num(n)} ${n === 1 ? 'alvo derrubado' : 'alvos derrubados'}` : 'Escolha seu nick';
+    for (const i of this.raiz.querySelectorAll('[data-foto]'))
+      i.src = this.foto ?? retrato(RETRATOS.includes(this.P.retrato) ? this.P.retrato : RETRATOS[0]);
     const t = nome();
     $('lNome').textContent = t;
     $('lNome').hidden = !t;
@@ -124,7 +156,8 @@ export class Lobby {
     this.texto = texto;
     const p = Math.floor(this.parte * 100);
     $('entrar').style.setProperty('--p', this.parte.toFixed(3));
-    if (!this.partida) $('fase').textContent = this.erro ?? (this.quer ? `Começa assim que carregar: ${p}%` : `${texto ?? 'Carregando a partida'}: ${p}%`);
+    if (!this.partida)
+      $('fase').textContent = this.erro ?? (this.quer ? `Começa assim que carregar: ${p}%` : `${texto ?? 'Carregando a partida'}: ${p}%`);
   }
   falhou(t) {
     this.erro = t;
@@ -164,7 +197,10 @@ export class Lobby {
     this.vai('inicio');
     this.mostraTudo();
     if (this.partida) $('fase').textContent = 'Treino com alvos';
-    if (ganho?.moedas) this.avisa(`Você ganhou ${num(ganho.moedas)} moedas: ${ganho.alvos} ${ganho.alvos === 1 ? 'alvo' : 'alvos'}${ganho.cabecas ? `, ${ganho.cabecas} na cabeça` : ''}.`);
+    if (ganho?.moedas)
+      this.avisa(
+        `Você ganhou ${num(ganho.moedas)} moedas: ${ganho.alvos} ${ganho.alvos === 1 ? 'alvo' : 'alvos'}${ganho.cabecas ? `, ${ganho.cabecas} na cabeça` : ''}.`,
+      );
   }
   esconde() {
     this.aberto = false;
@@ -194,7 +230,8 @@ export class Lobby {
     this.jogo.vista(pagina);
     if (inicio) {
       this.mostraTudo();
-      if (!this.jogo.toque && veio !== 'inicio') (this.raiz.querySelector(`[data-pagina="${veio}"]`) ?? $('entrar')).focus({ preventScroll: true });
+      if (!this.jogo.toque && veio !== 'inicio')
+        (this.raiz.querySelector(`[data-pagina="${veio}"]`) ?? $('entrar')).focus({ preventScroll: true });
       return;
     }
     $('lTitulo').textContent = TITULOS[pagina];
@@ -218,10 +255,8 @@ export class Lobby {
   experimenta(i) {
     this.desprova();
     this.prova = i;
-    if (i.tipo === 'farda') {
-      if ((this.P.personagem ?? 'operador') !== 'operador') this.jogo.personagem('operador');
-      this.jogo.veste(i);
-    } else this.jogo.pinta(this.jogo.arma().id, i);
+    if (i.tipo === 'farda') this.jogo.veste(i);
+    else this.jogo.pinta(this.jogo.arma().id, i);
   }
 
   amostra(i) {
@@ -233,7 +268,21 @@ export class Lobby {
   }
   cartao(i, aoTocar, { preco, velho, corte } = {}) {
     const tem = this.bolsa.tem(i),
-      b = el('button', { className: 'cartao', onclick: () => { this.jogo.clique(); aoTocar(i, b); }, dados: { item: chave(i) } }, this.amostra(i), el('b', {}, i.nome), tem ? el('small', {}, 'É seu') : moeda(preco ?? i.preco, velho), corte && !tem ? el('em', {}, `-${corte}%`) : null);
+      b = el(
+        'button',
+        {
+          className: 'cartao',
+          onclick: () => {
+            this.jogo.clique();
+            aoTocar(i, b);
+          },
+          dados: { item: chave(i) },
+        },
+        this.amostra(i),
+        el('b', {}, i.nome),
+        tem ? el('small', {}, 'É seu') : moeda(preco ?? i.preco, velho),
+        corte && !tem ? el('em', {}, `-${corte}%`) : null,
+      );
     b.setAttribute('aria-pressed', 'false');
     return b;
   }
@@ -257,19 +306,46 @@ export class Lobby {
       onde = i.tipo === 'farda' ? 'Farda' : `Pintura, na ${this.jogo.arma().nome}`;
     let b;
     if (emUso) b = el('button', { className: 'acao', disabled: true }, 'Em uso');
-    else if (this.bolsa.tem(i)) b = el('button', { className: 'acao', onclick: () => { this.jogo.clique(); usa(); } }, 'Usar');
+    else if (this.bolsa.tem(i))
+      b = el(
+        'button',
+        {
+          className: 'acao',
+          onclick: () => {
+            this.jogo.clique();
+            usa();
+          },
+        },
+        'Usar',
+      );
     else if (falta > 0) b = el('button', { className: 'acao', disabled: true }, `Faltam ${num(falta)}`);
     else
-      b = el('button', { className: 'acao', onclick: () => {
-        if (!this.bolsa.compra(i, por)) return;
-        this.jogo.caixa?.();
-        usa();
-        this.avisa(`${i.nome} agora é sua.`);
-        const c = this.corpo.querySelector(`[data-item="${chave(i)}"]`);
-        c?.querySelector('.moeda')?.replaceWith(el('small', {}, 'É seu'));
-        c?.querySelector('em')?.remove();
-      } }, 'Comprar', moeda(por));
-    this.pe.replaceChildren(el('p', {}, el('b', {}, i.nome), el('small', {}, falta > 0 && !this.bolsa.tem(i) ? 'Cada alvo derrubado paga 25 moedas, na cabeça 50.' : onde)), b);
+      b = el(
+        'button',
+        {
+          className: 'acao',
+          onclick: () => {
+            if (!this.bolsa.compra(i, por)) return;
+            this.jogo.caixa?.();
+            usa();
+            this.avisa(`${i.nome} agora é sua.`);
+            const c = this.corpo.querySelector(`[data-item="${chave(i)}"]`);
+            c?.querySelector('.moeda')?.replaceWith(el('small', {}, 'É seu'));
+            c?.querySelector('em')?.remove();
+          },
+        },
+        'Comprar',
+        moeda(por),
+      );
+    this.pe.replaceChildren(
+      el(
+        'p',
+        {},
+        el('b', {}, i.nome),
+        el('small', {}, falta > 0 && !this.bolsa.tem(i) ? 'Cada alvo derrubado paga 25 moedas, na cabeça 50.' : onde),
+      ),
+      b,
+    );
   }
 
   loja() {
@@ -277,10 +353,45 @@ export class Lobby {
       abas = el('div', { className: 'abas' }),
       mostra = (tipo) => {
         for (const b of abas.children) b.setAttribute('aria-pressed', b.dataset.tipo === tipo);
-        grade.replaceChildren(...aVenda(tipo).map((i) => this.cartao(i, (q, b) => { this.marca(b); this.experimenta(q); this.rodape(q); })));
-        this.pe.replaceChildren(el('p', {}, el('small', {}, tipo === 'farda' ? 'Toque numa farda para ver no personagem.' : `Toque numa pintura para ver na ${this.jogo.arma().nome}.`)));
+        grade.replaceChildren(
+          ...aVenda(tipo).map((i) =>
+            this.cartao(i, (q, b) => {
+              this.marca(b);
+              this.experimenta(q);
+              this.rodape(q);
+            }),
+          ),
+        );
+        this.pe.replaceChildren(
+          el(
+            'p',
+            {},
+            el(
+              'small',
+              {},
+              tipo === 'farda' ? 'Toque numa farda para ver no personagem.' : `Toque numa pintura para ver na ${this.jogo.arma().nome}.`,
+            ),
+          ),
+        );
       };
-    for (const [t, n] of [['farda', 'Fardas'], ['pintura', 'Pinturas de arma']]) abas.append(el('button', { onclick: () => { this.jogo.clique(); this.desprova(); mostra(t); }, dados: { tipo: t } }, n));
+    for (const [t, n] of [
+      ['farda', 'Fardas'],
+      ['pintura', 'Pinturas de arma'],
+    ])
+      abas.append(
+        el(
+          'button',
+          {
+            onclick: () => {
+              this.jogo.clique();
+              this.desprova();
+              mostra(t);
+            },
+            dados: { tipo: t },
+          },
+          n,
+        ),
+      );
     this.corpo.append(abas, grade);
     mostra('farda');
   }
@@ -289,27 +400,58 @@ export class Lobby {
     const O = ofertas(),
       seus = aVenda().filter((i) => this.bolsa.tem(i)),
       vende = el('div', { className: 'lista' }),
-      vazio = () => vende.children.length || vende.append(el('p', { className: 'nada' }, 'O que você comprar na loja pode ser vendido aqui por metade do preço.'));
+      vazio = () =>
+        vende.children.length ||
+        vende.append(el('p', { className: 'nada' }, 'O que você comprar na loja pode ser vendido aqui por metade do preço.'));
     for (const i of seus) {
-      const l = el('div', { className: 'linha' }, this.amostra(i), el('b', {}, i.nome), el('button', { onclick: () => {
-        const v = this.bolsa.vende(i);
-        this.jogo.caixa?.();
-        l.remove();
-        vazio();
-        this.jogo.veste(this.bolsa.farda());
-        this.jogo.pinta(this.jogo.arma().id, this.bolsa.pintura(this.jogo.arma().id));
-        this.avisa(`Vendido por ${num(v)} moedas.`);
-      } }, 'Vender', moeda(usado(i))));
+      const l = el(
+        'div',
+        { className: 'linha' },
+        this.amostra(i),
+        el('b', {}, i.nome),
+        el(
+          'button',
+          {
+            onclick: () => {
+              const v = this.bolsa.vende(i);
+              this.jogo.caixa?.();
+              l.remove();
+              vazio();
+              this.jogo.veste(this.bolsa.farda());
+              this.jogo.pinta(this.jogo.arma().id, this.bolsa.pintura(this.jogo.arma().id));
+              this.avisa(`Vendido por ${num(v)} moedas.`);
+            },
+          },
+          'Vender',
+          moeda(usado(i)),
+        ),
+      );
       vende.append(l);
     }
     vazio();
     this.corpo.append(
       el('h3', {}, 'Ofertas de hoje'),
-      el('div', { className: 'grade' }, O.map((o) => this.cartao(o, (q, b) => { this.marca(b); this.experimenta(q); this.rodape(q, o.por); }, { preco: o.por, velho: o.preco, corte: o.corte }))),
+      el(
+        'div',
+        { className: 'grade' },
+        O.map((o) =>
+          this.cartao(
+            o,
+            (q, b) => {
+              this.marca(b);
+              this.experimenta(q);
+              this.rodape(q, o.por);
+            },
+            { preco: o.por, velho: o.preco, corte: o.corte },
+          ),
+        ),
+      ),
       el('h3', {}, 'Vender'),
       vende,
     );
-    this.pe.replaceChildren(el('p', {}, el('small', {}, 'As ofertas mudam todo dia. A troca entre jogadores abre junto com o modo online.')));
+    this.pe.replaceChildren(
+      el('p', {}, el('small', {}, 'As ofertas mudam todo dia. A troca entre jogadores abre junto com o modo online.')),
+    );
   }
 
   arsenal() {
@@ -317,7 +459,20 @@ export class Lobby {
       tira = el('div', { className: 'tira' }),
       cores = el('div', { className: 'cores' });
     for (const a of this.jogo.armas) {
-      const b = el('button', { onclick: () => { this.jogo.clique(); this.querArma = a; this.falha = false; this.mostraArma(); }, dados: { arma: a.id } }, el('img', { src: `dados/lobby/arma-${a.id}.webp`, alt: '', loading: 'lazy' }), el('span', {}, a.nome));
+      const b = el(
+        'button',
+        {
+          onclick: () => {
+            this.jogo.clique();
+            this.querArma = a;
+            this.falha = false;
+            this.mostraArma();
+          },
+          dados: { arma: a.id },
+        },
+        el('img', { src: `dados/lobby/arma-${a.id}.webp`, alt: '', loading: 'lazy' }),
+        el('span', {}, a.nome),
+      );
       tira.append(b);
     }
     this.corpo.append(dados, tira, el('h3', {}, 'Pintura'), cores);
@@ -334,27 +489,47 @@ export class Lobby {
     const linha = (n, v) => el('div', {}, el('dt', {}, n), el('dd', {}, v));
     D.replaceChildren(
       el('h2', {}, a.nome),
-      this.falha ? el('p', {}, 'Não consegui baixar. Toque na arma para tentar de novo.') : vem ? el('p', {}, 'Baixando a arma') : el('dl', {}, linha('Calibre', a.calibre), linha('Pente', `${a.tiros} tiros`), linha('Disparo', a.auto ? 'Automático' : 'Um por vez'), a.auto ? linha('Cadência', `${Math.round(60 / a.cad / 10) * 10}/min`) : null, a.luneta ? linha('Luneta', `${a.luneta}x`) : null),
+      this.falha
+        ? el('p', {}, 'Não consegui baixar. Toque na arma para tentar de novo.')
+        : vem
+          ? el('p', {}, 'Baixando a arma')
+          : el(
+              'dl',
+              {},
+              linha('Calibre', a.calibre),
+              linha('Pente', `${a.tiros} tiros`),
+              linha('Disparo', a.auto ? 'Automático' : 'Um por vez'),
+              a.auto ? linha('Cadência', `${Math.round(60 / a.cad / 10) * 10}/min`) : null,
+              a.luneta ? linha('Luneta', `${a.luneta}x`) : null,
+            ),
     );
     c.replaceChildren(
       ...PINTURAS.map((p) => {
         const i = { ...p, tipo: 'pintura' },
           tem = this.bolsa.tem(i),
-          b = el('button', { onclick: () => {
-            this.jogo.clique();
-            if (tem) {
-              this.P.pinta[a.id] = p.id;
-              this.jogo.guarda();
-              this.prova = null;
-              this.jogo.pinta(a.id, p);
-              this.pe.replaceChildren();
-              this.mostraArma();
-            } else {
-              this.experimenta(i);
-              this.rodape(i);
-              for (const x of c.children) x.setAttribute('aria-pressed', x === b);
-            }
-          } }, this.amostra(i), el('span', {}, p.nome), tem ? null : icone('cadeado'));
+          b = el(
+            'button',
+            {
+              onclick: () => {
+                this.jogo.clique();
+                if (tem) {
+                  this.P.pinta[a.id] = p.id;
+                  this.jogo.guarda();
+                  this.prova = null;
+                  this.jogo.pinta(a.id, p);
+                  this.pe.replaceChildren();
+                  this.mostraArma();
+                } else {
+                  this.experimenta(i);
+                  this.rodape(i);
+                  for (const x of c.children) x.setAttribute('aria-pressed', x === b);
+                }
+              },
+            },
+            this.amostra(i),
+            el('span', {}, p.nome),
+            tem ? null : icone('cadeado'),
+          );
         b.setAttribute('aria-pressed', this.bolsa.pintura(a.id).id === p.id);
         return b;
       }),
@@ -367,96 +542,124 @@ export class Lobby {
   }
 
   personagem() {
-    const quem = this.P.personagem ?? 'operador',
-      gente = el('div', { className: 'gente' }),
-      fardas = el('div', { className: 'cores' }),
-      h = el('h3', {}, 'Farda'),
-      linha = el('p', { className: 'nada' });
-    const mostra = (id) => {
-      const p = PERSONAGENS.find((q) => q.id === id);
-      for (const b of gente.children) b.setAttribute('aria-pressed', b.dataset.quem === id);
-      linha.textContent = p.linha;
-      h.hidden = fardas.hidden = id !== 'operador';
-    };
-    for (const p of PERSONAGENS)
-      gente.append(
-        el('button', { onclick: async () => {
-          this.jogo.clique();
-          mostra(p.id);
-          if (p.embreve) return;
-          this.P.personagem = p.id;
-          this.jogo.guarda();
-          linha.textContent = p.id === 'operador' ? p.linha : 'Baixando o personagem';
-          try {
-            await this.jogo.personagem(p.id);
-            if (this.pagina === 'personagem') mostra(this.P.personagem);
-          } catch {
-            this.P.personagem = 'operador';
-            this.jogo.guarda();
-            linha.textContent = 'Não consegui baixar o personagem. Tente de novo.';
-          }
-        }, dados: { quem: p.id } }, el('img', { src: retrato(p.id), alt: '' }), el('b', {}, p.nome), p.embreve ? el('em', {}, 'Em produção') : null),
-      );
+    const grade = el('div', { className: 'grade' });
     for (const f of FARDAS) {
       const i = { ...f, tipo: 'farda' },
-        b = el('button', { onclick: () => {
-          this.jogo.clique();
-          for (const x of fardas.children) x.setAttribute('aria-pressed', x === b);
-          if (this.bolsa.tem(i)) {
-            this.P.farda = f.id;
-            this.prova = null;
-            this.jogo.guarda();
-            this.jogo.veste(f);
-            this.pe.replaceChildren();
-          } else {
-            this.experimenta(i);
-            this.rodape(i);
-          }
-        } }, this.amostra(i), el('span', {}, f.nome), this.bolsa.tem(i) ? null : icone('cadeado'));
-      b.setAttribute('aria-pressed', this.bolsa.farda().id === f.id);
-      fardas.append(b);
+        b = this.cartao(i, () => {
+          this.marca(b);
+          this.experimenta(i);
+          this.rodape(i);
+        });
+      grade.append(b);
+      if (this.bolsa.farda().id === f.id) this.marca((this.usando = b));
     }
-    this.corpo.append(gente, linha, h, fardas);
-    mostra(quem);
+    this.corpo.append(el('h3', {}, 'Farda'), grade);
+    this.usando?.setAttribute('aria-pressed', 'true');
+    this.rodape({ ...this.bolsa.farda(), tipo: 'farda' });
   }
 
   perfil() {
     const P = this.P,
-      campo = el('input', { id: 'pNick', type: 'text', maxLength: 16, value: P.nick ?? '', placeholder: 'Jogador', autocomplete: 'off', spellcheck: false, oninput: () => { P.nick = campo.value.trim(); this.jogo.guarda(); this.mostraTudo(); }, onkeydown: (e) => e.key === 'Enter' && campo.blur() }),
+      campo = el('input', {
+        id: 'pNick',
+        type: 'text',
+        maxLength: 16,
+        value: P.nick ?? '',
+        placeholder: 'Jogador',
+        autocomplete: 'off',
+        spellcheck: false,
+        oninput: () => {
+          P.nick = campo.value.trim();
+          this.jogo.guarda();
+          this.mostraTudo();
+        },
+        onkeydown: (e) => e.key === 'Enter' && campo.blur(),
+      }),
       aviso = el('p', { className: 'nada', hidden: true }),
-      arquivo = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
-        const f = arquivo.files[0];
-        arquivo.value = '';
-        if (!f) return;
-        try {
-          this.foto = await quadrada(f);
-          guardaFoto(this.foto);
-          aviso.hidden = true;
-          pinta();
-        } catch {
-          aviso.textContent = 'Não consegui abrir essa imagem. Tente outra foto.';
-          aviso.hidden = false;
-        }
-      } }),
+      arquivo = el('input', {
+        type: 'file',
+        accept: 'image/*',
+        hidden: true,
+        onchange: async () => {
+          const f = arquivo.files[0];
+          arquivo.value = '';
+          if (!f) return;
+          try {
+            this.foto = await quadrada(f);
+            guardaFoto(this.foto);
+            aviso.hidden = true;
+            pinta();
+          } catch {
+            aviso.textContent = 'Não consegui abrir essa imagem. Tente outra foto.';
+            aviso.hidden = false;
+          }
+        },
+      }),
       fotos = el('div', { className: 'fotos' }),
       pinta = () => {
         this.mostraTudo();
-        for (const b of fotos.children) b.setAttribute('aria-pressed', !this.foto && b.dataset.r === (P.retrato ?? 'operador'));
+        for (const b of fotos.children) b.setAttribute('aria-pressed', !this.foto && b.dataset.r === (P.retrato ?? RETRATOS[0]));
       };
-    for (const r of RETRATOS) fotos.append(el('button', { onclick: () => { this.jogo.clique(); this.foto = null; guardaFoto(null); P.retrato = r; this.jogo.guarda(); pinta(); }, dados: { r } }, el('img', { src: retrato(r), alt: PERSONAGENS.find((p) => p.id === r).nome })));
-    this.corpo.append(el('div', { className: 'quem' }, el('img', { alt: 'Sua foto', dados: { foto: '' } }), el('div', {}, el('label', { htmlFor: 'pNick' }, 'Nick'), campo)), el('button', { className: 'larga', onclick: () => arquivo.click() }, 'Escolher uma foto do aparelho'), aviso, arquivo, el('h3', {}, 'Ou use um retrato'), fotos);
+    for (const r of RETRATOS)
+      fotos.append(
+        el(
+          'button',
+          {
+            onclick: () => {
+              this.jogo.clique();
+              this.foto = null;
+              guardaFoto(null);
+              P.retrato = r;
+              this.jogo.guarda();
+              pinta();
+            },
+            dados: { r },
+          },
+          el('img', { src: retrato(r), alt: 'Operador, farda ' + FARDAS.find((f) => f.id === r).nome }),
+        ),
+      );
+    this.corpo.append(
+      el(
+        'div',
+        { className: 'quem' },
+        el('img', { alt: 'Sua foto', dados: { foto: '' } }),
+        el('div', {}, el('label', { htmlFor: 'pNick' }, 'Nick'), campo),
+      ),
+      el('button', { className: 'larga', onclick: () => arquivo.click() }, 'Escolher uma foto do aparelho'),
+      aviso,
+      arquivo,
+      el('h3', {}, 'Ou use um retrato'),
+      fotos,
+    );
     pinta();
   }
 
   ajustes() {
     this.jogo.ajustes(this.corpo);
-    const campo = el('input', { id: 'pNome', type: 'text', maxLength: 28, value: nome(), placeholder: 'Ainda sem nome', autocomplete: 'off', spellcheck: false, oninput: () => { mudaNome(campo.value.trim()); this.mostraTudo(); }, onkeydown: (e) => e.key === 'Enter' && campo.blur() });
+    const campo = el('input', {
+      id: 'pNome',
+      type: 'text',
+      maxLength: 28,
+      value: nome(),
+      placeholder: 'Ainda sem nome',
+      autocomplete: 'off',
+      spellcheck: false,
+      oninput: () => {
+        mudaNome(campo.value.trim());
+        this.mostraTudo();
+      },
+      onkeydown: (e) => e.key === 'Enter' && campo.blur(),
+    });
     this.corpo.append(
       el('h3', {}, 'Nome do jogo'),
       el('p', { className: 'nada' }, 'Experimente um nome: ele aparece na tela inicial, só neste aparelho.'),
       campo,
       el('h3', {}, 'Controles'),
-      el('dl', { className: 'teclas' }, (this.jogo.toque ? TOQUE : TECLADO).map(([q, f]) => el('div', {}, el('dt', {}, q), el('dd', {}, f)))),
+      el(
+        'dl',
+        { className: 'teclas' },
+        (this.jogo.toque ? TOQUE : TECLADO).map(([q, f]) => el('div', {}, el('dt', {}, q), el('dd', {}, f))),
+      ),
     );
     campo.setAttribute('aria-label', 'Nome do jogo');
   }
@@ -492,7 +695,9 @@ export class Lobby {
     }
     const a = $('lPortas').getBoundingClientRect(),
       b = $('lPartida').getBoundingClientRect();
-    return deitado ? { x: a.right, y: 20, w: Math.max(200, b.left - a.right), h: h - 34 } : { x: 0, y: t + 4, w, h: Math.max(160, Math.min(a.top, b.top) - t - 14) };
+    return deitado
+      ? { x: a.right, y: 20, w: Math.max(200, b.left - a.right), h: h - 34 }
+      : { x: 0, y: t + 4, w, h: Math.max(160, Math.min(a.top, b.top) - t - 14) };
   }
 }
 

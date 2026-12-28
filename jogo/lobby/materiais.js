@@ -24,11 +24,35 @@ export function uniformesDoCais() {
   const v = (x = 0, y = 0, z = 0) => ({ value: new T.Vector3(x, y, z) }),
     n = (x = 0) => ({ value: x });
   return {
-    uCeu: v(), uSolD: v(), uSolT: v(), uLam: v(), uDirD: v(0, 1, 0), uDirT: v(0, 1, 0), uHorA: v(), uHorB: v(), uZen: v(),
-    uNev: n(0.012), uTempo: n(), tCeu: n(null), tLuz: n(null), tEsp: n(null), uEsp: { value: new T.Matrix4() }, uTemEsp: n(0),
-    tAco: n(null), tAcoN: n(null), tPiso: n(null), tPisoN: n(null), tChao: n(null), tCasco: n(null),
+    uCeu: v(),
+    uSolD: v(),
+    uSolT: v(),
+    uLam: v(),
+    uDirD: v(0, 1, 0),
+    uDirT: v(0, 1, 0),
+    uHorA: v(),
+    uHorB: v(),
+    uZen: v(),
+    uNev: n(0.012),
+    uTempo: n(),
+    tCeu: n(null),
+    tLuz: n(null),
+    tEsp: n(null),
+    uEsp: { value: new T.Matrix4() },
+    uTemEsp: n(0),
+    tAco: n(null),
+    tAcoN: n(null),
+    tPiso: n(null),
+    tPisoN: n(null),
+    tChao: n(null),
+    tCasco: n(null),
     // o corpo do personagem em cápsulas: ponta, raio; ponta, força da sombra
-    uCorpo: { value: Array.from({ length: 12 }, () => new T.Vector4()) }, uSombraD: v(0, 1, 0), uSombraK: n(0), uToque: { value: new T.Vector4(0, 0, 0, -1) }, uSolda: n(0), uSoldaP: v(),
+    uCorpo: { value: Array.from({ length: 12 }, () => new T.Vector4()) },
+    uSombraD: v(0, 1, 0),
+    uSombraK: n(0),
+    uToque: { value: new T.Vector4(0, 0, 0, -1) },
+    uSolda: n(0),
+    uSoldaP: v(),
   };
 }
 
@@ -112,14 +136,27 @@ void main() {
 export function material(classe, U) {
   const defines = { [classe.toUpperCase()]: 1 };
   if (classe === 'casco' || classe === 'chao') defines.MAPA = 1;
-  const m = new T.ShaderMaterial({ name: 'cais_' + classe, uniforms: U, defines, vertexShader: VERT, fragmentShader: FRAG, side: classe === 'aco' ? T.DoubleSide : T.FrontSide });
+  const m = new T.ShaderMaterial({
+    name: 'cais_' + classe,
+    uniforms: U,
+    defines,
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    side: classe === 'aco' ? T.DoubleSide : T.FrontSide,
+  });
   return m;
 }
 
 /** quadro que cobre a tela, para as contas feitas uma vez só */
 const TELA = 'varying vec2 vT; void main() { vT = uv; gl_Position = vec4(position.xy * 2., 0., 1.); }';
 export const passaCeu = (U) =>
-  new T.ShaderMaterial({ uniforms: U, vertexShader: TELA, fragmentShader: `${COMUM}\n${CEU}\nvarying vec2 vT; void main() { float a = (vT.x - .5) * 6.2831853, e = (vT.y - .5) * 3.14159265; gl_FragColor = vec4(min(ceuTodo(vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e))), vec3(40.)), 1.); }`, depthTest: false, depthWrite: false });
+  new T.ShaderMaterial({
+    uniforms: U,
+    vertexShader: TELA,
+    fragmentShader: `${COMUM}\n${CEU}\nvarying vec2 vT; void main() { float a = (vT.x - .5) * 6.2831853, e = (vT.y - .5) * 3.14159265; gl_FragColor = vec4(min(ceuTodo(vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e))), vec3(40.)), 1.); }`,
+    depthTest: false,
+    depthWrite: false,
+  });
 /** junta as camadas do mapa de luz com o peso da hora; a = sol que chega */
 export const passaLuz = (U, camadas) =>
   new T.ShaderMaterial({
@@ -135,7 +172,8 @@ export const materialDomo = (U) =>
     uniforms: U,
     side: T.BackSide,
     depthWrite: false,
-    vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
+    vertexShader:
+      'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `${COMUM}\nuniform sampler2D tCeu; varying vec3 vD; void main() { vec3 d = normalize(vD); vec3 c = textureLod(tCeu, vec2(atan(d.z, d.x) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5), 0.).rgb; c = mix(ar(d), c, smoothstep(.0, .24, d.y)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
   });
 /** facho de holofote no ar úmido: um cone oco que clareia onde se olha de atravessado */
@@ -146,6 +184,7 @@ export const materialFacho = (U) =>
     depthWrite: false,
     side: T.DoubleSide,
     blending: T.AdditiveBlending,
-    vertexShader: 'varying vec3 vP, vN; varying float vT; void main() { vT = uv.y; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader:
+      'varying vec3 vP, vN; varying float vT; void main() { vT = uv.y; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${COMUM}\nvarying vec3 vP, vN; varying float vT; void main() { vec3 V = normalize(cameraPosition - vP); float f = abs(dot(normalize(vN), V)); f = f * f * f; float g = pow(clamp(1. - vT, 0., 1.), 2.6) * smoothstep(0., .02, vT); gl_FragColor = vec4(vec3(1., .94, .84) * uLam * f * g * .34, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
   });

@@ -191,7 +191,10 @@ const suave = (P) => (x) => {
   while (i < P.length - 2 && x > P[i + 1][0]) i++;
   const [x0, y0] = P[i],
     [x1, y1] = P[i + 1],
-    m = (k) => (k < 1 || k > P.length - 2 ? (P[min(P.length - 1, k + 1)][1] - P[max(0, k - 1)][1]) / (P[min(P.length - 1, k + 1)][0] - P[max(0, k - 1)][0]) : (P[k + 1][1] - P[k - 1][1]) / (P[k + 1][0] - P[k - 1][0])),
+    m = (k) =>
+      k < 1 || k > P.length - 2
+        ? (P[min(P.length - 1, k + 1)][1] - P[max(0, k - 1)][1]) / (P[min(P.length - 1, k + 1)][0] - P[max(0, k - 1)][0])
+        : (P[k + 1][1] - P[k - 1][1]) / (P[k + 1][0] - P[k - 1][0]),
     w = x1 - x0,
     t = lim((x - x0) / w, -0.2, 1.2),
     t2 = t * t,

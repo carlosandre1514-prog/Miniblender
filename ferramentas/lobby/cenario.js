@@ -25,16 +25,14 @@ const COR = {
   azul: [0.03, 0.11, 0.24, 0.3],
 };
 export const LAMPADAS = [];
-const holofote = (p, para, cor, alcance, fora = 0.62, dentro = 0.85) => LAMPADAS.push({ tipo: 3, p, d: norma(menos(para, p)), cor, alcance, fora, dentro });
+const holofote = (p, para, cor, alcance, fora = 0.62, dentro = 0.85) =>
+  LAMPADAS.push({ tipo: 3, p, d: norma(menos(para, p)), cor, alcance, fora, dentro });
 const lampada = (p, cor, alcance) => LAMPADAS.push({ tipo: 0, p, d: [0, -1, 0], cor, alcance });
 /** mapa de luz: lado em pontos e o recorte [x, y, largura, altura] de cada peça grande; o resto guarda a luz por vértice */
 export const LUZ = { lado: 2048, chao: [8, 8, 1024, 1144], casco_d: [1048, 8, 992, 880], casco_e: [1048, 904, 992, 880] };
 /** sol do dia e do fim da tarde, e os pontos onde a luz é medida para o que se mexe */
 export const SOL = { dia: V3.norma([0.6, 0.72, -0.34]), tarde: V3.norma([0.74, 0.335, -0.58]) };
-export const SONDAS = [
-  [0, 1.15, 0],
-  LUGAR.bancada,
-];
+export const SONDAS = [[0, 1.15, 0], LUGAR.bancada];
 /** pontos de luz que ganham halo na tela: posição, tamanho, cor (0 quente, 1 fria), só à noite */
 export const HALOS = [];
 
@@ -87,7 +85,10 @@ function navio(add) {
       for (let i = 0; i <= nu; i++) {
         const d = colunas(i / nu),
           p = casco(lado, h, d),
-          n = d < 0.02 ? norma([sin(NAVIO.giro) + (lado * cos(NAVIO.giro)) / 9, normalCasco(lado, h, 0.05)[1], cos(NAVIO.giro)]) : normalCasco(lado, h, d);
+          n =
+            d < 0.02
+              ? norma([sin(NAVIO.giro) + (lado * cos(NAVIO.giro)) / 9, normalCasco(lado, h, 0.05)[1], cos(NAVIO.giro)])
+              : normalCasco(lado, h, d);
         m.ponto(p, n, i / nu, h / ALTO);
       }
     });
@@ -129,7 +130,12 @@ function navio(add) {
       for (let k = 0; k < n; k++) {
         const a = mis(-1, 1, k / n),
           b = mis(-1, 1, (k + 1) / n),
-          Q = [P(u[0] * a - w[0], u[1] * a - w[1]), P(u[0] * b - w[0], u[1] * b - w[1]), P(u[0] * b + w[0], u[1] * b + w[1]), P(u[0] * a + w[0], u[1] * a + w[1])];
+          Q = [
+            P(u[0] * a - w[0], u[1] * a - w[1]),
+            P(u[0] * b - w[0], u[1] * b - w[1]),
+            P(u[0] * b + w[0], u[1] * b + w[1]),
+            P(u[0] * a + w[0], u[1] * a + w[1]),
+          ];
         lado > 0 ? t.face(...Q) : t.face(Q[1], Q[0], Q[3], Q[2]);
       }
     }
@@ -195,7 +201,13 @@ function ancora(lado) {
   m.cor = COR.corrente;
   // corrente do escovém até a manilha
   const N = Math.round((topo[1] - pe[1]) / 0.34);
-  for (let k = 0; k <= N; k++) elo(m, [0, 1, 2].map((q) => mis(topo[q], pe[q], k / N) - pe[q]), menos(topo, pe), k % 2 ? [1, 0, 0] : [0, 0, 1]);
+  for (let k = 0; k <= N; k++)
+    elo(
+      m,
+      [0, 1, 2].map((q) => mis(topo[q], pe[q], k / N) - pe[q]),
+      menos(topo, pe),
+      k % 2 ? [1, 0, 0] : [0, 0, 1],
+    );
   m.cor = COR.preto;
   // manilha, haste, cruz e patas
   const Y = -0.3;
@@ -243,7 +255,7 @@ function ancora(lado) {
         b = [B[1][0], B[1][1], q],
         t1 = [U[0] - s * 0.1, U[1], U[2] * 0.55 + q * 0.3],
         t0 = [U[0] - s * 0.27, U[1] - 0.06, U[2] * 0.55 + q * 0.3];
-      (s > 0) === g > 0 ? m.face(a, b, t1, t0, 0.6) : m.face(b, a, t0, t1, 0.6);
+      s > 0 === g > 0 ? m.face(a, b, t1, t0, 0.6) : m.face(b, a, t0, t1, 0.6);
       if (g > 0) {
         const f = (v) => [v[0], v[1], v[2] - (v === a || v === b ? 2 * e : e * 0.6)];
         s > 0 ? m.face(b, f(b), f(t1), t1, 0.6) : m.face(f(b), b, t1, f(t1), 0.6);
@@ -338,12 +350,14 @@ function trelica(m, a, b, w0, w1, vaos, r = 0.09) {
   for (let k = 0; k <= vaos; k++) {
     const c = [0, 1, 2].map((q) => mis(a[q], b[q], k / vaos)),
       w = mis(w0, w1, k / vaos) / 2;
-    L.push([
-      [1, 1],
-      [-1, 1],
-      [-1, -1],
-      [1, -1],
-    ].map(([i, j]) => mais(mais(c, u, i * w), v, j * w)));
+    L.push(
+      [
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+      ].map(([i, j]) => mais(mais(c, u, i * w), v, j * w)),
+    );
   }
   for (let q = 0; q < 4; q++) m.barra(L[0][q], L[vaos][q], r, 5);
   for (let k = 0; k < vaos; k++)
@@ -388,8 +402,20 @@ function fundo(add) {
     P.caixa([x, 13.2 + h / 2, z], [w, h, d], { passo: 7, sem: 'b' });
     for (let k = 0; k < Math.round(d / 9); k++) {
       const a = z + d / 2 - k * 9;
-      P.face([x - w / 2, 13.2 + h, a], [x + w / 2, 13.2 + h, a], [x + w / 2, 13.2 + h + 3.2, a - 1.4], [x - w / 2, 13.2 + h + 3.2, a - 1.4], 6);
-      P.face([x + w / 2, 13.2 + h, a - 9], [x - w / 2, 13.2 + h, a - 9], [x - w / 2, 13.2 + h + 3.2, a - 1.4], [x + w / 2, 13.2 + h + 3.2, a - 1.4], 6);
+      P.face(
+        [x - w / 2, 13.2 + h, a],
+        [x + w / 2, 13.2 + h, a],
+        [x + w / 2, 13.2 + h + 3.2, a - 1.4],
+        [x - w / 2, 13.2 + h + 3.2, a - 1.4],
+        6,
+      );
+      P.face(
+        [x + w / 2, 13.2 + h, a - 9],
+        [x - w / 2, 13.2 + h, a - 9],
+        [x - w / 2, 13.2 + h + 3.2, a - 1.4],
+        [x + w / 2, 13.2 + h + 3.2, a - 1.4],
+        6,
+      );
     }
   }
   add('galpoes', 'concreto', P);
@@ -407,7 +433,9 @@ function andaime(add) {
     nv = 11;
   m.cor = COR.tubo;
   w.cor = COR.madeira;
-  const larg = (d) => max(...[0, 2, 4, 6, 8, 10].map((h) => hypot(casco(1, h, d)[0] - casco(-1, h, d)[0], casco(1, h, d)[2] - casco(-1, h, d)[2]) / 2)) + 0.65,
+  const larg = (d) =>
+      max(...[0, 2, 4, 6, 8, 10].map((h) => hypot(casco(1, h, d)[0] - casco(-1, h, d)[0], casco(1, h, d)[2] - casco(-1, h, d)[2]) / 2)) +
+      0.65,
     X = [sin(NAVIO.giro + PI / 2), 0, cos(NAVIO.giro + PI / 2)],
     A = [-sin(NAVIO.giro), 0, -cos(NAVIO.giro)],
     base = (f) => [NAVIO.x + A[0] * f, 0, NAVIO.z + A[2] * f];
@@ -500,7 +528,12 @@ function tripe(m, l, [x, z], alvo, alto, cor, forca) {
     );
     l.em(q, g, () => l.face([-0.22, -0.15, 0.02], [0.22, -0.15, 0.02], [0.22, 0.15, 0.02], [-0.22, 0.15, 0.02]), inc);
     const d = norma(menos(alvo, q));
-    holofote(mais(q, d, 0.12), alvo, cor.map((v) => v * forca), 62);
+    holofote(
+      mais(q, d, 0.12),
+      alvo,
+      cor.map((v) => v * forca),
+      62,
+    );
     HALOS.push({ p: mais(q, d, 0.09), r: 1.25, frio: 1, d });
   }
   return c;
@@ -531,7 +564,13 @@ function oficina(add, luzes) {
           ];
         for (let q = 0; q < 4; q++) {
           m.face(P(Q[q][0], Q[q][1], 0), P(Q[q + 1][0], Q[q + 1][1], 0), P(Q[q + 1][0], Q[q + 1][1], alto), P(Q[q][0], Q[q][1], alto), 0.9);
-          m.face(P(Q[q + 1][0], Q[q + 1][1] - 0.3, 0), P(Q[q][0], Q[q][1] - 0.3, 0), P(Q[q][0], Q[q][1] - 0.3, alto), P(Q[q + 1][0], Q[q + 1][1] - 0.3, alto), 0.9);
+          m.face(
+            P(Q[q + 1][0], Q[q + 1][1] - 0.3, 0),
+            P(Q[q][0], Q[q][1] - 0.3, 0),
+            P(Q[q][0], Q[q][1] - 0.3, alto),
+            P(Q[q + 1][0], Q[q + 1][1] - 0.3, alto),
+            0.9,
+          );
         }
       }
     };
@@ -584,12 +623,13 @@ function oficina(add, luzes) {
     const r = sorte(11);
     for (const s of [-1, 1])
       for (const y of [0.17, 0.57, 1.17, 1.77])
-        for (let k = -2.3; k < 1; ) {
+        for (let k = -2.3; k < 1;) {
           const w = 0.22 + r() * 0.34,
             h = 0.14 + r() * 0.2,
             v = r();
           if (r() < 0.8) {
-            m.cor = v < 0.45 ? [0.1, 0.13, 0.07, 0.15] : v < 0.7 ? [0.05, 0.05, 0.055, 0.1] : v < 0.85 ? COR.madeira : [0.32, 0.22, 0.05, 0.2];
+            m.cor =
+              v < 0.45 ? [0.1, 0.13, 0.07, 0.15] : v < 0.7 ? [0.05, 0.05, 0.055, 0.1] : v < 0.85 ? COR.madeira : [0.32, 0.22, 0.05, 0.2];
             m.caixa([s * (a - 0.3), y + h / 2 + 0.01, k + w / 2], [0.34, h, w - 0.03]);
           }
           k += w;
@@ -597,7 +637,9 @@ function oficina(add, luzes) {
     // luz de teto
     m.cor = COR.branco;
     m.caixa([0, H - 0.17, 0.4], [0.16, 0.05, 2.7]);
-    luzes.em([x, 0.12, z], giro, () => luzes.face([-0.06, H - 0.2, -0.9], [0.06, H - 0.2, -0.9], [0.06, H - 0.2, 1.7], [-0.06, H - 0.2, 1.7]));
+    luzes.em([x, 0.12, z], giro, () =>
+      luzes.face([-0.06, H - 0.2, -0.9], [0.06, H - 0.2, -0.9], [0.06, H - 0.2, 1.7], [-0.06, H - 0.2, 1.7]),
+    );
   });
   add('oficina', 'aco', m);
   const G = (p) => [x + p[0] * cos(giro) + p[2] * sin(giro), 0.12 + p[1], z + p[2] * cos(giro) - p[0] * sin(giro)];
@@ -673,9 +715,24 @@ function miudezas(add) {
   // carretel de cabo
   m.em([-4.6, 0, -8.3], 0.5, () => {
     m.cor = COR.madeira;
-    for (const s of [-1, 1]) m.cano([[s * 0.42, 0.72, 0], [s * 0.47, 0.72, 0]], 0.72, 26, { tampa: true });
+    for (const s of [-1, 1])
+      m.cano(
+        [
+          [s * 0.42, 0.72, 0],
+          [s * 0.47, 0.72, 0],
+        ],
+        0.72,
+        26,
+        { tampa: true },
+      );
     m.cor = COR.borracha;
-    for (let k = 0; k < 9; k++) m.cano(Array.from({ length: 22 }, (_, i) => [-0.38 + k * 0.095, 0.72 + cos((i / 22) * 2 * PI) * 0.47, sin((i / 22) * 2 * PI) * 0.47]), 0.046, 6, { fecha: true });
+    for (let k = 0; k < 9; k++)
+      m.cano(
+        Array.from({ length: 22 }, (_, i) => [-0.38 + k * 0.095, 0.72 + cos((i / 22) * 2 * PI) * 0.47, sin((i / 22) * 2 * PI) * 0.47]),
+        0.046,
+        6,
+        { fecha: true },
+      );
   });
   // caixotes
   const caixote = (x, y, z, s, g) =>
@@ -705,14 +762,41 @@ function miudezas(add) {
           b = P[k],
           c = P[k + 1],
           d = P[min(P.length - 1, k + 2)],
-          f = (q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+          f = (q) =>
+            0.5 *
+            (2 * b[q] +
+              (c[q] - a[q]) * t +
+              (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t +
+              (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
         L.push([f(0), e, f(1)]);
       }
     m.cano(L, e, 6);
   };
-  cabo([[-2.15, -10], [-2.7, -8.6], [-1.6, -7.2], [-2.6, -5.4], [-4.4, -5.2], [-6.2, -3.2]]);
-  cabo([[3.4, -12], [2.4, -9.8], [3.2, -7.7], [4.4, -7.4], [5.0, -6]]);
-  cabo([[3.6, -12.8], [4.6, -16], [3.2, -20], [4.8, -27], [4.4, -38]], 0.022);
+  cabo([
+    [-2.15, -10],
+    [-2.7, -8.6],
+    [-1.6, -7.2],
+    [-2.6, -5.4],
+    [-4.4, -5.2],
+    [-6.2, -3.2],
+  ]);
+  cabo([
+    [3.4, -12],
+    [2.4, -9.8],
+    [3.2, -7.7],
+    [4.4, -7.4],
+    [5.0, -6],
+  ]);
+  cabo(
+    [
+      [3.6, -12.8],
+      [4.6, -16],
+      [3.2, -20],
+      [4.8, -27],
+      [4.4, -38],
+    ],
+    0.022,
+  );
   // parafusos e restos de solda
   for (let k = 0; k < 46; k++) {
     m.cor = r() < 0.6 ? COR.corrente : [0.25, 0.12, 0.05, 1];
@@ -789,7 +873,9 @@ export function cenario() {
       w = vet(u, a.n);
     e.cor = COR.cinza;
     e.cano(
-      Array.from({ length: 20 }, (_, k) => mais(mais(mais(a.esc, a.n, 0.1), u, cos((k / 20) * 2 * PI) * 0.62), w, sin((k / 20) * 2 * PI) * 0.74)),
+      Array.from({ length: 20 }, (_, k) =>
+        mais(mais(mais(a.esc, a.n, 0.1), u, cos((k / 20) * 2 * PI) * 0.62), w, sin((k / 20) * 2 * PI) * 0.74),
+      ),
       0.16,
       8,
       { fecha: true },

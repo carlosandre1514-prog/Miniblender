@@ -10,7 +10,13 @@ const [, , assador, tmp, saida, raios = '192'] = process.argv;
 mkdirSync(tmp, { recursive: true });
 mkdirSync(saida, { recursive: true });
 const { partes, lampadas, halos } = cenario(),
-  FIXA = { casco: [0.36, 0.035, 0.022], chao: [0.17, 0.165, 0.155], chao_longe: [0.17, 0.165, 0.155], concreto: [0.4, 0.385, 0.355], brilho: [0.8, 0.8, 0.8] };
+  FIXA = {
+    casco: [0.36, 0.035, 0.022],
+    chao: [0.17, 0.165, 0.155],
+    chao_longe: [0.17, 0.165, 0.155],
+    concreto: [0.4, 0.385, 0.355],
+    brilho: [0.8, 0.8, 0.8],
+  };
 const P = [],
   MI = [],
   UV = [],
@@ -45,11 +51,21 @@ for (const { nome, mat: tipo, m, pivo } of partes) {
     }
   }
   if (!mapa) {
-    for (let i = 0; i < m.total; i++) VS.push(m.p[3 * i] + ox, m.p[3 * i + 1] + oy, m.p[3 * i + 2] + oz, m.n[3 * i], m.n[3 * i + 1], m.n[3 * i + 2]);
+    for (let i = 0; i < m.total; i++)
+      VS.push(m.p[3 * i] + ox, m.p[3 * i + 1] + oy, m.p[3 * i + 2] + oz, m.n[3 * i], m.n[3 * i + 1], m.n[3 * i + 2]);
     base += m.total;
   }
 }
-for (const p of SONDAS) for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) VS.push(...p, ...n);
+for (const p of SONDAS)
+  for (const n of [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ])
+    VS.push(...p, ...n);
 const nT = MI.length,
   nV = VS.length / 6,
   W = LUZ.lado;
@@ -127,7 +143,18 @@ async function empacota(luz, sondas) {
       // o casco tem a luz num mapa: pode perder pontos onde a curva é mansa
       const at = new Float32Array(n0 * 5);
       for (let i = 0; i < n0; i++) at.set([g.N[3 * i], g.N[3 * i + 1], g.N[3 * i + 2], g.U[2 * i] * 4, g.U[2 * i + 1] * 4], 5 * i);
-      I = MeshoptSimplifier.simplifyWithAttributes(I, new Float32Array(g.P), 3, at, 5, [0.6, 0.6, 0.6, 0.5, 0.5], null, Math.round(I.length / 9) * 3, 0.0012, ['LockBorder'])[0];
+      I = MeshoptSimplifier.simplifyWithAttributes(
+        I,
+        new Float32Array(g.P),
+        3,
+        at,
+        5,
+        [0.6, 0.6, 0.6, 0.5, 0.5],
+        null,
+        Math.round(I.length / 9) * 3,
+        0.0012,
+        ['LockBorder'],
+      )[0];
     }
     const [novo, n] = MeshoptEncoder.reorderMesh(I, true, true),
       lo = [Infinity, Infinity, Infinity],
@@ -177,7 +204,15 @@ async function empacota(luz, sondas) {
   writeFileSync(`${saida}/cena.bin`, Buffer.concat(bin));
   writeFileSync(
     `${saida}/cena.json`,
-    JSON.stringify({ pecas, sondas, sol: SOL, lugar: LUGAR, navio: NAVIO, halos: halos.map((h) => ({ ...h, p: arr(h.p), d: h.d && arr(h.d) })), lampadas: lampadas.filter((l) => l.tipo === 3 && l.p[2] > -30).map((l) => ({ p: arr(l.p), d: arr(l.d), cor: l.cor, a: l.alcance })) }),
+    JSON.stringify({
+      pecas,
+      sondas,
+      sol: SOL,
+      lugar: LUGAR,
+      navio: NAVIO,
+      halos: halos.map((h) => ({ ...h, p: arr(h.p), d: h.d && arr(h.d) })),
+      lampadas: lampadas.filter((l) => l.tipo === 3 && l.p[2] > -30).map((l) => ({ p: arr(l.p), d: arr(l.d), cor: l.cor, a: l.alcance })),
+    }),
   );
   console.log(pecas.map((p) => `${p.nome} ${p.i / 3}`).join(', '), `\n${pecas.length} peças, ${(tam / 1024).toFixed(0)} KB`);
 }
@@ -200,7 +235,13 @@ const fecha = (c) => Math.max(0, Math.min(255, Math.round(255 * Math.sqrt((1.004
       const q = (b / 255) ** 2;
       return +(q / (1.004 - q)).toFixed(4);
     },
-    sondas = SONDAS.map((_, k) => Array.from({ length: 6 }, (_, f) => Array.from(v.subarray(16 * (nV - ns + 6 * k + f), 16 * (nV - ns + 6 * k + f) + 14), (b, c) => (c < 12 ? D(b) : +(b / 255).toFixed(2)))));
+    sondas = SONDAS.map((_, k) =>
+      Array.from({ length: 6 }, (_, f) =>
+        Array.from(v.subarray(16 * (nV - ns + 6 * k + f), 16 * (nV - ns + 6 * k + f) + 14), (b, c) =>
+          c < 12 ? D(b) : +(b / 255).toFixed(2),
+        ),
+      ),
+    );
   await empacota(v, sondas);
 }
 {

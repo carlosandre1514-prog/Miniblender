@@ -1,36 +1,53 @@
-// Doca 7: laço do jogo, controles, tiro, câmera e telas.
+// Laço do jogo: carregamento, controles, tiro, câmera, tela inicial e partida.
 import * as T from './lib/tres.js';
 import { Fisica } from './fisica.js';
 import { Mundo } from './mundo.js';
 import { Operador, ARMAS } from './operador.js';
 import { Luneta } from './luneta.js';
 import { som, ligaSom, volume } from './som.js';
-import { Menu } from './menu.js';
+import { Lobby } from './lobby/lobby.js';
+import { Cais } from './lobby/cena.js';
+import { PAGA, FARDAS } from './lobby/itens.js';
+import { NIVEIS, detecta, Resolucao } from './nivel.js';
+import { devolve } from './piscina.js';
+import * as memoria from './memoria.js';
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = T.MathUtils.clamp, mis = T.MathUtils.lerp, URLQ = new URLSearchParams(location.search);
-const dedo = matchMedia('(pointer:coarse)').matches || URLQ.has('dedo'), fraco = dedo; if (dedo) document.body.classList.add('dedo');
+const dedo = matchMedia('(pointer:coarse)').matches || URLQ.has('dedo'); if (dedo) document.body.classList.add('dedo');
+const Aj = { escala: 1, sens: 1, auto: true, nivel: 'auto' }; try { Object.assign(Aj, JSON.parse(localStorage.getItem('doca7') ?? '{}')); } catch {} volume.v = Aj.som ?? 1; const guarda = () => { try { localStorage.setItem('doca7', JSON.stringify(Aj)); } catch {} };
+/* ---------- nível do aparelho ---------- */
+const APARELHO = await (async () => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return { nivel: 'baixo' }; const r = await detecta(g); g.getExtension('WEBGL_lose_context')?.loseContext(); return r; })();
+let N = NIVEIS[URLQ.get('nivel')] ?? NIVEIS[Aj.nivel] ?? NIVEIS[APARELHO.nivel]; const fraco = N.id !== 'alto';
 /* ---------- baixar com progresso ---------- */
-let LISTA = {}, baixado = 0, total = 1; const barra = $('barra').firstChild;
-async function baixa(url, conta = true) { let e; for (let k = 0; k < 4; k++) { try { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(); if (conta) { baixado += LISTA[url] ?? b.byteLength; barra.style.width = Math.min(100, (100 * baixado) / total) + '%'; } return b; } catch (x) { e = x; await new Promise((f) => setTimeout(f, 400 * 2 ** k)); } } throw e; }
-const real = (u) => LISTA.nomes?.[u] ?? u;
-async function passo(url, tipo) { const u = real(url), b = await baixa(u); let q = b; if (u !== url && u.endsWith('.txt')) { const s = new TextDecoder().decode(b), t = atob(s); q = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) q[i] = t.charCodeAt(i); q = q.buffer; } if (tipo === 'json') return JSON.parse(new TextDecoder().decode(q)); if (tipo === 'img') return createImageBitmap(new Blob([q], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return q; }
-const fase = (t) => ($('fase').textContent = t);
+let LISTA = {}, baixado = 0, total = 1, tFase = 'Carregando';
+const anota = () => lobby.progresso(Math.min(0.97, baixado / total), tFase);
+/** nos níveis Baixo e Médio, o que tem versão leve vem dela */
+const real = (u) => (N.pacote !== 'alto' && LISTA.leves?.includes(u) ? u.replace('dados/', 'dados/leve/') : u);
+/** lê um arquivo aos pedaços, para o progresso andar de verdade; tenta de novo quando a rede falha */
+async function baixa(url, conta = true) {
+  let e; for (let k = 0; k < 4; k++) { let li = 0; try {
+    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!conta || !r.body) { const b = await r.arrayBuffer(); if (conta) { baixado += b.byteLength; anota(); } return b; }
+    const L = r.body.getReader(), P = []; for (;;) { const { done, value } = await L.read(); if (done) break; P.push(value); li += value.length; baixado += value.length; anota(); } const b = new Uint8Array(li); let o = 0; for (const p of P) { b.set(p, o); o += p.length; } return b.buffer;
+  } catch (x) { e = x; baixado -= li; await new Promise((f) => setTimeout(f, 400 * 2 ** k)); } } throw e; }
+async function passo(url, tipo, conta = true) { const b = await baixa(real(url), conta); if (tipo === 'json') return JSON.parse(new TextDecoder().decode(b)); if (tipo === 'img') return createImageBitmap(new Blob([b], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return b; }
+const fase = (t) => { tFase = t; anota(); };
 /* ---------- cena ---------- */
-const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: !fraco, powerPreference: 'high-performance' }); render.toneMapping = T.ACESFilmicToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.info.autoReset = false;
+const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: N.msaa, powerPreference: 'high-performance' }); render.toneMapping = T.ACESFilmicToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.info.autoReset = false;
 const cena = new T.Scene(); cena.fog = new T.Fog('#a9b6c2', 60, 420); const cam = new T.PerspectiveCamera(70, 1, 0.045, 700); cam.layers.enable(0); cena.add(cam);
 const camA = new T.PerspectiveCamera(62, 1, 0.012, 8); camA.layers.set(1); cena.add(camA); // câmera dos braços e da arma em primeira pessoa
-let escala = Math.min(devicePixelRatio || 1, fraco ? 1.5 : 2); const Aj = { escala: 1, sens: 1, auto: true }; try { Object.assign(Aj, JSON.parse(localStorage.getItem('doca7') ?? '{}')); } catch {} volume.v = Aj.som ?? 1; const guarda = () => { try { localStorage.setItem('doca7', JSON.stringify(Aj)); } catch {} };
-function mede() { const w = innerWidth, h = innerHeight; render.setPixelRatio(escala * Aj.escala); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); } addEventListener('resize', mede); mede();
+const resol = new Resolucao({ fps: N.fps });
+function mede() { const w = innerWidth, h = innerHeight, p = Math.min(devicePixelRatio || 1, N.nitidez) * Aj.escala * resol.k; render.setPixelRatio(p); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); cais?.mede(w, h, p); tLivre = 0; } addEventListener('resize', () => mede());
+const ktx = new T.KTX2Loader().setTranscoderPath('lib/').setWorkerLimit(fraco ? 2 : 4).detectSupport(render), abreK = (b) => new Promise((f, n) => ktx.parse(b, f, n)), gltf = new T.GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(T.MeshoptDecoder);
 let mundo, fis, op, pronto = false, jogando = false; // pronto: tudo baixado; jogando: fora da tela inicial
 /* ---------- jogador ---------- */
 const J = { p: V(-1, 0, 27.4), v: V(), yaw: Math.PI, pitch: 0, corpo: Math.PI, chao: true, alto: 1.8, agachado: false, mirando: false, correndo: false, anda: 0, primeira: false, exibe: null, noite: false, fogo: false, soltou: true, prox: 0, atirou: -9, acao: null, fimAcao: 0, mira: 0, zoom: 1, orbita: { yaw: 0.5, pitch: 0.08, d: 3.1 }, passos: 0, derrubados: 0 };
 const cofre = {}; for (const a of ARMAS) cofre[a.id] = a.tiros; let arma = ARMAS[0], ultima = ARMAS[0], carregando = false;
 const EN = { x: 0, y: 0, corre: false, teclas: new Set() };
 /* ---------- armas ---------- */
-let gltf; const modelos = new Map();
-async function modelo(id) { if (!modelos.has(id)) modelos.set(id, passo(`dados/${id}.glb`, 'bin').then((b) => gltf.parseAsync(b, ''))); return modelos.get(id); }
+const modelos = new Map();
+async function modelo(id) { if (!modelos.has(id)) modelos.set(id, passo(`dados/${id}.glb`, 'bin', id === 'm4a1mk2').then((b) => gltf.parseAsync(b, ''))); return modelos.get(id); }
 async function troca(a) {
   if (a === arma || J.acao || carregando) return; const antes = arma;
-    carregando = true; $('nomeArma').textContent = 'Baixando ' + a.nome; let g; try { g = await modelo(a.id); } catch { carregando = false; mostraMunicao(); menu.falhou(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false; const poe = () => { arma = a; op.poeArma(a, g); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); if (a.pistola) age('Sacar pistola', { fim: () => {} }); };
+    carregando = true; $('nomeArma').textContent = 'Baixando ' + a.nome; let g; try { g = await modelo(a.id); } catch { modelos.delete(a.id); carregando = false; mostraMunicao(); lobby.falhouArma(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false; const poe = () => { arma = a; op.poeArma(a, g); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); if (a.pistola) age('Sacar pistola', { fim: () => {} }); };
   if (antes.pistola) { op.info = antes; age('Guardar pistola', { fim: poe }); } else poe();
 }
 const mostraMunicao = () => { $('nomeArma').textContent = arma.nome; $('tiros').textContent = cofre[arma.id]; $('pente').textContent = '/ ' + arma.tiros; };
@@ -74,9 +91,9 @@ function poeAlvos() {
   const f = new T.Shape(); f.moveTo(-0.23, 0); f.lineTo(0.23, 0); f.lineTo(0.25, 1.28); f.quadraticCurveTo(0.24, 1.45, 0.09, 1.5); f.lineTo(0.08, 1.54); f.absarc(0, 1.65, 0.13, -0.95, Math.PI + 0.95, false); f.lineTo(-0.09, 1.5); f.quadraticCurveTo(-0.24, 1.45, -0.25, 1.28); f.closePath(); const g = new T.ExtrudeGeometry(f, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1, curveSegments: 14 }), m = new T.MeshStandardMaterial({ color: '#d8622a', roughness: 0.55, metalness: 0.2 }), b = new T.MeshStandardMaterial({ color: '#23282a', roughness: 0.6, metalness: 0.7 }), pe = new T.BoxGeometry(0.62, 0.05, 0.4);
   for (const [x, z] of POSTOS) { const y = fis.piso(x, z, 1.1); if (!isFinite(y)) continue; const o = new T.Group(), q = new T.Group(); q.add(new T.Mesh(g, m)); q.position.y = 0.05; o.add(q, new T.Mesh(pe, b)); o.children[1].position.y = 0.025; o.position.set(x, y, z); o.traverse((k) => { if (k.isMesh) { op.veste(k); k.castShadow = false; k.layers.set(0); } }); cena.add(o); alvos.push({ o, q, caido: 0, a: 0, va: 0 }); }
 }
-function acerta(o, d, max) { let m = null; for (const a of alvos) { if (a.caido > 0) continue; const w = V().copy(a.o.position), nx = Math.sin(a.o.rotation.y), nz = Math.cos(a.o.rotation.y), k = d.x * nx + d.z * nz; if (Math.abs(k) < 1e-3) continue; const t = ((w.x - o.x) * nx + (w.z - o.z) * nz) / k; if (t < 0.3 || t > max) continue; const x = o.x + d.x * t - w.x, y = o.y + d.y * t - w.y - 0.05, z = o.z + d.z * t - w.z, l = x * nz - z * nx; if ((Math.abs(l) < 0.25 && y > 0 && y < 1.5) || Math.hypot(l, y - 1.65) < 0.14) if (!m || t < m.t) m = { t, a, cabeca: y > 1.52 }; } if (m) { m.a.caido = 4.5; m.a.va = 3; J.derrubados++; avisa((m.cabeca ? 'Na cabeça! ' : '') + `Alvos derrubados: ${J.derrubados}`); } return m; }
+function acerta(o, d, max) { let m = null; for (const a of alvos) { if (a.caido > 0) continue; const w = V().copy(a.o.position), nx = Math.sin(a.o.rotation.y), nz = Math.cos(a.o.rotation.y), k = d.x * nx + d.z * nz; if (Math.abs(k) < 1e-3) continue; const t = ((w.x - o.x) * nx + (w.z - o.z) * nz) / k; if (t < 0.3 || t > max) continue; const x = o.x + d.x * t - w.x, y = o.y + d.y * t - w.y - 0.05, z = o.z + d.z * t - w.z, l = x * nz - z * nx; if ((Math.abs(l) < 0.25 && y > 0 && y < 1.5) || Math.hypot(l, y - 1.65) < 0.14) if (!m || t < m.t) m = { t, a, cabeca: y > 1.52 }; } if (m) { m.a.caido = 4.5; m.a.va = 3; J.derrubados++; const g = m.cabeca ? PAGA.cabeca : PAGA.alvo; ganho.moedas += g; ganho.alvos++; if (m.cabeca) ganho.cabecas++; Aj.derrubados++; lobby.bolsa.ganha(g); avisa(`${m.cabeca ? 'Na cabeça! ' : ''}+${g} moedas. Alvos derrubados: ${J.derrubados}`); } return m; }
 /* ---------- controles ---------- */
-addEventListener('keydown', (e) => { if (!jogando || e.repeat || e.target.tagName === 'INPUT') return; const k = e.code; EN.teclas.add(k); if (k === 'KeyR') recarrega(); else if (k === 'KeyV') vista(); else if (k === 'KeyN') noite(); else if (k === 'KeyC' || k === 'ControlLeft') agacha(); else if (k === 'Space') { pula(); e.preventDefault(); } else if (k === 'KeyB') folha('armas'); else if (k === 'KeyF' && op.E) folha('anim'); else if (/^Digit/.test(k)) { const a = ARMAS[(+k[5] + 9) % 10]; if (a) troca(a); } else if (k === 'KeyQ') { const g = ARMAS.at(-1); if (arma === g) troca(ultima); else { ultima = arma; troca(g); } } else if (k === 'KeyM' || (k === 'Escape' && !aberta)) abreMenu(); else if (k === 'Escape') folha(null); });
+addEventListener('keydown', (e) => { if (!jogando || e.repeat || e.target.tagName === 'INPUT') return; const k = e.code; EN.teclas.add(k); if (k === 'KeyR') recarrega(); else if (k === 'KeyV') vista(); else if (k === 'KeyN') noite(); else if (k === 'KeyC' || k === 'ControlLeft') agacha(); else if (k === 'Space') { pula(); e.preventDefault(); } else if (k === 'KeyB') folha('armas'); else if (k === 'KeyF' && op.E) folha('anim'); else if (/^Digit/.test(k)) { const a = ARMAS[(+k[5] + 9) % 10]; if (a) troca(a); } else if (k === 'KeyQ') { const g = ARMAS.at(-1); if (arma === g) troca(ultima); else { ultima = arma; troca(g); } } else if (k === 'KeyM' || (k === 'Escape' && !aberta)) abreLobby(); else if (k === 'Escape') folha(null); });
 addEventListener('keyup', (e) => EN.teclas.delete(e.code)); addEventListener('blur', () => { EN.teclas.clear(); J.fogo = false; });
 const olha = (dx, dy, s = 1) => { const k = 0.0024 * Aj.sens * s; if (J.exibe) { J.orbita.yaw -= dx * k * 2.2; J.orbita.pitch = lim(J.orbita.pitch + dy * k * 1.6, -0.35, 1.3); return; } const z = J.mirando ? 0.62 / Math.max(1, J.zoom * 0.8) : 1; J.yaw -= dx * k * z; J.pitch = lim(J.pitch - dy * k * z, -1.35, 1.35); };
 const tela = $('tela'); let trava = false, arrasta = false;
@@ -95,11 +112,11 @@ bot('tFogo', () => { J.fogo = true; J.soltou = true; $('tFogo').classList.add('o
 function mira(q) { J.mirando = q; $('tMira').classList.toggle('on', q); } function agacha() { J.agachado = !J.agachado; $('tAgacha').classList.toggle('on', J.agachado); } function pula() { if (J.agachado) return agacha(); if (J.chao && !J.exibe) { J.v.y = 4.6; J.chao = false; J.pulo = tempo; } }
 function vista() { if (!op.E) return; J.primeira = !J.primeira; $('bVista').textContent = J.primeira ? '1ª pessoa' : '3ª pessoa'; } $('bVista').onclick = vista;
 /* ---------- folhas ---------- */
-let aberta = null; const F = $('folha'), corpo = $('fCorpo'); $('fFecha').onclick = () => folha(null); $('bArmas').onclick = () => folha('armas'); $('bAnim').onclick = () => folha('anim'); $('bMais').onclick = () => folha('mais'); $('bMenu').onclick = () => abreMenu();
+let aberta = null; const F = $('folha'), corpo = $('fCorpo'); $('fFecha').onclick = () => folha(null); $('bArmas').onclick = () => folha('armas'); $('bAnim').onclick = () => folha('anim'); $('bMais').onclick = () => folha('mais'); $('bMenu').onclick = () => abreLobby();
 const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
 function marcaArma() { if (aberta === 'armas') for (const b of corpo.children) b.setAttribute('aria-pressed', b.dataset.id === arma.id); }
 /** os ajustes que valem no jogo e na tela inicial */
-function faixas(alvo) { const faixa = (t, k, a, b, s, f) => { const i = el('input', { type: 'range', min: a, max: b, step: s, value: Aj[k] ?? 1, oninput: () => { Aj[k] = +i.value; f?.(); guarda(); } }); i.id = 'aj-' + k; alvo.append(el('p', {}, el('label', { htmlFor: i.id }, t), i)); }; faixa('Velocidade do olhar', 'sens', 0.3, 2.5, 0.05); faixa('Nitidez da imagem', 'escala', 0.5, 1.3, 0.05, mede); faixa('Som', 'som', 0, 1, 0.05, () => (volume.v = Aj.som)); }
+function faixas(alvo) { const faixa = (t, k, a, b, s, f) => { const i = el('input', { type: 'range', min: a, max: b, step: s, value: Aj[k] ?? 1, oninput: () => { Aj[k] = +i.value; f?.(); guarda(); } }); i.id = 'aj-' + k; alvo.append(el('p', {}, el('label', { htmlFor: i.id }, t), i)); }; faixa('Velocidade do olhar', 'sens', 0.3, 2.5, 0.05); faixa('Nitidez da imagem', 'escala', 0.5, 1.3, 0.05, mede); faixa('Som', 'som', 0, 1, 0.05, () => (volume.v = Aj.som)); niveisNa(alvo); }
 const GRUPOS = [['Com arma longa', ['Arma baixa', 'Andar com arma', 'Correr com arma', 'Mirar', 'Andar mirando', 'Agachado mirando', 'Atirar', 'Recarregar', 'Recarga vazia']], ['Pistola', ['Sacar pistola', 'Mirar pistola', 'Atirar pistola', 'Guardar pistola']], ['Corpo livre', ['Parado', 'Andar', 'Correr', 'Pular', 'Agachado']], ['Sinais', ['Sinal de parar', 'Sinal de avançar', 'Acenar']], ['Visão noturna', ['Ativar visão noturna', 'Desativar visão noturna']]]; let velExibe = 1;
 function folha(q) {
   if (q === aberta) q = null; aberta = q; F.hidden = !q; for (const [b, n] of [['bArmas', 'armas'], ['bAnim', 'anim'], ['bMais', 'mais']]) $(b).setAttribute('aria-pressed', q === n); if (q) document.exitPointerLock?.(); if (q !== 'anim' && J.exibe) paraExibir(); if (!q) return; corpo.replaceChildren(); $('fTit').textContent = { armas: 'Armas', anim: 'Animações', mais: 'Ajustes' }[q];
@@ -115,7 +132,7 @@ function exibe(n) { const velho = J.exibe; J.exibe = n; J.acao = null; mira(fals
 function paraExibir() { J.exibe = null; op.info = arma; op.baixo.nome = op.cima.nome = ''; if (!J.noite) op.nvg.toca('', {}); velExibe = 1; }
 /* ---------- minimapa ---------- */
 const mini = $('mini'), mx = mini.getContext('2d'), base = document.createElement('canvas'), MK = 6.2; const LUG = { LUGAR_Meio: 'Meio', LUGAR_Passarela: 'Passarela', LUGAR_Cais: 'Cais', LUGAR_Alfandega: 'Alfândega', LUGAR_Escritorio: 'Escritório', LUGAR_Oficina: 'Oficina', LUGAR_Mezanino: 'Mezanino', LUGAR_Vestiario: 'Vestiário', LUGAR_Tunel: 'Túnel', LUGAR_Jirau: 'Jirau', BOMBA_A: 'Área A', BOMBA_B: 'Área B', NASCE_ATAQUE_3: 'Base de ataque', NASCE_DEFESA_3: 'Base de defesa' };
-function planta() { base.width = 78 * MK; base.height = 64 * MK; const c = base.getContext('2d'), P = fis.T; c.lineWidth = 1.6; c.lineCap = 'round'; for (const [h, cor] of [[0.6, '#a9927277'], [1.9, '#f4efe4']]) { c.strokeStyle = cor; c.beginPath(); for (let i = 0, o = 0; i < fis.n; i++, o += 9) { const pt = []; for (let k = 0; k < 3; k++) { const a = o + 3 * k, b = o + 3 * ((k + 1) % 3), ya = P[a + 1] - h, yb = P[b + 1] - h; if (ya < 0 !== yb < 0) { const t = ya / (ya - yb); pt.push([(P[a] + t * (P[b] - P[a]) + 39) * MK, (P[a + 2] + t * (P[b + 2] - P[a + 2]) + 32) * MK]); } } if (pt.length === 2) { c.moveTo(...pt[0]); c.lineTo(...pt[1]); } } c.stroke(); } c.font = '700 30px "Saira Condensed",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, t] of [['BOMBA_A', 'A'], ['BOMBA_B', 'B']]) { const p = mundo.J.nos[n].at; c.fillStyle = '#f0742b'; c.fillText(t, (p[0] + 39) * MK, (p[2] + 32) * MK); } }
+function planta() { base.width = 78 * MK; base.height = 64 * MK; const c = base.getContext('2d'), P = fis.T; c.lineWidth = 1.6; c.lineCap = 'round'; for (const [h, cor] of [[0.6, '#a9927277'], [1.9, '#f1ebe0']]) { c.strokeStyle = cor; c.beginPath(); for (let i = 0, o = 0; i < fis.n; i++, o += 9) { const pt = []; for (let k = 0; k < 3; k++) { const a = o + 3 * k, b = o + 3 * ((k + 1) % 3), ya = P[a + 1] - h, yb = P[b + 1] - h; if (ya < 0 !== yb < 0) { const t = ya / (ya - yb); pt.push([(P[a] + t * (P[b] - P[a]) + 39) * MK, (P[a + 2] + t * (P[b + 2] - P[a + 2]) + 32) * MK]); } } if (pt.length === 2) { c.moveTo(...pt[0]); c.lineTo(...pt[1]); } } c.stroke(); } c.font = '800 34px "Big Shoulders Display",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, t] of [['BOMBA_A', 'A'], ['BOMBA_B', 'B']]) { const p = mundo.J.nos[n].at; c.fillStyle = '#ffc400'; c.fillText(t, (p[0] + 39) * MK, (p[2] + 32) * MK); } }
 function desenhaMini() { const w = 300, h = 250, z = 0.62, x = (J.p.x + 39) * MK, y = (J.p.z + 32) * MK; mx.clearRect(0, 0, w, h); mx.save(); mx.translate(w / 2, h / 2); mx.scale(z / 0.62, z / 0.62); mx.rotate(J.yaw - Math.PI); mx.drawImage(base, -x, -y); mx.fillStyle = '#d8622a'; for (const a of alvos) if (a.caido <= 0) { mx.beginPath(); mx.arc((a.o.position.x + 39) * MK - x, (a.o.position.z + 32) * MK - y, 4, 0, 7); mx.fill(); } mx.restore(); mx.fillStyle = '#7fd4ff'; mx.beginPath(); mx.moveTo(w / 2, h / 2 - 13); mx.lineTo(w / 2 + 9, h / 2 + 9); mx.lineTo(w / 2, h / 2 + 4); mx.lineTo(w / 2 - 9, h / 2 + 9); mx.fill(); let m = 1e9, q = ''; for (const n in LUG) { const p = mundo.J.nos[n]?.at; if (!p) continue; const d = Math.hypot(p[0] - J.p.x, p[2] - J.p.z) + Math.abs(p[1] - J.p.y) * 4; if (d < m) { m = d; q = LUG[n]; } } if (q && $('lugar').textContent !== q) $('lugar').textContent = q; }
 /* ---------- sombra do que se mexe ---------- */
 const somb = { cam: new T.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.5, 12), rt: new T.WebGLRenderTarget(1024, 1024, { depthTexture: new T.DepthTexture(1024, 1024, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }), mat: new T.MeshDepthMaterial() };
@@ -130,23 +147,70 @@ function desenha(dt) {
   const lt = luzTiro.intensity; luzTiro.intensity *= 0.07; render.clearDepth(); render.render(cena, camA); render.autoClear = true; luzTiro.intensity = lt; if (op.E) { u.uSomb.value = so; for (const v of u.uSonda.value) v.multiplyScalar(1 / 1.7); }
 }
 /* ---------- tela inicial ---------- */
-const menu = new Menu({ armas: ARMAS, toque: dedo, arma: () => arma, ocupado: () => !!J.acao || carregando, troca, ajustes: faixas, perfil: Aj, guarda: guarda, veste: vesteFarda, retrato, clique: () => { ligaSom(); som.clique(1500, 0.2); } }); let guardado = null, abreOlho = false; // abreOlho: acerta a exposição de uma vez, sem esperar o olho acostumar
-/** a cor da farda vai no corpo e nos braços da primeira pessoa */
-function vesteFarda(f) { for (const m of [...op.malhas, ...(op.perto ?? [])]) for (const k of [m.material].flat()) if (/^OPERADOR/.test(k.name) && !/lente/.test(k.name)) k.color.setRGB(...f.cor); }
-/** foto do rosto do operador, tirada na própria tela antes do quadro seguinte cobrir */
-function retrato() {
-  const lado = Math.min(256, Math.floor(Math.min(tela.width, tela.height) / 2)), c = document.createElement('canvas'); c.width = c.height = lado; if (!op.E) return c.toDataURL('image/jpeg');
-  op.raiz.updateMatrixWorld(true); const h = V().setFromMatrixPosition(op.o.head.matrixWorld).add(V(0, 0.07, 0)), a = J.corpo + 0.35, k = new T.PerspectiveCamera(24, 1, 0.05, 700), pr = render.getPixelRatio(), al = alvos.map((q) => q.o.visible);
-  k.position.set(h.x + Math.sin(a) * 1.25, h.y + 0.02, h.z + Math.cos(a) * 1.25); k.lookAt(h); op.raiz.traverse((o) => o.layers.enable(0)); alvos.forEach((q) => (q.o.visible = false)); render.setViewport(0, 0, lado / pr, lado / pr); render.render(cena, k); c.getContext('2d').drawImage(tela, 0, tela.height - lado, lado, lado, 0, 0, lado, lado); render.setViewport(0, 0, innerWidth, innerHeight); alvos.forEach((q, i) => (q.o.visible = al[i])); return c.toDataURL('image/jpeg', 0.88);
+let guardado = null, abreOlho = false, tLivre = 0, trocaHora = 0; const ganho = { moedas: 0, alvos: 0, cabecas: 0 }, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches; // abreOlho: acerta a exposição de uma vez, sem esperar o olho acostumar
+/** botões de nível: a nitidez, a sombra e os quadros por segundo mudam na hora; os arquivos mudam na próxima vez que abrir */
+function niveisNa(alvo) {
+  const l = el('div', { className: 'escolhas' }), t = el('p', { className: 'nada' }), diz = () => { t.textContent = `${Aj.nivel === 'auto' ? `Escolhido pelo aparelho: ${NIVEIS[APARELHO.nivel].nome}. ` : ''}${N.fps} quadros por segundo, até ${memoria.emMB(N.teto.total)} MB de memória.`; };
+  for (const [id, n] of [['auto', 'Automático'], ['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']]) { const b = el('button', { onclick: () => { Aj.nivel = id; guarda(); N = NIVEIS[id] ?? NIVEIS[APARELHO.nivel]; resol.alvo = 1 / N.fps; resol.k = 1; mede(); for (const x of l.children) x.setAttribute('aria-pressed', x === b); diz(); } }, n); b.setAttribute('aria-pressed', (Aj.nivel ?? 'auto') === id); l.append(b); }
+  diz(); alvo.append(el('p', { className: 'faixa' }, 'Desempenho'), l, t);
 }
-/** guarda onde a pessoa estava e leva o operador para o palco */
-function abreMenu(continua = true) {
-  if (!pronto || (menu.aberto && continua)) return; folha(null); document.exitPointerLock?.(); jogando = false; mira(false); J.fogo = false; J.correndo = false; EN.teclas.clear(); EN.x = EN.y = 0; EN.corre = false; dedos.clear(); bola.style.transform = '';
-  guardado = { p: J.p.clone(), v: J.v.clone(), yaw: J.yaw, pitch: J.pitch, corpo: J.corpo, primeira: J.primeira, agachado: J.agachado, chao: J.chao }; Object.assign(J, { agachado: false, primeira: false, mira: 0, atirou: -9 }); $('hud').hidden = true; menu.mostra(continua); visiveis(true); abreOlho = true;
+const pintaArma = (id) => { const p = lobby.bolsa.pintura(id); op.pintaArma(id, p.tons, p.p); };
+const lobby = new Lobby({
+  armas: ARMAS, toque: dedo, arma: () => arma, ocupado: () => !!J.acao || carregando || !op, troca, ajustes: faixas, perfil: Aj, guarda,
+  clique: () => { ligaSom(); som.clique(1500, 0.2); }, caixa: () => som.caixa(), veste: (f) => op?.farda(f.tons), pinta: (id, p) => op?.pintaArma(id, p.tons, p.p),
+  hora: () => (trocaHora = 1.6), vista: (p) => { cais?.vai(p); tLivre = 0; }, comeca: () => entraNaPartida(), tentaDeNovo: () => carregaPartida(),
+});
+const cais = new Cais({ render, le: (u, t) => passo(u, t), ktx: abreK, leve: N.lobbyLeve }); let area = null; cais.livre = () => (area && tLivre-- > 0 ? area : ((tLivre = 24), (area = lobby.livre())));
+/** gestos de quem está na doca: tocar nele, no fundo ou no navio */
+const D = { mira: -9, yaw: 0, pitch: 0, vira: 0, sobe: 0, gesto: 0 }; const GESTOS = ['Recarregar', 'Ativar visão noturna', 'Desativar visão noturna'];
+function tocou(oque, q) {
+  ligaSom();
+  if (oque === 'navio') { som.buzina(); cais.batida = 1; }
+  if (oque === 'chao') som.agua();
+  if (oque === 'corpo') { if (!op || J.acao) return; const g = GESTOS[D.gesto++ % GESTOS.length]; if (g === 'Recarregar') { cofre[arma.id] = Math.min(cofre[arma.id], arma.tiros - 1); recarrega(); } else { J.noite = g === 'Desativar visão noturna'; noite(); J.noite = false; } return; }
+  if (q?.p && op && !J.acao) { D.mira = tempo + 1.5; D.yaw = Math.atan2(q.p.x, q.p.z); D.pitch = Math.atan2(q.p.y - 1.45, Math.hypot(q.p.x, q.p.z)); }
 }
-function fechaMenu() {
-  if (!pronto || !menu.aberto) return; const { p, v, ...resto } = guardado; J.p.copy(p); J.v.copy(v); Object.assign(J, resto); VM.ok = false; estavel.d = undefined; menu.esconde(); $('hud').hidden = false; jogando = true;
+const eLobby = { yaw: 0, pitch: 0, giroPernas: 0, aponta: false, passoAgachado: 0, temArma: true, vira: 0 };
+function passoLobby(dt) {
+  lobby.quadro(dt); if (!cais.pronto || !op) return;
+  if (trocaHora > 0) { trocaHora -= dt; cais.hora(lobby.hora, trocaHora > 0 ? 1 - Math.exp(-dt * 4.5) : 1); }
+  const arsenal = lobby.pagina === 'arsenal', mirando = tempo < D.mira && !arsenal, pist = arma.pistola; cais.ilumina(mundo.uni, arsenal ? 1 : 0); cais.vitrine(arsenal, dt); J.yaw = mirando ? D.yaw : cais.giro; J.corpo = mirando ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 8) : tempo < D.mira + 0.8 ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 7) : cais.giro;
+  if (J.acao && tempo > J.fimAcao) { const f = J.acao.fim; J.acao = null; op.cima.nome = ''; f?.(); }
+  op.raiz.visible = !arsenal;
+  if (op.raiz.visible || arsenal) {
+    const b = pist ? 'Mirar pistola' : mirando ? 'Mirar' : 'Arma baixa'; op.baixo.toca(b, { some: 0.25 }); if (!J.acao) op.cima.toca(b, { some: 0.25, junto: op.baixo });
+    // a cabeça acompanha o dedo ou o mouse
+    let vx = 0, vy = 0; if (cais.dedo && !mirando && !J.acao && !calmo) { const f = area ?? { x: 0, y: 0, w: innerWidth, h: innerHeight }; vx = lim((cais.dedo[0] - f.x - f.w / 2) / innerWidth, -0.5, 0.5) * 1.5; vy = lim((f.y + f.h * 0.2 - cais.dedo[1]) / innerHeight, -0.5, 0.5) * 0.7; } const g = dif(vx, J.corpo), k = Math.min(1, dt * 5); D.vira += ((Math.abs(g) < 1.4 && cais.dedo ? lim(g, -0.9, 0.9) : 0) - D.vira) * k; D.sobe += (vy - D.sobe) * k;
+    op.info = arma; op.raiz.position.set(0, 0, 0); op.raiz.rotation.y = J.corpo; Object.assign(eLobby, { yaw: mirando ? J.yaw : J.corpo, pitch: mirando ? D.pitch : D.sobe, aponta: mirando || (!!J.acao && /pistola/.test(J.acao.nome ?? '')), vira: mirando ? 0 : D.vira }); op.quadro(dt, eLobby);
+  } else op.arma.visible = false;
+  if (arsenal && op.w) naBancada(); cais.sombra(arsenal ? null : op); cais.quadro(dt, { calmo }); cais.desenha();
 }
+/** a arma escolhida gira em cima da bancada */
+const cxArma = new T.Box3(), cArma = V(), tArma = V(), mGiro = new T.Matrix4(), mCentro = new T.Matrix4();
+function naBancada() {
+  const w = op.w, b = cais.J.lugar.bancada; if (!w.meio) { op.arma.matrix.identity(); op.arma.updateMatrixWorld(true); cxArma.setFromObject(w.g); w.meio = cxArma.getCenter(V()); w.comp = cxArma.getSize(tArma).x; }
+  cais.compArma = Math.max(0.42, w.comp * 1.06); op.arma.visible = true; mGiro.makeRotationY(cais.giro + 0.84 + Math.PI); /* de lado para a câmera, com um pouco de quina */ mGiro.setPosition(b[0], b[1], b[2]); op.arma.matrix.copy(mGiro).multiply(mCentro.makeTranslation(cArma.copy(w.meio).negate())); op.arma.updateMatrixWorld(true);
+}
+/** a comporta do dique fecha, a cena troca por trás dela e ela abre na partida */
+const comporta = (f) => new Promise((ok) => { $('comporta').classList.toggle('fecha', f); setTimeout(ok, calmo ? 30 : 440); }), umQuadro = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f, 0))); let trocando = false;
+async function entraNaPartida() {
+  if (!pronto || trocando || !lobby.aberto) return; trocando = true; ligaSom(); som.comporta();
+  if (dedo) { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } else try { tela.requestPointerLock?.()?.catch?.(() => {}); } catch {}
+  await comporta(true); lobby.esconde(); cena.add(op.raiz, op.arma); if (N.soltaLobby) { cais.solta(); lobby.cena3d = false; lobby.raiz.classList.remove('viva'); }
+  Object.assign(ganho, { moedas: 0, alvos: 0, cabecas: 0 }); J.derrubados = 0; J.acao = null; op.cima.nome = op.baixo.nome = ''; const { p, v, ...resto } = guardado; J.p.copy(p); J.v.copy(v); Object.assign(J, resto); VM.ok = false; estavel.d = undefined; op.raiz.visible = op.arma.visible = true; mundo.hora(lobby.hora); refaz(); abreOlho = true; $('hud').hidden = false; mostraMunicao();
+  render.setRenderTarget(null); mede(); for (let i = 0; i < 3; i++) { passoJogo(0.016); await umQuadro(); } jogando = true; trocando = false; await comporta(false);
+}
+/** guarda onde a pessoa estava e leva o operador de volta para a doca */
+async function abreLobby() {
+  if (!pronto || trocando || lobby.aberto) return; trocando = true; folha(null); document.exitPointerLock?.(); jogando = false; mira(false); J.fogo = false; J.correndo = false; EN.teclas.clear(); EN.x = EN.y = 0; EN.corre = false; dedos.clear(); bola.style.transform = ''; som.comporta(); await comporta(true);
+  guardado = { p: J.p.clone(), v: J.v.clone(), yaw: J.yaw, pitch: J.pitch, corpo: J.corpo, primeira: J.primeira, agachado: J.agachado, chao: J.chao, noite: J.noite }; if (J.noite) op.nvg.toca('Desativar visão noturna', { laco: false, do0: true, some: 0.01 }); Object.assign(J, { agachado: false, primeira: false, mira: 0, atirou: -9, noite: false, acao: null, anda: 0, chao: true }); $('hud').hidden = true; $('noite').hidden = true; tela.classList.remove('noite'); visiveis(true); paraFx();
+  document.exitFullscreen?.().catch?.(() => {}); lobby.mostra(ganho); await levaParaDoca(); trocando = false; await comporta(false);
+}
+/** operador e arma na cena da doca, com a hora escolhida */
+async function levaParaDoca() {
+  if (!cais.pronto) await cais.carrega(); for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(0)); camadaFp = null; cais.cena.add(op.raiz, op.arma); op.raiz.visible = op.arma.visible = true; mede(); cais.hora(lobby.hora); cais.ilumina(mundo.uni); cais.salta = true; op.baixo.nome = op.cima.nome = ''; passoLobby(0.016); lobby.cenaPronta();
+}
+const paraFx = () => { if (clarao) clarao.visible = false; if (luzTiro) luzTiro.intensity = 0; };
 /* ---------- laço ---------- */
 let tempo = 0, antes = 0, quadros = 0, tMini = 0, expo = 0.5, lento = 0, tFps = 0; const olho = V(), alvoCam = V();
 function anda(dt) {
@@ -205,27 +269,33 @@ function armaSolta(dt) {
 }
 function visiveis(q) { const g = op.glock, p = op.perto; for (const m of op.malhas) m.visible = (q || (!!m.userData.braco && !p)) && !(g && m.userData.pistola); if (p) for (const m of p) m.visible = !q; }
 function quadro(agora) {
-  requestAnimationFrame(quadro); if (!pronto) return; const dt = lim((agora - antes) / 1000 || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ antes = agora; passoJogo(dt); }
+  requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < 1 / N.fps - 0.005) return; /* trava nos quadros do nível, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) mede(); }
 function passoJogo(dt) {
-  tempo += dt; quadros++; render.info.reset(); if (menu.aberto) { menu.posa(J, fis); anima(dt); menu.quadro(dt, cam, J); } else { anda(dt); if (J.fogo && !J.exibe && !J.correndo) atira(); anima(dt); camera(dt); if (!op.E) armaSolta(dt); }
+  tempo += dt; quadros++; render.info.reset(); devolve(); if (lobby.aberto) return passoLobby(dt); { anda(dt); if (J.fogo && !J.exibe && !J.correndo) atira(); anima(dt); camera(dt); if (!op.E) armaSolta(dt); }
   // luz do lugar no personagem e na arma, e o olho que se acostuma com claro e escuro
-  if (quadros % 3 === 1) { const S = mundo.uni.uSonda.value, N = (op.sondaN ??= S.map(() => V())); if (mundo.sonda(V(J.p.x, J.p.y + 1, J.p.z), N)) S.forEach((v, i) => v.lerp(N[i], 0.35)); const c = cam.position, C = (op.sondaC ??= S.map(() => V())); if (mundo.sonda(c, C)) { const l = C.reduce((s, v) => s + v.x * 0.3 + v.y * 0.55 + v.z * 0.15, 0) / 6; J.dentro = l < 0.17; expo = 0.7 * Math.pow(0.4 / (l + 0.04), 0.5); if (abreOlho) { abreOlho = false; render.toneMappingExposure = lim(expo, 0.55, 2.1); } } } render.toneMappingExposure += (lim(expo, 0.55, 2.1) - render.toneMappingExposure) * Math.min(1, dt * 2.2);
+  if (quadros % 3 === 1) { const S = mundo.uni.uSonda.value, N = (op.sondaN ??= S.map(() => V())); if (mundo.sonda(V(J.p.x, J.p.y + 1, J.p.z), N)) S.forEach((v, i) => v.lerp(N[i], 0.35)); const c = cam.position, C = (op.sondaC ??= S.map(() => V())); if (mundo.sonda(c, C)) { const l = C.reduce((s, v) => s + v.x * 0.3 + v.y * 0.55 + v.z * 0.15, 0) / 6; J.dentro = l < 0.17; expo = 0.7 * Math.pow(0.4 / (l + 0.04), 0.5); if (abreOlho) { abreOlho = false; render.toneMappingExposure = lim(expo, 0.55, 2.1) * (mundo.clima?.abre ?? 1); } } } render.toneMappingExposure += (lim(expo, 0.55, 2.1) * (mundo.clima?.abre ?? 1) - render.toneMappingExposure) * Math.min(1, dt * 2.2); if (quadros % 8 === 2) mundo.acende(cam.position);
   if (clarao.visible) { boca(); clarao.position.copy(bocaA); luzTiro.position.copy(bocaP); clarao.t -= dt; if (clarao.t <= 0) clarao.visible = false; } luzTiro.intensity *= Math.exp(-dt * 45);
   for (const r of rastros) { r.l.visible = !!r.vivo; if (r.vivo) { const a = r.t * 260, b = Math.min(r.L, a + 5); if (a > r.L) { r.vivo = false; r.l.visible = false; continue; } r.l.scale.z = b - a; r.l.position.copy(r.a).addScaledVector(r.d, (a + b) / 2); r.l.quaternion.setFromUnitVectors(V(0, 0, 1), r.d); r.t += dt; } } for (const q of poeiras) { if (q.t < 0.7) { q.t += dt; q.s.visible = true; q.s.position.addScaledVector(q.v, dt); q.s.scale.setScalar(0.08 + q.t * 0.65); q.s.material.opacity = 0.42 * (1 - q.t / 0.7); } else q.s.visible = false; }
   for (const a of alvos) { if (a.caido > 0) { a.caido -= dt; a.va += dt * 16; a.a = Math.min(1.5, a.a + a.va * dt); } else { a.a = Math.max(0, a.a - dt * 2.4); a.va = 0; const d = Math.atan2(J.p.x - a.o.position.x, J.p.z - a.o.position.z); a.o.rotation.y += dif(d, a.o.rotation.y) * Math.min(1, dt * 1.5); } a.q.rotation.x = -a.a; }
   const nvg = J.noite && J.primeira && !(J.acao?.nome === 'nvg'); $('noite').hidden = !nvg; tela.classList.toggle('noite', nvg); if (nvg) tela.style.setProperty('--ganho', lim(1.05 + (render.toneMappingExposure - 0.62) * 2.2, 1, 2.7).toFixed(2)); /* o tubo se regula: menos ganho no claro */ if (tempo - tMini > 0.066) { tMini = tempo; desenhaMini(); }
   mundo.domo.position.copy(cam.position); sombra(); desenha(dt);
-  // celular fraco: baixa a nitidez sozinho até ficar liso
-  if (Aj.auto && fraco && pronto) { lento = mis(lento, dt, 0.04); if ((tFps += dt) > 3) { tFps = 0; if (lento > 0.034 && escala > 0.75) { escala *= 0.86; mede(); } } }
 }
 /* ---------- começa ---------- */
+/** o reflexo do mapa nos metais é uma foto da arena: muda a hora, tira outra */
+let horaDoReflexo = ''; function refaz() { const h = lobby.hora; if (h === horaDoReflexo) return; horaDoReflexo = h; const e = render.toneMappingExposure, v = [...alvos.map((q) => q.o), op.raiz, op.arma].map((o) => [o, o.visible]); v.forEach(([o]) => (o.visible = false)); mundo.reflexo(); v.forEach(([o, k]) => (o.visible = k)); render.toneMappingExposure = e; }
+/** primeiro a doca com o operador; a partida desce por trás, com o botão mostrando quanto falta */
 async function comeca() {
-    const leJson = async (f) => JSON.parse(new TextDecoder().decode(await baixa(f, false))), [lista, pegadas] = await Promise.all([leJson('dados/lista.json'), leJson('dados/pegadas.json')]); LISTA = lista; total = LISTA.total; mundo = new Mundo(render, cena, fraco); await mundo.carrega(passo); fis = new Fisica(mundo.colisao, mundo.J.colisao.tipos); cam.position.set(2, 7.5, 25); cam.lookAt(6, 1.5, -6); render.toneMappingExposure = 0.7;
-  const ktx = new T.KTX2Loader().setTranscoderPath('lib/').setWorkerLimit(fraco ? 2 : 4).detectSupport(render); gltf = new T.GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(T.MeshoptDecoder); const abreK = (b) => new Promise((f, n) => ktx.parse(b, f, n));
-  render.render(cena, cam); fase('Baixando texturas e armas'); const volta = URLQ.has('teste') ? 0 : setInterval(() => render.render(cena, cam), fraco ? 1200 : 500);
-  const [, g, a, bp] = await Promise.all([mundo.texturas(abreK, passo, LISTA.texturas), LISTA['dados/operador.glb'] ? passo('dados/operador.glb', 'bin').then((b) => gltf.parseAsync(b, '')) : { scene: new T.Group(), animations: [] }, modelo('m4a1mk2'), LISTA['dados/bracos.glb'] ? passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')) : null]); clearInterval(volta); fase('Preparando a luz'); await new Promise((f) => setTimeout(f, 30));
-  op = new Operador(g, mundo.uni, cena); op.nvg = op.camadaNoite(); if (bp) op.bracosDePerto(bp); op.usaPegadas(pegadas); if (!op.E) { J.primeira = true; $('bVista').hidden = $('bAnim').hidden = true; Object.assign(ARMAS.at(-1), { pistola: false, tiro: 'Atirar' }); } for (const m of op.malhas) if (/bracos/i.test(m.material.name)) m.userData.braco = true; lun = new Luneta(render, cena); op.poeArma(ARMAS[0], a); lun.poe(ARMAS[0], op.w); efeitos(); poeAlvos(); for (const l of [mundo.luzSol, luzTiro]) l.layers.enable(1); somb.cam.layers.enable(1); planta(); mundo.luzSol.shadow.needsUpdate = true; op.raiz.visible = false; alvos.forEach((q) => (q.o.visible = false)); render.render(cena, cam); mundo.reflexo(); op.raiz.visible = true; alvos.forEach((q) => (q.o.visible = true)); op.baixo.toca('Arma baixa', { some: 0 }); op.cima.toca('Arma baixa', { some: 0 }); pronto = true; mostraMunicao(); abreMenu(false); vesteFarda(menu.farda()); for (let i = 0; i < 4; i++) passoJogo(0.016);
-  menu.pronto(); passoJogo(0.016); const b = $('entrar'); b.disabled = false; b.onclick = () => { ligaSom(); som.clique(900, 0.3); fechaMenu(); if (dedo) { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } else try { tela.requestPointerLock?.()?.catch?.(() => {}); } catch {} }; antes = performance.now(); requestAnimationFrame(quadro);
-  window.doca = { T, menu, abreMenu, J, EN, op, mundo, fis, cam, render, cena, troca, ARMAS, VM, POSES, recarrega, noite, atira, folha, exibe, passo: passoJogo, vista, agacha, mira, entra: () => { b.click(); } };
+  mundo = new Mundo(render, cena, fraco); LISTA = await passo('dados/lista.json', 'json', false); total = LISTA.totais[N.pacote]; const pegadas = passo('dados/pegadas.json', 'json', false);
+  const [, g, a] = await Promise.all([cais.carrega(), passo('dados/operador.glb', 'bin').then((b) => gltf.parseAsync(b, '')), modelo('m4a1mk2')]);
+  op = new Operador(g, mundo.uni, cais.cena); op.nvg = op.camadaNoite(); op.usaPegadas(await pegadas); for (const m of op.malhas) if (/bracos/i.test(m.material.name)) m.userData.braco = true; lun = new Luneta(render, cena); op.poeArma(ARMAS[0], a); lun.poe(ARMAS[0], op.w); op.farda(lobby.bolsa.farda().tons); pintaArma(ARMAS[0].id); op.baixo.toca('Arma baixa', { some: 0 }); op.cima.toca('Arma baixa', { some: 0 });
+  guardado = { p: J.p.clone(), v: J.v.clone(), yaw: J.yaw, pitch: 0, corpo: J.corpo, primeira: false, agachado: false, chao: true, noite: false }; cais.liga($('lPalco'), tocou); await levaParaDoca(); antes = performance.now(); requestAnimationFrame(quadro); if (!URLQ.has('semmapa')) await carregaPartida();
 }
-comeca().catch((e) => { console.error(e); fase('Não consegui abrir o mapa: ' + e.message); });
+async function carregaPartida() {
+  try {
+    fase('Baixando o mapa'); lobby.erro = null; $('entrar').classList.remove('erro'); if (!mundo.J) await mundo.carrega(passo); fis ??= new Fisica(mundo.colisao, mundo.J.colisao.tipos); if (!clarao) efeitos(); if (!alvos.length) poeAlvos(); for (const l of [mundo.luzSol, luzTiro]) l.layers.enable(1); somb.cam.layers.enable(1); await document.fonts?.load('800 34px "Big Shoulders Display"').catch(() => {}); planta(); fase('Baixando texturas');
+    const [bp] = await Promise.all([op.perto ? null : passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')), mundo.texturas(abreK, passo, LISTA.texturas)]); if (bp) { op.bracosDePerto(bp); op.farda(lobby.bolsa.farda().tons); } fase('Preparando a luz'); await umQuadro();
+    mundo.luzSol.shadow.needsUpdate = true; const e = render.toneMappingExposure; cam.position.set(2, 7.5, 25); cam.lookAt(6, 1.5, -6); await render.compileAsync(cena, cam).catch(() => {}); render.toneMappingExposure = e; mundo.hora(lobby.hora); refaz(); pronto = true; lobby.partidaPronta();
+  } catch (e) { console.error(e); lobby.falhou('A internet falhou. Toque para tentar de novo.'); }
+}
+comeca().catch((e) => { console.error(e); lobby.falhou('Não consegui abrir: ' + e.message); });
+window.doca = { T, FARDAS, lobby, cais, abreLobby, J, EN, D, get op() { return op; }, get mundo() { return mundo; }, get fis() { return fis; }, get N() { return N; }, get pronto() { return pronto; }, get jogando() { return jogando; }, cam, render, cena, troca, ARMAS, VM, POSES, recarrega, noite, atira, folha, exibe, passo: passoJogo, vista, agacha, mira, tocou, resol, memoria, entra: entraNaPartida };

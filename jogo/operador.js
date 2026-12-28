@@ -88,7 +88,7 @@ export class Operador {
     this.recuo = Math.max(0, this.recuo - dt * 7);
     // tronco: leva o cano até a direção do olhar
     this.mira += ((e.aponta ? 1 : 0) - this.mira) * Math.min(1, dt * 11); if (this.E && this.mira > 0.01) for (const [osso, f] of [['spine', 0.5], ['chest', 1]]) { const X = this.cano(V()), dir = V().set(Math.sin(e.yaw) * Math.cos(e.pitch), Math.sin(e.pitch + this.recuo * 0.035), Math.cos(e.yaw) * Math.cos(e.pitch)); const q = Q().setFromUnitVectors(X, dir.normalize()); if (2 * Math.acos(Math.min(1, Math.abs(q.w))) < 1.6) this.gira(o[osso], Q().slerp(q, f * this.mira)); }
-    else if (o.neck) this.gira(o.neck, Q().setFromAxisAngle(V().set(1, 0, 0).applyAxisAngle(Y, e.yaw), -e.pitch * 0.55 * (1 - this.mira)));
+    else if (o.neck) { this.gira(o.neck, Q().setFromAxisAngle(V().set(1, 0, 0).applyAxisAngle(Y, e.yaw), -e.pitch * 0.55 * (1 - this.mira))); if (e.vira) { this.gira(o.neck, Q().setFromAxisAngle(Y, e.vira * 0.45)); this.gira(o.head, Q().setFromAxisAngle(Y, e.vira * 0.45)); } }
     if (!w) return; this.arma.visible = pist ? w.pistola : !w.pistola && e.temArma !== false; if (!this.arma.visible) return;
     // a arma fica onde a mão direita está; daqui em diante a mão pode sair dela sem levar a arma junto
     this.mE.copy(this.encaixe()); this.uni.uGrude.value.copy(this.mE).invert(); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);

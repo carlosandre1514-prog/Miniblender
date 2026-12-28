@@ -1,5 +1,5 @@
 // Tira de um GLB do jogo (meshopt + KTX2) uma versão leve: menos triângulos e texturas menores, sem comprimir de novo.
-// node ferramentas/dieta.mjs entrada.glb saida.glb --lado 1024 --tri 0.33 [--normal 512] [--erro 0.004] [--resto 0.12,0.03]
+// node ferramentas/dieta.mjs entrada.glb saida.glb --lado 1024 --tri 0.33 [--normal 512] [--erro 0.004]
 //   --lado / --normal  maior lado das texturas (as de relevo podem ter outro)
 //   --tri              parte dos triângulos que fica; --erro limita o quanto a forma pode mudar (fração do tamanho)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -118,7 +118,13 @@ export async function dieta(b, { lado = 1024, normal = lado, tri = 1, erro = 0.0
     const u = new Uint8Array(dado.buffer, dado.byteOffset, dado.byteLength),
       e = MeshoptEncoder.encodeGltfBuffer(u, count, stride, modo),
       g = guarda(e),
-      v = { buffer: 1, byteOffset: cru, byteLength: u.length, target: alvo, extensions: { EXT_meshopt_compression: { buffer: 0, ...g, mode: modo, byteStride: stride, count } } };
+      v = {
+        buffer: 1,
+        byteOffset: cru,
+        byteLength: u.length,
+        target: alvo,
+        extensions: { EXT_meshopt_compression: { buffer: 0, ...g, mode: modo, byteStride: stride, count } },
+      };
     if (modo === 'ATTRIBUTES') v.byteStride = stride;
     cru += u.length + ((8 - (u.length % 8)) % 8);
     vistas.push(v);
@@ -129,7 +135,7 @@ export async function dieta(b, { lado = 1024, normal = lado, tri = 1, erro = 0.0
   const total = J.meshes.reduce((s, m) => s + m.primitives.reduce((t, p) => t + J.accessors[p.indices].count / 3, 0), 0);
   for (const m of J.meshes)
     for (const p of m.primitives) {
-      const [I0, , ] = le(p.indices),
+      const [I0, ,] = le(p.indices),
         nomes = Object.keys(p.attributes),
         A = Object.fromEntries(nomes.map((k) => [k, le(p.attributes[k])])),
         nv = J.accessors[p.attributes.POSITION].count,
@@ -173,12 +179,26 @@ export async function dieta(b, { lado = 1024, normal = lado, tri = 1, erro = 0.0
             if (x > hi[e]) hi[e] = x;
           }
         }
-        acs.push({ type: a.type, componentType: a.componentType, count: usados, normalized: a.normalized, bufferView: comprime(q, usados, s, 'ATTRIBUTES', 34962), byteOffset: 0, ...(k === 'POSITION' ? { min: lo, max: hi } : {}) });
+        acs.push({
+          type: a.type,
+          componentType: a.componentType,
+          count: usados,
+          normalized: a.normalized,
+          bufferView: comprime(q, usados, s, 'ATTRIBUTES', 34962),
+          byteOffset: 0,
+          ...(k === 'POSITION' ? { min: lo, max: hi } : {}),
+        });
         p.attributes[k] = acs.length - 1;
       }
       const curto = usados < 65535,
         X = curto ? Uint16Array.from(I) : I;
-      acs.push({ type: 'SCALAR', componentType: curto ? 5123 : 5125, count: X.length, bufferView: comprime(X, X.length, curto ? 2 : 4, 'TRIANGLES', 34963), byteOffset: 0 });
+      acs.push({
+        type: 'SCALAR',
+        componentType: curto ? 5123 : 5125,
+        count: X.length,
+        bufferView: comprime(X, X.length, curto ? 2 : 4, 'TRIANGLES', 34963),
+        byteOffset: 0,
+      });
       p.indices = acs.length - 1;
     }
   // o resto (ossos, animações) passa como estava
@@ -210,7 +230,12 @@ export async function dieta(b, { lado = 1024, normal = lado, tri = 1, erro = 0.0
       s.input = passaA(s.input);
       s.output = passaA(s.output);
     }
-  const deRelevo = new Set((J.materials ?? []).filter((m) => m.normalTexture).map((m) => J.textures[m.normalTexture.index]).map((t) => t.extensions?.KHR_texture_basisu?.source ?? t.source));
+  const deRelevo = new Set(
+    (J.materials ?? [])
+      .filter((m) => m.normalTexture)
+      .map((m) => J.textures[m.normalTexture.index])
+      .map((t) => t.extensions?.KHR_texture_basisu?.source ?? t.source),
+  );
   (J.images ?? []).forEach((im, i) => {
     const v = V[im.bufferView];
     let d = Buffer.from(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength));
@@ -243,5 +268,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = readFileSync(de),
     s = await dieta(b, o);
   writeFileSync(para, s.glb);
-  console.log(para.split('/').pop(), `${(b.length / 1048576).toFixed(1)} → ${(s.glb.length / 1048576).toFixed(1)} MB;`, `${Math.round(s.antes)} → ${Math.round(s.depois)} triângulos`);
+  console.log(
+    para.split('/').pop(),
+    `${(b.length / 1048576).toFixed(1)} → ${(s.glb.length / 1048576).toFixed(1)} MB;`,
+    `${Math.round(s.antes)} → ${Math.round(s.depois)} triângulos`,
+  );
 }

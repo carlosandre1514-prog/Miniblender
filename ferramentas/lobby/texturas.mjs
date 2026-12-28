@@ -100,7 +100,9 @@ vec4 cor(vec2 u){ vec2 p = vec2(mix(-17., 17., u.x), mix(9., -36., u.y));
   },
 };
 
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),
+const b = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  }),
   pg = await b.newPage();
 pg.on('console', (m) => console.log(m.text()));
 const lista = [];
@@ -118,7 +120,10 @@ for (const [nome, t] of Object.entries(T)) {
       const g = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }),
         P = g.createProgram();
       for (const [q, s] of [
-        [g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }'],
+        [
+          g.VERTEX_SHADER,
+          '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }',
+        ],
         [g.FRAGMENT_SHADER, fs],
       ]) {
         const x = g.createShader(q);
@@ -144,7 +149,11 @@ for (const [nome, t] of Object.entries(T)) {
       for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768));
       return btoa(s);
     },
-    { w: t.w, h: t.h, fs: `#version 300 es\nprecision highp float; uniform vec2 R; out vec4 o;\n${RUIDO}\n${corpo}\nvoid main(){ o = cor(gl_FragCoord.xy / R); }` },
+    {
+      w: t.w,
+      h: t.h,
+      fs: `#version 300 es\nprecision highp float; uniform vec2 R; out vec4 o;\n${RUIDO}\n${corpo}\nvoid main(){ o = cor(gl_FragCoord.xy / R); }`,
+    },
   );
   const cru = Buffer.from(px, 'base64'),
     cab = Buffer.alloc(8);

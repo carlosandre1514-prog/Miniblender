@@ -20,12 +20,8 @@ export const PINTURAS = [
   { id: 'onda', nome: 'Onda grande', preco: 900, tons: ['#04171f', '#0d5560', '#3fb3ac', '#eef6ec'], p: [0.2, 0.38, 3] },
   { id: 'ouro', nome: 'Ouro velho', preco: 1500, tons: ['#2a1704', '#8a5a14', '#d9a33a', '#ffe3a0'], p: [1, 0.26, 0] },
 ];
-export const PERSONAGENS = [
-  { id: 'operador', nome: 'Operador', linha: 'Pronto para a partida' },
-  { id: 'samurai', nome: 'Samurai Oni', linha: 'Já dá para vestir aqui. Na partida ele entra quando ganhar os movimentos.' },
-  { id: 'rei', nome: 'Rei dos Mares', linha: 'Em produção', embreve: true },
-];
-export const RETRATOS = ['operador', 'samurai', 'rei'];
+/** retratos prontos para quem não quer usar foto */
+export const RETRATOS = ['urbano', 'areia', 'naval', 'carmim'];
 export const INICIO = 1000;
 /** o que a partida paga */
 export const PAGA = { alvo: 25, cabeca: 50 };
