@@ -64,6 +64,18 @@ describe('assinatura escondida', () => {
       }
     }
   });
+  it('entra também no cano da versão leve, que só tem o lado de fora', () => {
+    const { s, m } = cena(0.0085, 0.0028, 0.5),
+      p = m.geometry.getAttribute('position'),
+      I = m.geometry.index!.array,
+      fora: number[] = [];
+    for (let t = 0; t < I.length; t += 3)
+      if ([0, 1, 2].every((k) => Math.hypot(p.getY(I[t + k]), p.getZ(I[t + k])) > 0.008)) fora.push(I[t], I[t + 1], I[t + 2]);
+    expect(fora.length).toBeGreaterThan(100);
+    m.geometry.setIndex(fora);
+    expect(assina(s, { modelo: 'X', serie: 'FB-26-025' })).toBe(true);
+    expect(ler(m.geometry)).toBe(codigoDe('FB-26-025'));
+  });
   it('sobrevive a girar, aumentar, juntar com outra malha e arredondar os vértices', () => {
     const { s, m } = cena(0.0085, 0.0028, 0.5);
     assina(s, { modelo: 'X', serie: 'FB-26-020' });

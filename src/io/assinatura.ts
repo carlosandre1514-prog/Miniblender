@@ -139,6 +139,77 @@ export const serieDe = (codigo: string): string | null => {
   return i < 0 ? null : String(i + 1).padStart(3, '0');
 };
 
+/** a reta fica fora do prumo, para não cair em cima de um pino que atravesse o cano */
+const PRUMO = 0.4;
+/**
+ * Procura na parede do cano (triângulos com X no eixo) a reta de 85 mm com mais aço em volta: começa perto da boca e recua.
+ * Conta em cada ponto o que uma linha do eixo para fora atravessa: fora do furo e antes do lado de fora, está dentro do aço.
+ */
+function parede(T: Float32Array, x0: number, x1: number): { a: number; b: number; r: number; size: number } | null {
+  const dy = -Math.cos(PRUMO),
+    dz = Math.sin(PRUMO),
+    /** distâncias do eixo em que a linha fura a superfície, na altura x */
+    corta = (x: number): number[] => {
+      const L: number[] = [];
+      for (let t = 0; t < T.length; t += 9) {
+        // o triângulo no plano x: um segmento; e onde esse segmento cruza a direção
+        const P: [number, number][] = [];
+        for (let e = 0; e < 3; e++) {
+          const i = t + 3 * e,
+            j = t + 3 * ((e + 1) % 3),
+            u = T[i] - x,
+            w = T[j] - x;
+          if (u > 0 === w > 0) continue;
+          const f = u / (u - w);
+          P.push([T[i + 1] + (T[j + 1] - T[i + 1]) * f, T[i + 2] + (T[j + 2] - T[i + 2]) * f]);
+        }
+        if (P.length !== 2) continue;
+        const [q, s] = P,
+          // lado de cada ponta em relação à direção
+          m = q[0] * dz - q[1] * dy,
+          n = s[0] * dz - s[1] * dy;
+        if (m > 0 === n > 0) continue;
+        const f = m / (m - n),
+          d = (q[0] + (s[0] - q[0]) * f) * dy + (q[1] + (s[1] - q[1]) * f) * dz;
+        if (d > 0) L.push(d);
+      }
+      return L.sort((a, b) => a - b);
+    },
+    PASSO = 0.0025,
+    n = Math.floor((x1 - x0) / PASSO),
+    cortes = Array.from({ length: Math.max(0, n) }, (_, i) => corta(x0 + (i + 0.5) * PASSO));
+  /* a versão leve perde as faces que ninguém vê: num trecho pode faltar o furo, o lado de fora ou os dois */
+  const furo = cortes.reduce((m, c) => (c.length > 1 ? Math.min(m, c[0]) : m), Infinity),
+    vaos = cortes.map((c): [number, number] => {
+      if (!c.length) return [0, Infinity];
+      if (c.length % 2 === 0) return [c[0], c[1]];
+      return furo < Infinity && c[0] < furo * 1.35 ? [c[0], Infinity] : [furo < c[0] ? furo : c[0] * 0.45, c[0]];
+    });
+  let best: { a: number; b: number; r: number; size: number } | null = null,
+    folga = 0;
+  for (const comp of [0.085, 0.06, 0.04])
+    for (let fim = n - 5; fim * PASSO - comp > 0.004; fim -= 2) {
+      const ini = Math.floor(fim - comp / PASSO);
+      if (ini < 1) break;
+      // o vão de aço comum a todo o trecho, com uma folga antes e depois
+      let lo = 0,
+        hi = Infinity;
+      for (let i = ini - 1; i <= Math.min(n - 1, fim + 1); i++) {
+        lo = Math.max(lo, vaos[i][0]);
+        hi = Math.min(hi, vaos[i][1]);
+      }
+      if (hi === Infinity) continue;
+      const f = (hi - lo) / 2;
+      // perto da boca já serve: só recua se ganhar bastante aço
+      if (f > folga * 1.25 + 0.00005) {
+        folga = f;
+        best = { a: x0 + ini * PASSO, b: x0 + fim * PASSO, r: (hi + lo) / 2, size: Math.min(0.0003, (f * 0.9) / (2 * Math.sqrt(3))) };
+      }
+      if (folga > 0.0014) return best;
+    }
+  return best && best.size > 0.00008 ? best : null;
+}
+
 /**
  * Põe a assinatura escondida na cena que vai para o arquivo. A reta fica na parede do cano, entre o furo e o lado de fora,
  * logo atrás da boca; o eixo do cano é o X da peça "Cano" (ou o do soquete da boca, quando existe).
@@ -170,23 +241,22 @@ export function assina(scene: THREE.Object3D, selo: Selo): boolean {
     toAxis = axis.clone().invert().multiply(alvo.matrixWorld),
     v = new THREE.Vector3();
   let x0 = Infinity,
-    x1 = -Infinity,
-    furo = Infinity;
-  for (let k = from; k < from + count; k++) {
-    v.fromBufferAttribute(p, I.getX(k)).applyMatrix4(toAxis);
+    x1 = -Infinity;
+  /** triângulos do cano, no espaço do eixo dele */
+  const T = new Float32Array(3 * count);
+  for (let k = 0; k < count; k++) {
+    v.fromBufferAttribute(p, I.getX(from + k)).applyMatrix4(toAxis);
+    v.toArray(T, 3 * k);
     x0 = Math.min(x0, v.x);
     x1 = Math.max(x1, v.x);
-    const r = Math.hypot(v.y, v.z);
-    if (r > 0.001) furo = Math.min(furo, r);
   }
-  const a = Math.max(x0 + 0.008, x1 - 0.125),
-    b = Math.min(a + 0.085, x1 - 0.012),
-    r = (furo < 0.013 ? furo : 0.0015) + 0.0008;
-  if (b - a < 0.03) return false;
-  // fora do prumo, para não cair em cima de um pino que atravesse o cano
-  const at = (x: number) =>
-      new THREE.Vector3(x, -r * Math.cos(0.4), r * Math.sin(0.4)).applyMatrix4(axis).applyMatrix4(alvo!.matrixWorld.clone().invert()),
-    s = traco(codigo, at(a), at(b)),
+  const lugar = parede(T, x0, x1);
+  if (!lugar) return false;
+  const { a, b, r, size } = lugar,
+    volta = alvo.matrixWorld.clone().invert().multiply(axis),
+    at = (x: number) => new THREE.Vector3(x, -r * Math.cos(PRUMO), r * Math.sin(PRUMO)).applyMatrix4(volta),
+    k = new THREE.Vector3().setFromMatrixScale(volta).x,
+    s = traco(codigo, at(a), at(b), size * k),
     n0 = p.count,
     add = s.position.length / 3,
     copy = I.getX(from),
