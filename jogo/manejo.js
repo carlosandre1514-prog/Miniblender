@@ -4,8 +4,9 @@
  * dos clipes.
  */
 import * as T from './lib/tres.js';
-import { crescido, crescimento, torcao, vezes } from './braco.js';
-import { contra, Corpo, entre, euler, LUGAR, TAMANHO } from './corpo.js';
+import { crescido, crescimento, gira, torcao, vezes } from './braco.js';
+import { contra } from './corpo.js';
+import { Manejador } from './acoes.js';
 
 const LADO = { L: 'Left', R: 'Right' },
   DEDOS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'],
@@ -117,18 +118,35 @@ const suave = (a, b, x) => {
 };
 const A = Q(),
   B = Q(),
-  D = Q();
+  D = Q(),
+  Z = new T.Vector3(0, 0, 1),
+  /** em volta de que eixo cada peça gira, quando não é o de lado a lado */
+  EIXOS = { eixo_dobra_alavanca: new T.Vector3(0, 1, 0), eixo_manopla: new T.Vector3(1, 0, 0) };
+/** lugar e giro de uma peça no repouso, na arma */
+function noRepouso(w, k) {
+  const m = new T.Matrix4(),
+    u = new T.Vector3(1, 1, 1),
+    p = new T.Vector3(),
+    q = new T.Quaternion();
+  for (let o = w.n[k]; o && o !== w.g; o = o.parent) {
+    const r = w.rep[o.name];
+    m.premultiply(new T.Matrix4().compose(r?.p ?? o.position, r?.q ?? o.quaternion, r ? u : o.scale));
+  }
+  m.decompose(p, q, new T.Vector3());
+  return { p, iq: q.invert() };
+}
 
-export class Manejo {
+/** Manejador de verdade: lê o quadril do clipe das pernas, escreve nos ossos do operador e nas peças da arma */
+export class Manejo extends Manejador {
   constructor(op) {
-    this.op = op;
     const o = op.o,
       malhas = op.malhas.filter((m) => m.isSkinnedMesh),
       S = malhas[0].skeleton,
       R = (S.repouso ??= repouso(S)),
       quadril = o.hips.getWorldPosition(new T.Vector3()).toArray(),
       em = (b) => R.p[no(b)].map((x, i) => (x - R.p.hips[i]) / R.u + quadril[i]);
-    this.corpo = new Corpo(crescido(em));
+    super(crescido(em), { L: contra(Q(), R.q.hand_L), R: contra(Q(), R.q.hand_R) }, null);
+    this.op = op;
     const m = alonga(malhas),
       q = new T.Quaternion(),
       e = new T.Vector3();
@@ -157,18 +175,14 @@ export class Manejo {
         cotovelo: o['Apoio_do_cotovelo_' + l],
       };
     }
-    this.v = new Float64Array(TAMANHO);
-    this.s = { vira: 0, tomba: 0, inclina: 0, sobe: 0, recuo: 0, sobeCano: 0 };
-    this.olha = { yaw: 0, pitch: 0 };
     this.m = new T.Matrix4();
+    this.m2 = new T.Matrix4();
     this.mq = new T.Quaternion();
     this.mv = new T.Vector3();
     this.um = new T.Vector3(1, 1, 1);
-    this.P = { L: V(), R: V() };
-    this.G = { L: Q(), R: Q() };
-    this.dedos = { L: Array.from({ length: 15 }, Q), R: Array.from({ length: 15 }, Q) };
-    /** giro do osso da mão no repouso, ao contrário */
-    this.iMao = { L: contra(Q(), this.g.hand_L), R: contra(Q(), this.g.hand_R) };
+    this.lixo = new T.Vector3();
+    /** ombro no repouso, dentro da clavícula: na primeira pessoa ele acompanha a câmera */
+    this.ombro0 = { L: o.upperarm_L.position.clone(), R: o.upperarm_R.position.clone() };
   }
   /** lê o quadril que o clipe das pernas deixou, nos eixos do corpo */
   leQuadril() {
@@ -176,7 +190,7 @@ export class Manejo {
       h = op.o.hips;
     h.updateWorldMatrix(true, false);
     this.m.copy(op.raiz.matrixWorld).invert().multiply(h.matrixWorld);
-    this.m.decompose(this.mv, this.mq, new T.Vector3());
+    this.m.decompose(this.mv, this.mq, this.lixo);
     this.mv.toArray(corpo.quadrilP);
     this.mq.toArray(A);
     contra(B, this.g.hips);
@@ -224,6 +238,7 @@ export class Manejo {
   escreve() {
     const { corpo } = this,
       { q } = corpo;
+    this.poeOmbros();
     this.osso('spine', q.spine, corpo.quadrilQ, 'hips');
     this.osso('chest', q.chest, q.spine, 'spine');
     this.osso('neck', q.neck, q.chest, 'chest');
@@ -252,10 +267,124 @@ export class Manejo {
       for (let i = 0; i < 15; i++) L[i].quaternion.set(F[i][0], F[i][1], F[i][2], F[i][3]);
     }
   }
-  /** uma mão numa pegada da arma */
-  segura(l, g) {
-    this.corpo.naArma(this.P[l], this.G[l], g, this.iMao[l]);
-    for (let i = 0; i < 15; i++) for (let k = 0; k < 4; k++) this.dedos[l][i][k] = g.d[i][k];
+  /** na primeira pessoa o ombro sai do lugar para acompanhar a câmera; no corpo inteiro ele volta ao dele */
+  poeOmbros() {
+    const { corpo, op } = this;
+    for (const l of ['L', 'R']) {
+      const b = op.o['upperarm_' + l],
+        c = 'clavicle_' + l;
+      if (!this.primeira) {
+        b.position.copy(this.ombro0[l]);
+        continue;
+      }
+      // do corpo para dentro da clavícula
+      contra(A, corpo.q[c]);
+      for (let i = 0; i < 3; i++) this.w3[i] = corpo.p['ombro_' + l][i] - corpo.p[c][i];
+      gira(this.x3, A, this.w3);
+      contra(A, this.g[c]);
+      gira(this.w3, A, this.x3);
+      b.position.fromArray(this.w3);
+    }
+  }
+  w3 = [0, 0, 0];
+  x3 = [0, 0, 0];
+  /** um quadro, com as pernas já no lugar: postura, mãos, peças da arma e ossos. e = { estado, yaw, pitch, fase, passo, vira, sobe }, em graus */
+  quadro(dt, e) {
+    const { op } = this,
+      w = op.w;
+    this.anda(dt, e);
+    for (let i = 0; i < this.avisos.length; i++) if (this.avisos[i][0] === 'clipe') op.clipeArma(this.avisos.splice(i--, 1)[0][1]);
+    this.leQuadril();
+    if (this.coldre.k > 0) this.leColdre(w);
+    this.poePecas(w);
+    this.lePecas(w);
+    const b = op.o['Eixo_do_braço'];
+    if (b) this.nvg = ((2 * Math.atan2(b.quaternion.x, b.quaternion.w)) / Math.PI) * 180 + 17.14;
+    this.monta();
+    this.poePentes(w);
+    if (op.o.Carregador_3) op.o.Carregador_3.visible = this.bolso > 0;
+    this.escreve();
+    op.o.spine.updateWorldMatrix(false, true);
+    this.matriz(op.arma.matrix);
+    op.arma.updateMatrixWorld(true);
+  }
+  /** onde a pistola fica no coldre, no corpo, com o cabo no centro */
+  leColdre(w) {
+    const { op, coldre } = this,
+      s = w.n.soquete_mao_direita.position;
+    op.o.hips.updateWorldMatrix(false, true);
+    this.m.copy(op.raiz.matrixWorld).invert().multiply(op.P.matrixWorld);
+    this.m.multiply(this.m2.makeTranslation(s.x + 0.158, s.y + 0.07, 0));
+    this.m.decompose(this.mv, this.mq, this.lixo);
+    this.mv.toArray(coldre.p);
+    this.mq.toArray(coldre.q);
+  }
+  /** peças que a ação mexe por cima do clipe da arma */
+  poePecas(w) {
+    for (const k in this.pecas) {
+      const n = w.n[k],
+        r = w.rep[k],
+        p = this.pecas[k];
+      if (!n) continue;
+      n.position.set(r.p.x + p.x, r.p.y + p.y, r.p.z);
+      n.quaternion.setFromAxisAngle(EIXOS[k] ?? Z, (p.r * Math.PI) / 180).multiply(r.q);
+    }
+    // sem munição, o ferrolho fica preso atrás assim que chega lá
+    const { abre } = this.M;
+    if (this.vazia && abre && !this.pecas.eixo_ferrolho && (!(this.op.propria > 0) || this.aperto < 0.6)) {
+      const n = w.n.eixo_ferrolho;
+      n.position.copy(w.rep.eixo_ferrolho.p);
+      n.position.x += abre;
+    }
+  }
+  /** quanto cada peça que uma mão acompanha andou e girou, nos eixos da arma */
+  lePecas(w) {
+    const M = this.M;
+    for (const k of (w.segue ??= [M.telha, M.laco, M.giro, M.ferrolho, M.alavanca].filter((n) => n && w.n[n]))) {
+      const r = (this.nos[k] ??= { p: V(), q: Q() }),
+        n = w.n[k],
+        z = (w.casa ??= {})[k] ?? (w.casa[k] = noRepouso(w, k));
+      this.m.compose(n.position, n.quaternion, this.um);
+      for (let o = n.parent; o && o !== w.g; o = o.parent) this.m.premultiply(this.m2.compose(o.position, o.quaternion, o.scale));
+      this.m.decompose(this.mv, this.mq, this.lixo);
+      this.mv.sub(z.p).toArray(r.p);
+      this.mq.multiply(z.iq).toArray(r.q);
+    }
+  }
+  /** carregadores e cartucho no lugar deles, nos eixos da arma */
+  poePentes(w) {
+    const { d } = this,
+      poe = (n, r, o, c) => {
+        n.position.set(r.p.x + o.p[0] - c[0], r.p.y + o.p[1] - c[1], r.p.z + o.p[2] - c[2]);
+        n.quaternion.set(o.q[0], o.q[1], o.q[2], o.q[3]).multiply(r.q);
+      };
+    if (d.P) {
+      const c = d.nos.eixo_carregador;
+      for (const [k, o] of [
+        ['eixo_carregador', this.velho],
+        ['eixo_carregador_novo', this.novo],
+      ]) {
+        const n = w.n[k];
+        n.visible = o.modo !== 'fora';
+        if (n.visible) poe(n, w.rep[k], o, c);
+      }
+    }
+    if (d.C && this.bala.modo !== 'fora') {
+      // o meio do cartucho é que está na mão
+      const n = w.n.eixo_cartucho,
+        r = w.rep.eixo_cartucho,
+        { p, q } = this.bala;
+      gira(A, q, d.meio);
+      n.position.set(p[0] - A[0] - w.g.position.x, p[1] - A[1] - w.g.position.y, p[2] - A[2] - w.g.position.z);
+      n.quaternion.set(q[0], q[1], q[2], q[3]).multiply(r.q);
+      this.balaFora = true;
+    } else if (this.balaFora) {
+      this.balaFora = false;
+      const n = w.n.eixo_cartucho,
+        r = w.rep.eixo_cartucho;
+      n.position.copy(r.p);
+      n.quaternion.copy(r.q);
+    }
   }
   /** matriz da arma no mundo */
   matriz(M) {
@@ -264,4 +393,3 @@ export class Manejo {
     return M.copy(op.raiz.matrixWorld).multiply(this.m);
   }
 }
-export { entre, euler, LUGAR };

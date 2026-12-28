@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-// @ts-expect-error ferramenta em JavaScript puro
 import { lista } from '../ferramentas/versao.mjs';
 
 test('a lista de versão do jogo bate com os arquivos: sem isso quem já jogou não recebe a atualização', () => {

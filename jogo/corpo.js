@@ -159,6 +159,14 @@ export class Corpo {
     Ta[0] = v[L.soleira];
     Ta[1] = v[L.soleira + 1] + s.sobe;
     Ta[2] = v[L.soleira + 2];
+    if (g.solta) {
+      // sem coronha: os braços sobem e descem o que falta para a pistola continuar na frente do olho
+      const a = olha.pitch * seg * 0.48 * G,
+        y = Ta[1] - 1.66,
+        z = Ta[2] - 0.08;
+      Ta[1] = 1.66 + y * Math.cos(a) + z * Math.sin(a);
+      Ta[2] = 0.08 + z * Math.cos(a) - y * Math.sin(a);
+    }
     soma(this.armaP, p.chest, q.chest, Ta, em.chest);
     Ta[0] = -g.soleira - s.recuo;
     Ta[1] = -v[L.chapa];

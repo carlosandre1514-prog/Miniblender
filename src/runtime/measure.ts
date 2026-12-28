@@ -26,6 +26,7 @@ export interface WeaponMeasure {
   /** guarda-mão de trás para a frente: distância do cabo, altura, largura e volta */
   guard: { x: number; tall: number; wide: number; round: number; low: number }[];
   /** carregador: fundura e largura */ mag: { deep: number; wide: number } | null;
+  /** a mesma medida com a mão de apoio a outra distância do cabo */ at: (x: number) => WeaponMeasure;
 }
 export const shifted = (T: ArrayLike<number>, o: V3): Float32Array => Float32Array.from(T, (v, i) => v - o[i % 3]);
 const soup = (T: Float32Array): Mesh => {
@@ -176,24 +177,12 @@ export function measureWeapon(p: WeaponParts, right: V3, left: V3, o: MeasureOpt
     const k = section(x);
     if (k) W.push({ x, tall: k.b - k.a, wide: k.wide, round: k.round, low: k.y + k.a });
   }
-  const sx = o.support?.[0] ?? Math.min(o.reach ?? 0.285, left[0] - right[0] - 0.03),
-    s = section(sx)!,
-    tall = s.b - s.a,
-    girth = Math.min(s.wide, tall) / 2,
-    hold = fullHold({
-      ...o,
-      support: [sx, s.y + s.a + Math.min(tall / 2, 1.1 * girth)],
-      girth,
-      rake: 90 - axis,
-      trigger,
-      mag,
-      shape: {
-        grip: [],
-        guard: [],
-        rest: [],
-        mag: MM ? slice(MM, { axis: 100, from: mag[1] - 0.24, to: mag[1] + 0.03, n: 14, sides: 14 }) : [],
-      },
-    });
+  const shape = {
+    grip: [],
+    guard: [],
+    rest: [],
+    mag: MM ? slice(MM, { axis: 100, from: mag[1] - 0.24, to: mag[1] + 0.03, n: 14, sides: 14 }) : [],
+  };
   if (MM) {
     const D = field(MT!, { min: [mag[0] - 0.1, -0.26, -0.05], max: [mag[0] + 0.12, 0.12, 0.05] }),
       a = MT!.reduce((m, v, i) => (i % 3 === 1 ? Math.min(m, v) : m), Infinity),
@@ -210,6 +199,29 @@ export function measureWeapon(p: WeaponParts, right: V3, left: V3, o: MeasureOpt
         u = (p[0] - c[0]) * q[0] + (p[1] - c[1]) * q[1];
       return Math.max(stem(p), t - top - 0.004, -0.085 - t, u - thin.b - 0.02, thin.a - 0.02 - u);
     },
-    guard: Dist = (p) => Math.max(whole(p), box(p, [sx - 0.07, -1, -1], [sx + 0.18, 1, 1]));
-  return { hold, field: { whole, bare: whole, grip, guard }, centre: c, top, grip: G, guard: W, mag: ms };
+    at = (sx: number): WeaponMeasure => {
+      const s = section(sx)!,
+        tall = s.b - s.a,
+        girth = Math.min(s.wide, tall) / 2,
+        guard: Dist = (p) => Math.max(whole(p), box(p, [sx - 0.07, -1, -1], [sx + 0.18, 1, 1]));
+      return {
+        hold: fullHold({
+          ...o,
+          support: [sx, s.y + s.a + Math.min(tall / 2, 1.1 * girth)],
+          girth,
+          rake: 90 - axis,
+          trigger,
+          mag,
+          shape,
+        }),
+        field: { whole, bare: whole, grip, guard },
+        centre: c,
+        top,
+        grip: G,
+        guard: W,
+        mag: ms,
+        at,
+      };
+    };
+  return at(o.support?.[0] ?? Math.min(o.reach ?? 0.285, left[0] - right[0] - 0.03));
 }

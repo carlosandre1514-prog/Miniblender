@@ -288,11 +288,10 @@ export class Grips {
    * guarda-mato, e os dois polegares apontam para a frente. down = quanto os dedos descem, inward = quanto cruzam para a direita, roll =
    * quanto a palma gira em torno deles
    */
-  both(down = 20, inward = 8, roll = -25): Grip {
-    return this.once(`both ${down} ${inward} ${roll}`, () => {
+  both(down = 20, inward = 8, roll = -25, R = this.right()): Grip {
+    return this.once(`both ${down} ${inward} ${roll} ${R.at}`, () => {
       const H = this.hand('L'),
         k = H.long / 0.109,
-        R = this.right(),
         D = handSamples(this.hand('R'), R).digits,
         other = handBody(this.hand('R'), R),
         all: Dist = (p) => Math.min(this.whole(p), other(p)),

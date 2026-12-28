@@ -1,0 +1,843 @@
+/**
+ * O que as mãos fazem com cada arma: segurar, atirar, recarregar, sacar e baixar a visão noturna. Conta pura, sem desenho: o jogo usa a
+ * cada quadro (manejo.js) e a conferência das juntas roda a mesma coisa fora dele (ferramentas/postura.ts, tests/manejo.test.ts).
+ *
+ * Uma estação é onde uma mão pega: um lugar e um giro num quadro (arma, peito, cabeça, quadril, uma peça ou um carregador) e os dedos.
+ * Uma ação é uma fila de ordens com hora marcada.
+ */
+import { contra, Corpo, entre, LUGAR, TAMANHO } from './corpo.js';
+import { gira, vezes } from './braco.js';
+
+/** o que cada arma tem de seu na mão de quem usa; as medidas saem do modelo (ferramentas/postura.ts) */
+export const MANEJO = {
+  m4a1mk2: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
+  scarl: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
+  ump45: { tipo: 'pente', retem: 'eixo_retem_ferrolho', apoio: [0.215, 0.26], abre: -0.07 },
+  ak47dragao: { tipo: 'pente', tomba: true, ferrolho: 'eixo_ferrolho', apoio: [0.235, 0.3] },
+  akcristal: { tipo: 'pente', tomba: true, desfaz: true, ferrolho: 'eixo_ferrolho', apoio: [0.235, 0.3] },
+  akm: { tipo: 'pente', tomba: true, ferrolho: 'eixo_ferrolho', apoio: [0.235, 0.3] },
+  parafal: { tipo: 'pente', tomba: true, alavanca: 'eixo_alavanca', apoio: [0.25, 0.33], abre: -0.096 },
+  mp5a3: { tipo: 'pente', alavanca: 'eixo_manopla', tapa: true, apoio: [0.215, 0.26] },
+  awm: { tipo: 'pente', giro: 'eixo_giro', ciclo: 'Ciclar o ferrolho', apoio: [0.23, 0.33] },
+  rem870: { tipo: 'cartucho', mao: 'L', telha: 'eixo_telha', punho: [-16, 6], ciclo: 'Bombear', apoio: [0.29, 0.345], cotovelo: [40, 85] },
+  puma: {
+    tipo: 'cartucho',
+    mao: 'R',
+    laco: 'eixo_alavanca',
+    bola: [0.03, -0.035, 0],
+    ciclo: 'Acionar a alavanca',
+    apoio: [0.22, 0.32],
+    cotovelo: [40, 85],
+  },
+  glock17: { tipo: 'pistola', abre: -0.036 },
+};
+/** eixo da visão noturna no capacete, com o corpo em repouso */
+export const NVG = [0, 1.755, 0.172];
+const FERROLHO = 'eixo_ferrolho',
+  Q = () => [0, 0, 0, 1],
+  V = () => [0, 0, 0],
+  A = V(),
+  B = Q(),
+  C = V(),
+  D = Q(),
+  FP = V(),
+  FQ = Q(),
+  NADA = V(),
+  RETO = Q(),
+  lim = (x, a, b) => (x < a ? a : x > b ? b : x);
+/** ida e volta sem tranco: parte e chega parado */
+export const macio = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (t * (6 * t - 15) + 10));
+/** mão que vai a um lugar: sai depressa e freia em cima do alvo */
+const alcance = (t) => macio(1 - (1 - t) ** 1.35);
+
+/** pose de um objeto dentro de um quadro: o = F ∘ X */
+function dentro(oP, oQ, fP, fQ, p, q) {
+  gira(oP, fQ, p);
+  oP[0] += fP[0];
+  oP[1] += fP[1];
+  oP[2] += fP[2];
+  vezes(oQ, fQ, q);
+}
+/** a pegada g de um objeto que está em (p, q): estação da mão nesse quadro */
+export function comPegada(em, p, q, g) {
+  const e = { em, p: V(), q: Q(), d: g.d };
+  dentro(e.p, e.q, p, q, g.p, g.q);
+  return e;
+}
+
+/** monta uma fila de ordens com um relógio que anda */
+function roteiro() {
+  const fila = [];
+  let t = 0;
+  const r = {
+    /** uma ordem agora, ou daqui a d segundos */
+    em: (d, ...o) => (fila.push([t + d, ...o]), r),
+    anda: (d) => ((t += d), r),
+    fim: (d = 0) => ({ fila: fila.sort((a, b) => a[0] - b[0]), dur: t + d }),
+  };
+  return r;
+}
+/** a mão que vem do colete com o carregador sobe por fora, para não raspar na arma */
+const PORFORA = { arco: [0.03, -0.02, 0.05], abre: 0 },
+  CHEIA = { abre: 0 };
+/**
+ * Recarga no padrão militar de cada arma. A arma continua com a mão do gatilho e a soleira perto do ombro, sobe para a frente do rosto e
+ * quem municia é a outra mão. Com bala na câmara, o carregador meio cheio é guardado; sem bala, ele cai, e a arma é engatilhada no fim.
+ * faltam = cartuchos que cabem, nas armas que se municiam um por um
+ */
+export function recarga(id, { vazia = false, faltam = 1 } = {}) {
+  const M = MANEJO[id],
+    r = roteiro().em(0, 'postura', 'recarga');
+  if (M.tipo === 'cartucho') return porCartucho(M, r, vazia, faltam);
+  if (M.tipo === 'pistola') return daPistola(r, vazia);
+  const larga = vazia || M.desfaz,
+    [sai, entra] = M.tomba ? [0.22, 0.25] : [0.16, 0.15];
+  if (vazia && M.tapa) {
+    // alavanca atrás e travada em cima, antes de mexer no carregador
+    r.em(0, 'L', 'alavanca', 0.28).anda(0.3).em(0, 'peca', M.alavanca, [-0.104, 0, 0], 0.15).em(0, 'peca', FERROLHO, [-0.088, 0, 0], 0.15);
+    r.anda(0.15).em(0, 'som', 900, 0.25).em(0.01, 'peca', M.alavanca, [-0.104, 0, 40], 0.08).anda(0.1);
+  }
+  if (larga && M.solta) {
+    // o indicador aperta o retém e o vazio cai sozinho; a outra mão já foi buscar o novo
+    r.em(0.05, 'dedo', 1).em(0, 'L', 'bolsa', 0.34).em(0.16, 'som', 1300, 0.25).em(0.16, 'pente', 'velho', 'arma', 0, [1, 0.12]);
+    r.em(0.28, 'pente', 'velho', 'cai', 40).em(0.34, 'dedo', 0).anda(0.36);
+  } else {
+    r.em(0, 'L', 'velho', 0.28);
+    if (M.solta) r.em(0.12, 'dedo', 1);
+    r.anda(0.3)
+      .em(0, 'som', 1300, 0.25)
+      .em(0, 'pente', 'velho', 'arma', 0, [1, sai])
+      .anda(sai + 0.01)
+      .em(0, 'dedo', 0);
+    if (larga) r.em(0, 'L', 'bolsa', 0.28).em(0.015, 'pente', 'velho', 'cai', -70).anda(0.3);
+    else
+      r.em(0, 'pente', 'velho', 'mao')
+        .em(0, 'L', 'fundo', 0.3, CHEIA)
+        .anda(0.32)
+        .em(0, 'pente', 'velho', 'fora')
+        .em(0, 'som', 260, 0.1)
+        .em(0.02, 'L', 'bolsa', 0.25)
+        .anda(0.29);
+  }
+  r.em(0, 'pente', 'novo', 'mao').em(0, 'bolso', 0).em(0, 'L', 'boca', 0.35, PORFORA).anda(0.36);
+  r.em(0, 'pente', 'novo', 'arma', 1, [0, entra]).em(0, 'L', 'novo', 0.01).anda(entra);
+  // bate, encaixa e puxa para baixo para conferir
+  r.em(0, 'som', 1000, 0.3).em(0, 'soco', 0.12, 26, 0).em(0, 'conta', Infinity).em(0.01, 'troca').em(0.07, 'soco', 0, -22, 0).anda(0.13);
+  if (!vazia) return r.em(0, 'L', 'guarda', 0.28).em(0.06, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
+  if (M.retem) {
+    r.em(0, 'L', 'retem', 0.2).anda(0.21);
+    solta(r, 2100).anda(0.05).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
+    return r.em(0.3, 'bolso', 1).fim(0.3);
+  }
+  if (M.tapa) {
+    r.em(0, 'L', 'tapa', 0.26).anda(0.27).em(0, 'L', 'bate', 0.07, CHEIA).anda(0.05).em(0, 'peca', M.alavanca, [0, 0, 0], 0.05);
+    solta(r, 1700).anda(0.08).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
+    return r.em(0.3, 'bolso', 1).fim(0.3);
+  }
+  if (M.alavanca) {
+    // a esquerda abre a alavanca, puxa e solta de uma vez
+    r.em(0, 'L', 'alavanca', 0.26).em(0.2, 'peca', 'eixo_dobra_alavanca', [0, 0, -80], 0.1).anda(0.3);
+    r.em(0, 'peca', M.alavanca, [-0.086, 0, 0], 0.13).anda(0.15).em(0, 'L', 'guarda', 0.28);
+    r.em(0.01, 'peca', M.alavanca, [0, 0, 0], 0.05).em(0.02, 'peca', 'eixo_dobra_alavanca', [0, 0, 0], 0.1);
+    return solta(r, 1700).em(0.08, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
+  }
+  // a esquerda volta a sustentar a arma e a direita engatilha
+  r.em(0, 'L', 'guarda', 0.28).anda(0.2).em(0, 'R', 'ferrolho', 0.26).anda(0.27);
+  if (M.giro) return r.em(0, 'clipe', M.ciclo).anda(0.89).em(0, 'R', 'cabo', 0.24).em(0.04, 'postura', null).em(0, 'bolso', 1).fim(0.25);
+  r.em(0, 'peca', FERROLHO, [-0.096, 0, 0], 0.14).em(0.08, 'som', 1100, 0.25).anda(0.16).em(0.012, 'R', 'cabo', 0.24);
+  return solta(r, 1700).em(0.06, 'postura', null).em(0, 'bolso', 1).fim(0.27);
+}
+/** o ferrolho vai à frente com a mola */
+const solta = (r, tom) =>
+  r.em(0, 'peca', FERROLHO, [0, 0, 0], 0.045).em(0.03, 'som', tom, 0.3).em(0.03, 'vazia', false).em(0.03, 'soco', 0.1, -14, 0);
+function porCartucho(M, r, vazia, faltam) {
+  const l = M.mao,
+    volta = l === 'L' ? 'guarda' : 'cabo';
+  r.anda(0.04);
+  for (let i = 0; i < Math.max(1, faltam); i++) {
+    r.em(0, l, 'cinto', i ? 0.2 : 0.28)
+      .anda(i ? 0.21 : 0.29)
+      .em(0, 'bala', 'mao')
+      .em(0, l, 'porta', 0.25, CHEIA)
+      .anda(0.25);
+    r.em(0, l, 'dentro', 0.11, CHEIA)
+      .em(0.07, 'bala', 'entra', 0.09)
+      .em(0.12, 'som', 1500, 0.2)
+      .em(0.12, 'soco', 0, 9, 0)
+      .em(0.13, 'conta', 1)
+      .anda(0.14);
+  }
+  r.em(0, l, volta, 0.27).anda(0.28);
+  // sem bala na câmara: bomba ou alavanca, com as mãos já no lugar
+  if (vazia) r.em(0, 'clipe', M.ciclo).em(0.12, 'som', 700, 0.3).em(0.36, 'som', 900, 0.3).anda(0.55);
+  return r.em(-0.1, 'postura', null).fim(0.05);
+}
+function daPistola(r, vazia) {
+  if (vazia) {
+    // o polegar solta o vazio enquanto a esquerda pega o novo no cinto
+    r.em(0.04, 'dedo', 1).em(0, 'L', 'bolsa', 0.32).em(0.14, 'som', 1400, 0.25).em(0.14, 'pente', 'velho', 'arma', 0, [1, 0.1]);
+    r.em(0.24, 'pente', 'velho', 'cai', 20).em(0.3, 'dedo', 0).anda(0.34);
+  } else {
+    r.em(0, 'L', 'velho', 0.26)
+      .em(0.12, 'dedo', 1)
+      .anda(0.27)
+      .em(0, 'som', 1400, 0.25)
+      .em(0, 'pente', 'velho', 'arma', 0, [1, 0.12])
+      .anda(0.13);
+    r.em(0, 'dedo', 0)
+      .em(0, 'pente', 'velho', 'mao')
+      .em(0, 'L', 'fundo', 0.28, CHEIA)
+      .anda(0.3)
+      .em(0, 'pente', 'velho', 'fora')
+      .em(0.01, 'L', 'bolsa', 0.2)
+      .anda(0.22);
+  }
+  r.em(0, 'pente', 'novo', 'mao')
+    .em(0, 'L', 'boca', 0.32, CHEIA)
+    .anda(0.33)
+    .em(0, 'pente', 'novo', 'arma', 1, [0, 0.11])
+    .em(0, 'L', 'novo', 0.01);
+  r.anda(0.11).em(0, 'som', 1000, 0.3).em(0, 'soco', 0.06, 40, 0).em(0, 'conta', Infinity).em(0.01, 'troca').anda(0.09);
+  // o polegar direito solta o ferrolho enquanto a esquerda volta
+  if (vazia) solta(r, 1900);
+  return r.em(0.02, 'L', 'guarda', 0.24).em(0.06, 'postura', null).fim(0.27);
+}
+/** depois do tiro: só o ferrolho de giro pede que a mão largue o cabo. A bomba e a alavanca levam a mão que está nelas */
+export function ciclo(id) {
+  return MANEJO[id].giro ? roteiro().em(0.4, 'R', 'ferrolho', 0.28).em(1.58, 'R', 'cabo', 0.2).fim(1.8) : null;
+}
+/** visão noturna: a mão de apoio pega no visor, gira junto com ele e volta */
+export const visor = (liga) =>
+  roteiro()
+    .em(0, 'L', 'nvg', 0.44)
+    .em(liga ? 1.05 : 1, 'L', 'guarda', 0.36)
+    .fim(1.44);
+/** quanto cada arma empurra: soleira para trás (m/s), cano para cima (graus/s) e tronco para trás (graus/s) */
+export const TRANCO = {
+  m4a1mk2: [0.42, 42, 13],
+  scarl: [0.46, 46, 15],
+  ump45: [0.4, 38, 12],
+  mp5a3: [0.28, 26, 8],
+  ak47dragao: [0.58, 62, 20],
+  akcristal: [0.58, 62, 20],
+  akm: [0.58, 62, 20],
+  parafal: [0.78, 82, 27],
+  awm: [1.5, 150, 62],
+  rem870: [1.4, 165, 60],
+  puma: [0.75, 95, 28],
+  glock17: [0.4, 150, 7],
+};
+
+export class Manejador {
+  /** em(osso) = lugar no repouso, já com o braço no tamanho certo; iMao = giro da mão no repouso, ao contrário; solta = dedos em descanso */
+  constructor(em, iMao, solta) {
+    this.corpo = new Corpo(em);
+    this.iMao = iMao;
+    this.descanso = solta;
+    /** postura agora, para onde ela vai e a que velocidade */
+    this.v = new Float64Array(TAMANHO);
+    this.vv = new Float64Array(TAMANHO);
+    this.alvo = new Float64Array(TAMANHO);
+    this.pressa = 14;
+    this.olha = { yaw: 0, pitch: 0 };
+    this.s = { vira: 0, tomba: 0, inclina: 0, sobe: 0, recuo: 0, sobeCano: 0 };
+    /** tranco: recuo (m), cano para cima e tronco para trás (graus), com as velocidades */
+    this.tranco = new Float64Array(6);
+    this.t = 0;
+    this.P = { L: V(), R: V() };
+    this.G = { L: Q(), R: Q() };
+    this.dedos = { L: Array.from({ length: 15 }, Q), R: Array.from({ length: 15 }, Q) };
+    const mao = () => ({
+      de: null,
+      para: null,
+      k: 1,
+      dur: 1,
+      t: 0,
+      abre: 0,
+      arco: NADA,
+      gelo: { em: 'arma', p: V(), q: Q(), d: Array.from({ length: 15 }, Q) },
+    });
+    this.mao = { L: mao(), R: mao() };
+    /** carregadores: o que está na arma e o que entra. modo: arma (no trilho, em u), mao, cai, fora */
+    const pente = () => ({
+      modo: 'fora',
+      u: 0,
+      de: 0,
+      para: 0,
+      t: 0,
+      dur: 0,
+      p: V(),
+      q: Q(),
+      cp: V(),
+      cq: Q(),
+      vy: 0,
+      vx: 0,
+      w: 0,
+      solda: 0,
+    });
+    this.velho = pente();
+    this.novo = pente();
+    /** cartucho entre os dedos: 0 = sem, 1 = na mão, ou entrando na arma */
+    this.bala = { modo: 'fora', p: V(), q: Q(), cp: V(), cq: Q(), t: 0, dur: 0 };
+    /** peças que a ação mexe: nome → { x, y, gira, alvo… } */
+    this.pecas = {};
+    this.aperto = 0;
+    /** indicador no retém do carregador, e para onde ele vai */
+    this.soltaDedo = this.querDedo = 0;
+    this.acao = null;
+    this.avisos = [];
+    this.primeira = false;
+    /** quanto o braço da visão noturna girou desde guardado, em graus: 120 = na frente dos olhos */
+    this.nvg = 0;
+    /** pistola no coldre: 0 = na mão, 1 = guardada; e o lugar dela ali, no corpo */
+    this.coldre = { k: 0, de: 0, para: 0, t: 0, dur: 0, p: V(), q: Q() };
+    /** carregador à mostra no colete */
+    this.bolso = 1;
+    /** onde estão as peças que a mão acompanha, a partir do repouso delas: nome → { p, q }. Quem desenha preenche */
+    this.nos = {};
+  }
+  /** troca a arma: d = dados dela em pegadas.json; vazia = sem munição, com o ferrolho preso atrás. As mãos vão de onde estão para ela */
+  usa(id, d, vazia = false) {
+    const antes = this.id;
+    if (antes) for (const l of ['L', 'R']) this.congela(l, 'quadril');
+    this.id = id;
+    this.M = MANEJO[id];
+    this.d = d;
+    this.g = d.geo;
+    this.acao = null;
+    this.nos = {};
+    this.vazia = vazia;
+    this.pecas = {};
+    this.bolso = 1;
+    this.soltaDedo = this.querDedo = this.aperto = 0;
+    const E = (this.E = {}),
+      no = (n) => d.nos[n] ?? NADA,
+      M = this.M,
+      rel = (g, n) =>
+        n
+          ? { em: n, p: [g.p[0] - no(n)[0], g.p[1] - no(n)[1], g.p[2] - no(n)[2]], q: g.q, d: g.d }
+          : { em: 'arma', p: g.p, q: g.q, d: g.d };
+    E.cabo = rel(d.D, M.laco);
+    if (M.laco) Object.assign(E.cabo, { bola: M.bola.map((x, i) => x - no(M.laco)[i]), k: 0.55 });
+    E.guarda = rel(d.E, M.telha);
+    if (d.F)
+      E.ferrolho = { em: M.ferrolho ?? M.giro, p: d.F.p, q: d.F.q, d: d.F.d, ...(M.giro && d.F.bola && { bola: d.F.bola, k: 0.35 }) };
+    if (d.G) E.alavanca = { em: M.alavanca, p: d.G.p, q: d.G.q, d: d.G.d };
+    if (d.R) E.retem = { em: 'arma', p: d.R.p, q: d.R.q, d: d.R.d };
+    if (d.tapa) {
+      E.tapa = d.tapa;
+      // o tapa desce um palmo de mão por cima da alavanca
+      E.bate = { ...d.tapa, p: [d.tapa.p[0], d.tapa.p[1] - 0.055, d.tapa.p[2]] };
+    }
+    if (d.P) {
+      const c = no('eixo_carregador'),
+        [x, y, a] = d.trilho.at(-1);
+      const N = d.N ?? d.P;
+      E.velho = { em: 'velho', p: d.P.p, q: d.P.q, d: d.P.d };
+      // o novo vem seguro pela base; depois de encaixado, a mão ainda está nele
+      E.novo = { em: 'novo', p: N.p, q: N.q, d: N.d };
+      E.posto = { em: 'velho', p: N.p, q: N.q, d: N.d };
+      E.boca = comPegada('arma', [c[0] + x, c[1] + y, 0], [0, 0, Math.sin((a * Math.PI) / 360), Math.cos((a * Math.PI) / 360)], N);
+      if (d.bolsa) E.bolsa = comPegada(d.bolsa.em, d.bolsa.p, d.bolsa.q, N);
+      if (d.fundo) E.fundo = comPegada(d.fundo.em, d.fundo.p, d.fundo.q, d.P);
+    }
+    if (d.C) for (const k of ['cinto', 'porta', 'dentro']) if (d[k]) E[k] = comPegada(d[k].em, d[k].p, d[k].q, d.C);
+    for (const k of ['nvg', 'lado']) if (d[k]) E[k] = d[k];
+    Object.assign(this.velho, { modo: d.P ? 'arma' : 'fora', u: 0, dur: 0 });
+    this.novo.modo = this.bala.modo = 'fora';
+    for (const l of ['L', 'R']) {
+      const m = this.mao[l];
+      m.para = l === 'L' ? E.guarda : E.cabo;
+      m.de = antes ? m.gelo : m.para;
+      m.k = antes ? 0 : 1;
+      m.t = 0;
+      m.dur = 0.24;
+      m.abre = 0.4;
+      m.arco = NADA;
+    }
+  }
+  /** põe a postura de uma vez, sem caminho até ela */
+  poe(nome) {
+    this.v.set(this.d.posturas[nome]);
+    this.alvo.set(this.v);
+    this.vv.fill(0);
+    this.tranco.fill(0);
+  }
+  /** pose de um quadro nos eixos do corpo, em FP e FQ */
+  quadro(em) {
+    const { corpo } = this,
+      { p, q } = corpo;
+    if (em === 'arma') return this.copia(corpo.armaP, corpo.armaQ);
+    if (em === 'peito' || em === 'cabeca' || em === 'quadril') {
+      const b = em === 'peito' ? 'chest' : em === 'cabeca' ? 'head' : 'hips',
+        q0 = em === 'quadril' ? corpo.quadrilQ : q[b],
+        p0 = em === 'quadril' ? corpo.quadrilP : p[b];
+      this.copia(p0, q0);
+      gira(A, q0, corpo.em[b]);
+      for (let i = 0; i < 3; i++) FP[i] -= A[i];
+      return;
+    }
+    if (em === 'velho' || em === 'novo') return dentro(FP, FQ, corpo.armaP, corpo.armaQ, this[em].p, this[em].q);
+    if (em === 'nvg') {
+      // o braço da visão noturna gira em volta do eixo dele, na frente do capacete
+      const g = (this.nvg * Math.PI) / 360,
+        s = Math.sin(g),
+        c = Math.cos(g),
+        h = q.head;
+      for (let i = 0; i < 3; i++) C[i] = NVG[i] - corpo.em.head[i];
+      gira(FP, h, C);
+      for (let i = 0; i < 3; i++) FP[i] += p.head[i];
+      FQ[0] = h[0] * c + h[3] * s;
+      FQ[1] = h[1] * c + h[2] * s;
+      FQ[2] = h[2] * c - h[1] * s;
+      FQ[3] = h[3] * c - h[0] * s;
+      return;
+    }
+    // peça da arma: o lugar dela no repouso mais o que ela andou
+    const n = this.nos[em],
+      r = this.d.nos[em] ?? NADA;
+    if (!n) {
+      this.copia(corpo.armaP, corpo.armaQ);
+      gira(A, corpo.armaQ, r);
+      for (let i = 0; i < 3; i++) FP[i] += A[i];
+    } else {
+      for (let i = 0; i < 3; i++) C[i] = r[i] + n.p[i];
+      dentro(FP, FQ, corpo.armaP, corpo.armaQ, C, n.q);
+    }
+  }
+  copia(p, q) {
+    for (let i = 0; i < 3; i++) FP[i] = p[i];
+    for (let i = 0; i < 4; i++) FQ[i] = q[i];
+  }
+  /** pose da mão numa estação: pulso e giro do osso, nos eixos do corpo */
+  estacao(e, oP, oQ) {
+    this.quadro(e.em);
+    if (!e.bola) return dentro(oP, oQ, FP, FQ, e.p, e.q);
+    // a mão vai junto com o ponto que ela segura, mas gira só uma parte do que a peça gira: o resto rola entre os dedos
+    const { corpo } = this,
+      q0 = e.em === 'nvg' ? corpo.q.head : corpo.armaQ;
+    gira(A, FQ, e.bola);
+    for (let i = 0; i < 3; i++) oP[i] = FP[i] + A[i];
+    entre(oQ, q0, FQ, e.k);
+    for (let i = 0; i < 3; i++) C[i] = e.p[i] - e.bola[i];
+    gira(A, oQ, C);
+    for (let i = 0; i < 3; i++) oP[i] += A[i];
+    vezes(B, oQ, e.q);
+    for (let i = 0; i < 4; i++) oQ[i] = B[i];
+  }
+  /** guarda a mão parada onde ela está agora, num quadro */
+  congela(l, em) {
+    const { gelo } = this.mao[l];
+    this.quadro(em);
+    contra(B, FQ);
+    for (let i = 0; i < 3; i++) C[i] = this.P[l][i] - FP[i];
+    gira(gelo.p, B, C);
+    contra(D, this.iMao[l]);
+    vezes(FQ, this.G[l], D);
+    vezes(gelo.q, B, FQ);
+    for (let i = 0; i < 15; i++) for (let k = 0; k < 4; k++) gelo.d[i][k] = this.dedos[l][i][k];
+    gelo.em = em;
+    return gelo;
+  }
+  /** manda uma mão para uma estação, saindo de onde ela estiver */
+  vai(l, nome, dur = 0.3, o = {}) {
+    const m = this.mao[l],
+      para = typeof nome === 'string' ? this.E[nome] : nome;
+    if (!para) return;
+    // no meio do caminho, ou largando o que ela mesma carrega: parte de onde está, parada em relação à arma
+    m.de = m.k < 1 || m.para.em === 'velho' || m.para.em === 'novo' ? this.congela(l, 'arma') : m.para;
+    m.para = para;
+    m.k = 0;
+    m.t = 0;
+    m.dur = Math.max(0.01, dur);
+    m.abre = o.abre ?? 0.55;
+    m.arco = o.arco ?? NADA;
+  }
+  /** começa uma ação: { fila: [[hora, ordem, …], …], dur }. fim() quando acaba */
+  faz(nome, { fila, dur }, fim) {
+    // quem estava no meio de um ciclo (ferrolho, bomba) volta a mão antes
+    if (this.acao && this.mao.R.para !== this.E.cabo) this.vai('R', 'cabo', 0.16);
+    this.pecas = {};
+    this.acao = { nome, fila, dur, fim, t: 0, i: 0, postura: null };
+  }
+  /** interrompe: as mãos voltam para a arma */
+  para() {
+    if (!this.acao) return;
+    this.acao = null;
+    if (this.mao.L.para !== this.E.guarda) this.vai('L', 'guarda', 0.22);
+    if (this.mao.R.para !== this.E.cabo) this.vai('R', 'cabo', 0.18);
+    this.bala.modo = 'fora';
+    this.novo.modo = 'fora';
+    Object.assign(this.velho, { modo: this.d.P ? 'arma' : 'fora', u: 0, dur: 0 });
+    this.querDedo = 0;
+    this.bolso = 1;
+    this.pecas = {};
+  }
+  ordem([, o, a, b, c, d]) {
+    if (o === 'L' || o === 'R') this.vai(o, a, b, c);
+    else if (o === 'postura') this.acao.postura = a;
+    else if (o === 'pente') this.ordemPente(this[a], b, c, d);
+    else if (o === 'troca') {
+      // o que entrou passa a ser o que está na arma
+      Object.assign(this.velho, { modo: 'arma', u: 0, dur: 0 });
+      this.novo.modo = 'fora';
+      const m = this.mao.L;
+      if (m.para === this.E.novo) m.para = this.E.posto;
+      if (m.de === this.E.novo) m.de = this.E.posto;
+    } else if (o === 'peca') {
+      const p = (this.pecas[a] ??= { x: 0, y: 0, r: 0, de: [0, 0, 0], para: [0, 0, 0], t: 0, dur: 0 });
+      // o que estava preso atrás sai de lá
+      if (this.vazia && a === FERROLHO && !p.dur) p.x = this.M.abre ?? 0;
+      p.de = [p.x, p.y, p.r];
+      p.para = b;
+      p.dur = c;
+      p.t = 0;
+    } else if (o === 'bala') {
+      const p = this.bala;
+      p.modo = a;
+      p.t = 0;
+      p.dur = b ?? 0;
+      for (let i = 0; i < 3; i++) p.cp[i] = p.p[i];
+      for (let i = 0; i < 4; i++) p.cq[i] = p.q[i];
+    } else if (o === 'soco') this.soco(a, b, c);
+    else if (o === 'dedo') this.querDedo = a;
+    else if (o === 'vazia') this.vazia = a;
+    else if (o === 'bolso') this.bolso = a;
+    else if (o === 'coldre') Object.assign(this.coldre, { de: this.coldre.k, para: a, t: 0, dur: b });
+    else this.avisos.push([o, a, b]);
+  }
+  ordemPente(p, modo, de, [para, dur] = []) {
+    // ao entrar no trilho, a diferença entre a mão e o trilho some aos poucos
+    p.solda = p.modo === 'mao' && modo === 'arma' ? 1 : 0;
+    p.modo = modo;
+    for (let i = 0; i < 3; i++) p.cp[i] = p.p[i];
+    for (let i = 0; i < 4; i++) p.cq[i] = p.q[i];
+    if (modo === 'arma') {
+      p.u = p.de = de ?? p.u;
+      p.para = para ?? p.de;
+      p.dur = dur ?? 0;
+      p.t = 0;
+    } else if (modo === 'cai') {
+      // solto: cai em pé no mundo, qualquer que seja o jeito da arma
+      const { armaP, armaQ } = this.corpo;
+      dentro(p.cp, p.cq, armaP, armaQ, p.p, p.q);
+      p.vy = -0.35;
+      p.w = de ?? 60;
+    }
+  }
+  /** um tiro: o dedo aperta, a arma empurra o ombro e o cano sobe */
+  dispara(forca = 1) {
+    const t = TRANCO[this.id];
+    this.aperto = 1;
+    this.soco(t[0] * forca, t[1] * forca, t[2] * forca);
+    const c = !this.acao && ciclo(this.id);
+    if (c) this.faz('ciclo', c);
+  }
+  /** empurrão na arma: para trás (m/s), cano para cima (graus/s) e tronco para trás (graus/s) */
+  soco(recuo = 0, sobe = 0, tronco = 0) {
+    this.tranco[3] += recuo;
+    this.tranco[4] += sobe;
+    this.tranco[5] += tronco;
+  }
+  /** a postura que vale agora: a da ação, se ela pede uma, ou a do estado */
+  escolhe(estado) {
+    const P = this.d.posturas,
+      n = this.acao?.postura ?? estado;
+    return P[n] ?? P.pronta;
+  }
+  /** anda o tempo: postura, tranco, ação e mãos. e = { estado, yaw, pitch, fase, passo } */
+  anda(dt, e) {
+    this.t += dt;
+    const { v, vv, alvo, s, tranco: K } = this,
+      a = this.acao;
+    if (a) {
+      a.t += dt;
+      while (this.acao === a && a.i < a.fila.length && a.fila[a.i][0] <= a.t) this.ordem(a.fila[a.i++]);
+      if (this.acao === a && a.t >= a.dur) {
+        this.acao = null;
+        this.pecas = {};
+        a.fim?.();
+      }
+    }
+    // mola sem sobra: chega depressa e não balança
+    alvo.set(this.escolhe(e.estado));
+    const w = this.acao?.pressa ?? (e.estado === 'mira' ? 17 : 11),
+      n = Math.max(1, Math.ceil(dt * w * 2)),
+      h = dt / n;
+    for (let k = 0; k < n; k++)
+      for (let i = 0; i < TAMANHO; i++) {
+        vv[i] += (w * w * (alvo[i] - v[i]) - 2 * w * vv[i]) * h;
+        v[i] += vv[i] * h;
+      }
+    const wk = [30, 24, 16];
+    for (let k = 0; k < n + 1; k++)
+      for (let i = 0; i < 3; i++) {
+        const r = wk[i];
+        K[i + 3] += (-r * r * K[i] - 1.5 * r * K[i + 3]) * (dt / (n + 1));
+        K[i] += K[i + 3] * (dt / (n + 1));
+      }
+    // balanço do passo e respiração
+    const f = (e.fase ?? 0) * 2 * Math.PI,
+      z = e.passo ?? 0,
+      L = LUGAR.passo;
+    s.vira = Math.sin(f) * v[L] * z;
+    s.tomba = Math.sin(f) * v[L + 1] * z;
+    s.inclina = Math.sin(2 * f) * v[L + 2] * z - K[2];
+    s.sobe = Math.sin(2 * f + 0.6) * v[L + 3] * z + 0.0014 * Math.sin(this.t * 1.6);
+    s.recuo = K[0];
+    s.sobeCano = K[1] + 0.12 * Math.sin(this.t * 1.6 + 0.5);
+    this.olha.yaw = e.yaw ?? 0;
+    this.olha.pitch = e.pitch ?? 0;
+    this.aperto = Math.max(0, this.aperto - dt * 11);
+    this.soltaDedo += lim(this.querDedo - this.soltaDedo, -dt / 0.09, dt / 0.09);
+    for (const k in this.pecas) {
+      const p = this.pecas[k];
+      p.t += dt;
+      const u = p.dur > 0 ? macio(lim(p.t / p.dur, 0, 1)) : 1;
+      p.x = p.de[0] + (p.para[0] - p.de[0]) * u;
+      p.y = p.de[1] + (p.para[1] - p.de[1]) * u;
+      p.r = p.de[2] + ((p.para[2] ?? 0) - p.de[2]) * u;
+    }
+    for (const l of ['L', 'R']) {
+      const m = this.mao[l];
+      if (m.k < 1) {
+        m.t += dt;
+        m.k = Math.min(1, m.t / m.dur);
+      }
+    }
+    const o = this.coldre;
+    if (o.dur > 0) {
+      o.t += dt;
+      o.k = o.de + (o.para - o.de) * macio(o.t / o.dur);
+      if (o.t >= o.dur) o.dur = 0;
+    }
+    if (this.bala.modo === 'entra') this.andaBala(dt);
+    this.andaPente(this.velho, dt);
+    this.andaPente(this.novo, dt);
+  }
+  /** carregador no trilho da arma, em u de 0 (no lugar) a 1 (solto) */
+  trilho(p) {
+    const T = this.d.trilho,
+      c = this.d.nos.eixo_carregador,
+      x = lim(p.u, 0, 1) * (T.length - 1),
+      i = Math.min(T.length - 2, Math.floor(x)),
+      k = x - i,
+      a = T[i],
+      b = T[i + 1],
+      g = ((a[2] + (b[2] - a[2]) * k) * Math.PI) / 360;
+    p.p[0] = c[0] + a[0] + (b[0] - a[0]) * k;
+    p.p[1] = c[1] + a[1] + (b[1] - a[1]) * k;
+    p.p[2] = 0;
+    p.q[0] = p.q[1] = 0;
+    p.q[2] = Math.sin(g);
+    p.q[3] = Math.cos(g);
+  }
+  /** o cartucho escorrega da mão para dentro da arma, até o lugar dele nela */
+  andaBala(dt) {
+    const p = this.bala,
+      c = this.d.cartucho;
+    p.t += dt;
+    const k = macio(p.t / p.dur);
+    for (let i = 0; i < 3; i++) p.p[i] = p.cp[i] + (c[i] - p.cp[i]) * k;
+    entre(p.q, p.cq, RETO, k);
+    if (p.t >= p.dur) p.modo = 'fora';
+  }
+  andaPente(p, dt) {
+    if (p.modo === 'arma') {
+      if (p.dur > 0) {
+        p.t += dt;
+        const u = lim(p.t / p.dur, 0, 1);
+        p.u = p.de + (p.para - p.de) * macio(u);
+        if (u >= 1) p.dur = 0;
+      }
+      this.trilho(p);
+      if (p.solda > 0) {
+        p.solda = Math.max(0, p.solda - dt / 0.1);
+        const k = macio(p.solda);
+        for (let i = 0; i < 3; i++) p.p[i] += (p.cp[i] - p.p[i]) * k;
+        for (let i = 0; i < 4; i++) B[i] = p.q[i];
+        entre(p.q, B, p.cq, k);
+      }
+    } else if (p.modo === 'cai') {
+      const { armaP, armaQ } = this.corpo,
+        g = (p.w * dt * Math.PI) / 360;
+      p.vy -= 9.8 * dt;
+      p.cp[1] += p.vy * dt;
+      B[0] = B[1] = 0;
+      B[2] = Math.sin(g);
+      B[3] = Math.cos(g);
+      vezes(D, p.cq, B);
+      for (let i = 0; i < 4; i++) p.cq[i] = D[i];
+      // de volta para os eixos da arma, onde a peça mora
+      contra(B, armaQ);
+      for (let i = 0; i < 3; i++) C[i] = p.cp[i] - armaP[i];
+      gira(p.p, B, C);
+      vezes(p.q, B, p.cq);
+      if (p.cp[1] < 0.02) p.modo = 'fora';
+    }
+  }
+  /** monta o corpo inteiro; chame depois de anda() e de ler o quadril e as peças */
+  monta() {
+    const { corpo, v, olha, g, s } = this;
+    if (this.primeira) this.corpoDePerto();
+    else {
+      corpo.tronco(v, olha, g, s);
+      // sacando ou guardando a pistola: ela sai do coldre e vem para a postura
+      if (this.coldre.k > 0) this.noColdre(this.coldre.k);
+      corpo.cabeca(v, olha, g);
+    }
+    this.bracos();
+  }
+  noColdre(k) {
+    const { armaP: p, armaQ: q } = this.corpo,
+      c = this.coldre;
+    // sobe rente ao corpo antes de ir para a frente
+    const x = Math.sin(Math.PI * k);
+    for (let i = 0; i < 3; i++) p[i] += (c.p[i] - p[i]) * k;
+    p[1] += 0.05 * x;
+    p[2] -= 0.05 * x;
+    for (let i = 0; i < 4; i++) B[i] = q[i];
+    entre(q, B, c.q, k);
+  }
+  /** de primeira pessoa: tronco reto e a arma onde a câmera mandou (vista = lugar [direita, cima, frente] e giro nos eixos do corpo) */
+  corpoDePerto() {
+    const { corpo } = this,
+      { em, p, q } = corpo;
+    for (const b in q) {
+      q[b][0] = q[b][1] = q[b][2] = 0;
+      q[b][3] = 1;
+    }
+    let c = corpo.quadrilP,
+      d = em.hips;
+    for (const b of ['spine', 'chest', 'neck', 'head']) {
+      for (let i = 0; i < 3; i++) p[b][i] = c[i] + (b === 'spine' ? this.gQ(i) : em[b][i] - d[i]);
+      c = p[b];
+      d = em[b];
+    }
+    for (const k of ['clavicle_L', 'clavicle_R']) for (let i = 0; i < 3; i++) p[k][i] = p.chest[i] + em[k][i] - em.chest[i];
+    const o = this.olho;
+    o[0] = p.head[0];
+    o[1] = p.head[1] + 0.058;
+    o[2] = p.head[2] + 0.065;
+    const { lugar, giro } = this.vista;
+    corpo.armaP[0] = o[0] - lugar[0];
+    corpo.armaP[1] = o[1] + lugar[1];
+    corpo.armaP[2] = o[2] + lugar[2];
+    for (let i = 0; i < 4; i++) corpo.armaQ[i] = giro[i];
+  }
+  /** a coluna sai do quadril que o clipe deixou */
+  gQ(i) {
+    const { em, quadrilQ } = this.corpo;
+    if (!i) {
+      for (let k = 0; k < 3; k++) C[k] = em.spine[k] - em.hips[k];
+      gira(A, quadrilQ, C);
+    }
+    return A[i];
+  }
+  /** ombros da primeira pessoa, a partir do olho */
+  static OMBRO = { L: [0.185, -0.235, -0.03], R: [-0.185, -0.235, -0.07] };
+  bracos() {
+    const { corpo } = this;
+    // o carregador na mão segue a mão; ela vai primeiro
+    for (const l of this.mao.R.para?.em === 'novo' ? ['L', 'R'] : ['R', 'L']) {
+      const m = this.mao[l],
+        P = this.P[l],
+        G = this.G[l],
+        F = this.dedos[l];
+      this.estacao(m.para, P, G);
+      let k = 1;
+      if (m.k < 1) {
+        k = alcance(m.k);
+        const p = this.pa ?? (this.pa = V()),
+          q = this.qa ?? (this.qa = Q());
+        this.estacao(m.de, p, q);
+        const x = Math.sin(Math.PI * k);
+        for (let i = 0; i < 3; i++) P[i] = p[i] + (P[i] - p[i]) * k + m.arco[i] * x;
+        for (let i = 0; i < 4; i++) B[i] = G[i];
+        entre(G, q, B, k);
+      }
+      // dedos: soltam na saída, abrem no caminho e fecham na chegada
+      const a = m.k < 1 ? m.abre * Math.sin(Math.PI * Math.min(1, m.k * 1.02)) : 0;
+      for (let i = 0; i < 15; i++) {
+        entre(F[i], m.de?.d[i] ?? m.para.d[i], m.para.d[i], k);
+        if (a > 0) {
+          for (let c = 0; c < 4; c++) B[c] = F[i][c];
+          entre(F[i], B, this.descanso[l][i], a);
+        }
+      }
+      if (l === 'R') this.indicador(m, k);
+      // o alvo do osso vira giro a partir do repouso
+      for (let i = 0; i < 4; i++) B[i] = G[i];
+      vezes(G, B, this.iMao[l]);
+      if (this.primeira) this.bracoDePerto(l, P, G);
+      else corpo.leva(l, this.v, P, G);
+      this.levaPente(l);
+    }
+  }
+  bracoDePerto(l, P, G) {
+    const { corpo, olho } = this,
+      o = Manejador.OMBRO[l],
+      s = corpo.p['ombro_' + l];
+    for (let i = 0; i < 3; i++) s[i] = olho[i] + o[i];
+    // se a mão foi longe, o ombro acompanha
+    const b = corpo.braco[l],
+      x = P[0] - s[0],
+      y = P[1] - s[1],
+      z = P[2] - s[2],
+      f = Math.hypot(x, y, z),
+      falta = f - 0.94 * (b.la + b.lb);
+    if (falta > 0) {
+      s[0] += (x / f) * falta;
+      s[1] += (y / f) * falta;
+      s[2] += (z / f) * falta;
+    }
+    b.resolve(s, P, G, l === 'L' ? POLO_L : POLO_R, corpo.q.chest, corpo.p.chest);
+  }
+  /** indicador direito: ao longo da arma, no gatilho, apertando ou no retém do carregador */
+  indicador(m, k) {
+    const { D: d } = this.d,
+      no = this.v[LUGAR.dedo] * (m.para === this.E.cabo ? k : m.de === this.E.cabo ? 1 - k : 0),
+      F = this.dedos.R;
+    if (!d.no || no + this.soltaDedo < 0.01) return;
+    for (let i = 0; i < 3; i++) {
+      const f = F[i + 3];
+      if (this.soltaDedo > 0 && d.solta) {
+        for (let c = 0; c < 4; c++) B[c] = f[c];
+        entre(f, B, d.solta[i], macio(this.soltaDedo));
+      } else {
+        for (let c = 0; c < 4; c++) B[c] = f[c];
+        entre(f, B, d.no[i], Math.min(1, no));
+        if (this.aperto > 0) {
+          for (let c = 0; c < 4; c++) B[c] = f[c];
+          entre(f, B, d.puxa[i], Math.min(1, this.aperto * 1.6) * Math.min(1, no));
+        }
+      }
+    }
+  }
+  /** o que está na mão anda com ela: a pose do objeto sai da pose da mão */
+  levaPente(l) {
+    const { corpo, d } = this,
+      objeto = (o, g) => {
+        const b = corpo.braco[l];
+        // giro do osso da mão, como ela ficou depois dos limites
+        contra(D, this.iMao[l]);
+        vezes(FQ, b.q3, D);
+        contra(B, g.q);
+        vezes(D, FQ, B);
+        gira(A, D, g.p);
+        for (let i = 0; i < 3; i++) C[i] = b.C[i] - A[i] - corpo.armaP[i];
+        contra(B, corpo.armaQ);
+        gira(o.p, B, C);
+        vezes(o.q, B, D);
+      };
+    if (l === 'L' && d.P) {
+      if (this.velho.modo === 'mao') objeto(this.velho, d.P);
+      if (this.novo.modo === 'mao') objeto(this.novo, d.N ?? d.P);
+    }
+    if (d.C && l === this.M.mao && this.bala.modo === 'mao') objeto(this.bala, d.C);
+  }
+  olho = V();
+  vista = { lugar: V(), giro: Q() };
+}
+const POLO_L = [0.42, -1, -0.1],
+  POLO_R = [-0.5, -1, -0.15];
