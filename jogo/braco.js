@@ -210,7 +210,9 @@ export class Braco {
     this.esforco = 0;
     /** quanto faltou de braço, em metros */
     this.falta = 0;
+    /** giro do cotovelo em volta da linha ombro–pulso, a partir do polo; e quanto do caminho até o melhor ele anda por chamada (1 = chega) */
     this.phi = 0;
+    this.segue = 1;
     this.F = [0, 0, 0];
     this.N = [0, 0, 0];
     this.T = [0, 0, 0];
@@ -321,11 +323,8 @@ export class Braco {
       k = passo(TRONCO.alto + 0.09, TRONCO.alto - 0.02, W3[1]) * passo(TRONCO.baixo - 0.1, TRONCO.baixo, W3[1]);
     return k * Math.max(0, 1 - r) * Math.min(X, Z);
   }
-  /**
-   * Leva o pulso até W com a mão no giro R sem forçar nenhuma junta. A = ombro; polo = para onde o cotovelo deve apontar, se der;
-   * qPeito e peito = giro e lugar do tronco. Se ainda assim o pulso passaria do limite, a mão cede.
-   */
-  resolve(A, W, R, polo, qPeito, peito) {
+  /** linha do ombro ao pulso e de que lado fica o cotovelo com giro zero; preenche x */
+  prepara(A, W, polo, qPeito, peito) {
     const { la, lb, x: X } = this;
     A0[0] = A[0];
     A0[1] = A[1];
@@ -346,10 +345,13 @@ export class Braco {
     dx /= longe;
     dy /= longe;
     dz /= longe;
-    const pd = polo[0] * dx + polo[1] * dy + polo[2] * dz;
-    let sx = polo[0] - dx * pd,
-      sy = polo[1] - dy * pd,
-      sz = polo[2] - dz * pd;
+    // com o braço apontado quase para o polo, quem diz o lado do cotovelo é a direção do braço: à frente, para baixo; para baixo, para trás
+    const pl = Math.hypot(polo[0], polo[1], polo[2]) || 1,
+      pd = (polo[0] * dx + polo[1] * dy + polo[2] * dz) / pl,
+      pk = Math.sqrt(Math.max(0, 1 - pd * pd)) / pl;
+    let sx = (polo[0] - dx * pd * pl) * pk,
+      sy = (polo[1] - dy * pd * pl) * pk - 0.3 * dz,
+      sz = (polo[2] - dz * pd * pl) * pk + 0.3 * dy;
     const sl = Math.hypot(sx, sy, sz) || 1;
     sx /= sl;
     sy /= sl;
@@ -367,20 +369,34 @@ export class Braco {
     X[9] = a;
     X[10] = Math.sqrt(Math.max(0, la * la - a * a));
     X[11] = D;
+  }
+  /**
+   * Leva o pulso até W com a mão no giro R sem forçar nenhuma junta. A = ombro; polo = para onde o cotovelo deve apontar, se der;
+   * qPeito e peito = giro e lugar do tronco. Se ainda assim o pulso passaria do limite, a mão cede.
+   */
+  resolve(A, W, R, polo, qPeito, peito) {
+    this.prepara(A, W, polo, qPeito, peito);
+    const { x: X } = this;
     gira(this.F, R, this.f);
     gira(this.N, R, this.n);
     gira(this.T, R, this.t);
-    // média dos giros do cotovelo pesada pelo conforto: muda sem salto de um quadro para o outro
-    let menor = Infinity;
-    for (let i = 0; i < 21; i++) menor = Math.min(menor, (CUSTO[i] = this.tenta(i * 8 - 80)));
-    let sw = 0,
-      sp = 0;
-    for (let i = 0; i < 21; i++) {
-      const w = Math.exp((menor - CUSTO[i]) * 5);
-      sw += w;
-      sp += w * (i * 8 - 80);
+    // o giro do cotovelo que menos força. Andando no tempo (segue < 1), ele vai até lá sem salto e só troca de lado se valer a pena
+    const antes = this.phi,
+      fica = this.segue < 1 ? 0.5 : 0;
+    let m = 0;
+    for (let i = 0; i < GIROS; i++) {
+      const g = i * 8 - 88,
+        r = (g - antes) / 45;
+      CUSTO[i] = this.tenta(g) + fica * r * r;
+      if (CUSTO[i] < CUSTO[m]) m = i;
     }
-    this.phi = sp / sw;
+    // fundo da parábola que passa pelos três giros em volta do melhor
+    m = lim(m, 1, GIROS - 2);
+    const c0 = CUSTO[m - 1],
+      c2 = CUSTO[m + 1],
+      cc = c0 - 2 * CUSTO[m] + c2,
+      melhor = m * 8 - 88 + (cc > 1e-9 ? lim((4 * (c0 - c2)) / cc, -8, 8) : c0 < c2 ? -8 : 8);
+    this.phi = antes + (melhor - antes) * this.segue;
     this.esforco = this.tenta(this.phi);
     const g = this.ang,
       q = this.pediu;
@@ -390,11 +406,23 @@ export class Braco {
     g.vira = amacia(X[15], LIMITES.vira);
     g.dobra = amacia(X[16], LIMITES.dobra);
     g.desvia = amacia(X[17], LIMITES.desvia);
+    return this.termina();
+  }
+  /** leva o pulso até W com o cotovelo e a mão já escolhidos: phi e os três ângulos de ang. É como se vai de uma pega a outra sem torcer nada */
+  conduz(A, W, polo, qPeito, peito, phi, ang) {
+    this.prepara(A, W, polo, qPeito, peito);
+    this.phi += (phi - this.phi) * this.segue;
+    this.tenta(this.phi);
+    for (const k of PULSO) this.ang[k] = this.pediu[k] = ang[k];
+    return this.termina();
+  }
+  /** pulso, antebraço e mão, com o braço e os ângulos prontos */
+  termina() {
+    const { la, lb, x: X, ang: g } = this,
+      D = X[11];
     g.gira = X[18];
     g.cotovelo = 180 - Math.acos(lim((la * la + lb * lb - D * D) / (2 * la * lb), -1, 1)) / G;
-    this.C[0] = A[0] + dx * D;
-    this.C[1] = A[1] + dy * D;
-    this.C[2] = A[2] + dz * D;
+    for (let i = 0; i < 3; i++) this.C[i] = A0[i] + X[i] * D;
     this.poeAntebraco();
     this.poeMao(g);
     return this;
@@ -462,4 +490,6 @@ export class Braco {
 const A0 = [0, 0, 0],
   V3 = [0, 0, 0],
   W3 = [0, 0, 0],
-  CUSTO = new Float64Array(21);
+  PULSO = ['vira', 'dobra', 'desvia'],
+  GIROS = 23,
+  CUSTO = new Float64Array(GIROS);

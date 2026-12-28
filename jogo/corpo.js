@@ -105,7 +105,8 @@ const DV = [0, 0, 0],
   Ta = [0, 0, 0],
   Tb = [0, 0, 0],
   Tq = [0, 0, 0, 1],
-  Tr = [0, 0, 0, 1];
+  Tr = [0, 0, 0, 1],
+  PL = [0, 0, 0];
 
 /** olho direito a partir da junta da cabeça, no repouso */
 export const OLHO = [-0.034, 0.058, 0.065];
@@ -256,11 +257,21 @@ export class Corpo {
     vezes(r, Tq, i0);
     return o;
   }
-  /** leva a mão ao alvo */
-  leva(l, v, alvo, giro) {
-    const L = LUGAR,
-      A = this.ombro(l, v[L['ombro' + l]], v[L['ombro' + l] + 1], alvo),
-      polo = [v[L['polo' + l]], v[L['polo' + l] + 1], v[L['polo' + l] + 2]];
-    return this.braco[l].resolve(A, alvo, giro, polo, this.q.chest, this.p.chest);
+  /** leva a mão ao alvo; b = o braço, ou um rascunho dele */
+  leva(l, v, alvo, giro, b = this.braco[l], polo = this.polo(l, v)) {
+    return b.resolve(this.ombroPara(l, v, alvo), alvo, giro, polo, this.q.chest, this.p.chest);
+  }
+  /** leva o pulso ao alvo com o cotovelo e a mão já escolhidos (Braco.conduz) */
+  conduz(l, v, alvo, phi, ang, polo = this.polo(l, v)) {
+    return this.braco[l].conduz(this.ombroPara(l, v, alvo), alvo, polo, this.q.chest, this.p.chest, phi, ang);
+  }
+  ombroPara(l, v, alvo) {
+    const i = LUGAR['ombro' + l];
+    return this.ombro(l, v[i], v[i + 1], alvo);
+  }
+  polo(l, v) {
+    const i = LUGAR['polo' + l];
+    for (let k = 0; k < 3; k++) PL[k] = v[i + k];
+    return PL;
   }
 }

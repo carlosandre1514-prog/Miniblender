@@ -51,7 +51,7 @@ async function troca(a) {
   carregando = true; $('nomeArma').textContent = 'Abrindo ' + a.nome; let g; try { g = await modelo(a.id); } catch { modelos.delete(a.id); carregando = false; mostraMunicao(); lobby.falhouArma(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false;
   const poe = () => { arma = a; if (!a.pistola) ultima = a; op.poeArma(a, g, !cofre[a.id]); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); };
   // na tela inicial e na folha de animações ela já aparece nas mãos; na partida uma desce, ou vai para o coldre, e a outra sobe
-  if (lobby.aberto || J.exibe) { largaAcao(); poe(); op.manejo.poe(lobby.aberto ? 'doca' : 'pronta'); return; }
+  if (lobby.aberto || J.exibe) { largaAcao(); poe(); op.manejo.poe(lobby.aberto ? 'doca' : 'pronta', true); return; }
   J.recarga = false; age('Trocar', arma.pistola ? Maos.guarda() : Maos.abaixa(), () => { poe(); op.manejo.poe('baixa'); if (a.pistola) op.manejo.coldre.k = 1; age('Trocar', a.pistola ? Maos.saca() : Maos.levanta()); });
 }
 const mostraMunicao = () => { $('nomeArma').textContent = arma.nome; $('tiros').textContent = cofre[arma.id]; $('pente').textContent = '/ ' + arma.tiros; };
