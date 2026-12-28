@@ -27,13 +27,14 @@ import {
   xfd,
 } from '../kernel/math.ts';
 import { compact, join, Mesh } from '../kernel/mesh.ts';
-import { boundaryLoops, clip, displace, fillHoles, keepFaces } from '../kernel/ops.ts';
+import { boundaryLoops, clip, displace, fillHoles, keepFaces, warp } from '../kernel/ops.ts';
 import { type Human, type HumanOpts, type Placed, type Pose, eyeball, human } from '../kernel/human.ts';
 import { type FaceShape, type Fold, type Sizes, earless, faceMap, foldAt, graft, reshape } from '../kernel/creature.ts';
 import * as B from '../kernel/beast.ts';
 import { bvhOf, scatter } from '../kernel/bvh.ts';
 import { Curve } from '../kernel/curve.ts';
 import { facet } from '../kernel/csg.ts';
+import { box } from '../kernel/prims.ts';
 import { groom } from '../kernel/hair.ts';
 import { fbm, Rng } from '../kernel/noise.ts';
 import type { Body, WeighOpts } from '../kernel/rig.ts';
@@ -970,19 +971,17 @@ export function creature(run: Run, name = 'Criatura', o: CreatureOpts = {}) {
   }
 
   /* boca */
-  const sharp = q.teeth === 'sharp';
   if (!rocks) {
-    const jawT = (y: number) => (y > -2.5 ? 'head' : 'jaw');
-    if (sharp) {
-      const t = keep('dentes' + bk, () => fangs(inside, U, HM));
-      parts.teeth = put('Dentes', t.mesh, mat('bone', { color: '#d8c9a0', age: 0.55 }));
-      follow.push((r) => r.wear(parts.teeth, { smooth: 0, edit: (_, w, i) => only(w, t.lower[i] ? 'jaw' : 'head') }));
-    } else {
-      parts.teeth = put('Dentes', raw.teeth, mat('bone', { color: '#d9cba8', age: 0.5 }));
-      const Y = raw.teeth.attrs.hy.data;
-      follow.push((r) => r.wear(parts.teeth, { smooth: 0, edit: (_, w, i) => only(w, jawT(Y[i])) }));
-    }
-    parts.tongue = put('Língua', raw.tongue, mat({ color: '#7a2f34', rough: 0.35 }));
+    const sharp = q.teeth === 'sharp',
+      gone = sharp ? 0 : 0.4 * (look.rot ?? 0),
+      t = keep('dentes' + bk + JSON.stringify([sharp, gone]), () => (sharp ? fangs(inside, U, HM) : flatTeeth(inside, U, gone)));
+    parts.teeth = put('Dentes', t.mesh, mat('bone', { color: sharp ? '#d8c9a0' : '#d9cba8', age: 0.55 }));
+    follow.push((r) => r.wear(parts.teeth, { smooth: 0, edit: (_, w, i) => only(w, t.lower[i] ? 'jaw' : 'head') }));
+    // o focinho alarga a língua mais do que a boca: ela volta a caber entre os dentes
+    const side = headTurn([1, 0, 0]),
+      slim = 0.34 * Math.min(1, face.snout ?? 0),
+      tongue = warp(raw.tongue, (v) => mad([v.x, v.y, v.z], side, -slim * dot(sub([v.x, v.y, v.z], place([0, -2.6, 0])), side)));
+    parts.tongue = put('Língua', tongue, mat({ color: '#7a2f34', rough: 0.35 }));
     follow.push((r) => stick(r, 'jaw', parts.tongue));
   }
 
@@ -1247,22 +1246,27 @@ function eyeMat(e: EyeLook): Mat {
   return m;
 }
 
+/** curva da boca de um lado, do meio para o fundo: x e z em distâncias de olho */
+const ARC: [number, number][] = [
+  [0.15, 0.56],
+  [0.42, 0.49],
+  [0.66, 0.3],
+  [0.8, 0.06],
+  [0.9, -0.2],
+  [0.98, -0.48],
+  [1.05, -0.78],
+];
+interface Jaws {
+  mesh: Mesh;
+  /** 1 = dente da fileira de baixo, que segue a mandíbula */ lower: Uint8Array;
+}
 /** fileira de dentes afiados, em cima e embaixo; os caninos são maiores */
-function fangs(place: (p: V3) => V3, U: number, HM: number[]): { mesh: Mesh; lower: Uint8Array } {
-  const arc: [number, number][] = [
-      [0.15, 0.56],
-      [0.42, 0.49],
-      [0.66, 0.3],
-      [0.8, 0.06],
-      [0.9, -0.2],
-      [0.98, -0.48],
-      [1.05, -0.78],
-    ],
-    out: Mesh[] = [],
+function fangs(place: (p: V3) => V3, U: number, HM: number[]): Jaws {
+  const out: Mesh[] = [],
     low: number[] = [],
     rnd = new Rng(4);
   for (const up of [true, false])
-    arc.forEach(([x, z], i) => {
+    ARC.forEach(([x, z], i) => {
       for (const sd of [1, -1]) {
         const dog = i === 2,
           l = (dog ? 0.78 : i < 2 ? 0.4 : 0.46 - 0.035 * i) * (0.88 + 0.24 * rnd.next()) * (up ? 1 : 0.9),
@@ -1274,6 +1278,51 @@ function fangs(place: (p: V3) => V3, U: number, HM: number[]): { mesh: Mesh; low
         for (let k = 0; k < m.nV; k++) low.push(up ? 0 : 1);
       }
     });
+  return { mesh: join(out), lower: Uint8Array.from(low) };
+}
+/** dentes retos, de gente e de boi, sem vão entre eles em qualquer focinho; gone = parte que já caiu */
+function flatTeeth(place: (p: V3) => V3, U: number, gone = 0): Jaws {
+  const out: Mesh[] = [],
+    low: number[] = [],
+    rnd = new Rng(4),
+    WIDE = [1.15, 0.9, 1, 0.9, 0.95, 1.1, 1.1];
+  for (const up of [true, false]) {
+    const half = ARC.map(([x, z]) => [x + (up ? 0 : 0.03), z - (up ? 0 : 0.1)]),
+      all = [...half.map(([x, z]) => [-x, z]).reverse(), ...half],
+      row = (y: number) => new Curve(all.map(([x, z]) => place([x, y, z]))),
+      root = row(up ? -2.12 : -2.98),
+      tip = row(up ? -2.42 : -2.68),
+      mid = mix(root.at(0), root.at(1), 0.5),
+      n = Math.round(Math.max(7, Math.min(10, root.length / (0.56 * U)))),
+      W1 = Array.from({ length: n }, (_, i) => WIDE[i] ?? 1.1),
+      sum = 2 * W1.reduce((a, b) => a + b, 0);
+    for (const sd of [1, -1])
+      for (let i = 0, run = 0; i < n; run += W1[i++]) {
+        const t = 0.5 + (sd * (run + W1[i] / 2)) / sum,
+          p = root.at(t),
+          span = sub(tip.at(t), p),
+          d = norm(span),
+          l = len(span) * (i === 2 ? 1.62 : 1.5 - 0.04 * i) * (0.96 + 0.08 * rnd.next()),
+          w = (0.94 * root.length * W1[i]) / sum,
+          thick = Math.min(w, l) * (i < 3 ? 0.5 : 0.85),
+          lost = rnd.next() < gone,
+          tilt = (rnd.next() - 0.5) * (6 + 30 * gone);
+        if (lost) continue;
+        // de pé na gengiva, com a face larga para fora da boca
+        let Z = norm(cross(root.tangent(t), d));
+        if (dot(Z, sub(p, mid)) < 0) Z = mul(Z, -1);
+        const X = norm(cross(d, Z)),
+          m = warp(box(w, l, thick, { seg: [2, 3, 2], round: 0.3 * Math.min(w, l, thick), roundSeg: 2 }), (v) => {
+            const k = v.y / l + 0.5;
+            return [v.x * (0.82 + 0.18 * k), v.y, v.z * (1 - (i < 3 ? 0.45 : 0.1) * k) + 0.06 * l * Math.sin(Math.PI * k)];
+          })
+            .transform(rotationEuler([0, 0, tilt]))
+            .transform(translation([0, 0.5 * l, 0]))
+            .transform([X[0], X[1], X[2], 0, d[0], d[1], d[2], 0, Z[0], Z[1], Z[2], 0, p[0], p[1], p[2], 1]);
+        out.push(m);
+        for (let k = 0; k < m.nV; k++) low.push(up ? 0 : 1);
+      }
+  }
   return { mesh: join(out), lower: Uint8Array.from(low) };
 }
 const taperTooth = (l: number, r: number, d: V3, out: V3): Mesh =>
