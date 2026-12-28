@@ -1,6 +1,6 @@
 // O operador: esqueleto, camadas de animação, mira do tronco, arma na mão e braço esquerdo ajustado a cada arma.
 import * as T from './lib/tres.js';
-import { comLuz } from './mundo.js';
+import { comLuz, comTom, pinta } from './mundo.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
@@ -53,10 +53,14 @@ export class Operador {
   }
   /** a pistola que está na mão é a própria Glock do arsenal */
   get glock() { return !!(this.info?.pistola && this.w?.pistola); }
-  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
+  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { if (/^OPERADOR/.test(m.name) && !/lente/.test(m.name)) comTom(m, 1.5); comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
+  /** cor da farda no corpo e nos braços da primeira pessoa */
+  farda(tons) { for (const m of [...this.malhas, ...(this.perto ?? [])]) for (const k of [m.material].flat()) if (/^OPERADOR/.test(k.name)) pinta(k, tons); }
+  /** pintura de uma arma já aberta */
+  pintaArma(id, tons, p) { this.armas.get(id)?.g.traverse((o) => { if (o.isMesh) for (const k of [o.material].flat()) pinta(k, tons, p); }); }
   poeArma(info, gltf) {
     let w = this.armas.get(info.id);
-    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) this.veste(o); }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])), pistola: !!(info.pistola && this.P) }; if (w.pistola) w.d.set(-0.158, -0.07, 0); else if (this.pg?.armas[info.id]) w.d.add(this.pg.armas[info.id].passo); for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); this.armas.set(info.id, w); }
+    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) { for (const m of [o.material].flat()) if (!m.transparent) comTom(m, 2.4); this.veste(o); } }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, c])), pistola: !!(info.pistola && this.P) }; if (w.pistola) w.d.set(-0.158, -0.07, 0); else if (this.pg?.armas[info.id]) w.d.add(this.pg.armas[info.id].passo); for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); this.armas.set(info.id, w); }
     if (!w) return false; this.arma.clear(); this.w = w; this.info = info; w.g.position.copy(w.d).negate(); this.arma.add(w.g); w.mix.stopAllAction(); this.solta(); return true;
   }
   /** volta as peças da arma ao lugar */
@@ -87,7 +91,7 @@ export class Operador {
     else if (o.neck) this.gira(o.neck, Q().setFromAxisAngle(V().set(1, 0, 0).applyAxisAngle(Y, e.yaw), -e.pitch * 0.55 * (1 - this.mira)));
     if (!w) return; this.arma.visible = pist ? w.pistola : !w.pistola && e.temArma !== false; if (!this.arma.visible) return;
     // a arma fica onde a mão direita está; daqui em diante a mão pode sair dela sem levar a arma junto
-    this.mE.copy(this.encaixe()); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);
+    this.mE.copy(this.encaixe()); this.uni.uGrude.value.copy(this.mE).invert(); const rec = V().set(-this.recuo * 0.012, 0, 0); this.arma.matrix.copy(this.mE).multiply(new T.Matrix4().makeTranslation(rec.x, 0, 0)); this.arma.updateMatrixWorld(true);
     if (this.propria > 0) { this.propria -= dt; w.mix.update(dt); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } } else this.copiaPecas(w, pist ? this.repP : this.rep);
     this.arma.updateMatrixWorld(true); this.alvoE = null; this.solto = !!(e.cotovelo && e.ombro); this.maos(w); this.desceOmbro(e.cotovelo ? e.ombro : null); if (e.cotovelo) for (const [l, k] of [['L', 1], ['R', 0.5]]) this.baixaCotovelo(l, e.cotovelo * k);
   }

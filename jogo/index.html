@@ -2,14 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Doca 7</title>
-<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa no mapa de PvP Doca 7, um porto fechado por muros com áreas de bomba A e B. Abre numa tela inicial em forma de porta de contêiner, com o operador em 3D ao lado do menu. A pessoa anda com um operador tático animado, troca entre onze armas, atira, recarrega e vê cada animação numa lista. Funciona com toque no celular e com teclado e mouse.">
+<title>Jogo de tiro</title>
+<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa para celular e computador. Abre numa tela inicial em 3D: o personagem num dique seco molhado, diante da proa de um navio, de dia, no fim da tarde ou à noite. Dali se escolhe nick e foto, arma, pintura, farda e personagem, com loja e mercado de moedas ganhas na partida. A partida é um treino com alvos no mapa Doca 7.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<meta name="theme-color" content="#1b1413">
+<link rel="preload" href="letras/titulo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="jogo.css">
+<link rel="stylesheet" href="lobby/lobby.css">
 </head>
 <body>
-<canvas id="tela" aria-label="Mapa Doca 7 em 3D"></canvas>
+<canvas id="tela" aria-label="Jogo em 3D"></canvas>
 <div id="noite" hidden></div>
 <div id="hud" hidden>
   <div id="canto"><canvas id="mini" width="300" height="250" aria-label="Minimapa"></canvas><b id="lugar">Base de ataque</b></div>
@@ -28,24 +30,43 @@
   </div>
 </div>
 <section id="folha" hidden><header><h2 id="fTit">Armas</h2><button id="fFecha">Fechar</button></header><div id="fCorpo"></div></section>
-<main id="menu">
-  <section id="mPorta">
-    <header id="mCapa"><h1 id="mNome"></h1><p id="mMapa"></p></header>
-    <div id="mCarga"><p id="fase" role="status">Baixando o mapa</p><div id="barra"><i></i></div></div>
-    <nav id="mLista" hidden>
-      <button id="entrar" disabled>Iniciar partida</button>
-      <button data-pagina="loja">Loja</button>
-      <button data-pagina="mercado">Mercado</button>
-      <button data-pagina="arsenal">Arsenal</button>
-      <button data-pagina="personagem">Personagem</button>
-    </nav>
-    <div id="mPagina" hidden><header><button id="mVolta" data-pagina="inicio">Voltar</button><h2 id="mTitulo"></h2></header><div id="mCorpo"></div></div>
+<main id="lobby">
+  <div id="lCartaz"></div>
+  <div id="lPalco" aria-label="Personagem em 3D: arraste para girar, toque nele para ver um movimento"></div>
+  <header id="lTopo">
+    <button id="lPerfil" data-pagina="perfil"><img data-foto alt=""><span><b id="lNick">Jogador</b><small id="lLinha"></small></span></button>
+    <div id="lBolsa">
+      <span id="lMoedas" class="moeda" aria-label="Moedas"><i></i><span>0</span></span>
+      <button data-pagina="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+    </div>
+  </header>
+  <h1 id="lNome" hidden></h1>
+  <nav id="lPortas" aria-label="Lugares">
+    <button data-pagina="loja"><img src="dados/lobby/porta-loja.webp" alt=""><b>Loja</b></button>
+    <button data-pagina="mercado"><img src="dados/lobby/porta-mercado.webp" alt=""><b>Mercado</b></button>
+    <button data-pagina="arsenal"><img src="dados/lobby/porta-arsenal.webp" alt=""><b>Arsenal</b></button>
+    <button data-pagina="personagem"><img src="dados/lobby/porta-personagem.webp" alt=""><b>Personagem</b></button>
+  </nav>
+  <section id="lPartida">
+    <div id="lEscolha">
+      <p id="lMapa"></p>
+      <div id="lHora" role="group" aria-label="Hora do dia">
+        <button data-hora="dia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button>
+        <button data-hora="tarde"><svg viewBox="0 0 24 24"><path d="M2.500 17h19M7.500 17a4.500 4.500 0 0 1 9 0M12 6v3M4.700 9.700l2 2M19.300 9.700l-2 2M6 20.500h12"/></svg></button>
+        <button data-hora="noite"><svg viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
+      </div>
+    </div>
+    <button id="entrar"><b>Iniciar partida</b><small id="fase" role="status">Carregando</small></button>
   </section>
-  <div id="mVista"></div>
-  <div id="mAlto"><button id="mPerfil" data-pagina="perfil" aria-label="Seu perfil"><img id="mFoto" alt=""><span id="mNick"></span></button><button data-pagina="ajustes">Ajustes</button></div>
-  <div id="mFicha" hidden><b id="mArma"></b><span id="mDados"></span></div>
-  <div id="mFolha" aria-hidden="true"><i></i><i></i></div>
+  <section id="lPainel" hidden>
+    <header><button id="lVolta" data-pagina="inicio" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lTitulo"></h2></header>
+    <div id="lCorpo"></div>
+    <footer id="lPe"></footer>
+  </section>
+  <p id="lAviso" role="status"></p>
 </main>
+<div id="comporta" aria-hidden="true"><i></i><i></i></div>
+<div id="medidor" hidden></div>
 <script type="module" src="jogo.js"></script>
 </body>
 </html>
