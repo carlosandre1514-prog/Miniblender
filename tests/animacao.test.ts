@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { makeClip, poseAt, sampleTimes } from '../src/doc/anim.ts';
 import { initSimplifier } from '../src/kernel/detail.ts';
 import { initManifold } from '../src/kernel/wasm.ts';
+import { seloDe } from '../src/io/assinatura.ts';
 import { studioTone } from '../src/io/export.ts';
 import { jointsOf, packSquares } from '../src/io/jogo.ts';
 import { execute } from '../src/runtime/api.ts';

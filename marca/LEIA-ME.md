@@ -2,12 +2,12 @@
 
 O nome e o emblema (a máscara de ferro com o chapéu de meia-lua e três estrelas) foram criados para este projeto. Ferrabrás é o gigante das histórias de cordel; o nome junta "ferro" e "Brasil".
 
-| Arquivo | O que é |
-| --- | --- |
-| `logotipo.svg`, `logotipo.png`, `logotipo-transparente.png` | emblema com o nome |
-| `emblema.svg` | só o emblema |
-| `registro.json` | cada arma com nome, número de série, data e a impressão digital (SHA-256) da receita |
-| `codigos.json` | a assinatura escondida de cada número de série |
+| Arquivo                                                     | O que é                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `logotipo.svg`, `logotipo.png`, `logotipo-transparente.png` | emblema com o nome                                                                   |
+| `emblema.svg`                                               | só o emblema                                                                         |
+| `registro.json`                                             | cada arma com nome, número de série, data e a impressão digital (SHA-256) da receita |
+| `codigos.json`                                              | a assinatura escondida de cada número de série                                       |
 
 ## O que cada arma leva
 
