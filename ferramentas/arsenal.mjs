@@ -66,7 +66,8 @@ for (const id of ids) {
     if (!existsSync(feito)) writeFileSync(feito, JSON.stringify(grava(D, s, nome, 2, { q: 3 })));
     sons.push({ ...JSON.parse(readFileSync(feito, 'utf8')), quando: s.quando });
   }
-  const [estilo, calibre, medida, ...resto] = ficha.note.split(' · '),
+  // o primeiro campo diz em que arma real ela se inspira: fica só na biblioteca, a página mostra o nome próprio
+  const [, calibre, medida] = ficha.note.split(' · '),
     tiros = +(
       /(\d+) tiros|cinta de (\d+)|carregador de (\d+)|com (\d+) tiros/
         .exec(ficha.note.replace(/[\d.]+ tiros por minuto/, ''))
@@ -82,10 +83,8 @@ for (const id of ids) {
       nome: ficha.name,
       serie,
       tipo: ficha.tipo,
-      estilo,
       calibre,
-      medida,
-      resto,
+      cm: Math.round(+medida.match(/^[\d.]+/)[0].replace('.', '') / 10),
       tiros,
       rpm,
       cinta: arma.nos.some((q) => /cinta/.test(q.id)),

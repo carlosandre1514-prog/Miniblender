@@ -26,7 +26,7 @@ const { chromium } = require('playwright'),
           a.chega();
           a.sala.group.visible = false;
           a.look.bloom = a.look.vignette = 0;
-          a.look.exposure = 1.9;
+          a.look.exposure = 1.05;
           Object.assign(a.olho, { tocou: true, giro: -0.32, alvoG: -0.32, sobe: 0.1, alvoS: 0.1 });
           a.lamp.fase = 0;
           for (let i = 0; i < 3; i++) a.passo(0);

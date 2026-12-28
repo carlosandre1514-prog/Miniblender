@@ -188,7 +188,7 @@ g.part('Estojos no carregador', [m1.shell, m2.shell], g.metal('Verde', 0.1));
 g.part('Balas no carregador', [m1.bullet, m2.bullet], g.copper());
 g.part('Cápsula', g.round(-14, 0, 0, { r: 5.6, len: 38.7, bullet: 3.95 }).shell, g.metal('Verde', 0.1));
 /* ---------- bipé preso atrás da massa ---------- */
-g.bipod(498, -17, 292, { open: bipe, back: true, leg: 'chapa', r: 5, spread: 21, look: g.metal() });
+g.bipod(498, -17, 292, { open: bipe, back: true, leg: 'chapa', r: 5, spread: 21 });
 g.part('Garfo do bipé', [g.turn([[486, 11.8], [487, 12.8], [509, 12.8], [510, 11.8]], { bore: 8.9, seg: 60 }), g.both((s) => g.plate([[489, -4], [507, -4], [505, -26], [491, -26]], 4.6, { r: 3, b: 1.2, z: 10.6 * s })), g.fix([[498, -8, 2.6, 'sextavado']], 25), g.both((s) => g.spring(489, 507, -14, 3, 0.75, 6, 15.4 * s))], g.metal());
 /* ---------- partes móveis: cada eixo leva as peças que andam juntas ---------- */
 g.joint('eixo_carregador', -47, -38, 0, ['Carregador', 'Estojos no carregador', 'Balas no carregador']);

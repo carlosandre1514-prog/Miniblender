@@ -101,7 +101,7 @@ g.part('Balas da cinta', pende.bullet, g.copper());
 g.part('Elos da cinta', pende.link, g.metal('Fosfatizado', 0.1));
 g.part('Cápsula', g.round(0, 0, 0, bal).shell, g.brass());
 const bx = [[235.1, -49.2]][0];
-g.bipod(bx[0], bx[1], 262, { open: bipe, back: true, leg: 'chapa', r: 5, spread: 22, look: M });
+g.bipod(bx[0], bx[1], 262, { open: bipe, back: true, leg: 'chapa', r: 5, spread: 22 });
 g.part('Garfo do bipé', [g.turn([[bx[0] - 11, 14.6], [bx[0] - 10, 15.6], [bx[0] + 10, 15.6], [bx[0] + 11, 14.6]], { y: -33, bore: 11.6, seg: 56 }), g.both((s) => g.plate([[bx[0] - 9, -34], [bx[0] + 9, -34], [bx[0] + 7, bx[1] - 8], [bx[0] - 7, bx[1] - 8]], 4, { r: 3, b: 1, z: 13.4 * s })), g.fix([[bx[0], -37, 2.4, 'mola']], 31), g.both((s) => g.spring(bx[0] - 9, bx[0] + 9, bx[1] + 3, 3, 0.7, 6, 17.6 * s))], M);
 /* ---------- partes móveis ---------- */
 g.joint('eixo_cinta', -70, 20, 0, ['Estojos na bandeja', 'Balas na bandeja', 'Elos na bandeja']);

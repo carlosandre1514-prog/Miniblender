@@ -19,10 +19,8 @@ interface Ficha {
   nome: string;
   serie: string;
   tipo: string;
-  estilo: string;
   calibre: string;
-  medida: string;
-  resto: string[];
+  /** comprimento em centímetros */ cm: number;
   tiros: number;
   rpm: number;
   cinta: boolean;
@@ -103,7 +101,7 @@ const CEU: EnvDef = {
     return c.map((v, i) => v + frente * [0.9, 0.92, 0.95][i]) as [number, number, number];
   },
   lamps: [
-    { az: -10, el: 58, w: 0.42, h: 0.36, i: 15, c: [1, 0.9, 0.74], round: true, soft: 0.25 },
+    { az: -10, el: 66, w: 0.44, h: 0.34, i: 16, c: [1, 0.9, 0.74], round: true, soft: 0.25 },
     { az: -84, el: 16, w: 0.4, h: 0.62, i: 7, c: [0.84, 0.94, 1.06] },
     { az: 132, el: 24, w: 0.13, h: 1.1, i: 12, c: [0.92, 0.97, 1.04] },
     // dois clarões macios na altura dos olhos: é o que corre pela lateral quando a arma ou a lâmpada se mexe
@@ -111,6 +109,19 @@ const CEU: EnvDef = {
     { az: -40, el: 18, w: 0.4, h: 0.45, i: 7, c: [0.92, 0.97, 1.05], soft: 0.35 },
   ],
 };
+
+/** o brilho da lâmpada no metal já vem do reflexo da sala, com o tamanho dela: do ponto de luz fica a claridade, a sombra e só uma
+ *  sobra do brilho, senão chapa que cai bem no ângulo vira branco puro */
+function lampadaLarga(m: THREE.MeshStandardMaterial) {
+  const antes = m.onBeforeCompile,
+    chave = m.customProgramCacheKey() + ' larga',
+    fim = '#include <lights_fragment_end>';
+  m.onBeforeCompile = (s, r) => {
+    antes.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace(fim, `reflectedLight.directSpecular *= 0.5;\n\t${fim}`);
+  };
+  m.customProgramCacheKey = () => chave;
+}
 
 /** uma arma posta na mesa, com tudo o que é só dela */
 interface Posto {
@@ -359,6 +370,7 @@ async function monta() {
     const [cor, orm, normal] = c.imagens.map((b, i) => textura(b, aniso, !i)),
       mapas: GunMaps = { cor, orm, normal },
       arma = new Gun(c.pacote, openPack(c.pacote), mapas, U);
+    arma.mats.forEach(lampadaLarga);
     arma.joint('eixo_capsula').visible = false;
     fx.swap(arma.host(solido));
     const { L, B } = medidas(arma),
@@ -690,12 +702,12 @@ async function monta() {
   aro.style.strokeDasharray = String(VOLTA);
   let visto = '',
     calaDica = 0;
-  function diz(t: string) {
+  function diz(t: string, seg = 2.6) {
     const d = $('dica');
     d.textContent = t;
     d.classList.remove('some');
     clearTimeout(calaDica);
-    calaDica = window.setTimeout(() => d.classList.add('some'), 2600);
+    calaDica = window.setTimeout(() => d.classList.add('some'), seg * 1000);
   }
   function conta() {
     if (!P) return;
@@ -833,9 +845,9 @@ async function monta() {
     marca();
     $('nome').textContent = f.nome;
     $('ficha').innerHTML = '<span></span><span></span>';
-    $('ficha').children[0].textContent = f.estilo;
-    $('ficha').children[1].textContent = `${f.calibre}, ${f.rpm.toLocaleString('pt-BR')} tiros por minuto`;
-    $('serie').textContent = `Ferrabrás ${f.serie}`;
+    $('ficha').children[0].textContent = `${/^Fuz/.test(f.tipo) ? 'Fuzil' : 'Metralhadora leve'} ${f.calibre}, ${f.cm} cm`;
+    $('ficha').children[1].textContent = `${f.rpm.toLocaleString('pt-BR')} tiros por minuto`;
+    $('serie').textContent = `© 2026 Ferrabrás, série ${f.serie}`;
     bot.peca.hidden = !f.extras.length;
     alvoLonge = 1;
     let veio = 0;
@@ -861,6 +873,8 @@ async function monta() {
       fase('pronta');
       conta();
       if (voz.awake) soa('carregador_trava');
+      // o convite inicial fica o tempo de ler
+      else diz($('dica').textContent!, 9);
     } catch (e) {
       if (n !== vez) return;
       console.error(e);

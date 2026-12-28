@@ -352,6 +352,15 @@ body[data-fase='erro'] #barra {
     grid-template: 'dica atirar' auto 'acoes atirar' auto 'rack rack' auto / minmax(0, 1fr) auto;
     gap: 7px 12px;
   }
+  /* deitado, embaixo é lugar da arma: o aviso vai para a parede, ao lado do som */
+  #pe #dica {
+    position: fixed;
+    top: 25px;
+    right: 78px;
+    padding: 0;
+    color: var(--tinta);
+    text-shadow: none;
+  }
   #acoes {
     grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
     max-width: 640px;

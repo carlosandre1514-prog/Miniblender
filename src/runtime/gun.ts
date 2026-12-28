@@ -2402,7 +2402,8 @@ export class Gun {
     } = {},
   ) {
     const r = o.r ?? 4.5,
-      M = o.look ?? this.metal(),
+      // perna fina é toda quina: com o desgaste do resto da arma ela viraria aço nu de ponta a ponta. Fica o banho, com risco e mão
+      M = o.look ?? this.metal(undefined, 0).layer('scratch', { amount: 0.16, scale: 3.2, depth: 0.12 }).layer('smudge', { amount: 0.3 }),
       sp = o.spread ?? 24,
       chapa = () => {
         const a = len * 0.62,
