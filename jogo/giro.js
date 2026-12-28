@@ -25,6 +25,7 @@
           baixa: G.h <= 480,
           estreita: !deitado && G.w <= 600,
           minima: G.w < 360,
+          rasa: deitado && G.h < 356,
           curta: G.h <= 700,
           folgada: G.w >= 640,
         };

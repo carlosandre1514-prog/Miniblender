@@ -1,13 +1,18 @@
 // O dique seco da tela inicial em 3D: monta a cena, muda a hora, desenha o reflexo no chão molhado e cuida da câmera e do toque.
 import * as T from '../lib/tres.js';
 import { uniformesDoCais, material, passaCeu, passaLuz, materialDomo, materialFacho } from './materiais.js';
+import { Foco } from './foco.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   { min, max, sin, cos, exp, PI, hypot, abs } = Math,
   lim = T.MathUtils.clamp,
   mis = T.MathUtils.lerp;
 
-/** cada hora: céu, sol alto, sol baixo, lâmpadas, horizonte (perto e longe do sol), alto do céu, névoa, abertura e as duas luzes do personagem [direção, cor] */
+/**
+ * cada hora: céu, sol alto, sol baixo, lâmpadas, horizonte (perto e longe do sol), alto do céu, névoa e abertura do fundo;
+ * heroi: as três luzes de quem está na frente [principal, contraluz da direita, contraluz da esquerda], quanto entra da luz do lugar e a abertura;
+ * sombra: de onde vem a sombra dele no chão; tom: contraste, cor, beirada escura e brilho do fundo; escuro: cor das sombras do fundo
+ */
 export const HORAS_CAIS = {
   dia: {
     ceu: [0.86, 0.95, 1.04],
@@ -18,13 +23,17 @@ export const HORAS_CAIS = {
     horB: [0.6, 0.69, 0.76],
     zen: [0.17, 0.33, 0.58],
     nev: 0.0058,
-    abre: 0.74,
-    luzes: [
-      [0.6, 0.72, -0.34],
-      [4.0, 3.35, 2.5],
-      [-0.35, 0.45, 0.85],
-      [0.85, 0.9, 1],
+    abre: 0.56,
+    heroi: [
+      [3.9, 3.6, 3.2],
+      [3.6, 3.2, 2.6],
+      [1.3, 1.8, 2.5],
     ],
+    amb: 0.62,
+    abreH: 0.84,
+    sombra: [0.6, 0.72, -0.34],
+    tom: [0.55, 1.14, 0.62, 0.92],
+    escuro: [0.82, 0.96, 1.12],
     solda: 0.5,
   },
   tarde: {
@@ -35,14 +44,18 @@ export const HORAS_CAIS = {
     horA: [2.1, 0.86, 0.3],
     horB: [0.44, 0.33, 0.38],
     zen: [0.1, 0.13, 0.27],
-    nev: 0.0078,
-    abre: 0.84,
-    luzes: [
-      [0.74, 0.335, -0.58],
-      [6.6, 2.75, 0.95],
-      [4.6, 3.4, 6.4],
-      [1.35, 1.2, 1.05],
+    nev: 0.0068,
+    abre: 0.6,
+    heroi: [
+      [3.7, 3.1, 2.7],
+      [8, 3.8, 1.3],
+      [1.4, 1.25, 1.9],
     ],
+    amb: 0.8,
+    abreH: 0.86,
+    sombra: [0.74, 0.335, -0.58],
+    tom: [0.6, 1.16, 0.62, 0.92],
+    escuro: [0.92, 0.9, 1.14],
     solda: 1,
   },
   noite: {
@@ -54,13 +67,17 @@ export const HORAS_CAIS = {
     horB: [0.05, 0.055, 0.07],
     zen: [0.006, 0.01, 0.024],
     nev: 0.0135,
-    abre: 1.0,
-    luzes: [
-      [4.6, 3.4, 6.4],
-      [2.5, 2.35, 2.1],
-      [-2.15, 1.9, -10.4],
-      [2.9, 2.75, 2.5],
+    abre: 0.9,
+    heroi: [
+      [2.9, 3.05, 3.3],
+      [3, 3.9, 5.4],
+      [4, 1.9, 0.7],
     ],
+    amb: 1,
+    abreH: 0.92,
+    sombra: [4.6, 3.4, 6.4],
+    tom: [0.45, 1.12, 0.6, 1],
+    escuro: [0.78, 0.96, 1.22],
     solda: 1,
   },
 };
@@ -74,15 +91,28 @@ const FONTES = [
 const VEC = ['ceu', 'solD', 'solT', 'lam', 'horA', 'horB', 'zen'],
   U_DE = { ceu: 'uCeu', solD: 'uSolD', solT: 'uSolT', lam: 'uLam', horA: 'uHorA', horB: 'uHorB', zen: 'uZen' };
 
-/** de onde a câmera olha em cada página: altura mirada, quanto do espaço livre o corpo ocupa, volta em torno dele e altura da câmera */
+/** para onde ele está virado quando a tela abre: de três quartos, com a arma atravessada */
+const POSE = 0.78;
+/** luz de estúdio, igual em qualquer hora do dia, para as armas e para as imagens dos cartões: três luzes, a claridade que vem de cada lado e a abertura */
+export const ESTUDIO = {
+  luzes: [
+    [3.4, 3.2, 3],
+    [4.2, 4.1, 4.3],
+    [1.9, 2.3, 3],
+  ],
+  volta: [0.34, 0.34, 0.55, 0.16, 0.36, 0.3],
+  abre: 0.92,
+};
+/** de onde a câmera olha em cada página: altura mirada, metros de altura que cabem no espaço livre, volta em torno dele e altura da câmera */
 export const VISTAS = {
-  inicio: { alvo: 0.97, corpo: 0.86, az: 0, sobe: 0 },
-  personagem: { alvo: 1.12, corpo: 1.18, az: -0.22, sobe: 0.05 },
-  loja: { alvo: 1.2, corpo: 1.3, az: 0.72, sobe: 0.02 },
-  mercado: { alvo: 1.2, corpo: 1.3, az: -0.95, sobe: 0.02 },
-  perfil: { alvo: 1.52, corpo: 2.7, az: 0.1, sobe: 0 },
-  ajustes: { alvo: 0.97, corpo: 0.9, az: 0.35, sobe: 0.5 },
-  arsenal: { arma: true, larg: 0.86, az: 0.62, sobe: 0.16 },
+  inicio: { alvo: 1.2, cabe: 1.54, az: 0.36, sobe: -0.14 },
+  personagem: { alvo: 1.02, cabe: 1.86, az: 0.3, sobe: 0 },
+  loja: { alvo: 1.2, cabe: 1.5, az: 1, sobe: -0.05 },
+  mercado: { alvo: 1.2, cabe: 1.5, az: 1, sobe: -0.05 },
+  perfil: { alvo: 1.56, cabe: 0.74, az: 0.5, sobe: 0 },
+  ajustes: { alvo: 1.02, cabe: 1.9, az: 0.9, sobe: 0.3 },
+  arsenal: { arma: true, larg: 0.96, az: 0.62, sobe: 0.08 },
+  lojaArma: { arma: true, larg: 0.86, az: 0.52, sobe: 0.08 },
 };
 
 export class Cais {
@@ -94,18 +124,23 @@ export class Cais {
     this.U = uniformesDoCais();
     this.t = 0;
     this.v = { ...VISTAS.inicio, x: 0, y: 0, z: 0, d: 4.6, larg: 0.8 };
-    this.giro = 0;
+    this.giro = POSE;
     this.vGiro = 0;
     this.zoom = 1;
     this.zoomA = 1;
     this.pagina = 'inicio';
+    this.borrao = 0.006; // tamanho do desfoque do fundo, em parte da altura da tela
     this.faiscas = [];
     this.livre = () => ({ x: 0, y: 0, w: Giro.w, h: Giro.h });
     this.sonda = Array.from({ length: 6 }, () => V());
     this.luzA = new T.DirectionalLight(0xffffff, PI);
     this.luzB = new T.DirectionalLight(0xffffff, PI);
-    this.cena.add(this.luzA, this.luzB);
+    this.luzC = new T.DirectionalLight(0xffffff, PI);
+    this.cena.add(this.luzA, this.luzB, this.luzC);
+    this.camS = new T.OrthographicCamera(-1.15, 1.15, 1.15, -1.15, 0.2, 4.4);
+    this.matS = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide });
     this.dedo = null;
+    this.frente = [];
   }
 
   async carrega() {
@@ -229,6 +264,14 @@ export class Cais {
     this.tela = new T.Mesh(new T.PlaneGeometry(1, 1), this.quadroCeu);
     this.tela.frustumCulled = false;
     this.camEsp = new T.PerspectiveCamera();
+    this.foco = new Foco(this.r, this.leve);
+    this.cena.add(this.foco.quadro);
+    this.rtSomb = new T.WebGLRenderTarget(1024, 1024, {
+      depthTexture: new T.DepthTexture(1024, 1024, T.UnsignedIntType),
+      minFilter: T.NearestFilter,
+      magFilter: T.NearestFilter,
+    });
+    this.motes();
     this.pronto = true;
     return this;
   }
@@ -365,15 +408,13 @@ export class Cais {
       H[n] = L(H[n], A[n]);
       this.U[U_DE[n]].value.fromArray(H[n]);
     }
-    for (const n of ['nev', 'abre', 'solda']) H[n] = m(H[n], A[n]);
-    H.luzes = H.luzes.map((l, i) => L(l, A.luzes[i]));
+    for (const n of ['nev', 'abre', 'solda', 'amb', 'abreH']) H[n] = m(H[n], A[n]);
+    H.heroi = H.heroi.map((l, i) => L(l, A.heroi[i]));
+    for (const n of ['sombra', 'tom', 'escuro']) H[n] = L(H[n], A[n]);
     this.U.uNev.value = H.nev;
-    this.luzA.position.fromArray(H.luzes[0]);
-    this.luzA.color.setRGB(...H.luzes[1]);
-    this.luzB.position.fromArray(H.luzes[2]);
-    this.luzB.color.setRGB(...H.luzes[3]);
-    for (const l of [this.luzA, this.luzB]) l.position.normalize().multiplyScalar(10);
-    this.U.uSombraD.value.copy(this.luzA.position).normalize();
+    this.U.uSombraD.value.fromArray(H.sombra).normalize();
+    this.foco.U.uTom.value.fromArray(H.tom);
+    this.foco.U.uSombra.value.fromArray(H.escuro);
     this.U.uSombraK.value = 1;
     this.nomeHora = nome;
     this.passadas();
@@ -407,10 +448,18 @@ export class Cais {
     f.forEach((o) => (o.visible = true));
     this.U.uTemEsp.value = esp;
   }
-  /** a luz do lugar sobre o que se mexe: 0 = onde o personagem fica, 1 = bancada das armas */
-  ilumina(uni, onde = 0) {
+  acende(L) {
+    [this.luzA, this.luzB, this.luzC].forEach((l, i) => l.color.setRGB(...L[i]));
+  }
+  neutra(uni) {
+    this.acende(ESTUDIO.luzes);
+    uni.uSonda.value.forEach((v, n) => v.setScalar(ESTUDIO.volta[n]));
+    uni.uAmb.value.setScalar(1);
+  }
+  /** a luz sobre o que está na frente: a do lugar e da hora no personagem, a de estúdio na arma */
+  ilumina(uni, arma) {
     if (!this.H) return;
-    const S = this.J.sondas[onde],
+    const S = this.J.sondas[0],
       H = this.H;
     for (let f = 0; f < 6; f++) {
       const s = S[f],
@@ -422,29 +471,67 @@ export class Cais {
         v.z += s[o + 2] * H[n][2];
       }
     }
-    uni.uAmb.value.set(1, 1, 1);
+    uni.uAmb.value.setScalar(H.amb);
+    this.acende(H.heroi);
+    if (arma) this.neutra(uni);
     uni.uLuzes.value = 0;
-    uni.uSomb.value = 0;
+    uni.tSomb.value = this.rtSomb.depthTexture;
+    uni.uSomb.value = 1;
+    this.uni = uni;
     uni.uFocoC.value.set(0, 0, 0);
   }
 
-  /** no arsenal, as luzes do personagem viram as da bancada e a vista abre para o escuro da oficina */
+  /** a oficina é escura de dia e acesa à noite: no arsenal a vista se acostuma até a mesma claridade */
   vitrine(on, dt) {
     const k = (this.kV = (this.kV ?? 0) + ((on ? 1 : 0) - (this.kV ?? 0)) * min(1, dt * 6)),
-      L = this.H.luzes,
-      A = this.luzA,
-      B = this.luzB,
-      e = on ? 1 : 0;
-    A.position.set(mis(L[0][0], -2.2, e), mis(L[0][1], 7, e), mis(L[0][2], 4.6, e)).normalize();
-    A.color.setRGB(mis(L[1][0], 2.6, e), mis(L[1][1], 2.35, e), mis(L[1][2], 2, e));
-    B.position.set(mis(L[2][0], 5, e), mis(L[2][1], 2.2, e), mis(L[2][2], -1.5, e)).normalize();
-    B.color.setRGB(mis(L[3][0], 1.5, e), mis(L[3][1], 1.75, e), mis(L[3][2], 2.1, e));
-    // a oficina é escura de dia e acesa à noite: a vista se acostuma até a mesma claridade
-    const S = this.J.sondas[1],
+      S = this.J.sondas[1],
       H = this.H;
     let l = 0;
     for (const f of S) for (const [o, n] of FONTES) l += (f[o] * H[n][0] * 0.3 + f[o + 1] * H[n][1] * 0.55 + f[o + 2] * H[n][2] * 0.15) / 6;
-    this.abre = mis(H.abre, lim(0.34 / (l + 0.02), 0.8, 3.4), k);
+    this.abre = mis(H.abre, lim(0.2 / (l + 0.02), 0.5, 2.2), k);
+    this.abreH = mis(H.abreH, 1.05, k);
+  }
+  /** as três luzes de estúdio acompanham a câmera: a principal da esquerda, as outras duas por trás, desenhando a borda */
+  estudio(centro) {
+    const c = this.cam.position,
+      az = Math.atan2(c.x - centro.x, c.z - centro.z),
+      poe = (l, a, e) => l.position.set(sin(az + a) * cos(e), sin(e), cos(az + a) * cos(e));
+    poe(this.luzA, -0.62, 0.58);
+    poe(this.luzB, 2.45, 0.5);
+    poe(this.luzC, -2.2, 0.3);
+    // sombra do corpo sobre ele mesmo, vista da luz principal
+    const S = this.camS;
+    S.position.copy(this.luzA.position).multiplyScalar(2.3).add(centro);
+    S.lookAt(centro);
+    S.updateMatrixWorld();
+    this.uni?.mSomb.value.multiplyMatrices(S.projectionMatrix, S.matrixWorldInverse);
+  }
+  /** pontinhos de poeira acesos pela luz, flutuando em volta dele */
+  motes() {
+    const n = this.leve ? 40 : 80,
+      p = new Float32Array(n * 3),
+      a = new Float32Array(n * 3),
+      g = new T.BufferGeometry();
+    for (let i = 0; i < n; i++) {
+      p.set([(Math.random() - 0.5) * 6, Math.random() * 2.6, (Math.random() - 0.5) * 5], 3 * i);
+      a.set([Math.random(), Math.random(), 0.4 + Math.random()], 3 * i);
+    }
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('a', new T.BufferAttribute(a, 3));
+    const m = new T.ShaderMaterial({
+      uniforms: { uTempo: this.U.uTempo, uCor: { value: new T.Color(1, 0.8, 0.5) }, uAlto: { value: 500 } },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader:
+        'attribute vec3 a; uniform float uTempo, uAlto; varying float v; void main() { vec3 p = position; float t = uTempo * .10 * a.z + a.x * 9.; p.y = mod(p.y + t * .32, 2.6); p.x += sin(t * 1.7 + a.y * 6.) * .22; p.z += cos(t * 1.3 + a.x * 6.) * .22; vec4 q = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; v = (.35 + .65 * a.y) * (.6 + .4 * sin(uTempo * (1. + a.x) + a.y * 20.)) * smoothstep(0., .3, p.y) * smoothstep(2.6, 2.2, p.y) * smoothstep(.5, 1.2, -q.z); gl_PointSize = clamp(uAlto * projectionMatrix[1][1] * .0065 * a.z / -q.z, 1.2, 9.); }',
+      fragmentShader:
+        'uniform vec3 uCor; varying float v; void main() { vec2 q = gl_PointCoord * 2. - 1.; gl_FragColor = vec4(uCor * v * pow(max(0., 1. - dot(q, q)), 2.), 1.); }',
+    });
+    this.poeira = new T.Points(g, m);
+    this.poeira.frustumCulled = false;
+    this.poeira.renderOrder = 9;
+    this.cena.add(this.poeira);
   }
 
   /** corpo em cápsulas, para a sombra no chão */
@@ -483,6 +570,8 @@ export class Cais {
         o.material.defines.ALTO !== (h * pr * 0.5).toFixed(1) &&
           ((o.material.defines.ALTO = (h * pr * 0.5).toFixed(1)), (o.material.needsUpdate = true));
     this.cam.aspect = w / h;
+    this.foco?.mede(Math.round(w * pr), Math.round(h * pr));
+    if (this.poeira) this.poeira.material.uniforms.uAlto.value = h * pr * 0.5;
   }
 
   /* ---------- toque ---------- */
@@ -564,9 +653,20 @@ export class Cais {
     this.avisa('ar', { p: V().copy(o).addScaledVector(d, 40) });
   }
 
+  get mostraArma() {
+    return !!VISTAS[this.pagina]?.arma;
+  }
   vai(pagina) {
+    const era = this.mostraArma;
     this.pagina = pagina;
     this.zoom = 1;
+    // da doca para a bancada a câmera corta, não atravessa o cenário
+    if (era !== this.mostraArma) {
+      this.salta = true;
+      this.kV = this.mostraArma ? 1 : 0;
+      this.giro = this.mostraArma ? 0 : POSE;
+      this.vGiro = 0;
+    }
   }
 
   /** anda um quadro; gira o personagem com inércia e leva a câmera até a vista da página */
@@ -597,7 +697,7 @@ export class Cais {
       k = 1 - exp(-dt * (calmo ? 30 : 4.2)),
       L = this.livre(),
       deitado = this.w > this.h,
-      fov = deitado ? 31 : 44,
+      fov = deitado ? 27 : 40,
       F = this.h / (2 * Math.tan((fov * PI) / 360));
     this.zoomA += (this.zoom - this.zoomA) * min(1, dt * 9);
     const z = max(0, this.zoomA - 1);
@@ -609,7 +709,7 @@ export class Cais {
       d = (larg * F) / min(L.w * alvo.larg, L.h * 1.5) / this.zoomA;
     } else {
       c = [0, mis(alvo.alvo, 1.6, min(1, z * 0.9)), 0];
-      d = (1.86 * F) / (alvo.corpo * L.h * this.zoomA);
+      d = (alvo.cabe * F) / (L.h * this.zoomA);
     }
     d = lim(d, 0.55, 14);
     if (this.salta) {
@@ -636,6 +736,7 @@ export class Cais {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.domo.position.copy(cam.position);
+    this.estudio(TA.set(v.x, alvo.arma ? v.y : 1, v.z));
   }
 
   solda(dt, calmo) {
@@ -678,13 +779,19 @@ export class Cais {
     this.brasa.geometry.attributes.position.needsUpdate = this.brasa.geometry.attributes.t.needsUpdate = true;
   }
 
-  /** desenha: primeiro o reflexo, visto de baixo do chão, depois a tela */
+  /** desenha: a sombra dele nele mesmo, o reflexo visto de baixo do chão, o fundo desfocado e, por cima, quem está na frente */
   desenha() {
     const r = this.r,
       c = this.cam,
       e = this.camEsp,
+      cena = this.cena,
       chao = this.pecas.chao,
-      U = this.U;
+      U = this.U,
+      G = this.G,
+      f = this.frente;
+    f.length = 0;
+    for (const o of cena.children) if (o !== G && o.visible && !o.isLight) f.push(o);
+    this.sombraPropria();
     r.toneMappingExposure = this.abre ?? this.H.abre;
     e.position.set(c.position.x, -c.position.y, c.position.z);
     e.up.set(0, -1, 0);
@@ -699,14 +806,47 @@ export class Cais {
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(e.projectionMatrix)
       .multiply(e.matrixWorldInverse);
-    chao.visible = false;
+    chao.visible = this.poeira.visible = false;
     r.setRenderTarget(this.rtEsp);
     r.clear();
-    r.render(this.cena, e);
-    r.setRenderTarget(null);
+    r.render(cena, e);
     chao.visible = true;
     U.uTemEsp.value = 1;
+    for (const o of f) o.visible = false;
+    r.setRenderTarget(this.foco.fundo);
+    r.clear();
+    r.render(cena, c);
+    this.foco.desfoca(c, TA.set(this.v.x, this.v.y, this.v.z).distanceTo(c.position), this.borrao);
+    for (const o of f) o.visible = true;
+    // um clarão suave atrás da arma, para o contorno dela aparecer
+    this.foco.U.uHalo.value.set(this.v.cx / this.w, 1 - this.v.cy / this.h, this.w / this.h, 0.2 * (this.kV ?? 0));
+    r.setRenderTarget(this.foco.liso ?? null);
+    this.naFrente(c, this.foco.quadro);
+    this.foco.mostra();
+  }
+  /** só quem está na frente, sobre o quadro de fundo dado */
+  naFrente(c, fundo) {
+    const r = this.r,
+      velho = r.autoClear;
+    this.G.visible = false;
+    fundo.visible = r.autoClear = true;
+    r.toneMappingExposure = this.abreH ?? this.H.abreH;
     r.render(this.cena, c);
+    r.autoClear = velho;
+    fundo.visible = false;
+    this.G.visible = true;
+  }
+  sombraPropria() {
+    const r = this.r,
+      cena = this.cena;
+    this.G.visible = this.poeira.visible = false;
+    cena.overrideMaterial = this.matS;
+    r.setRenderTarget(this.rtSomb);
+    r.clear();
+    r.render(cena, this.camS);
+    r.setRenderTarget(null);
+    cena.overrideMaterial = null;
+    this.G.visible = this.poeira.visible = true;
   }
 
   /** devolve a memória da placa de vídeo quando a partida começa */
@@ -720,7 +860,15 @@ export class Cais {
       this.U[k].value = null;
     }
     this.camadas?.dispose();
-    for (const k of ['rtCeu', 'rtLuz', 'rtEsp', 'rtAmb']) {
+    this.foco?.solta();
+    this.foco = null;
+    if (this.poeira) {
+      this.cena.remove(this.poeira);
+      this.poeira.geometry.dispose();
+      this.poeira.material.dispose();
+      this.poeira = null;
+    }
+    for (const k of ['rtCeu', 'rtLuz', 'rtEsp', 'rtAmb', 'rtSomb']) {
       this[k]?.dispose();
       this[k] = null;
     }

@@ -1,5 +1,6 @@
 // O mapa: malha compacta, texturas comprimidas, luz assada, sombra do sol e céu.
 import * as T from './lib/tres.js';
+import { GL_DESENHO, GL_ROUPA } from './visual.js';
 /** quantas lâmpadas acesas entram na conta de cada ponto, à noite */
 const LAMPADAS = 4;
 const GL_COMUM = /* glsl */ `
@@ -41,15 +42,15 @@ vec3 pintado(vec3 c, float claro) {
 /** coloca a luz assada (mundo) ou a das sondas (coisas que se mexem) num material do three.js */
 export function comLuz(m, uni, vivo) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uni, m.userData.tom); const c = T.ShaderChunk, tom = !!m.userData.tom;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vNm;${tom ? 'varying vec3 vObj; uniform mat4 uGrude;' : ''}${vivo ? '' : 'attribute vec4 luz; attribute vec2 uvl; varying vec4 vLuz; varying vec2 vUvl;'}`).replace('#include <project_vertex>', `#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal;${tom ? 'vObj = (uGrude * modelMatrix * vec4(position, 1.)).xyz;' : ''}${vivo ? '' : 'vLuz = luz; vUvl = uvl;'}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GL_COMUM}${vivo ? 'uniform vec3 uSonda[6];' : 'uniform sampler2D tLuz; varying vec4 vLuz; varying vec2 vUvl;'}${tom ? GL_TOM : ''}`)
-      .replace('#include <map_fragment>', tom ? '#include <map_fragment>\n if (uTom.x > 0.) diffuseColor.rgb = pintado(diffuseColor.rgb, uClaro);' : '#include <map_fragment>')
-      .replace('#include <metalnessmap_fragment>', tom ? '#include <metalnessmap_fragment>\n if (uTom.x > 0. && uTom.y >= 0.) { metalnessFactor = mix(metalnessFactor, uTom.y, .85 * uTom.x); roughnessFactor = mix(roughnessFactor, uTom.z, .65 * uTom.x); }' : '#include <metalnessmap_fragment>')
+    Object.assign(s.uniforms, uni, m.userData.tom, m.userData.roupa); const c = T.ShaderChunk, tom = !!m.userData.tom, roupa = !!m.userData.roupa;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vNm;${tom ? 'varying vec3 vObj; uniform mat4 uGrude;' : ''}${roupa ? 'attribute float parte; varying float vParte; varying vec3 vRep;' : ''}${vivo ? '' : 'attribute vec4 luz; attribute vec2 uvl; varying vec4 vLuz; varying vec2 vUvl;'}`).replace('#include <project_vertex>', `#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal;${tom ? 'vObj = (uGrude * modelMatrix * vec4(position, 1.)).xyz;' : ''}${roupa ? 'vParte = parte; vRep = position;' : ''}${vivo ? '' : 'vLuz = luz; vUvl = uvl;'}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GL_COMUM}${vivo ? 'uniform vec3 uSonda[6];' : 'uniform sampler2D tLuz; varying vec4 vLuz; varying vec2 vUvl;'}${tom || roupa ? GL_DESENHO : ''}${tom ? GL_TOM : ''}${roupa ? GL_ROUPA : ''}`)
+      .replace('#include <map_fragment>', tom ? '#include <map_fragment>\n if (uTom.x > 0.) diffuseColor.rgb = pintado(diffuseColor.rgb, uClaro);' : roupa ? '#include <map_fragment>\n#include <color_fragment>\n diffuseColor.rgb = roupa(diffuseColor.rgb);' : '#include <map_fragment>').replace('#include <color_fragment>\n#include <alphamap_fragment>', roupa ? '#include <alphamap_fragment>' : '#include <color_fragment>\n#include <alphamap_fragment>')
+      .replace('#include <metalnessmap_fragment>', tom ? '#include <metalnessmap_fragment>\n if (uTom.x > 0. && uTom.y >= 0.) { metalnessFactor = mix(metalnessFactor, uTom.y, .85 * uTom.x); roughnessFactor = mix(roughnessFactor, uTom.z, .65 * uTom.x); }' : roupa ? '#include <metalnessmap_fragment>\n if (gCamo.w > 0.) { metalnessFactor = mix(metalnessFactor, 1., gCamo.w); roughnessFactor = mix(roughnessFactor, .30, .8 * gCamo.w); }' : '#include <metalnessmap_fragment>')
       .replace('#include <lights_fragment_begin>', c.lights_fragment_begin.replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '#if UNROLLED_LOOP_INDEX == 0\n directLight.color *= sombraViva();\n#endif\n directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'))
       .replace('#include <lights_fragment_maps>', mapasLuz(vivo ? 'vec3 q2 = nW * nW; vec3 luzAqui = q2.x * (nW.x > 0. ? uSonda[0] : uSonda[1]) + q2.y * (nW.y > 0. ? uSonda[2] : uSonda[3]) + q2.z * (nW.z > 0. ? uSonda[4] : uSonda[5]);' : 'vec3 luzAqui = abreLuz(mix(vLuz.rgb, texture2D(tLuz, vUvl).rgb, step(.5, vLuz.a)));', vivo ? '1.9' : '1.2'));
   };
-  m.customProgramCacheKey = () => (vivo ? 'vivo' : 'mundo') + (m.userData.tom ? '+tom' : ''); return m;
+  m.customProgramCacheKey = () => (vivo ? 'vivo' : 'mundo') + (m.userData.tom ? '+tom' : '') + (m.userData.roupa ? '+roupa' : ''); return m;
 }
 /** prepara um material para receber tons; claro ajusta o quanto a textura de origem é escura */
 export function comTom(m, claro = 1) { m.userData.tom ??= { uTons: { value: Array.from({ length: 4 }, () => new T.Color()) }, uTom: { value: new T.Vector4(0, -1, 0.5, 0) }, uClaro: { value: claro } }; return m; }

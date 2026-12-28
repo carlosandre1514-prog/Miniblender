@@ -1,6 +1,7 @@
 // O operador: esqueleto, camadas de animação, mira do tronco, arma na mão e braço esquerdo ajustado a cada arma.
 import * as T from './lib/tres.js';
 import { comLuz, comTom, pinta } from './mundo.js';
+import { uniformesDaRoupa, poeParte, parteDosBracos, pintaRoupa } from './visual.js';
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|thigh|shin|foot|toes|Apoio_do_joelho)/, limpa = (s) => s.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
 /** onde a mão esquerda segura cada arma, a partir do centro da empunhadura, e o que mais muda de uma para outra. A M4A1 é a medida de base */
 export const ARMAS = [
@@ -29,10 +30,12 @@ class Camada {
   get acao() { return this.a.get(this.nome); }
 }
 export class Operador {
-  constructor(gltf, uni, cena) {
-    this.uni = uni; this.raiz = new T.Group(); this.corpo = gltf.scene; this.raiz.add(this.corpo); cena.add(this.raiz); this.cena = cena; this.o = {}; this.malhas = []; this.vivos = [];
+  /** pecas: de abrePecas, diz a que peça da roupa cada vértice pertence */
+  constructor(gltf, uni, cena, pecas) {
+    this.uni = uni; this.roupa = uniformesDaRoupa(); this.raiz = new T.Group(); this.corpo = gltf.scene; this.raiz.add(this.corpo); cena.add(this.raiz); this.cena = cena; this.o = {}; this.malhas = []; this.vivos = [];
     for (const c of gltf.animations) for (const t of c.tracks) { const i = t.name.lastIndexOf('.'), n = OSSO[t.name.slice(0, i)]; if (n) t.name = n + t.name.slice(i); }
     this.corpo.traverse((o) => { o.name = OSSO[o.name] ?? o.name; this.o[o.name] = o; if (o.isMesh) { this.malhas.push(o); this.veste(o); } });
+    for (const m of this.malhas) poeParte(m, m.isSkinnedMesh && !/lente/.test(m.material.name) ? pecas?.(m.material.name, m.geometry.attributes.position.count) : null);
     this.mix = new T.AnimationMixer(this.corpo); this.clipes = gltf.animations; const bx = (n) => BAIXO.test(n), nv = (n) => /^(Eixo_do_braço|Trilho_do_braço|Eixo_da_ponte)$/.test(n); this.camadaNoite = () => new Camada(this.mix, gltf.animations.filter((c) => /visão noturna/.test(c.name)), nv);
     this.baixo = new Camada(this.mix, gltf.animations, bx); this.cima = new Camada(this.mix, gltf.animations, (n) => !bx(n) && !nv(n));
     this.E = this.o['Encaixe_da_arma']; this.rep = {}; for (const n of ['eixo_carregador', 'eixo_carregador_novo', 'eixo_ferrolho', 'eixo_gatilho', 'eixo_retem', 'eixo_retem_ferrolho', 'eixo_alavanca', 'eixo_capsula']) { const o = this.o[n]; if (o) this.rep[n] = { o, p: o.position.clone(), q: o.quaternion.clone() }; }
@@ -43,7 +46,7 @@ export class Operador {
   /** braços com mais malha e textura, para a primeira pessoa: mesmos ossos, mesmo movimento */
   bracosDePerto(gltf) {
     const L = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((m) => m.isSkinnedMesh && L.push(m)); this.perto = L;
-    for (const m of L) { const ossos = m.skeleton.bones.map((b) => this.o[OSSO[b.name] ?? b.name]); if (ossos.some((b) => !b)) throw new Error('braços: osso que falta'); const k = m.skeleton.boneInverses; this.corpo.add(m); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); m.bind(new T.Skeleton(ossos, k), new T.Matrix4()); this.veste(m); m.visible = false; }
+    for (const m of L) { const ossos = m.skeleton.bones.map((b) => this.o[OSSO[b.name] ?? b.name]); if (ossos.some((b) => !b)) throw new Error('braços: osso que falta'); const k = m.skeleton.boneInverses; this.corpo.add(m); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); m.bind(new T.Skeleton(ossos, k), new T.Matrix4()); parteDosBracos(m); this.veste(m); m.visible = false; }
     // do cotovelo para cima o braço é parte da camisa: entra só o pedaço preso ao braço, sem o tronco
     for (const v of this.malhas) if (/bracos/i.test(v.material.name)) {
       const g = v.geometry, J = g.attributes.skinIndex, W = g.attributes.skinWeight, X = g.index, B = v.skeleton.bones.map((b) => /upperarm|UpperArm/.test(b.name)), I = [], q = (i) => { let k = 0; for (let c = 0; c < 4; c++) if (B[J.getComponent(i, c)]) k += W.getComponent(i, c); return k; };
@@ -53,9 +56,9 @@ export class Operador {
   }
   /** a pistola que está na mão é a própria Glock do arsenal */
   get glock() { return !!(this.info?.pistola && this.w?.pistola); }
-  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { if (/^OPERADOR/.test(m.name) && !/lente/.test(m.name)) comTom(m, 1.5); comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
-  /** cor da farda no corpo e nos braços da primeira pessoa */
-  farda(tons) { for (const m of [...this.malhas, ...(this.perto ?? [])]) for (const k of [m.material].flat()) if (/^OPERADOR/.test(k.name)) pinta(k, tons); }
+  veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { if (/^(OPERADOR|BRACOS)/.test(m.name)) m.userData.roupa = this.roupa; comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
+  /** roupa do corpo e dos braços da primeira pessoa */
+  farda(partes) { pintaRoupa(this.roupa, partes); }
   /** pintura de uma arma já aberta */
   pintaArma(id, tons, p) { this.armas.get(id)?.g.traverse((o) => { if (o.isMesh) for (const k of [o.material].flat()) pinta(k, tons, p); }); }
   poeArma(info, gltf) {

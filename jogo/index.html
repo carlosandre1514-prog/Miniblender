@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Jogo de tiro</title>
-<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa para celular e computador. Abre numa tela inicial em 3D: o personagem num dique seco molhado, diante da proa de um navio, de dia, no fim da tarde ou à noite. Dali se escolhe nick e foto, arma, pintura, farda e personagem, com loja e mercado de moedas ganhas na partida. A partida é um treino com alvos no mapa Doca 7.">
+<meta name="claude:search" content="Jogo de tiro em primeira e terceira pessoa para celular e computador. Abre numa tela inicial em 3D: o personagem num dique seco molhado, diante da proa de um navio, de dia, no fim da tarde ou à noite. Dali se escolhe nick e foto, skin do personagem, arma e pintura, com loja, mercado com ofertas do dia e moedas ganhas na partida; cada item aparece em 3D no próprio personagem ou na arma. A partida é um treino com alvos no mapa Doca 7.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1b1413">
+<meta name="theme-color" content="#0b0e12">
 <script src="giro.js"></script>
 <link rel="preload" href="letras/titulo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="jogo.css">
@@ -35,35 +35,32 @@
   <div id="lCartaz"></div>
   <div id="lPalco" aria-label="Personagem em 3D: arraste para girar, toque nele para ver um movimento"></div>
   <header id="lTopo">
-    <button id="lPerfil" data-pagina="perfil"><img data-foto alt=""><span><b id="lNick">Jogador</b><small id="lLinha"></small></span></button>
+    <button id="lPerfil" data-pagina="perfil"><span class="foto"><img data-foto alt=""><em id="lNivel" title="Nível">1</em></span><span class="quem"><b id="lNick">Jogador</b><i id="lBarra"></i><small id="lLinha"></small></span></button>
+    <div id="lOnde" hidden><button id="lVolta" data-pagina="inicio" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lTitulo"></h2></div>
     <div id="lBolsa">
       <span id="lMoedas" class="moeda" aria-label="Moedas"><i></i><span>0</span></span>
       <button data-pagina="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
     </div>
   </header>
   <h1 id="lNome" hidden></h1>
+  <button id="lOferta" data-pagina="mercado" hidden><canvas></canvas><small>Oferta de hoje</small><b id="lOfertaNome"></b><span id="lOfertaPor"></span></button>
+  <button id="lArma" data-pagina="arsenal" aria-label="Arma na mão: abrir o arsenal"><canvas></canvas><b id="lArmaNome"></b><small id="lArmaCor"></small></button>
   <nav id="lPortas" aria-label="Lugares">
-    <button data-pagina="loja"><img src="dados/lobby/porta-loja.webp" alt=""><b>Loja</b></button>
-    <button data-pagina="mercado"><img src="dados/lobby/porta-mercado.webp" alt=""><b>Mercado</b></button>
-    <button data-pagina="arsenal"><img src="dados/lobby/porta-arsenal.webp" alt=""><b>Arsenal</b></button>
-    <button data-pagina="personagem"><img src="dados/lobby/porta-personagem.webp" alt=""><b>Personagem</b></button>
+    <button data-pagina="personagem"><svg class="cheio" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500c-5 0-8.300 3.200-8.300 8v3.200h2v1.500h12.600v-1.500h2v-3.200c0-4.800-3.300-8-8.300-8zM13.300 3h5.400v4.300h-5.400zM10.200 16.800c.3 3.600 2.500 6 5.800 6s5.500-2.400 5.800-6l-3.900 1.600h-3.800zM10.600 22.200c-4.300.8-7.100 3-7.900 7.300h26.600c-.8-4.300-3.600-6.500-7.900-7.300-1.200 1.700-3.100 2.600-5.400 2.600s-4.200-.9-5.400-2.600z"/></svg><b>Personagem</b></button>
+    <button data-pagina="arsenal"><i class="fuzil" aria-hidden="true"></i><b>Arsenal</b></button>
+    <button data-pagina="loja"><svg class="cheio" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 4.500h4.300l1.200 4H29l-2.900 11.300H10.400l.7 2.700h14.600v2.600H9L4.900 7.100H2zM12 27a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM26.300 27a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z" transform="translate(1)"/></svg><b>Loja</b></button>
+    <button data-pagina="mercado"><svg class="cheio" viewBox="0 0 32 32" aria-hidden="true"><path d="M20.500 3l8.500 7.300-8.500 7.300v-4.500H3V7.500h17.500zM11.500 14.400v4.500H29v5.600H11.500V29L3 21.700z"/></svg><b>Mercado</b></button>
   </nav>
   <section id="lPartida">
-    <div id="lEscolha">
-      <p id="lMapa"></p>
-      <div id="lHora" role="group" aria-label="Hora do dia">
-        <button data-hora="dia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button>
-        <button data-hora="tarde"><svg viewBox="0 0 24 24"><path d="M2.500 17h19M7.500 17a4.500 4.500 0 0 1 9 0M12 6v3M4.700 9.700l2 2M19.300 9.700l-2 2M6 20.500h12"/></svg></button>
-        <button data-hora="noite"><svg viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
-      </div>
+    <div id="lLocal"><p><small>Mapa</small><b id="lMapa"></b></p></div>
+    <div id="lHora" role="group" aria-label="Hora do dia">
+      <button data-hora="dia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button>
+      <button data-hora="tarde"><svg viewBox="0 0 24 24"><path d="M2.500 17h19M7.500 17a4.500 4.500 0 0 1 9 0M12 6v3M4.700 9.700l2 2M19.300 9.700l-2 2M6 20.500h12"/></svg></button>
+      <button data-hora="noite"><svg viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
     </div>
     <button id="entrar"><b>Iniciar partida</b><small id="fase" role="status">Carregando</small></button>
   </section>
-  <section id="lPainel" hidden>
-    <header><button id="lVolta" data-pagina="inicio" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lTitulo"></h2></header>
-    <div id="lCorpo"></div>
-    <footer id="lPe"></footer>
-  </section>
+  <section id="lPainel" hidden></section>
   <p id="lAviso" role="status"></p>
 </main>
 <dialog id="lTeclado"><form method="dialog"><label for="lEscreve"></label><input id="lEscreve" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="acao">Pronto</button></form></dialog>

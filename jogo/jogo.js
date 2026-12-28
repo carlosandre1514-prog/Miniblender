@@ -7,9 +7,11 @@ import { Luneta } from './luneta.js';
 import { som, ligaSom, volume } from './som.js';
 import { Lobby } from './lobby/lobby.js';
 import { Cais } from './lobby/cena.js';
+import { Fotos } from './lobby/fotos.js';
 import { PAGA, FARDAS } from './lobby/itens.js';
 import { NIVEIS, detecta, Resolucao } from './nivel.js';
 import { devolve } from './piscina.js';
+import { abrePecas } from './visual.js';
 import * as memoria from './memoria.js';
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = T.MathUtils.clamp, mis = T.MathUtils.lerp, URLQ = new URLSearchParams(location.search);
 const Giro = window.Giro, dedo = Giro.toque; if (dedo) document.body.classList.add('dedo');
@@ -35,7 +37,7 @@ const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: N.msaa, power
 const cena = new T.Scene(); cena.fog = new T.Fog('#a9b6c2', 60, 420); const cam = new T.PerspectiveCamera(70, 1, 0.045, 700); cam.layers.enable(0); cena.add(cam);
 const camA = new T.PerspectiveCamera(62, 1, 0.012, 8); camA.layers.set(1); cena.add(camA); // câmera dos braços e da arma em primeira pessoa
 const resol = new Resolucao({ fps: N.fps });
-function mede() { const w = Giro.w, h = Giro.h, p = Math.min(devicePixelRatio || 1, N.nitidez) * Aj.escala * resol.k; render.setPixelRatio(p); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); cais?.mede(w, h, p); tLivre = 0; } addEventListener('resize', () => mede());
+function mede() { const w = Giro.w, h = Giro.h, p = Math.min(devicePixelRatio || 1, lobby?.aberto ? Math.max(1.6, N.nitidez) : N.nitidez) * Aj.escala * resol.k; render.setPixelRatio(p); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); cais?.mede(w, h, p); tLivre = 0; } addEventListener('resize', () => mede());
 const ktx = new T.KTX2Loader().setTranscoderPath('lib/').setWorkerLimit(fraco ? 2 : 4).detectSupport(render), abreK = (b) => new Promise((f, n) => ktx.parse(b, f, n)), gltf = new T.GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(T.MeshoptDecoder);
 let mundo, fis, op, pronto = false, jogando = false; // pronto: tudo baixado; jogando: fora da tela inicial
 /* ---------- jogador ---------- */
@@ -136,7 +138,7 @@ function planta() { base.width = 78 * MK; base.height = 64 * MK; const c = base.
 function desenhaMini() { const w = 300, h = 250, z = 0.62, x = (J.p.x + 39) * MK, y = (J.p.z + 32) * MK; mx.clearRect(0, 0, w, h); mx.save(); mx.translate(w / 2, h / 2); mx.scale(z / 0.62, z / 0.62); mx.rotate(J.yaw - Math.PI); mx.drawImage(base, -x, -y); mx.fillStyle = '#d8622a'; for (const a of alvos) if (a.caido <= 0) { mx.beginPath(); mx.arc((a.o.position.x + 39) * MK - x, (a.o.position.z + 32) * MK - y, 4, 0, 7); mx.fill(); } mx.restore(); mx.fillStyle = '#7fd4ff'; mx.beginPath(); mx.moveTo(w / 2, h / 2 - 13); mx.lineTo(w / 2 + 9, h / 2 + 9); mx.lineTo(w / 2, h / 2 + 4); mx.lineTo(w / 2 - 9, h / 2 + 9); mx.fill(); let m = 1e9, q = ''; for (const n in LUG) { const p = mundo.J.nos[n]?.at; if (!p) continue; const d = Math.hypot(p[0] - J.p.x, p[2] - J.p.z) + Math.abs(p[1] - J.p.y) * 4; if (d < m) { m = d; q = LUG[n]; } } if (q && $('lugar').textContent !== q) $('lugar').textContent = q; }
 /* ---------- sombra do que se mexe ---------- */
 const somb = { cam: new T.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.5, 12), rt: new T.WebGLRenderTarget(1024, 1024, { depthTexture: new T.DepthTexture(1024, 1024, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }), mat: new T.MeshDepthMaterial() };
-function sombra() { if (!op.E) return; mundo.uni.tSomb.value ??= somb.rt.depthTexture; const S = mundo.J.sol, c = somb.cam, a = V(J.p.x, J.p.y + 0.95, J.p.z); c.position.set(a.x + S[0] * 5, a.y + S[1] * 5, a.z + S[2] * 5); c.lookAt(a); c.updateMatrixWorld(); mundo.uni.mSomb.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); mundo.uni.uSomb.value = 1; const v = [mundo.grupo.visible, mundo.domo.visible, furos.m.visible, clarao.visible, cena.environment, cena.fog], esc = op.malhas.map((m) => m.visible); op.malhas.forEach((m) => (m.visible = true)); mundo.grupo.visible = mundo.domo.visible = furos.m.visible = clarao.visible = false; const al = alvos.map((a) => a.o.visible); alvos.forEach((a) => (a.o.visible = false)); for (const p of poeiras) p.s.material.visible = false; for (const r of rastros) r.l.material.visible = false; cena.overrideMaterial = somb.mat; const st = render.shadowMap.enabled; render.shadowMap.autoUpdate = false; render.setRenderTarget(somb.rt); render.clear(); render.render(cena, c); render.setRenderTarget(null); cena.overrideMaterial = null; [mundo.grupo.visible, mundo.domo.visible, furos.m.visible, clarao.visible] = v; op.malhas.forEach((m, i) => (m.visible = esc[i])); alvos.forEach((a, i) => (a.o.visible = al[i])); for (const p of poeiras) p.s.material.visible = true; for (const r of rastros) r.l.material.visible = true; void st; }
+function sombra() { if (!op.E) return; mundo.uni.tSomb.value = somb.rt.depthTexture; const S = mundo.J.sol, c = somb.cam, a = V(J.p.x, J.p.y + 0.95, J.p.z); c.position.set(a.x + S[0] * 5, a.y + S[1] * 5, a.z + S[2] * 5); c.lookAt(a); c.updateMatrixWorld(); mundo.uni.mSomb.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); mundo.uni.uSomb.value = 1; const v = [mundo.grupo.visible, mundo.domo.visible, furos.m.visible, clarao.visible, cena.environment, cena.fog], esc = op.malhas.map((m) => m.visible); op.malhas.forEach((m) => (m.visible = true)); mundo.grupo.visible = mundo.domo.visible = furos.m.visible = clarao.visible = false; const al = alvos.map((a) => a.o.visible); alvos.forEach((a) => (a.o.visible = false)); for (const p of poeiras) p.s.material.visible = false; for (const r of rastros) r.l.material.visible = false; cena.overrideMaterial = somb.mat; const st = render.shadowMap.enabled; render.shadowMap.autoUpdate = false; render.setRenderTarget(somb.rt); render.clear(); render.render(cena, c); render.setRenderTarget(null); cena.overrideMaterial = null; [mundo.grupo.visible, mundo.domo.visible, furos.m.visible, clarao.visible] = v; op.malhas.forEach((m, i) => (m.visible = esc[i])); alvos.forEach((a, i) => (a.o.visible = al[i])); for (const p of poeiras) p.s.material.visible = true; for (const r of rastros) r.l.material.visible = true; void st; }
 /** em primeira pessoa, braços e arma são desenhados por cima do mundo, com a câmera quase encostada neles */
 let camadaFp = null, armaFp = null, lun = null; const velho = { yaw: 0, pitch: 0 };
 function desenha(dt) {
@@ -157,12 +159,12 @@ function niveisNa(alvo) {
 const pintaArma = (id) => { const p = lobby.bolsa.pintura(id); op.pintaArma(id, p.tons, p.p); };
 const lobby = new Lobby({
   armas: ARMAS, toque: dedo, arma: () => arma, ocupado: () => !!J.acao || carregando || !op, troca, ajustes: faixas, perfil: Aj, guarda,
-  clique: () => { ligaSom(); som.clique(1500, 0.2); }, caixa: () => som.caixa(), veste: (f) => op?.farda(f.tons), pinta: (id, p) => op?.pintaArma(id, p.tons, p.p),
+  clique: () => { ligaSom(); som.clique(1500, 0.2); }, caixa: () => som.caixa(), veste: (f, brilha) => { op?.farda(f.partes); if (brilha && !calmo) D.brilho = 1; }, foto: (i, w, h) => fotos.pede(i, w, h), semFotos: () => fotos.esvazia(), pinta: (id, p) => op?.pintaArma(id, p.tons, p.p),
   hora: () => (trocaHora = 1.6), vista: (p) => { cais?.vai(p); tLivre = 0; }, comeca: () => entraNaPartida(), tentaDeNovo: () => carregaPartida(),
 });
-const cais = new Cais({ render, le: (u, t) => passo(u, t), ktx: abreK, leve: N.lobbyLeve }); let area = null; cais.livre = () => (area && tLivre-- > 0 ? area : ((tLivre = 24), (area = lobby.livre())));
+const cais = new Cais({ render, le: (u, t) => passo(u, t), ktx: abreK, leve: N.lobbyLeve }); let area = null; const fotos = new Fotos({ render, cais, op: () => op, mundo: () => mundo, arma: () => arma, medeArma: () => medeArma(), devolve: () => lobby.repoe() }); cais.livre = () => (area && tLivre-- > 0 ? area : ((tLivre = 24), (area = lobby.livre())));
 /** gestos de quem está na doca: tocar nele, no fundo ou no navio */
-const D = { mira: -9, yaw: 0, pitch: 0, vira: 0, sobe: 0, gesto: 0 }; const GESTOS = ['Recarregar', 'Ativar visão noturna', 'Desativar visão noturna'];
+const D = { mira: -9, yaw: 0, pitch: 0, vira: 0, sobe: 0, gesto: 0, brilho: 0 }; const GESTOS = ['Recarregar', 'Ativar visão noturna', 'Desativar visão noturna'];
 function tocou(oque, q) {
   ligaSom();
   if (oque === 'navio') { som.buzina(); cais.batida = 1; }
@@ -174,22 +176,24 @@ const eLobby = { yaw: 0, pitch: 0, giroPernas: 0, aponta: false, passoAgachado: 
 function passoLobby(dt) {
   lobby.quadro(dt); if (!cais.pronto || !op) return;
   if (trocaHora > 0) { trocaHora -= dt; cais.hora(lobby.hora, trocaHora > 0 ? 1 - Math.exp(-dt * 4.5) : 1); }
-  const arsenal = lobby.pagina === 'arsenal', mirando = tempo < D.mira && !arsenal, pist = arma.pistola; cais.ilumina(mundo.uni, arsenal ? 1 : 0); cais.vitrine(arsenal, dt); J.yaw = mirando ? D.yaw : cais.giro; J.corpo = mirando ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 8) : tempo < D.mira + 0.8 ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 7) : cais.giro;
+  const arsenal = cais.mostraArma, mirando = tempo < D.mira && !arsenal, pist = arma.pistola; cais.ilumina(mundo.uni, arsenal); cais.vitrine(arsenal, dt); J.yaw = mirando ? D.yaw : cais.giro; J.corpo = mirando ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 8) : tempo < D.mira + 0.8 ? J.corpo + dif(J.yaw, J.corpo) * Math.min(1, dt * 7) : cais.giro;
   if (J.acao && tempo > J.fimAcao) { const f = J.acao.fim; J.acao = null; op.cima.nome = ''; f?.(); }
-  op.raiz.visible = !arsenal;
+  op.raiz.visible = !arsenal; if (D.brilho > 0) { D.brilho = Math.max(0, D.brilho - dt * 3.4); mundo.uni.uAmb.value.addScalar(5 * D.brilho * D.brilho); }
   if (op.raiz.visible || arsenal) {
     const b = pist ? 'Mirar pistola' : mirando ? 'Mirar' : 'Arma baixa'; op.baixo.toca(b, { some: 0.25 }); if (!J.acao) op.cima.toca(b, { some: 0.25, junto: op.baixo });
     // a cabeça acompanha o dedo ou o mouse
     let vx = 0, vy = 0; if (cais.dedo && !mirando && !J.acao && !calmo) { const f = area ?? { x: 0, y: 0, w: Giro.w, h: Giro.h }; vx = lim((cais.dedo[0] - f.x - f.w / 2) / Giro.w, -0.5, 0.5) * 1.5; vy = lim((f.y + f.h * 0.2 - cais.dedo[1]) / Giro.h, -0.5, 0.5) * 0.7; } const g = dif(vx, J.corpo), k = Math.min(1, dt * 5); D.vira += ((Math.abs(g) < 1.4 && cais.dedo ? lim(g, -0.9, 0.9) : 0) - D.vira) * k; D.sobe += (vy - D.sobe) * k;
     op.info = arma; op.raiz.position.set(0, 0, 0); op.raiz.rotation.y = J.corpo; Object.assign(eLobby, { yaw: mirando ? J.yaw : J.corpo, pitch: mirando ? D.pitch : D.sobe, aponta: mirando || (!!J.acao && /pistola/.test(J.acao.nome ?? '')), vira: mirando ? 0 : D.vira }); op.quadro(dt, eLobby);
   } else op.arma.visible = false;
-  if (arsenal && op.w) naBancada(); cais.sombra(arsenal ? null : op); cais.quadro(dt, { calmo }); cais.desenha();
+  if (arsenal && op.w) naBancada(); cais.sombra(arsenal ? null : op); if (op.w) fotos.anda(); cais.quadro(dt, { calmo }); cais.desenha();
 }
 /** a arma escolhida gira em cima da bancada */
 const cxArma = new T.Box3(), cArma = V(), tArma = V(), mGiro = new T.Matrix4(), mCentro = new T.Matrix4();
+/** meio, comprimento e altura da arma aberta */
+function medeArma() { const w = op.w; if (!w.meio) { mCentro.copy(op.arma.matrix); op.arma.matrix.identity(); op.arma.updateMatrixWorld(true); cxArma.setFromObject(w.g); w.meio = cxArma.getCenter(V()); cxArma.getSize(tArma); w.comp = tArma.x; w.alto = tArma.y; op.arma.matrix.copy(mCentro); op.arma.updateMatrixWorld(true); } return w; }
 function naBancada() {
-  const w = op.w, b = cais.J.lugar.bancada; if (!w.meio) { op.arma.matrix.identity(); op.arma.updateMatrixWorld(true); cxArma.setFromObject(w.g); w.meio = cxArma.getCenter(V()); w.comp = cxArma.getSize(tArma).x; }
-  cais.compArma = Math.max(0.42, w.comp * 1.06); op.arma.visible = true; mGiro.makeRotationY(cais.giro + 0.84 + Math.PI); /* de lado para a câmera, com um pouco de quina */ mGiro.setPosition(b[0], b[1], b[2]); op.arma.matrix.copy(mGiro).multiply(mCentro.makeTranslation(cArma.copy(w.meio).negate())); op.arma.updateMatrixWorld(true);
+  const w = medeArma(), b = cais.J.lugar.bancada;
+  cais.compArma = Math.max(0.42, w.comp * 1.06); op.arma.visible = true; mGiro.makeRotationY(cais.giro + 0.84 + Math.PI); /* de lado para a câmera, com um pouco de quina */ mGiro.setPosition(b[0], b[1], b[2]); op.arma.matrix.copy(mGiro).multiply(mCentro.makeTranslation(cArma.copy(w.meio).negate())); op.arma.updateMatrixWorld(true); mundo.uni.uGrude.value.copy(op.arma.matrix).invert();
 }
 /** no celular: tela cheia e deitada a partir do primeiro toque. Onde o navegador não deixa, a página já está girada (giro.js) */
 let foiCheia = false; async function telaCheia(quer) { if (!dedo || document.fullscreenElement || (foiCheia && !quer)) return; foiCheia = true; try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {} }
@@ -289,14 +293,14 @@ let horaDoReflexo = ''; function refaz() { const h = lobby.hora; if (h === horaD
 /** primeiro a doca com o operador; a partida desce por trás, com o botão mostrando quanto falta */
 async function comeca() {
   mundo = new Mundo(render, cena, fraco); LISTA = await passo('dados/lista.json', 'json', false); total = LISTA.totais[N.pacote]; const pegadas = passo('dados/pegadas.json', 'json', false);
-  const [, g, a] = await Promise.all([cais.carrega(), passo('dados/operador.glb', 'bin').then((b) => gltf.parseAsync(b, '')), modelo('m4a1mk2')]);
-  op = new Operador(g, mundo.uni, cais.cena); op.nvg = op.camadaNoite(); op.usaPegadas(await pegadas); for (const m of op.malhas) if (/bracos/i.test(m.material.name)) m.userData.braco = true; lun = new Luneta(render, cena); op.poeArma(ARMAS[0], a); lun.poe(ARMAS[0], op.w); op.farda(lobby.bolsa.farda().tons); pintaArma(ARMAS[0].id); op.baixo.toca('Arma baixa', { some: 0 }); op.cima.toca('Arma baixa', { some: 0 });
+  const [, g, a, pc] = await Promise.all([cais.carrega(), passo('dados/operador.glb', 'bin').then((b) => gltf.parseAsync(b, '')), modelo('m4a1mk2'), passo('dados/pecas.bin', 'bin')]);
+  op = new Operador(g, mundo.uni, cais.cena, abrePecas(pc)); op.nvg = op.camadaNoite(); op.usaPegadas(await pegadas); for (const m of op.malhas) if (/bracos/i.test(m.material.name)) m.userData.braco = true; lun = new Luneta(render, cena); op.poeArma(ARMAS[0], a); lun.poe(ARMAS[0], op.w); op.farda(lobby.bolsa.farda().partes); pintaArma(ARMAS[0].id); op.baixo.toca('Arma baixa', { some: 0 }); op.cima.toca('Arma baixa', { some: 0 });
   guardado = { p: J.p.clone(), v: J.v.clone(), yaw: J.yaw, pitch: 0, corpo: J.corpo, primeira: false, agachado: false, chao: true, noite: false }; cais.liga($('lPalco'), tocou); await levaParaDoca(); antes = performance.now(); requestAnimationFrame(quadro); if (!URLQ.has('semmapa')) await carregaPartida();
 }
 async function carregaPartida() {
   try {
     fase('Baixando o mapa'); lobby.erro = null; $('entrar').classList.remove('erro'); if (!mundo.J) await mundo.carrega(passo); fis ??= new Fisica(mundo.colisao, mundo.J.colisao.tipos); if (!clarao) efeitos(); if (!alvos.length) poeAlvos(); for (const l of [mundo.luzSol, luzTiro]) l.layers.enable(1); somb.cam.layers.enable(1); await document.fonts?.load('800 34px "Big Shoulders Display"').catch(() => {}); planta(); fase('Baixando texturas');
-    const [bp] = await Promise.all([op.perto ? null : passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')), mundo.texturas(abreK, passo, LISTA.texturas)]); if (bp) { op.bracosDePerto(bp); op.farda(lobby.bolsa.farda().tons); } fase('Preparando a luz'); await umQuadro();
+    const [bp] = await Promise.all([op.perto ? null : passo('dados/bracos.glb', 'bin').then((b) => gltf.parseAsync(b, '')), mundo.texturas(abreK, passo, LISTA.texturas)]); if (bp) op.bracosDePerto(bp); fase('Preparando a luz'); await umQuadro();
     mundo.luzSol.shadow.needsUpdate = true; const e = render.toneMappingExposure; cam.position.set(2, 7.5, 25); cam.lookAt(6, 1.5, -6); await render.compileAsync(cena, cam).catch(() => {}); render.toneMappingExposure = e; mundo.hora(lobby.hora); refaz(); pronto = true; lobby.partidaPronta();
   } catch (e) { console.error(e); lobby.falhou('A internet falhou. Toque para tentar de novo.'); }
 }
