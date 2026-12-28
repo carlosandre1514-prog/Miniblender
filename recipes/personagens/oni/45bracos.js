@@ -60,8 +60,8 @@ const cotoveleira = cache('oni-cotoveleira', { COT, PUL, RA, v: 5 }, () => {
 /* pano preto do braço, com rugas de anel, e as faixas vermelhas embaixo do cotovelo */
 const SACO = [[-0.012, 0], [0.02, 0.005], [0.04, 0.012], [0.068, 0.031], [0.11, 0.047], [0.15, 0.042], [0.2, 0.038], [0.25, 0.026]].map(([y, w]) => [y, w, 0]);
 const noPano = (a, t, h = 0, liso = 0) => { const s = lerTab(SACO, t)[0] * Math.max(0, -Math.cos(a - 0.12)) ** 1.35; return noAnte(a, t, h - 0.0035 + s + (liso ? 0.2 : 0.35 + s * 26) * (0.0062 * dobra(Math.cos(a) * 1.5 + t * 4, t * 11 + Math.sin(a) * 1.5, 2) + 0.0034 * dobra(Math.sin(a) * 2.6, t * 22 + Math.cos(a), 6)) - s * 0.05); };
-const panoBraco = cache('oni-pano-braco', { RA, SACO, COT, PUL, v: 4 }, () => {
-  const T0 = -0.012, T1 = 0.235, D = vn(vs([0.262, 1.49, -0.01], COT)), XU = vn(vs([1, 0, 0], vm(D, D[0]))), ZU = vx(XU, D), rs = 0.05, anelU = (a, q) => { const c = va(va(COT, vm(D, q)), [-0.004 - 0.012 * S01(0.02, 0.06, q), 0, -0.004]), s = 0.022 * Math.max(0, -Math.cos(a)) ** 1.35 * S01(0.16, 0.02, q), r = rs + s + 0.0065 * dobra(Math.cos(a) * 1.3 + q * 5, q * 13 + Math.sin(a) * 1.5, 9); return va(c, va(vm(XU, Math.cos(a) * r), vm(ZU, Math.sin(a) * r))); };
+const panoBraco = cache('oni-pano-braco', { RA, SACO, COT, PUL, v: 5 }, () => {
+  const T0 = -0.012, T1 = 0.235, D = vn(vs([0.262, 1.49, -0.01], COT)), XU = vn(vs([1, 0, 0], vm(D, D[0]))), ZU = vx(XU, D), rs = 0.046, anelU = (a, q) => { const c = va(va(COT, vm(D, q)), [-0.004 - 0.012 * S01(0.02, 0.06, q), 0, -0.004]), s = 0.022 * Math.max(0, -Math.cos(a)) ** 1.35 * S01(0.16, 0.02, q), r = rs + s + 0.0065 * dobra(Math.cos(a) * 1.3 + q * 5, q * 13 + Math.sin(a) * 1.5, 9); return va(c, va(vm(XU, Math.cos(a) * r), vm(ZU, Math.sin(a) * r))); };
   return gridSurface(96, 132, (i, j) => { const a = i / 96 * TAU, v = j / 132; if (v < 0.66) return noPano(a, lerp(T1, T0, 1 - v / 0.66)); const q = (v - 0.66) / 0.34, u = anelU(a, 0.035 + q * 0.085); return vmx(noPano(a, T1), u, S01(0, 0.42, q)); }, { wrapU: true, flip: true });
 });
 // cintas vermelhas com um vinco no meio: duas atravessadas embaixo do cotovelo, por cima do pano, e duas no punho
