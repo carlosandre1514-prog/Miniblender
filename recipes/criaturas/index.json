@@ -1,0 +1,62 @@
+[
+  {
+    "id": "monstro",
+    "name": "Criador de monstros",
+    "note": "Escolha a espécie e mude corpo, rosto, peças, pele e cores nos controles"
+  },
+  {
+    "id": "oni",
+    "name": "Oni",
+    "note": "Demônio japonês: chifres, presas e cabelo comprido"
+  },
+  {
+    "id": "orc",
+    "name": "Orc",
+    "note": "Bruto de queixo enorme e presas grossas"
+  },
+  {
+    "id": "goblin",
+    "name": "Goblin",
+    "note": "Pequeno, curvado, orelhas e nariz compridos"
+  },
+  {
+    "id": "troll",
+    "name": "Troll",
+    "note": "Gigante barrigudo de braços compridos"
+  },
+  {
+    "id": "demon",
+    "name": "Demônio",
+    "note": "Asas, cascos, cauda e rachaduras de brasa"
+  },
+  {
+    "id": "werewolf",
+    "name": "Lobisomem",
+    "note": "Focinho, juba, garras e pernas de lobo"
+  },
+  {
+    "id": "minotaur",
+    "name": "Minotauro",
+    "note": "Cabeça de touro, chifres largos e cascos"
+  },
+  {
+    "id": "lizardman",
+    "name": "Homem-lagarto",
+    "note": "Escamas, crista de espinhos e cauda grossa"
+  },
+  {
+    "id": "zombie",
+    "name": "Zumbi",
+    "note": "Morto que anda, com a carne aberta"
+  },
+  {
+    "id": "alien",
+    "name": "Alien",
+    "note": "Crânio grande, olhos pretos e dedos compridos"
+  },
+  {
+    "id": "golem",
+    "name": "Golem de pedra",
+    "note": "Blocos de pedra com energia nas juntas"
+  }
+]

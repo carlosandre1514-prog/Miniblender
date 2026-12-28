@@ -11,6 +11,10 @@ export interface Body {
   mesh: Mesh;
   /** quatro ossos por vértice de mesh */ j: Uint8Array;
   /** e a parte de cada um, de 0 a 1 */ w: Float32Array;
+  /** pele pronta: posição de cada ponto e a parte de todos os ossos nele, na ordem de skinI (que começa em 1) */ skin?: {
+    P: Float32Array;
+    w: Float32Array;
+  };
 }
 export interface WeighOpts {
   /** leva a malha para o espaço do corpo */ M?: M4;
@@ -73,8 +77,26 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
     inside = new Uint8Array(nV),
     lead = o.strands ? leads(m) : null;
   let ins = 0;
+  // ponto da própria pele do corpo, no lugar dele: o peso já é conhecido
+  const I = m.attrs.skinI?.data,
+    own = I && b.skin && !lead ? new Uint8Array(nV) : null,
+    nS = b.skin ? b.skin.P.length / 3 : 0,
+    nW = b.skin ? b.skin.w.length / nS : 0;
+  if (own && I)
+    for (let v = 0; v < nV; v++) {
+      const i = I[v] - 1;
+      if (!(i >= 0 && i < nS) || i % 1) continue;
+      const p0: V3 = [m.P[3 * v], m.P[3 * v + 1], m.P[3 * v + 2]],
+        p = M ? xf(M, p0) : p0,
+        S = b.skin!;
+      if (Math.hypot(p[0] - S.P[3 * i], p[1] - S.P[3 * i + 1], p[2] - S.P[3 * i + 2]) > 0.08) continue;
+      let t = 0;
+      for (let j = 0; j < nW; j++) if (!ok || ok[j]) t += W[v * nB + j] = S.w[i * nW + j];
+      if (t > 0.3) own[v] = 1;
+      else W.fill(0, v * nB, v * nB + nB);
+    }
   for (let v = 0; v < nV; v++) {
-    if (lead && lead[v] !== v) continue;
+    if ((lead && lead[v] !== v) || own?.[v]) continue;
     const p0: V3 = [m.P[3 * v], m.P[3 * v + 1], m.P[3 * v + 2]],
       n0: V3 = [N[3 * v], N[3 * v + 1], N[3 * v + 2]],
       p = M ? xf(M, p0) : p0,
@@ -89,7 +111,7 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
   // camada só passando rente a outro membro (a manga ao lado do tronco, uma perna da calça ao lado da outra): vale o lado de fora
   const lined = ins > 0.3 * nV;
   for (let v = 0; v < nV; v++) {
-    if (lead && lead[v] !== v) continue;
+    if ((lead && lead[v] !== v) || own?.[v]) continue;
     const p: V3 = [X[3 * v], X[3 * v + 1], X[3 * v + 2]],
       k = lined && inside[v] ? -1 : 1,
       n: V3 = [k * Y[3 * v], k * Y[3 * v + 1], k * Y[3 * v + 2]];

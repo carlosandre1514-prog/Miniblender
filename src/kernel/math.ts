@@ -215,6 +215,15 @@ export const toHex = (c: V3) =>
     .join('');
 export const s2l = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 export const l2s = (x: number) => (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055);
+export function rgb2hsl([r, g, b]: V3): V3 {
+  const a = Math.max(r, g, b),
+    i = Math.min(r, g, b),
+    d = a - i,
+    l = (a + i) / 2;
+  if (d < 1e-6) return [0, 0, l];
+  const h = a === r ? ((g - b) / d + 6) % 6 : a === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, d / (1 - Math.abs(2 * l - 1)), l];
+}
 export function hsl2rgb(h: number, s: number, l: number): V3 {
   const f = (n: number) => {
     const k = (n + h * 12) % 12;

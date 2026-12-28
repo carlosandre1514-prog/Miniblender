@@ -63,7 +63,8 @@ As texturas são calculadas em 3D na superfície da peça, sem emenda e sem prec
 scatter(malha, n, {dist, density}) devolve pontos; add(nome, folha, material, { instances: pontos, inst: { scale:[0.7,1.2], tilt: 20 } }) repete sem custo; strands(pontos,{length}) faz pelo, cabelo e grama.
 
 ## Pessoas e bichos
-person(nome,{gender,age,height,pose,expression,skin,hair,clothes}) monta gente completa e vestida (guia "pessoas"). Pano que cai e dobra: malha.cloth({collide}) (guia "tecido"). Bichos e criaturas: sdf (guia "sdf").
+person(nome,{gender,age,height,pose,expression,skin,hair,clothes}) monta gente completa e vestida (guia "pessoas"). Pano que cai e dobra: malha.cloth({collide}) (guia "tecido").
+creature(nome,{species,height,size,face,skin,horns,tail,wings,fur,clothes}) monta monstro humanoide com pele, esqueleto e movimentos: oni, orc, goblin, troll, demônio, lobisomem, minotauro, lagarto, zumbi, alien, golem, ou um inventado (guia "criaturas"). Bicho de quatro patas e outras formas: sdf (guia "sdf").
 
 ## Cena
 scene({ light:'estudio|grafite|dia|dourado|nublado|janela|noite|neon', turn, power, exposure, bg, floor, look:'filme|natural|suave', bloom })
@@ -358,6 +359,7 @@ c.mat = mat('glaze', { color: '#7a3b2e' });
 get('Alça').attach('Caneca').mat = c.mat;
 \`\`\``;
 
+import { CRIATURAS } from './creatures.ts';
 import { PESSOAS, TECIDO } from './people.ts';
 
 /** exemplos completos da galeria, preenchidos por quem carrega o guia */
@@ -366,13 +368,14 @@ const T: Record<string, [string, () => string]> = {
   geral: ['visão geral, unidades, processo e resumo de tudo', () => GERAL],
   formas: ['primitivas, 2D, torno, tubos, loft, texto', () => FORMAS],
   malha: ['editar malhas, seleção, booleanas, subdivisão', () => MALHA],
-  sdf: ['formas orgânicas fundidas: bichos, criaturas, junções macias', () => SDF],
+  sdf: ['formas orgânicas fundidas: bichos, junções macias', () => SDF],
   materiais: ['camadas, máscaras, decalques, combinações', MATERIAIS],
-  camadas: ['lista dos 86 materiais e efeitos com todos os parâmetros', CAMADAS],
+  camadas: ['lista dos materiais e efeitos com todos os parâmetros', CAMADAS],
   glsl: ['escrever texturas do zero', () => GLSL],
   espalhar: ['repetição, pelo, cabelo, grama, folhas', () => ESPALHAR],
   tecido: ['simular pano: toalha, cortina, almofada, roupa sob medida', () => TECIDO],
   pessoas: ['corpo humano, rosto, poses, cabelo, roupa', () => PESSOAS],
+  criaturas: ['monstros humanoides: espécies, corpo, peças, pele, esqueleto e movimentos', () => CRIATURAS],
   cena: ['luz, câmera, acabamento', () => CENA],
   editar: ['mudar modelos prontos e usar executar', () => EDITAR],
   critica: ['lista para revisar o render', () => CRITICA],

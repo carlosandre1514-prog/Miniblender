@@ -1,5 +1,6 @@
 import modelos from '../recipes/index.json';
 import armas from '../recipes/armas/index.json';
+import criaturas from '../recipes/criaturas/index.json';
 
 /** Modelos prontos: cada um é uma receita que o próprio Claude escreveu e refinou no estúdio. */
 export interface Sample {
@@ -11,11 +12,11 @@ export interface Sample {
   load: () => Promise<string>;
 }
 type Row = { id: string; name: string; note: string; tipo?: string };
-const code = import.meta.glob(['../recipes/*.js', '../recipes/armas/*.js'], { query: '?raw', import: 'default' }) as Record<
-  string,
-  () => Promise<string>
->;
-const pics = import.meta.glob(['../recipes/*.webp', '../recipes/armas/*.webp'], {
+const code = import.meta.glob(['../recipes/*.js', '../recipes/armas/*.js', '../recipes/criaturas/*.js'], {
+  query: '?raw',
+  import: 'default',
+}) as Record<string, () => Promise<string>>;
+const pics = import.meta.glob(['../recipes/*.webp', '../recipes/armas/*.webp', '../recipes/criaturas/*.webp'], {
   query: '?url',
   import: 'default',
   eager: true,
@@ -28,5 +29,9 @@ const pick = (L: Row[], dir: string, tipo: string): Sample[] =>
     load: code[`${dir}/${g.id}.js`],
   }));
 /** só entram os terminados: o índice de cada pasta lista os que já foram conferidos */
-export const GALLERY: Sample[] = [...pick(armas as Row[], '../recipes/armas', 'Armas'), ...pick(modelos as Row[], '../recipes', 'Modelos')];
+export const GALLERY: Sample[] = [
+  ...pick(armas as Row[], '../recipes/armas', 'Armas'),
+  ...pick(criaturas as Row[], '../recipes/criaturas', 'Criaturas'),
+  ...pick(modelos as Row[], '../recipes', 'Modelos'),
+];
 export const TIPOS = [...new Set(GALLERY.map((g) => g.tipo))];

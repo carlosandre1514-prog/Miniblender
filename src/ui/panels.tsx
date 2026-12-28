@@ -176,7 +176,7 @@ function Library({ onPick, onClose, base }: { onPick: (d: LayerDef) => void; onC
       <input
         class="find"
         type="search"
-        placeholder="Procurar entre 86 materiais"
+        placeholder={`Procurar entre ${swatches.ids.length} materiais`}
         aria-label="Procurar material"
         value={q}
         onInput={(e) => setQ(e.currentTarget.value)}

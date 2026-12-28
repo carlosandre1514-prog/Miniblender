@@ -2,7 +2,7 @@
   {
     "name": "guia",
     "title": "Ler o guia",
-    "description": "Manual da linguagem de modelagem da Forja, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
+    "description": "Manual da linguagem de modelagem da Forja, por tema. Leia 'geral' antes da primeira receita e o tema específico antes de usar um recurso novo: formas, malha, sdf (bichos e formas orgânicas), materiais, camadas (lista de todos os materiais com parâmetros), glsl (textura própria), espalhar (folhas, pelo, repetição), tecido (roupa, toalha, cortina), pessoas, criaturas (monstros humanoides), cena, editar, critica (como revisar um render). 'exemplo:<nome>' traz uma receita completa.",
     "inputSchema": {
       "type": "object",
       "properties": {

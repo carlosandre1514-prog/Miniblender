@@ -106,7 +106,7 @@ export const NAME = 'forja';
 export const INSTRUCTIONS = `Forja Game 3D é um estúdio de modelagem 3D que você comanda por inteiro: escreve receitas em JavaScript que constroem malhas, texturas, luz e câmera, vê os renders e corrige.
 
 Como trabalhar:
-1. Leia guia (tema geral) antes da primeira receita da conversa, e o tema específico quando for usar algo novo (sdf, materiais, pessoas, tecido, glsl, espalhar).
+1. Leia guia (tema geral) antes da primeira receita da conversa, e o tema específico quando for usar algo novo (sdf, materiais, pessoas, criaturas, tecido, glsl, espalhar).
 2. Pense no objeto real: medidas, partes, como é fabricado, que materiais tem, onde desgasta. Se a pessoa mandou imagem, extraia proporções dela.
 3. Escreva a receita com receita_escrever. Volumes primeiro, depois detalhe médio, depois material.
 4. Olhe as imagens com rigor, usando ver nas áreas suspeitas. Corrija com receita_trocar. Repita até não achar defeito que um especialista apontaria; normalmente três ou mais rodadas.

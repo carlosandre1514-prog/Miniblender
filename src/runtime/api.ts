@@ -19,6 +19,7 @@ import { type TextOpts, textShape } from '../kernel/text.ts';
 import * as Hu from '../kernel/human.ts';
 import { type PersonOpts, person } from './person.ts';
 import { type CreatureOpts, creature } from './creature.ts';
+import { BEAST_MOVES, controls } from './controls.ts';
 import { SPECIES } from './species.ts';
 import * as Be from '../kernel/beast.ts';
 import { type LandAll, type PlantAll, type TreeAll, addLand, addPlant, addTree, card, rock, terrain, tree } from './nature.ts';
@@ -597,7 +598,10 @@ export function scope(run: Run): Record<string, any> {
     /** monstro humanoide pronto, com esqueleto: creature('Oni', {species: 'oni', …}) */
     creature: (name: any, o?: CreatureOpts) =>
       typeof name === 'string' || !name ? creature(run, name, o) : creature(run, 'Criatura', name),
+    /** controles na tela para montar um monstro: creature('Monstro', creatureControls('oni')); {pick: false} trava a espécie */
+    creatureControls: (species?: string, o?: any) => controls(run, species, o),
     SPECIES,
+    BEAST_MOVES,
     /** peças soltas de criatura: beast.horn, tusk, claw, hoof, spike, ear, wing, fan, spade, membrane, taper, grow */
     beast: {
       horn: Be.horn,
@@ -922,6 +926,8 @@ export function inspect(run: Run, deep: boolean): Report[] {
         seen.add(j);
         q.push(j);
       }
+  // língua, olho e fivela presos a um osso acompanham o corpo mesmo com uma folga pequena
+  const bones = new Set(L.flatMap((p) => p.rig?.joints ?? []));
   L.forEach((p, i) => {
     if (seen.has(i)) return;
     let d = Infinity,
@@ -934,6 +940,7 @@ export function inspect(run: Run, deep: boolean): Report[] {
           k = j;
         }
       }
+    if (p.parent && bones.has(p.parent) && d < 0.02 * hi) return;
     R[i].warn.push(`solta no ar${k >= 0 ? `: a peça mais próxima é "${L[k].name}", a ${(d * 100).toFixed(1)} cm` : ''}`);
   });
   return R;

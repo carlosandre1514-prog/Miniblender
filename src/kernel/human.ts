@@ -680,7 +680,7 @@ export function human(o: HumanOpts = {}): Human {
       m.uv = Float32Array.from(U);
       m.smooth = 80;
       for (const q in along) m.attrs[q] = { size: 1, data: along[q].slice() };
-      if (group) m.attrs.id = { size: 1, data: Float32Array.from({ length: nR }, (_, i) => i) };
+      if (group || attrs) m.attrs.id = { size: 1, data: Float32Array.from({ length: nR }, (_, i) => i) };
       if (attrs)
         for (const a2 of H!.masks) {
           if (a2 === 'scalp' || a2 === 'brow') continue;
@@ -781,7 +781,8 @@ export function human(o: HumanOpts = {}): Human {
   }
   const sd = (m: Mesh, n = o.subdiv ?? 1) => (n > 0 ? subdivide(m, n) : m),
     bare = suit(mk(['skin'], true)),
-    skin = hairMasks(sd(o.refine ? o.refine(bare, { joints, rest: rest0, tips, frames, face }) : bare), face),
+    cage = o.refine ? o.refine(bare, { joints, rest: rest0, tips, frames, face }) : bare,
+    skin = hairMasks(numbered(sd(cage)), face),
     eyes = join(
       (['L', 'R'] as const).map((q) => {
         const e = mk(['eye' + q], false),
@@ -795,11 +796,14 @@ export function human(o: HumanOpts = {}): Human {
     tongue = sd(mk(['tongue'], false));
   return {
     get rig() {
-      return (rig0 ??= bodyRig(
+      if (rig0) return rig0;
+      rig0 = bodyRig(
         mk(['skin', 'tights'], false, () => ''),
         joints,
         o.jaw,
-      ));
+      );
+      rig0.skin = fineWeights(cage, o.subdiv ?? 1, rig0);
+      return rig0;
     },
     skin,
     eyes,
@@ -844,6 +848,29 @@ const LIMB = ['clavicle', 'upperarm', 'forearm', 'hand'],
     toes: 'foot',
     jaw: 'head',
   };
+/** numera os pontos da pele pronta (de 1 em diante), para o esqueleto achar o peso exato de cada um mesmo depois de recortada */
+function numbered(m: Mesh): Mesh {
+  const { id: _, ...attrs } = m.attrs;
+  return m.share({ attrs: { ...attrs, skinI: { size: 1, data: Float32Array.from({ length: m.nV }, (_, i) => i + 1) } }, last: m.last });
+}
+/** pesos da pele subdividida, levados pela própria subdivisão: na axila e no pescoço o ponto mais próximo erra de lado */
+function fineWeights(cage: Mesh, levels: number, b: Body): NonNullable<Body['skin']> {
+  const nB = b.bones.length,
+    where = new Map<number, number>(),
+    raw = b.mesh.attrs.id.data,
+    id = cage.attrs.id.data,
+    W = new Float32Array(nB * cage.nV);
+  for (let v = 0; v < raw.length; v++) where.set(raw[v], v);
+  for (let v = 0; v < cage.nV; v++) {
+    const i = where.get(id[v])!;
+    for (let q = 0; q < 4; q++) W[v * nB + b.j[4 * i + q]] += b.w[4 * i + q];
+  }
+  const m = new Mesh(cage.P, cage.S, cage.C);
+  m.crease = cage.crease;
+  m.attrs = { w: { size: nB, data: W } };
+  const f = levels > 0 ? subdivide(m, levels) : m;
+  return { P: f.P, w: f.attrs.w.data };
+}
 function bodyRig(m: Mesh, joints: Record<string, V3>, jaw = false): Body {
   const bones = jaw ? [...GAME, 'jaw'] : GAME,
     si = arr('si') as Uint8Array,

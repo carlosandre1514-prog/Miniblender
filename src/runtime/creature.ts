@@ -8,6 +8,7 @@ import {
   clamp,
   cross,
   dot,
+  hsl2rgb,
   len,
   lerp,
   mad,
@@ -15,9 +16,12 @@ import {
   mmul,
   mul,
   norm,
+  rgb2hsl,
   rotationEuler,
   scaling,
+  srgb,
   sub,
+  toHex,
   translation,
   xf,
   xfd,
@@ -34,6 +38,7 @@ import { groom } from '../kernel/hair.ts';
 import { fbm, Rng } from '../kernel/noise.ts';
 import type { Body, WeighOpts } from '../kernel/rig.ts';
 import { tube } from '../kernel/surface.ts';
+import { LAYERS } from '../material/library.ts';
 import { Mat, mat } from '../material/spec.ts';
 import { dress, HAIR, hairOf, type HairOpts, hideUnder, keep, type Wear } from './person.ts';
 import { Rig, type RigOpts } from './rig.ts';
@@ -143,16 +148,46 @@ const S = (a: number, b: number, x: number) => {
   plain = (x: any): x is Record<string, any> =>
     !!x && typeof x === 'object' && !Array.isArray(x) && !(x instanceof Mat) && !(x instanceof Mesh),
   /** junta duas fichas: o que a segunda diz vale, e os objetos se misturam campo a campo */
-  over = (a: any, b: any): any => {
+  merge = (a: any, b: any): any => {
     if (!plain(a) || !plain(b)) return b === undefined ? a : b;
     const r: any = { ...a };
-    for (const k in b) r[k] = over(a[k], b[k]);
+    for (const k in b) r[k] = merge(a[k], b[k]);
     return r;
   },
   /** true, número, nome ou ficha → ficha; false → nada */
   card = <T>(v: any, key: string): T | null =>
     v === undefined || v === false || v === null || v === 0 ? null : v === true ? ({} as T) : plain(v) ? (v as T) : ({ [key]: v } as T);
 
+export const over = merge;
+/** leva a cor c, que combinava com from, para junto da cor nova to: mesma distância de matiz, de força e de claridade */
+export const kin = (from: string, to: string, c: string): string => {
+  const [a, b, x] = [from, to, c].map((q) => rgb2hsl(srgb(q))),
+    gray = a[1] < 0.08,
+    far = Math.abs(((x[0] - a[0] + 1.5) % 1) - 0.5);
+  // creme, osso e outras cores de matiz bem diferente combinam com qualquer cor nova
+  if (!gray && x[1] > 0.08 && far > 0.09) return c;
+  const l = x[2] <= a[2] ? b[2] * (x[2] / (a[2] || 1)) : 1 - ((1 - b[2]) * (1 - x[2])) / (1 - a[2] || 1);
+  return toHex(hsl2rgb((b[0] + (gray ? 0 : x[0] - a[0]) + 1) % 1, clamp(gray ? b[1] + x[1] - a[1] : (b[1] * x[1]) / a[1]), clamp(l)));
+};
+/** pele da espécie com as mudanças da pessoa: trocar só a cor leva junto barriga, manchas e focinho; outro tipo de pele larga os ajustes do antigo */
+function skinOf(sp: SkinLook | undefined, own: string | SkinLook | undefined): SkinLook {
+  const mine: SkinLook = typeof own === 'string' ? { color: own } : (own ?? {}),
+    kind = mine.kind ?? sp?.kind ?? 'hide';
+  let was: SkinLook = sp ?? {};
+  if (kind !== (sp?.kind ?? 'hide')) {
+    const { color, belly, dark, nose, muzzle, ear, cracks, rot, paint } = was;
+    was = { color, belly, dark, nose, muzzle, ear, cracks, rot, paint };
+  }
+  const r: SkinLook = merge(was, mine),
+    P = LAYERS[HIDES[kind] ?? kind]?.p ?? {},
+    from = was.color ?? P.color?.v;
+  if (mine.color && typeof from === 'string')
+    for (const k of ['belly', 'dark', 'muzzle', 'ear'] as const) {
+      const c = was[k] ?? P[k]?.v;
+      if (mine[k] === undefined && typeof c === 'string') r[k] = kin(from, mine.color, c);
+    }
+  return r;
+}
 const BEAST_LEGS: Sizes = {
   thigh: { long: 0.95 },
   shin: { long: 0.8 },
@@ -326,6 +361,7 @@ const PAINT: Record<string, (x: number, y: number, v: { arm: number; torso: numb
       v.arm > 0 ? S(0.1, 0.05, Math.abs(((v.arm * 5) % 1) - 0.5) - 0.12) : 0,
     ),
 };
+const TOPS = /^(tshirt|tank|longsleeve|sweater|turtleneck|polo|shirt|dress)$/;
 const ZONES = ['mane', 'scalp', 'face', 'cheeks', 'chest', 'back', 'shoulders', 'arms', 'loin', 'legs', 'tail'];
 
 interface Bump {
@@ -351,7 +387,7 @@ export function creature(run: Run, name = 'Criatura', o: CreatureOpts = {}) {
     spikes = card<SpikeLook>(q.spikes, 'size'),
     rocks = card<RockLook>(q.rocks, 'color'),
     fur = q.fur || null,
-    look: SkinLook = typeof q.skin === 'string' ? { color: q.skin } : (q.skin ?? {}),
+    look = skinOf(o.species ? (SPECIES[o.species].skin as SkinLook | undefined) : undefined, o.skin),
     eye: EyeLook = typeof q.eyes === 'string' ? { color: q.eyes } : (q.eyes ?? {});
   for (const [w, k, list] of [
     ['cauda', tail?.kind, Object.keys(TAILS)],
@@ -392,9 +428,13 @@ export function creature(run: Run, name = 'Criatura', o: CreatureOpts = {}) {
         P = B.grow({ len: L, dir: tk.dir, turn: (t) => add(tk.turn(t), [t > 0.5 ? 2 * lift : 0, 0, 0]) }, 40),
         c = xf(at.frames.hips, add(at.rest.hips, [0, 0.055 * s, 0]));
       return new Curve(
-        P.map(
-          (p, i) => [...add(c, p), s * tk.r * (tail!.thick ?? 1) * lerp(1, tk.tip, (i / 40) ** 0.85)] as [number, number, number, number],
-        ),
+        P.map((p, i) => {
+          const [x, y, z] = add(c, p),
+            r = s * tk.r * (tail!.thick ?? 1) * lerp(1, tk.tip, (i / 40) ** 0.85),
+            k = 0.09 * s;
+          // cauda comprida se deita no chão em vez de atravessá-lo
+          return [x, r + (y - r < k ? k * Math.exp((y - r - k) / k) : y - r), z, r] as [number, number, number, number];
+        }),
       );
     },
     refine = (m: Mesh, at: Placed): Mesh => {
@@ -775,8 +815,14 @@ export function creature(run: Run, name = 'Criatura', o: CreatureOpts = {}) {
   }
 
   /* roupas */
-  const list = (q.clothes ?? (rocks ? [] : ['loincloth'])).map((c) => (typeof c === 'string' ? { kind: c } : c) as Wear),
-    plainWear = list.filter((c) => c.kind !== 'loincloth'),
+  const list = (q.clothes ?? (rocks ? [] : ['loincloth'])).map((c) => (typeof c === 'string' ? { kind: c } : c) as Wear);
+  // pele de gente nunca fica sem a parte de baixo
+  if (look.kind === 'human' && !rocks && !list.some((c) => /loincloth|trousers|jeans|shorts|leggings|joggers|skirt|dress/.test(c.kind)))
+    list.push({ kind: 'loincloth' } as Wear);
+  // corpo de mulher ganha uma faixa no peito quando a pessoa não escolhe a parte de cima
+  if (!rocks && (q.gender === 'female' || (typeof q.gender === 'number' && q.gender < 0.4)) && !list.some((c) => TOPS.test(c.kind)))
+    list.push({ kind: 'tank', color: list.find((c) => c.kind === 'loincloth')?.color ?? '#4a3324', hem: -0.2 } as any);
+  const plainWear = list.filter((c) => c.kind !== 'loincloth'),
     { parts: worn, hides: under, solid } = dress(run, raw, bare, plainWear, put, bk),
     hides = tail ? under.map((f) => (v: any) => (v.attr('tail') > 0.02 ? 0 : f(v))) : under;
   for (const k in worn) {
@@ -849,7 +895,9 @@ export function creature(run: Run, name = 'Criatura', o: CreatureOpts = {}) {
   const skinM = pn ? M0.layer('warpaint', { ...(pn.color && { color: pn.color }) }) : M0;
   if (rocks) stones();
   else {
-    parts.skin = put('Pele', sk, { '*': skinM.res(1.6), suit: skinM.res(1.6) });
+    // em pele de gente o quadril liso vira uma peça de pano, da cor da tanga
+    const under = HIDES[look.kind ?? 'hide'] === 'skin' ? mat('fabric', { color: cloth?.color ?? '#3a2a20' }) : skinM.res(1.6);
+    parts.skin = put('Pele', sk, { '*': skinM.res(1.6), suit: under });
     const T = sk.attrs.tail?.data;
     follow.push((r) =>
       r.wear(parts.skin, {
@@ -1234,11 +1282,33 @@ const taperTooth = (l: number, r: number, d: V3, out: V3): Mesh =>
     { r, power: 0.62, sides: 8, steps: 7, up: out },
   );
 
+/** encosta a cintura da saia no corpo: com a barriga ou o quadril fora da medida de gente ela ficaria com pontas soltas */
+function hug(h: Human, body: Mesh): Human {
+  const m = h.skirt,
+    s = h.height / 1.72,
+    t = bvhOf(body),
+    Y = m.attrs.ry.data,
+    waist = h.rest.thigh_L[1] + 0.12 * s,
+    P = m.P.slice();
+  for (let v = 0; v < m.nV; v++) {
+    const p = m.p(v),
+      q = t.closest(p),
+      near = 1 - S(0.06 * s, 0.16 * s, Math.abs(Y[v] - waist));
+    if (!q) continue;
+    const deep = dot(sub(p, q.p), q.n) < 0.004,
+      k = deep ? 1 : near;
+    if (k > 0) P.set(mix(p, mad(q.p, q.n, 0.004), k), 3 * v);
+  }
+  return Object.create(h, { skirt: { value: m.share({ P }), enumerable: true } });
+}
 /** tanga: cinto e um pano na frente e outro atrás, com a barra rasgada */
 function loincloth(h: Human, body: Mesh, length: number, tail: Curve | null): { cloth: Mesh; belt: Mesh } {
   const s = h.height / 1.72,
     L = 0.42 * length,
-    g = W.skirt(h, body, { leg: L, flare: 0.16, stiff: 0.35 }).mesh,
+    A = body.attrs.arm?.data,
+    // a mão encostada no quadril não pode puxar o pano: ele cai em volta do tronco e das pernas
+    trunk = A ? fillHoles(keepFaces(body, (f) => !f.verts.some((v) => A[v] > 0.25))) : body,
+    g = W.skirt(hug(h, trunk), trunk, { leg: L, flare: 0.16, stiff: 0.35 }).mesh,
     zm = h.rest.hips[2],
     half = 0.088 * s,
     // cauda fina passa por um rasgo no pano de trás; cauda grossa não deixa lugar para ele
