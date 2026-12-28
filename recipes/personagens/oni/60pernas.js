@@ -144,9 +144,9 @@ const sandalia = cache('oni-sandalia', { CORPO }, () => {
 function pernas() {
   add('Grevas por dentro', pares(greva.fundo), MT.couro); add('Grevas', pares(greva.placa), MT.chapa); add('Ouro das grevas', pares(greva.friso), MT.ouro); add('Laca das grevas', pares(greva.laca), MT.laca);
   add('Cordas das pernas', pares(join([cordasPerna, cordaoJoelho.corda, cordasPe.corda])), MT.corda);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => (l > 0 ? noJoelho(m) : espelha(noJoelho(m))); oniDourado('Oni do joelho ' + n, (m) => g(m.scale([0.84, 0.9, 0.88])), { nivel: 1 }); }
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => (l > 0 ? noJoelho(m) : espelha(noJoelho(m))); oniDourado('Oni do joelho ' + n, (m) => g(m.scale(0.87)), { nivel: 1 }); }
   add('Joelheiras', pares(noJoelho(joelheira.concha)), MT.ferro); add('Ouro das joelheiras', pares(join([noJoelho(joelheira.ouro), cordaoJoelho.ouro, cordasPe.ouro, fecho.asas])), MT.ouro);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => { const q = m.scale(0.33).rotate(-8, 0, 0).rotate(0, fecho.g, 0).move(...fecho.c); return l > 0 ? q : espelha(q); }; oniDourado('Oni do tornozelo ' + n, g, { nivel: 2 }); }
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => { const q = m.scale(0.33).rotate(-8, 0, 0).rotate(0, fecho.g, 0).move(...fecho.c); return l > 0 ? q : espelha(q); }; oniDourado('Oni do tornozelo ' + n, g, { nivel: 2, sem: ['argola'] }); }
   add('Pés', pares(pes), MT.couro); add('Chapas dos pés', pares(join([armaduraPe.placa, dedosPe.placa, cano.cano])), MT.chapa); add('Ouro dos pés', pares(join([armaduraPe.friso, dedosPe.ouro, cano.ouro])), MT.ouro); add('Laca dos pés', pares(join([armaduraPe.laca, dedosPe.unha])), MT.laca);
   add('Sandálias', pares(sandalia.sola), MT.madeira); add('Ouro das sandálias', pares(sandalia.friso), MT.bronze);
 }

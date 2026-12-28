@@ -13,6 +13,7 @@ export interface ReliefMap {
   /** cobertura 0–1; o contorno passa em 0,5 */ mask: Float32Array;
   /** altura acima da base */ height: Float32Array;
   /** outros desenhos no mesmo quadro, de 0 a 1: tom da pintura, onde é vermelho… */ extra?: Record<string, Float32Array>;
+  /** pintura que acompanha o relevo, como endereço data:, para usar em decal({image}) */ img?: string;
 }
 interface Stored {
   w: number;
@@ -26,6 +27,7 @@ interface Stored {
   /** 2: altura em 16 bits, guardada como diferença para o vizinho da esquerda, byte alto e depois byte baixo */ b?: number;
   /** 1: só a metade esquerda; a última coluna é o eixo de simetria */ s?: number;
   /** nomes dos quadros extras, um byte por ponto, depois da altura */ e?: string[];
+  /** pintura, como endereço data: */ img?: string;
 }
 let store: Record<string, Record<string, Stored>> = {};
 export const setReliefs = (d: typeof store) => {
@@ -37,7 +39,7 @@ export function reliefMaps(name: string): Record<string, ReliefMap> {
   if (!S) throw new Error(`Não existe o relevo "${name}". Há: ${Object.keys(store).join(', ') || '(nenhum)'}.`);
   const out: Record<string, ReliefMap> = {};
   for (const k in S) {
-    const { w: w0, h, x, y, dx, dy, top, d, b: bytes = 1, s: half, e: names = [] } = S[k],
+    const { w: w0, h, x, y, dx, dy, top, d, b: bytes = 1, s: half, e: names = [], img } = S[k],
       b = atob(d),
       u = new Uint8Array(b.length);
     for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i);
@@ -69,7 +71,7 @@ export function reliefMaps(name: string): Record<string, ReliefMap> {
         }
       }
     }
-    out[k] = { w, h, x, y, dx, dy, mask, height, ...(names.length ? { extra } : {}) };
+    out[k] = { w, h, x, y, dx, dy, mask, height, ...(names.length ? { extra } : {}), ...(img ? { img } : {}) };
   }
   return out;
 }

@@ -42,8 +42,8 @@ const laminas = cache('oni-laminas', { v: 7 }, () => {
     const m = 0.0046, I = [[m, H], [m, H * 0.5, 1], [m, m], [w * 0.18, m, 1], [w * 0.5, m, 1], [w * 0.82, m, 1], [w - m, m], [w - m, H * 0.5, 1], [w - m, H]]; fr.push(moldura(k ? I : I.slice(0, 7), (x, y, h) => M(x, y, h + 0.0012), { w: 0.009, a: 0.0074, e: 0.005, perfil: BISEL, fechado: false, ponta: 5 }));
     if (k) fr.push(moldura([[w * 0.06, H * 0.86], [w * 0.06, H * 0.5, 1], [w * 0.085, H * 0.24, 1], [w * 0.2, H * 0.19, 1], [w * 0.42, H * 0.22]], (x, y, h) => M(x, y, h + 0.0034), { w: 0.0022, a: 0.0018, perfil: BISEL, fechado: false, ponta: 6 }));
   }
-  // argola grossa pendurada no queixo do oni; bossa redonda com aro na frente do ombro
-  const N = vn([0.8, 0.59, 0.1]), c0 = va(W3(271.5, 166.5, 395), vm(N, 0.004)), n1 = vn([0.5, 0.2, 0.85]), c1 = va(W3(240, 120.5, 434), vm(n1, 0.004)); fr.push(torus(0.0245, 0.0054, { segments: 56, sides: 16 }).align(N, c0), torus(0.0142, 0.002, { segments: 48, sides: 12 }).align(n1, c1));
+  // bossa redonda com aro na frente do ombro
+  const n1 = vn([0.5, 0.2, 0.85]), c1 = va(W3(240, 120.5, 434), vm(n1, 0.004)); fr.push(torus(0.0142, 0.002, { segments: 48, sides: 12 }).align(n1, c1));
   return { placa: junta(L, 'placa'), friso: join(fr), bossa: bola(0.0138, 7).scale(1, 0.55, 1).align(n1, c1) };
 });
 /* cordão trançado que sai de trás do arco e cai na frente do ombro, com a ponta desfiada */
@@ -85,7 +85,7 @@ const pares = (m) => join([m, espelha(m)]);
 const viraSode = (m, l = 1) => m.move(-0.21 * l, 0, 0.004).rotate(0, -19 * l, 0).move(0.226 * l, 0, -0.004);
 function ombros() {
   add('Ombreiras', pares(viraSode(sode.placa)), MT.lilas); add('Bossas das ombreiras', pares(laminas.bossa), MT.conta); add('Lâminas das ombreiras', pares(laminas.placa), MT.lilas); add('Frisos das ombreiras', pares(join([viraSode(sode.friso), laminas.friso])), MT.ouro);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) oniDourado('Oni do ombro ' + n, (m) => { const q = m.scale([0.985, 0.857, 1.02]).rotate(0, 0, 6).rotate(-3, 0, 0).rotate(0, 72, 0).move(...W3(246, 126.5, 402)); return l > 0 ? q : espelha(q); }, { tipo: 'ombro' });
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) oniDourado('Oni do ombro ' + n, (m) => { const q = m.scale(0.92).rotate(0, 0, 6).rotate(-3, 0, 0).rotate(0, 67, 0).move(...W3(248, 128, 404)); return l > 0 ? q : espelha(q); }, { ombro: true });
   add('Cordões dos ombros', pares(cordaoOmbro), MT.corda);
   add('Mangas', pares(manga.pano), MT.pano); add('Punhos das mangas', pares(manga.punho), MT.trapo); add('Debrum das mangas', pares(manga.debrum), MT.trapo); add('Nuvens das mangas', join([pares(manga.nuvens), chamas]), MT.bordado);
 }
