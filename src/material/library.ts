@@ -619,6 +619,124 @@ def(
   `float t=BB.y, a=fbm(vec3(P.x*40.0,P.y*6.0,P.z*40.0),4), r=sin(P.y*420.0+3.0*a); s.color=mix($color*(1.0+0.28*a),$tip,smoothstep(0.35,1.0,t)); s.rough=sat(0.42+0.18*a); s.metal=0.0; s.height+=$rings*0.0006*r+0.0002*a;`,
 );
 def(
+  'keratin',
+  'Chifre e garra',
+  'Orgânico',
+  {
+    color: c('#54463a'),
+    tip: c('#120f0d', 'Ponta'),
+    root: c('#8d785c', 'Raiz'),
+    polish: n(0.5, 0, 1, 'Brilho'),
+    grain: n(0.6, 0, 1, 'Fibras'),
+  },
+  // t, arc, ca e sa vêm das peças de criatura (taper): ponta, distância da raiz e lado em volta do eixo
+  `
+  float t=attr('t'), l=attr('arc'); vec2 d=vec2(attr('ca'),attr('sa')); float a=fbm(P*22.0,4), f=noise(vec3(d*13.0,l*16.0)), g=noise(vec3(d*34.0,l*30.0)), y=noise(vec3(1.0,2.0,l*230.0+2.0*a));
+  s.color=mix($root,$color,smoothstep(0.02,0.30,t+0.10*a)); s.color=mix(s.color,$tip,smoothstep(0.34,0.92,t+0.12*a+0.05*f)); s.color*=1.0+$grain*(0.22*f+0.14*g+0.10*y)+0.16*a; s.color*=mix(1.0,0.50,sat(CAV*1.1+0.5*(1.0-AO))); s.color=mix(s.color,s.color*1.5+0.02,0.35*EDGE*(1.0-t));
+  s.rough=sat(0.66-0.40*$polish*(0.35+0.65*t)+0.10*a+0.10*CAV); s.metal=0.0; s.height+=$grain*(0.00016*f+0.00009*g+0.00010*y)*(1.0-0.7*t);`,
+  { subsurface: 0.12, subsurfaceColor: '#c98a4a' },
+);
+def(
+  'monster',
+  'Pele de criatura',
+  'Orgânico',
+  {
+    color: c('#8a2a20'),
+    belly: c('#b8654c', 'Barriga'),
+    dark: c('#35100f', 'Costas e manchas'),
+    blood: c('#4a0c10', 'Boca e veias'),
+    light: n(0.6, 0, 1, 'Barriga clara'),
+    spots: n(0.45, 0, 1, 'Manchas'),
+    wrinkle: n(0.5, 0, 1, 'Rugas'),
+    warts: n(0.1, 0, 1, 'Verrugas'),
+    veins: n(0.3, 0, 1, 'Veias'),
+    wet: n(0.35, 0, 1, 'Umidade'),
+    scale: SC,
+  },
+  // belly = frente do tronco e lado de dentro dos membros; root = pele calejada em volta de chifre e espinho
+  `
+  vec3 q=P*$scale; float b=attr('belly'), k=attr('root'), lip=smoothstep(0.12,0.5,attr('lip')), ey=attr('eye'), ns=attr('nose'), a=fbm(q*7.0,4), m=fbm(q*38.0,4), bl=fbm(warp(q*4.2+3.0,0.5,1.2),4);
+  s.color=mix($color,$belly,smoothstep(0.15,0.95,b+0.20*a)*$light); s.color=mix(s.color,$dark,smoothstep(0.0,0.45,bl+0.32*(0.45-b))*$spots*0.85); s.color*=1.0+0.14*a+0.10*m;
+  vec4 v=cells(warp(q*105.0,0.40,0.55)), w=cells(q*265.0+5.0), t=cells(q*46.0+9.0); float g=smoothstep(0.0,0.18,v.z), g2=smoothstep(0.0,0.22,w.z), cr=(1.0-smoothstep(0.0,0.15,abs(fbm(warp(q*vec3(15.0,33.0,15.0),0.55,1.2),4))))*$wrinkle, wt=smoothstep(0.34,0.06,t.x)*step(1.0-0.45*$warts,t.w)*(1.0-lip);
+  float ve=pow(sat(1.0-abs(fbm(warp(q*8.0,0.6,1.3),4))*3.6),7.0)*smoothstep(-0.15,0.35,a+0.3*bl)*$veins*(1.0-lip);
+  s.color*=(0.84+0.16*mix(1.0,g,fine(0.009/$scale)))*(1.0-0.20*cr); s.color=mix(s.color,mix($blood,$dark,0.35),ve*0.42); s.color=mix(s.color,s.color*1.22,wt*0.6);
+  s.color=mix(s.color,s.color*0.50,sat(0.85*CAV+0.35*(1.0-AO))); s.color=mix(s.color,s.color*1.30+0.012,0.50*EDGE); s.color=mix(s.color,mix($blood,s.color,0.30),lip*0.9); s.color=mix(s.color,s.color*0.46,smoothstep(0.1,0.9,ey)*0.7); s.color=mix(s.color,mix($blood,s.color,0.7),ns*0.35); s.color=mix(s.color,mix($dark,s.color,0.25),k*0.85);
+  s.rough=sat(0.64-0.30*$wet+0.10*m-0.16*lip+0.08*cr+0.10*k-0.10*wt*$wet); s.metal=0.0;
+  s.height+=(0.00026*g*(1.0-0.5*lip)+0.00012*g2-0.00055*cr+0.00130*wt+0.00055*ve+0.00012*m+k*0.0005*cells(q*150.0).w)/$scale;`,
+  { subsurface: 0.3, subsurfaceColor: '#b0402c', sheen: 0.08, sheenColor: '#ffd8c8', sheenRoughness: 0.5 },
+);
+def(
+  'reptile',
+  'Pele de réptil',
+  'Orgânico',
+  {
+    color: c('#4a6334'),
+    belly: c('#c3b27c', 'Barriga'),
+    dark: c('#1d2a14', 'Costas e manchas'),
+    size: n(0.013, 0.003, 0.08, 'Escama'),
+    depth: n(0.7, 0, 1, 'Relevo'),
+    spots: n(0.6, 0, 1, 'Manchas'),
+    gloss: n(0.5, 0, 1, 'Brilho'),
+  },
+  // escama graúda no corpo, miúda no rosto e placas atravessadas na barriga
+  `
+  float b=attr('belly'), fc=sat(attr('eye')+attr('lip')+0.8*attr('nose')), a=fbm(P*7.0,4), bl=fbm(warp(P*5.0+2.0,0.6,1.2),4), be=smoothstep(0.52,0.74,b+0.06*a);
+  vec4 v=cells(P/$size), w=cells(P/($size*0.42)+3.0); float e=smoothstep(0.03,0.20,v.z), dm=1.0-smoothstep(0.0,0.75,v.x), e2=smoothstep(0.03,0.22,w.z), d2=1.0-smoothstep(0.0,0.8,w.x);
+  float y=P.y/($size*2.1)+0.12*a, f=fract(y), pl=smoothstep(0.0,0.12,f)*smoothstep(1.0,0.90,f), pd=smoothstep(0.0,0.6,f), id=hash(floor(y));
+  float E=mix(mix(e,e2,fc),pl,be), D=mix(mix(dm,d2,fc),pd,be), I=mix(mix(v.w,w.w,fc),id,be);
+  vec3 k=mix($color,$belly,smoothstep(0.35,0.75,b+0.10*a)); k=mix(k,$dark,smoothstep(0.02,0.36,bl+0.30*(0.40-b))*$spots*(1.0-0.8*be)); k*=(0.78+0.44*I)*(1.0+0.16*a);
+  s.color=mix($dark*0.45,k,0.18+0.82*E)*(0.74+0.36*D); s.color*=mix(1.0,0.55,sat(0.8*CAV+0.3*(1.0-AO))); s.color=mix(s.color,s.color*1.35+0.01,0.4*EDGE); s.color=mix(s.color,s.color*0.5,smoothstep(0.1,0.9,attr('eye'))*0.6);
+  s.rough=sat(0.66-0.36*$gloss*D*E+0.06*a); s.metal=0.0; s.height+=$size*$depth*mix(mix(1.0,0.42,fc)*(0.09*E+0.11*D),0.10*E+0.05*D,be);`,
+  { clearcoat: 0.25, clearcoatRoughness: 0.35 },
+);
+def(
+  'wingskin',
+  'Membrana de asa',
+  'Orgânico',
+  { color: c('#5a1d18'), dark: c('#1c0909', 'Beira e veias'), veins: n(0.6, 0, 1, 'Veias'), wet: n(0.3, 0, 1, 'Umidade') },
+  `
+  float t=attr('t'), r=attr('rib'), a=fbm(P*6.0,4), m=fbm(P*60.0,4), ve=pow(sat(1.0-abs(fbm(warp(P*11.0,0.7,1.2),5))*3.2),6.0)*$veins, st=noise(vec3(P.x*40.0,P.y*220.0,P.z*40.0));
+  s.color=mix($color*1.25,$dark,sat(0.15+0.65*smoothstep(0.55,0.0,r)+0.55*smoothstep(0.72,1.0,t)+0.25*a)); s.color=mix(s.color,$dark,0.7*ve); s.color*=1.0+0.12*m; s.rough=sat(0.60-0.28*$wet+0.08*m); s.metal=0.0; s.height+=0.0006*ve+0.00016*st+0.0001*m;`,
+  { double: true, subsurface: 0.8, subsurfaceColor: '#ff5a30', subsurfaceRadius: 0.05 },
+);
+def(
+  'cracks',
+  'Rachaduras acesas',
+  'Orgânico',
+  {
+    glow: c('#ff5a1e', 'Luz'),
+    power: n(4, 0, 12, 'Força'),
+    size: n(0.1, 0.01, 0.6, 'Espaço'),
+    width: n(0.05, 0.005, 0.3, 'Largura'),
+    amount: n(0.6, 0, 1, 'Quantidade'),
+  },
+  // por cima de qualquer pele ou pedra
+  `vec4 v=cells(warp(P/$size,0.35,1.1)); float on=smoothstep(0.12,-0.12,fbm(P/$size*0.55+4.0,3)-($amount-0.5)*0.9), c1=(1.0-smoothstep($width*0.35,$width,v.z))*on, h=(1.0-smoothstep(0.0,$width*3.0,v.z))*on; s.color=mix(s.color,s.color*0.22,h); s.emit+=mix($glow,vec3(1.0,0.85,0.55),0.35*c1)*$power*c1+$glow*$power*0.10*h*h; s.rough=mix(s.rough,0.92,h); s.height-=0.0014*h;`,
+);
+def(
+  'rot',
+  'Carne podre',
+  'Orgânico',
+  {
+    flesh: c('#6b1a16', 'Carne'),
+    edge: c('#1d1410', 'Beira'),
+    mold: c('#5c6a3c', 'Mofo'),
+    amount: n(0.4, 0, 1, 'Quantidade'),
+    size: n(0.12, 0.02, 0.6, 'Tamanho'),
+  },
+  // feridas abertas e mofo por cima da pele
+  `
+  float a=fbm(warp(P/$size,0.6,1.3),5), th=0.52-0.60*$amount, w=smoothstep(th,th+0.07,a), r=smoothstep(th-0.12,th,a)*(1.0-w), f=noise(vec3(P.x*90.0,P.y*420.0,P.z*90.0)), g=smoothstep(0.05,0.45,fbm(P/$size*1.7+9.0,4)), m=fbm(P*170.0,3);
+  s.color=mix(s.color,s.color*mix(vec3(1.0),$mold*2.2,0.55*g*$amount),1.0); s.color=mix(s.color,$edge,0.75*r); s.color=mix(s.color,mix($flesh*0.55,$flesh*1.35,sat(0.5+0.8*f+0.5*m)),w); s.rough=mix(s.rough,0.28+0.14*m,w); s.height+=-0.0024*w+0.0007*r+w*0.0005*f;`,
+);
+def(
+  'warpaint',
+  'Pintura de guerra',
+  'Orgânico',
+  { color: c('#e8e2d2'), crack: n(0.5, 0, 1, 'Gasto') },
+  `float a=fbm(P*32.0,4), c1=smoothstep(0.02,0.13,cells(warp(P*130.0,0.4,0.6)).z), k=smoothstep(0.36,0.58,attr('paint')+0.24*a)*mix(1.0,c1*smoothstep(-0.45,0.05,a),$crack); s.color=mix(s.color,$color*(0.92+0.14*a),0.92*k); s.rough=mix(s.rough,0.82,k); s.height+=0.00012*k;`,
+);
+def(
   'leaf',
   'Folha',
   'Orgânico',

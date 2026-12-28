@@ -37,7 +37,7 @@ async function run(inp: RunIn, say: (s: string) => void) {
     /\b(text|textShape|decal|mark)\b/.test(inp.code) || Object.values(inp.edit?.meshes ?? {}).length ? loadFonts() : 0,
     /\breliefMaps\b/.test(inp.code) ? loadReliefs() : 0,
   ]);
-  if (/\b(human|person|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);
+  if (/\b(human|person|creature|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);
   return execute(inp, say);
 }
 /** toca um som inteiro na memória; o motor só é carregado quando alguém pede som */

@@ -17,6 +17,7 @@ import {
   rotationAxis,
   rotationEuler,
   invert,
+  xf,
   xfd,
   DEG,
 } from './math.ts';
@@ -223,7 +224,37 @@ export interface HumanOpts {
   pose?: string | Pose;
   subdiv?: number;
   look?: [number, number];
-  /** macacão liso cobrindo o tronco (grupo "suit"): ligado por padrão, e obrigatório abaixo de 18 anos */ suit?: boolean;
+  /** macacão liso cobrindo o tronco (grupo "suit"): ligado por padrão, e obrigatório abaixo de 18 anos. Em criatura, a pele lisa sem
+   * degrau na borda: 'hips' = só o quadril, 'smooth' = o tronco inteiro */
+  suit?: boolean | 'hips' | 'smooth';
+  /** muda o corpo em repouso antes da pose, sem trocar a malha nem os pesos: é a base das criaturas (creature.ts) */
+  reshape?: (b: RestBody) => Reshape;
+  /** mexe na malha da pele já na pose, antes de subdividir: enxerto de cauda, orelha tirada */ refine?: (m: Mesh, at: Placed) => Mesh;
+  /** o esqueleto ganha o osso da mandíbula (jaw) */ jaw?: boolean;
+}
+/** corpo cru em repouso, antes da pose, para quem quer mudar a forma dele */
+export interface RestBody {
+  bones: string[];
+  parent: number[];
+  /** começo e fim de cada osso */ at: V3[];
+  end: V3[];
+  /** quatro ossos por ponto e a parte de cada um, de 0 a 255 */ j: Uint8Array;
+  w: Uint8Array;
+  /** quantos pontos: a pele vem primeiro, depois olhos, dentes, língua e a malha justa */ count: number;
+  /** máscara de uma região da pele, de 0 a 255: ear, nose, lip… */ mask: (name: string) => Uint8Array;
+}
+export interface Reshape {
+  /** para onde vai um ponto da malha */ point: (p: V3, v: number) => V3;
+  /** para onde vai o começo (end = falso) ou o fim de um osso */ joint: (p: V3, bone: number, end: boolean) => V3;
+  /** máscaras por ponto, preenchidas por point(), que seguem na pele */ attrs?: Record<string, Float32Array>;
+}
+/** medidas do corpo já na pose, em metros, para quem mexe na pele antes de subdividir */
+export interface Placed {
+  joints: Record<string, V3>;
+  rest: Record<string, V3>;
+  tips: Record<string, V3>;
+  frames: Record<string, M4>;
+  face: Face;
 }
 const down = (s: number): Record<string, V3> => ({
   ['upperarm_' + (s > 0 ? 'L' : 'R')]: [0.16 * s, -1, 0],
@@ -331,6 +362,7 @@ export interface Human {
   /** pele + olhos + cílios + dentes + língua */ body: Mesh;
   /** posições das juntas já na pose */ joints: Record<string, V3>;
   /** juntas em repouso, no mesmo espaço de rx, ry, rz */ rest: Record<string, V3>;
+  /** pontas dos dedos das mãos e dos pés, na pose: thumb_L, index_L…, toe1_L (o maior) a toe5_L */ tips: Record<string, V3>;
   /** leva pontos do repouso para a pose, por osso */ frames: Record<string, M4>;
   /** ossos de jogo e os pesos do corpo: base de rig() */ rig: Body;
   face: Face;
@@ -443,6 +475,31 @@ export function human(o: HumanOpts = {}): Human {
     J0 = H.joints.map((j) => avg(j[0])),
     J1 = H.joints.map((j) => avg(j[1])),
     bi = (n: string) => H!.bones.indexOf(n);
+  let marks: Record<string, Float32Array> = {};
+  if (o.reshape) {
+    const f = o.reshape({
+      bones: H.bones,
+      parent: H.parent,
+      at: J0.slice(),
+      end: J1.slice(),
+      j: arr('si'),
+      w: arr('sw'),
+      count: nR,
+      mask: (n) => arr('k:' + n),
+    });
+    for (const A of [BASE, P])
+      for (let v = 0; v < nR; v++) {
+        const q = f.point([A[3 * v], A[3 * v + 1], A[3 * v + 2]], v);
+        A[3 * v] = q[0];
+        A[3 * v + 1] = q[1];
+        A[3 * v + 2] = q[2];
+      }
+    marks = f.attrs ?? {};
+    J0.forEach((p, b) => {
+      J0[b] = f.joint(p, b, false);
+      J1[b] = f.joint(J1[b], b, true);
+    });
+  }
   // pose
   const pz: Pose =
       typeof o.pose === 'string'
@@ -509,6 +566,16 @@ export function human(o: HumanOpts = {}): Human {
     const p = H.parent[b],
       M = p >= 0 ? G[p] : ident();
     let r = R[b];
+    // os cinco dedos do pé dobram juntos, com o giro pedido para o do meio
+    const toe = /^toe[1245]-1\.([LR])$/.exec(H.bones[b]);
+    if (toe) {
+      const m = bi('toe3-1.' + toe[1]);
+      if (D[m] && !D[b]) {
+        [D[b], rest[b]] = [D[m], rest[m]];
+        if (R[m] && !r) r = R[m];
+      } else if (R[m] && !r) r = R[m];
+      if (W[m] && !W[b]) W[b] = W[m];
+    }
     if (D[b]) {
       const t = norm(xfd(invert(rotOnly(M)), D[b]!)),
         q = rest[b],
@@ -575,7 +642,7 @@ export function human(o: HumanOpts = {}): Human {
   }
   const uv16 = arr('uv') as Uint16Array,
     PV = P.subarray(0, 3 * nR),
-    along = landmarks(BASE, J0, k, lo0),
+    along = { ...landmarks(BASE, J0, k, lo0), ...marks },
     eye0 = J0[bi('eye.L')],
     face: Face = {
       eye: Math.abs(eye0[0]) * k,
@@ -625,13 +692,16 @@ export function human(o: HumanOpts = {}): Human {
   // o tronco sai coberto por um macacão liso (grupo "suit"); abaixo de 18 anos não há como desligar
   const suit = (m: Mesh): Mesh => {
     if (y >= 18 && o.suit === false) return m;
-    const cov = new Uint8Array(nR),
+    const cover =
+        y >= 18 && o.suit === 'hips'
+          ? /^(root|pelvis|spine05|upperleg01)/
+          : /^(spine|pelvis|breast|clavicle|shoulder|upperarm01|upperleg0|root)/,
+      cov = new Uint8Array(nR),
       si = arr('si') as Uint8Array,
       sw = arr('sw') as Uint8Array;
     for (let v = 0; v < nR; v++) {
       let w = 0;
-      for (let q = 0; q < 4; q++)
-        if (/^(spine|pelvis|breast|clavicle|shoulder|upperarm01|upperleg0|root)/.test(H!.bones[si[4 * v + q]])) w += sw[4 * v + q];
+      for (let q = 0; q < 4; q++) if (cover.test(H!.bones[si[4 * v + q]])) w += sw[4 * v + q];
       cov[v] = w > 140 ? 1 : 0;
     }
     const G2 = m.G.slice();
@@ -659,23 +729,29 @@ export function human(o: HumanOpts = {}): Human {
       const q = near.closest(r.p(v), 0.05);
       if (q) for (let k = 0; k < 3; k++) P[3 * v + k] = q.p[k];
     }
-    return displace(smoothVerts(r.share({ P }), 6, { sel, strength: 0.5 }), 0.0015, sel);
+    const even = smoothVerts(r.share({ P }), 6, { sel, strength: 0.5 });
+    if (typeof o.suit !== 'string' || y < 18) return displace(even, 0.0015, sel);
+    // pele de criatura: a borda se mistura com a pele em volta, sem degrau
+    const deep = new Uint8Array(r.nV),
+      { ea, eb, nE } = r.topo;
+    for (const v of sel) deep[v] = 1;
+    for (let k = 1; k < 5; k++) {
+      const up: number[] = [];
+      for (const v of sel) if (deep[v] === k) up.push(v);
+      const low = new Uint8Array(r.nV);
+      for (let e = 0; e < nE; e++) {
+        if (deep[ea[e]] < k) low[eb[e]] = 1;
+        if (deep[eb[e]] < k) low[ea[e]] = 1;
+      }
+      for (const v of up) if (!low[v]) deep[v] = k + 1;
+    }
+    const Q = r.P.slice();
+    for (const v of sel) for (let k = 0; k < 3; k++) Q[3 * v + k] += (even.P[3 * v + k] - Q[3 * v + k]) * Math.min(1, deep[v] / 4);
+    return r.share({ P: Q });
   };
-  const sd = (m: Mesh, n = o.subdiv ?? 1) => (n > 0 ? subdivide(m, n) : m),
-    skin = hairMasks(sd(suit(mk(['skin'], true))), face),
-    eyes = join(
-      (['L', 'R'] as const).map((q) => {
-        const e = mk(['eye' + q], false),
-          b = e.bounds(),
-          m = G[bi('eye.' + q)];
-        return eyeball(b.center, (b.size[0] + b.size[1]) / 4, norm([m[8], m[9], m[10]]));
-      }),
-    ),
-    lashes = mk(['lash'], false),
-    teeth = sd(mk(['teeth'], false)),
-    tongue = sd(mk(['tongue'], false));
   let rig0: Body | null = null;
   const joints: Record<string, V3> = {},
+    tips: Record<string, V3> = {},
     rest0: Record<string, V3> = {},
     frames: Record<string, M4> = {},
     // repouso em metros → repouso cru → pose crua → pose em metros
@@ -695,11 +771,34 @@ export function human(o: HumanOpts = {}): Human {
         m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
       ]);
     }
+  for (const s of ['L', 'R']) {
+    const put = (n: string, raw: string) => {
+      const b = bi(raw + '.' + s);
+      if (b >= 0) tips[n + '_' + s] = fx(xf(G[b], J1[b]));
+    };
+    ['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((n, i) => put(n, `finger${i + 1}-3`));
+    for (let i = 1; i <= 5; i++) put('toe' + i, `toe${i}-${i === 1 ? 2 : 3}`);
+  }
+  const sd = (m: Mesh, n = o.subdiv ?? 1) => (n > 0 ? subdivide(m, n) : m),
+    bare = suit(mk(['skin'], true)),
+    skin = hairMasks(sd(o.refine ? o.refine(bare, { joints, rest: rest0, tips, frames, face }) : bare), face),
+    eyes = join(
+      (['L', 'R'] as const).map((q) => {
+        const e = mk(['eye' + q], false),
+          b = e.bounds(),
+          m = G[bi('eye.' + q)];
+        return eyeball(b.center, (b.size[0] + b.size[1]) / 4, norm([m[8], m[9], m[10]]));
+      }),
+    ),
+    lashes = mk(['lash'], false),
+    teeth = sd(mk(['teeth'], false)),
+    tongue = sd(mk(['tongue'], false));
   return {
     get rig() {
       return (rig0 ??= bodyRig(
         mk(['skin', 'tights'], false, () => ''),
         joints,
+        o.jaw,
       ));
     },
     skin,
@@ -712,6 +811,7 @@ export function human(o: HumanOpts = {}): Human {
     hairCap: mk(['hair'], false),
     body: join([skin, eyes, lashes, teeth, tongue]),
     joints,
+    tips,
     rest: rest0,
     frames,
     face,
@@ -742,9 +842,11 @@ const LIMB = ['clavicle', 'upperarm', 'forearm', 'hand'],
     shin: 'thigh',
     foot: 'shin',
     toes: 'foot',
+    jaw: 'head',
   };
-function bodyRig(m: Mesh, joints: Record<string, V3>): Body {
-  const si = arr('si') as Uint8Array,
+function bodyRig(m: Mesh, joints: Record<string, V3>, jaw = false): Body {
+  const bones = jaw ? [...GAME, 'jaw'] : GAME,
+    si = arr('si') as Uint8Array,
     sw = arr('sw') as Uint8Array,
     raw = H!.bones,
     name = (i: number): string => {
@@ -754,11 +856,11 @@ function bodyRig(m: Mesh, joints: Record<string, V3>): Body {
         if (/^toe/.test(n)) return 'toes' + t;
         if (n === 'head') return 'head';
         if (n === 'root') return 'hips';
-        for (const k in BONE) if (BONE[k][0] === n && GAME.includes(k + t)) return k + t;
+        for (const k in BONE) if (BONE[k][0] === n && bones.includes(k + t)) return k + t;
       }
       return 'hips';
     },
-    to = raw.map((_, i) => GAME.indexOf(name(i))),
+    to = raw.map((_, i) => bones.indexOf(name(i))),
     id = m.attrs.id.data,
     j = new Uint8Array(4 * m.nV),
     w = new Float32Array(4 * m.nV);
@@ -778,15 +880,15 @@ function bodyRig(m: Mesh, joints: Record<string, V3>): Body {
     }
   }
   return {
-    bones: GAME,
-    parent: GAME.map((n) => {
+    bones,
+    parent: bones.map((n) => {
       const [k, s] = n.split('_'),
         d = /\d$/.exec(k);
       if (n === 'hips') return -1;
       const u = d ? (d[0] === '2' ? k.slice(0, -1) : k.slice(0, -1) + '2') : (UP[k] ?? 'hand');
-      return GAME.indexOf(GAME.includes(u) ? u : `${u}_${s}`);
+      return bones.indexOf(bones.includes(u) ? u : `${u}_${s}`);
     }),
-    at: GAME.map((n) => joints[n]),
+    at: bones.map((n) => joints[n]),
     mesh: m,
     j,
     w,
@@ -885,7 +987,8 @@ export const browAt = (f: Face, x: number, y: number, z: number): [number, numbe
     in0 = clamp((0.95 - u) / 0.6);
   return [clamp((w - best) / (w * 0.6)), (Math.sign(x) * dx) / l, dy / l + in0 * 0.9 - (off / (w || 1)) * 0.5];
 };
-function hairMasks(m: Mesh, f: Face): Mesh {
+/** máscaras do couro cabeludo, da sobrancelha e da barba, pela posição de repouso */
+export function hairMasks(m: Mesh, f: Face): Mesh {
   const n = m.nV,
     X = m.attrs.rx.data,
     Y = m.attrs.ry.data,

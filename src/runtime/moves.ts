@@ -24,6 +24,7 @@ import {
   TAU,
   toGoal,
 } from './body.ts';
+import { BEAST, sway } from './beastmoves.ts';
 import { PISTOL_MOVES } from './pistol.ts';
 import { crouch, RIFLE, RUN, WALK } from './rifle.ts';
 import type { Posing, Rig } from './rig.ts';
@@ -232,9 +233,19 @@ const BASIC: Library = {
 };
 /** a biblioteca, pelo nome que aparece na tela */
 export const MOVES: Record<string, Move> = Object.fromEntries(
-  Object.entries({ ...BASIC, ...RIFLE, ...PISTOL_MOVES }).map(([n, m]) => [
+  Object.entries({ ...BASIC, ...RIFLE, ...PISTOL_MOVES, ...BEAST }).map(([n, m]) => [
     n,
-    { ...m, pose: (p, t, r, o) => m.f(p, t, t / m.seconds, context(r, o)) } as Move,
+    {
+      ...m,
+      f: (p, t, k, x) => {
+        m.f(p, t, k, x);
+        sway(p, t, k, m);
+      },
+      pose: (p, t, r, o) => {
+        m.f(p, t, t / m.seconds, context(r, o));
+        sway(p, t, t / m.seconds, m);
+      },
+    } as Move,
   ]),
 );
 

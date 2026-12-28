@@ -16,6 +16,7 @@ export interface WeighOpts {
   /** leva a malha para o espaço do corpo */ M?: M4;
   /** ossos que podem puxar esta peça; os outros são ignorados */ only?: string[];
   /** passadas de suavização dos pesos ao longo da malha (padrão 4) */ smooth?: number;
+  /** pelo e cabelo de groom(): a mecha inteira segue a raiz dela (muito mais rápido, e a mecha não estica na junta) */ strands?: boolean;
   /** ajuste à mão de cada ponto: muda os pesos w, por nome de osso */ edit?: (p: V3, w: Record<string, number>, i: number) => void;
 }
 const parts = new WeakMap<Body, Map<string, { mesh: Mesh; id: Int32Array }>>();
@@ -69,9 +70,11 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
     FN = body.faceNormals();
   const X = new Float32Array(3 * nV),
     Y = new Float32Array(3 * nV),
-    inside = new Uint8Array(nV);
+    inside = new Uint8Array(nV),
+    lead = o.strands ? leads(m) : null;
   let ins = 0;
   for (let v = 0; v < nV; v++) {
+    if (lead && lead[v] !== v) continue;
     const p0: V3 = [m.P[3 * v], m.P[3 * v + 1], m.P[3 * v + 2]],
       n0: V3 = [N[3 * v], N[3 * v + 1], N[3 * v + 2]],
       p = M ? xf(M, p0) : p0,
@@ -86,12 +89,13 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
   // camada só passando rente a outro membro (a manga ao lado do tronco, uma perna da calça ao lado da outra): vale o lado de fora
   const lined = ins > 0.3 * nV;
   for (let v = 0; v < nV; v++) {
+    if (lead && lead[v] !== v) continue;
     const p: V3 = [X[3 * v], X[3 * v + 1], X[3 * v + 2]],
       k = lined && inside[v] ? -1 : 1,
       n: V3 = [k * Y[3 * v], k * Y[3 * v + 1], k * Y[3 * v + 2]];
     let h = tree.closest(p);
     if (!h) continue;
-    if (dot(n, h.n) < 0.1)
+    if (!lead && dot(n, h.n) < 0.1)
       h = tree.closest(p, Math.max(0.06, h.d * 3), (f) => FN[4 * f] * n[0] + FN[4 * f + 1] * n[1] + FN[4 * f + 2] * n[2] > 0.1) ?? h;
     const c = [1 - h.u - h.v, h.u, h.v];
     for (let k = 0; k < 3; k++) {
@@ -110,7 +114,7 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
     if (any) used.push(j);
   }
   // suaviza ao longo da malha
-  const it = o.smooth ?? 4;
+  const it = lead ? 0 : (o.smooth ?? 4);
   if (it) {
     const { ea, eb, nE } = m.topo,
       deg = new Float32Array(nV),
@@ -135,6 +139,7 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
   if (o.edit) {
     const r: Record<string, number> = {};
     for (let v = 0; v < nV; v++) {
+      if (lead && lead[v] !== v) continue;
       for (const k in r) delete r[k];
       for (const j of used) if (W[v * nB + j] > 1e-4) r[b.bones[j]] = W[v * nB + j];
       const p0: V3 = [m.P[3 * v], m.P[3 * v + 1], m.P[3 * v + 2]];
@@ -147,7 +152,19 @@ export function weigh(m: Mesh, b: Body, o: WeighOpts = {}): Mesh {
       }
     }
   }
+  if (lead) for (let v = 0; v < nV; v++) if (lead[v] !== v) W.copyWithin(v * nB, lead[v] * nB, lead[v] * nB + nB);
   return top4(m, W, nB);
+}
+/** primeiro ponto da mecha de cada ponto: groom() põe as mechas em sequência, da raiz (root = 0) para a ponta */
+function leads(m: Mesh): Uint32Array {
+  const R = m.attrs.root?.data,
+    r = new Uint32Array(m.nV);
+  if (!R) throw new Error('pesos: strands serve para malha de groom(), que tem o atributo root.');
+  for (let v = 0, a = 0; v < m.nV; v++) {
+    if (R[v] === 0 && (v === 0 || R[v - 1] > 0)) a = v;
+    r[v] = a;
+  }
+  return r;
 }
 /** peso total num osso só */
 export function stiff(m: Mesh, bone: number): Mesh {

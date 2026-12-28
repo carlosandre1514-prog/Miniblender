@@ -1,6 +1,7 @@
 import { type V3, type M4 } from './math.ts';
 import { Mesh, triangulateCorners, weld, join, remapVerts } from './mesh.ts';
 import { dissolve } from './ops.ts';
+import { Rng } from './noise.ts';
 import { mf } from './wasm.ts';
 
 /** Converte para sólido do Manifold. Lança erro claro quando a malha não é fechada. */
@@ -161,6 +162,47 @@ export function hull(...x: (Mesh | V3)[]): Mesh {
   const h = (mf().Manifold as any).hull(flat ?? pts),
     r = fromManifold(h, new Map());
   h.delete();
+  return r;
+}
+/** Bloco lascado em volta de uma nuvem de pontos: poucas faces planas e irregulares, como pedra ou cristal bruto. */
+export function facet(P: V3[], o: { cuts?: number; rough?: number; grow?: number; seed?: number } = {}): Mesh {
+  if (P.length < 4) throw new Error('facet(): são necessários 4 pontos ou mais.');
+  const R = new Rng(o.seed ?? 1),
+    n = o.cuts ?? 30,
+    k = o.rough ?? 0.5,
+    lo: V3 = [Infinity, Infinity, Infinity],
+    hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of P)
+    for (let c = 0; c < 3; c++) {
+      lo[c] = Math.min(lo[c], p[c]);
+      hi[c] = Math.max(hi[c], p[c]);
+    }
+  const big = 1.5 * Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) + 1e-3;
+  let m = (mf().Manifold as any).cube([big, big, big], true).translate([0, 1, 2].map((c) => (lo[c] + hi[c]) / 2));
+  for (let i = 0; i < n; i++) {
+    // direções espalhadas por igual na esfera, um pouco tortas
+    const y = 1 - (2 * (i + 0.5)) / n,
+      a = i * 2.39996 + 0.6 * R.next(),
+      q = Math.sqrt(Math.max(0, 1 - y * y)),
+      d0: V3 = [q * Math.cos(a) + 0.25 * (R.next() - 0.5), y + 0.2 * (R.next() - 0.5), q * Math.sin(a) + 0.25 * (R.next() - 0.5)],
+      l = Math.hypot(...d0),
+      d: V3 = [d0[0] / l, d0[1] / l, d0[2] / l];
+    let far = -Infinity,
+      near = Infinity;
+    for (const p of P) {
+      const h = p[0] * d[0] + p[1] * d[1] + p[2] * d[2];
+      if (h > far) far = h;
+      if (h < near) near = h;
+    }
+    // lasca: algumas faces entram mais do que as outras
+    const at = far + (o.grow ?? 0) - k * 0.16 * (far - near) * R.next() ** 2,
+      t = m.trimByPlane([-d[0], -d[1], -d[2]], -at);
+    m.delete();
+    m = t;
+  }
+  const r = fromManifold(m, new Map());
+  m.delete();
+  r.smooth = 18;
   return r;
 }
 /** Soma de Minkowski: engorda a peça com o formato da outra (cantos arredondados reais). */

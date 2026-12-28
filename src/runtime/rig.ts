@@ -46,7 +46,8 @@ Object.assign(TITLE, {
 });
 const title = (n: string) => {
   const [k, s] = n.split('_');
-  return (s === 'L' ? 'Left' : s === 'R' ? 'Right' : '') + TITLE[k];
+  // osso fora do humanoide (mandíbula, cauda, asa) leva o próprio nome
+  return (s === 'L' ? 'Left' : s === 'R' ? 'Right' : '') + (TITLE[k] ?? k[0].toUpperCase() + k.slice(1));
 };
 const other = (n: string) => n.replace(/_([LR])$/, (_, s) => (s === 'L' ? '_R' : '_L')),
   rot3 = (m: M4): M4 => [m[0], m[1], m[2], 0, m[4], m[5], m[6], 0, m[8], m[9], m[10], 0, 0, 0, 0, 1];
@@ -367,6 +368,14 @@ export class Posing {
   /** esforço das juntas de cada braço no último alvo: abaixo de 1 é uma pose folgada */ effort: Record<Side, number> = { L: 0, R: 0 };
   constructor(rig: Rig) {
     this.rig = rig;
+  }
+  /** o personagem tem este osso? (jaw, tail1, wing1_L… só em criaturas) */
+  has(bone: string): boolean {
+    return !!this.rig.bones[bone];
+  }
+  /** este osso já foi mexido nesta pose? */
+  moved(bone: string): boolean {
+    return !!(this.L[bone] || this.T[bone]);
   }
   /** gira um osso em relação ao de cima, em graus (ou por uma matriz de giro); chamadas seguidas se somam */
   turn(bone: string, r: V3 | M4): this {

@@ -44,7 +44,7 @@ export interface PersonOpts extends Omit<HumanOpts, 'suit' | 'subdiv'> {
   rotate?: V3;
   subdiv?: number;
 }
-const HAIR: Record<string, [string, string]> = {
+export const HAIR: Record<string, [string, string]> = {
   black: ['#14100e', '#2a211c'],
   darkbrown: ['#2b1a11', '#4a2f1d'],
   brown: ['#4a2f1c', '#7a5232'],
@@ -76,7 +76,8 @@ const S = (a: number, b: number, x: number) => {
 const shadeOf = (c: string, k: number) => toHex(srgb(c).map((x) => x * k) as V3);
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const memo = new Map<string, any>();
-const keep = <T>(k: string, f: () => T): T => {
+/** guarda os últimos resultados caros: mexer num controle não refaz o que não mudou */
+export const keep = <T>(k: string, f: () => T): T => {
   if (memo.has(k)) return memo.get(k);
   const r = f();
   memo.set(k, r);
@@ -84,7 +85,7 @@ const keep = <T>(k: string, f: () => T): T => {
   return r;
 };
 /** coordenada de repouso de um ponto espalhado na pele */
-const restOf = (m: Mesh, s: Spot): V3 => {
+export const restOf = (m: Mesh, s: Spot): V3 => {
   const c = m.face(s.face),
     X = m.attrs.rx.data,
     Y = m.attrs.ry.data,
@@ -99,7 +100,7 @@ const restOf = (m: Mesh, s: Spot): V3 => {
 };
 
 /* ---------- cabelo ---------- */
-function hairOf(h: Human, skin: Mesh, solid: Mesh, o: HairOpts): Mesh[] | null {
+export function hairOf(h: Human, skin: Mesh, solid: Mesh, o: HairOpts): Mesh[] | null {
   const style = o.style ?? 'short';
   if (style === 'bald') return null;
   const f = h.face,
@@ -586,24 +587,22 @@ const COLORS: Record<string, string> = {
   shoes: '#241610',
 };
 
-export function person(run: Run, name = 'Pessoa', o: PersonOpts = {}) {
-  const { skin, eyes, lips, hair, brows, beard, clothes, at, rotate, subdiv, ...body } = o,
-    list = (clothes ?? ['tshirt', 'jeans', 'sneakers']).map((c) => (typeof c === 'string' ? { kind: c } : c) as Wear),
-    all = [...Object.keys(TOPS), ...Object.keys(LEGS), ...Object.keys(SKIRTS), ...FEET];
+type Put = (n: string, m: Mesh, look: any) => Piece;
+/**
+ * Veste um corpo com as roupas prontas. low = a pele em baixa resolução, em que o pano se apoia; bk = chave do corpo, para não costurar
+ * de novo a mesma peça. Devolve as peças, o que some por baixo delas e o corpo já vestido.
+ */
+export function dress(
+  run: Run,
+  h: Human,
+  low: Mesh,
+  list: Wear[],
+  put: Put,
+  bk: string,
+): { parts: Record<string, Piece>; hides: ((v: any) => number)[]; solid: Mesh; worn: string } {
+  const all = [...Object.keys(TOPS), ...Object.keys(LEGS), ...Object.keys(SKIRTS), ...FEET];
   for (const c of list) need(c.kind, all, 'roupa');
-  // com saia ou vestido, e sempre que faltar uma peça, o corpo usa um macacão liso por baixo
-  const legs = list.some((c) => LEGS[c.kind]),
-    chest = list.some((c) => TOPS[c.kind]),
-    male = (o.gender === 'male' ? 1 : o.gender === 'female' ? 0 : (o.gender ?? 0.5)) > 0.6,
-    suit = !legs || (!chest && !male),
-    bk = JSON.stringify([body, suit]);
-  run.say('Corpo');
-  const h = keep('h' + bk + (subdiv ?? 1), () => human({ ...body, suit, subdiv: subdiv ?? 1 })),
-    // as roupas se apoiam no corpo já alisado pelo macacão
-    low = keep('l' + bk, () => human({ ...body, suit: true, subdiv: 0 }).skin),
-    s = h.height / 1.72,
-    g = run.group(name, { at, rotate }),
-    put = (n: string, m: Mesh, look: any): Piece => run.add(n, m, look, { parent: g.name });
+  const s = h.height / 1.72;
   /* calçado primeiro, para a barra da calça cair sobre ele; depois as roupas, de baixo para cima: cada uma apoia no corpo e no que já foi vestido */
   const order = (k: string) => (LEGS[k] ? 1 : SKIRTS[k] ? 2 : TOPS[k] ? 3 : 0),
     parts: Record<string, Piece> = {},
@@ -703,21 +702,42 @@ export function person(run: Run, name = 'Pessoa', o: PersonOpts = {}) {
       );
     }
   }
+  return { parts, hides, solid, worn };
+}
+/** esconde a pele que nenhuma fresta mostra */
+export function hideUnder(sk: Mesh, hides: ((v: any) => number)[]): Mesh {
+  if (!hides.length) return sk;
+  const hid = new Uint8Array(sk.nV);
+  sk.selVerts((v) => {
+    for (const f of hides)
+      if (f(v) > 0) {
+        hid[v.i] = 1;
+        break;
+      }
+    return false;
+  });
+  return keepFaces(sk, (f) => f.verts.some((v) => !hid[v]));
+}
+export function person(run: Run, name = 'Pessoa', o: PersonOpts = {}) {
+  const { skin, eyes, lips, hair, brows, beard, clothes, at, rotate, subdiv, ...body } = o,
+    list = (clothes ?? ['tshirt', 'jeans', 'sneakers']).map((c) => (typeof c === 'string' ? { kind: c } : c) as Wear);
+  // com saia ou vestido, e sempre que faltar uma peça, o corpo usa um macacão liso por baixo
+  const legs = list.some((c) => LEGS[c.kind]),
+    chest = list.some((c) => TOPS[c.kind]),
+    male = (o.gender === 'male' ? 1 : o.gender === 'female' ? 0 : (o.gender ?? 0.5)) > 0.6,
+    suit = !legs || (!chest && !male),
+    bk = JSON.stringify([body, suit]);
+  run.say('Corpo');
+  const h = keep('h' + bk + (subdiv ?? 1), () => human({ ...body, suit, subdiv: subdiv ?? 1 })),
+    // as roupas se apoiam no corpo já alisado pelo macacão
+    low = keep('l' + bk, () => human({ ...body, suit: true, subdiv: 0 }).skin),
+    s = h.height / 1.72,
+    g = run.group(name, { at, rotate }),
+    put = (n: string, m: Mesh, look: any): Piece => run.add(n, m, look, { parent: g.name });
+  const { parts, hides, solid, worn } = dress(run, h, low, list, put, bk);
   /* pele */
   run.say('Pele e rosto');
-  let sk = h.skin;
-  if (hides.length) {
-    const hid = new Uint8Array(sk.nV);
-    sk.selVerts((v) => {
-      for (const f of hides)
-        if (f(v) > 0) {
-          hid[v.i] = 1;
-          break;
-        }
-      return false;
-    });
-    sk = keepFaces(sk, (f) => f.verts.some((v) => !hid[v]));
-  }
+  const sk = hideUnder(h.skin, hides);
   const race = typeof o.race === 'string' ? o.race : '',
     tone =
       typeof skin === 'string'

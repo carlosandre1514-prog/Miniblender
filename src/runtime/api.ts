@@ -18,6 +18,9 @@ import { Sdf, sdf } from '../kernel/sdf.ts';
 import { type TextOpts, textShape } from '../kernel/text.ts';
 import * as Hu from '../kernel/human.ts';
 import { type PersonOpts, person } from './person.ts';
+import { type CreatureOpts, creature } from './creature.ts';
+import { SPECIES } from './species.ts';
+import * as Be from '../kernel/beast.ts';
 import { type LandAll, type PlantAll, type TreeAll, addLand, addPlant, addTree, card, rock, terrain, tree } from './nature.ts';
 import type { Terrain } from '../kernel/terrain.ts';
 import * as Arch from '../kernel/arch.ts';
@@ -591,6 +594,26 @@ export function scope(run: Run): Record<string, any> {
       return Hu.human(o);
     },
     person: (name: any, o?: PersonOpts) => (typeof name === 'string' || !name ? person(run, name, o) : person(run, 'Pessoa', name)),
+    /** monstro humanoide pronto, com esqueleto: creature('Oni', {species: 'oni', …}) */
+    creature: (name: any, o?: CreatureOpts) =>
+      typeof name === 'string' || !name ? creature(run, name, o) : creature(run, 'Criatura', name),
+    SPECIES,
+    /** peças soltas de criatura: beast.horn, tusk, claw, hoof, spike, ear, wing, fan, spade, membrane, taper, grow */
+    beast: {
+      horn: Be.horn,
+      tusk: Be.tusk,
+      claw: Be.claw,
+      hoof: Be.hoof,
+      spike: Be.spike,
+      ear: Be.beastEar,
+      wing: Be.batWing,
+      fan: Be.fan,
+      spade: Be.spade,
+      membrane: Be.membrane,
+      taper: Be.taper,
+      grow: Be.grow,
+    },
+    facet: Cs.facet,
     /** árvore pronta na cena: tree('Carvalho',{kind:'oak'}); só com opções devolve as malhas */
     tree: (name: any, o?: TreeAll) => (typeof name === 'string' ? addTree(run, name, o) : tree(name)),
     plant: (name: string, o?: PlantAll) => addPlant(run, name, o),

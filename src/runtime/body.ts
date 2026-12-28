@@ -43,6 +43,8 @@ export class Build {
   /** perna e braço em relação ao corpo de 1,80 m para o qual os movimentos foram escritos */ leg: number;
   arm: number;
   /** quanto o pé já aponta para fora no repouso */ toe: number;
+  /** anda na ponta do pé, como bicho: o calcanhar fica no ar */ tiptoe: boolean;
+  /** quadril mais largo que o de gente: 1 = igual */ wide: number;
   private r: Rig;
   private hands: Partial<Record<Side, HandModel>> = {};
   private held = new Map<string, Grips>();
@@ -55,6 +57,8 @@ export class Build {
     this.arm = (M.dist(this.at('upperarm_L'), this.at('forearm_L')) + M.dist(this.at('forearm_L'), this.at('hand_L'))) / 0.448;
     const d = M.sub(this.at('toes_L'), this.at('foot_L'));
     this.toe = Math.atan2(d[0], d[2]) / M.DEG;
+    this.tiptoe = this.at('foot_L')[1] > 0.3 * this.leg;
+    this.wide = Math.max(1, this.at('thigh_L')[0] / this.leg / 0.125);
   }
   /** a mão com carne e luva, para calcular pegadas */
   hand(s: Side): HandModel {
@@ -79,7 +83,8 @@ export function foot(p: Posing, c: Build, s: Side, o: { x: number; z: number; up
     A = c.at('foot_' + s),
     T = c.at('toes_' + s),
     toe = o.toe ?? c.toe,
-    pitch = o.pitch ?? 0,
+    // quem anda na ponta do pé não bate o calcanhar no chão
+    pitch = c.tiptoe ? 0.5 * Math.max(0, o.pitch ?? 0) : (o.pitch ?? 0),
     k = Math.hypot(T[0] - A[0], T[2] - A[2]),
     dir0: V3 = [Math.sin(c.toe * M.DEG) * g, 0, Math.cos(c.toe * M.DEG)],
     // pontos de apoio na sola, em relação ao tornozelo
@@ -159,7 +164,7 @@ export function gait(p: Posing, c: Build, k: number, o: Gait) {
         u,
       );
     }
-    foot(p, c, s, { x: o.width, z: z + c.at('foot_L')[2] + 0.06 * L, up, pitch, toe: 5 });
+    foot(p, c, s, { x: o.width * c.wide, z: z + c.at('foot_L')[2] + 0.06 * L, up, pitch, toe: 5 });
   }
 }
 /** cabeça olhando para a frente, qualquer que seja o giro do tronco */
@@ -314,7 +319,7 @@ export const context = (r: Rig, o: MoveOpts): Ctx => {
 export interface Move {
   seconds: number;
   loop?: boolean;
-  /** onde aparece na biblioteca */ group: 'Básico' | 'Arma longa' | 'Pistola' | 'Sinais' | 'Combate';
+  /** onde aparece na biblioteca */ group: 'Básico' | 'Arma longa' | 'Pistola' | 'Sinais' | 'Combate' | 'Criatura';
   about: string;
   /** velocidade do personagem no jogo enquanto o ciclo toca, em metros por segundo, para um corpo de 1,80 m: [para a frente, para a esquerda] */
   speed?: [number, number];
