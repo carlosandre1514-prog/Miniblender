@@ -65,13 +65,14 @@ const tranca = (pts, { r = 0.012, volta = 4.4, chato = 0.55, nu = 10 } = {}) => 
   return join(L);
 };
 /* borla: nó, voltas de linha e franja de fios soltos. Pende de (0,0,0) para baixo */
-const borla = ({ alto = 0.12, topo = 0.012, base = 0.027, fios = 34, seed = 1, no = 0.017 } = {}) => {
+const borla = ({ alto = 0.12, topo = 0.012, base = 0.027, fios = 34, seed = 1, no = 0.017, aneis = 4 } = {}) => {
   const R = rng(seed), L = [], y0 = -no * 1.5;
   L.push(bola(no, 6).scale(1, 0.92, 1).move(0, -no * 0.7, 0)); // miolo do nó
   for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI, X = [Math.cos(a), 0, Math.sin(a)]; L.push(tube(Array.from({ length: 13 }, (_, i) => { const b = i / 12 * Math.PI, w = 1.06 * no; return [X[0] * Math.sin(b) * w * (i % 2 ? 1 : 1.02), -no * 0.7 + Math.cos(b) * w * 0.95, X[2] * Math.sin(b) * w]; }), { radius: no * 0.2, segments: 6, steps: 16 })); L.push(tube(Array.from({ length: 13 }, (_, i) => { const b = i / 12 * Math.PI, w = 1.06 * no; return [-X[0] * Math.sin(b) * w, -no * 0.7 + Math.cos(b) * w * 0.95, -X[2] * Math.sin(b) * w]; }), { radius: no * 0.2, segments: 6, steps: 16 })); }
-  for (let k = 0; k < 4; k++) L.push(torus(topo * (1.12 + 0.05 * (k % 2)), topo * 0.24, { segments: 28, sides: 8 }).move(0, y0 - topo * 0.42 * k, 0));
-  const y1 = y0 - topo * 0.6, H = alto + y1, raio = (t) => lerp(topo * 0.95, base, S01(-0.15, 0.7, t)) * (1 - 0.05 * S01(0.75, 1, t));
-  L.push(gridSurface(48, 14, (i, j) => { const t = j / 14, a = i / 48 * TAU, q = raio(t) * 0.86 * (1 + 0.05 * Math.cos(a * 12)); return [Math.cos(a) * q, y1 - H * 0.97 * t, Math.sin(a) * q]; }, { wrapU: true }));
+  if (aneis > 2) for (let k = 0; k < aneis; k++) L.push(torus(topo * (1.12 + 0.05 * (k % 2)), topo * 0.24, { segments: 28, sides: 8 }).move(0, y0 - topo * 0.42 * k, 0));
+  else for (const l of [1, -1]) L.push(corda(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, q = topo * 1.02; return [Math.cos(a) * q, l * Math.sin(a) * q * 0.36, Math.sin(a) * q]; }), { r: topo * 0.36, pernas: 2, fechada: true }).move(0, y0 - topo * 0.1, 0)); // nó de duas voltas cruzadas
+  const y1 = y0 - topo * (aneis > 3 ? 0.6 : 0.3), H = alto + y1, raio = (t) => lerp(topo * 0.95, base, S01(-0.15, 0.7, t)) * (1 - 0.05 * S01(0.75, 1, t));
+  L.push(gridSurface(48, 14, (i, j) => { const t = j / 14, a = i / 48 * TAU, q = raio(t) * 0.76 * (1 + 0.05 * Math.cos(a * 12)); return [Math.cos(a) * q, y1 - H * 0.97 * t, Math.sin(a) * q]; }, { wrapU: true }));
   for (let v = 0; v < 2; v++) for (let k = 0; k < fios; k++) { const a = (k + 0.5 * v + R.range(-0.25, 0.25)) / fios * TAU, h = H * R.range(0.93, 1.06), f = R.range(0, 6.28), b = R.range(-0.12, 0.12), rr = v ? 0.9 : 1; L.push(tube(Array.from({ length: 7 }, (_, i) => { const t = i / 6, q = raio(t) * rr * (1 + 0.05 * Math.sin(t * 5 + f)), c = a + b * t * t; return [Math.cos(c) * q, y1 - h * t, Math.sin(c) * q, base * 0.105 * (1 - 0.35 * S01(0.85, 1, t))]; }), { segments: 6, steps: 10, caps: true })); }
   return join(L);
 };
@@ -83,10 +84,11 @@ const rasgado = (C, M, { esp = 0.0016, onda = 0.006, seed = 1, aresta = 0.006, f
   return lado_(join([leve(m.warp((v) => M(v.x, v.y, H(v.x, v.y) + esp)), 0.25, 0.3), leve(m.flip().warp((v) => M(v.x, v.y, H(v.x, v.y) - esp)), 0.25, 0.3)]), M);
 };
 // distância de cada ponto do desenho até o contorno, em milímetros: dá o fio claro na beira do bordado
-const comBeira = Object.fromEntries(['nuvem', 'nuvem2', 'costas', 'barra', 'aba', 'flancoD', 'flancoE', 'mangaE', 'mangaD'].map((n) => { const R = RL[n], { w, h, mask } = R, p = Math.abs(R.dx), D = new Float32Array(w * h); for (let i = 0; i < w * h; i++) D[i] = mask[i] > 0.5 ? 99 : 0; const puxa = (k, q, d) => { if (D[q] + d < D[k]) D[k] = D[q] + d; };
+const beiraDe = (R, mm = 1) => { const { w, h, mask } = R, p = Math.abs(R.dx) * mm, D = new Float32Array(w * h); for (let i = 0; i < w * h; i++) D[i] = mask[i] > 0.5 ? 99 : 0; const puxa = (k, q, d) => { if (D[q] + d < D[k]) D[k] = D[q] + d; };
   for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = i + j * w; if (D[k]) { puxa(k, k - 1, 1); puxa(k, k - w, 1); puxa(k, k - w - 1, 1.414); puxa(k, k - w + 1, 1.414); } }
   for (let j = h - 2; j > 0; j--) for (let i = w - 2; i > 0; i--) { const k = i + j * w; if (D[k]) { puxa(k, k + 1, 1); puxa(k, k + w, 1); puxa(k, k + w + 1, 1.414); puxa(k, k + w - 1, 1.414); } }
-  for (let i = 0; i < w * h; i++) D[i] *= p; return [n, { ...R, extra: { ...R.extra, beira: D } }]; }));
+  for (let i = 0; i < w * h; i++) D[i] *= p; return { ...R, extra: { ...R.extra, beira: D } }; };
+const comBeira = Object.fromEntries(['nuvem', 'nuvem2', 'costas', 'barra', 'aba', 'mangaE', 'mangaD'].map((n) => [n, beiraDe(RL[n])]));
 /* bordado em relevo tirado da referência, assentado numa superfície M(x, y, altura). lado -1 espelha */
 const bordado = (mp, M, { c = [0, 0], k = 1, gira = 0, lado = 1, alto = 1, base = 0.0012, step = 2 } = {}) => {
   const f = reliefAt(RL[mp], 'tom'), fb = reliefAt(comBeira[mp], 'beira'), g = gira * DEG, co = Math.cos(g), se = Math.sin(g);
