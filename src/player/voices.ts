@@ -21,8 +21,17 @@ export class Voices {
   private list: PackSound[];
   /** eco do lugar: segundos e quanto entra */ hall: { seconds: number; level: number };
   constructor(list: PackSound[], hall = { seconds: 0, level: 0 }) {
-    this.list = list;
+    this.list = [...list];
     this.hall = hall;
+  }
+  /** mais sons no mesmo alto-falante; os que ele já conhece ficam como estão */
+  learn(more: PackSound[]) {
+    for (const s of more) if (!this.list.some((q) => q.nome === s.nome)) this.list.push(s);
+  }
+  /** solta as gravações de um som; abrir os arquivos de novo traz de volta */
+  forget(name: string) {
+    this.bank.delete(name);
+    this.last.delete(name);
   }
   /** transforma um arquivo em som pronto; pode ser antes do primeiro toque na tela */
   async open(file: string, data: ArrayBuffer): Promise<void> {
@@ -67,6 +76,10 @@ export class Voices {
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
     return true;
+  }
+  /** a pessoa já tocou na tela e o som pode sair */
+  get awake() {
+    return !!this.ctx;
   }
   sleep(yes: boolean) {
     if (!this.ctx) return;

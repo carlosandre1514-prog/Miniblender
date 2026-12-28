@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { nameImages } from '../src/io/export.ts';
 import { packSquares, planSides } from '../src/io/jogo.ts';
-import { type Shape, type Use, readySlim, retangent, slim } from '../src/game/leve.ts';
+import { type Shape, type Use, readySlim, renormal, retangent, sew, slim } from '../src/game/leve.ts';
 
 beforeAll(async () => {
   await readySlim();
@@ -35,6 +35,89 @@ const at = (...p: [number, number, number][]) =>
 const sum = (I: Uint32Array[]) => I.reduce((n, q) => n + q.length / 3, 0);
 
 describe('malha leve', () => {
+  test('a costura devolve à textura certa o canto que pulou para outro pedaço', () => {
+    // duas chapas em L que dividem a aresta x = 0,1: a deitada usa a esquerda da textura, a em pé usa a direita
+    const position = [0, 0, 0, 0.1, 0, 0, 0.1, 0.1, 0, 0, 0.1, 0, 0.1, 0, 0, 0.1, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0],
+      uv = [0, 0, 0.1, 0, 0.1, 0.1, 0, 0.1, 0.8, 0, 0.9, 0, 0.9, 0.1, 0.8, 0.1],
+      s: Shape = {
+        position: Float32Array.from(position),
+        normal: Float32Array.from([...Array(4).fill([0, 0, 1]), ...Array(4).fill([1, 0, 0])].flat()),
+        uv: Float32Array.from(uv),
+        index: [Uint32Array.from([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])],
+      },
+      igual = sew(s, s.index);
+    expect(igual.fixed).toBe(0);
+    expect(igual.shape).toBe(s);
+    // o ponto 7 é o mesmo lugar do 2, no outro pedaço: troca sem criar nada
+    const troca = sew(s, [Uint32Array.from([0, 1, 7, 0, 2, 3])]);
+    expect(troca.fixed).toBe(1);
+    expect([...troca.index[0]]).toEqual([0, 1, 2, 0, 2, 3]);
+    expect(troca.shape.uv.length).toBe(s.uv.length);
+    // o 6 só existe no outro pedaço: ponto novo, no mesmo lugar, com a textura do canto mais perto
+    const novo = sew(s, [Uint32Array.from([0, 1, 6])]),
+      v = novo.index[0][2];
+    expect(v).toBe(8);
+    expect([...novo.shape.position.subarray(3 * v)]).toEqual([...s.position.subarray(18, 21)]);
+    expect([...novo.shape.uv.subarray(2 * v)]).toEqual([...s.uv.subarray(2, 4)]);
+  });
+  test('direções novas: face grande fica lisa mesmo ao lado de um chanfro, e quina viva continua viva', () => {
+    // tampo de 10 cm com um chanfro de 1 mm em 45° e uma lateral reta; todos os pontos nascem com a direção errada do chanfro
+    const L = 0.1,
+      c = 0.001,
+      rows = [
+        [0, 0],
+        [L, 0],
+        [L + c, -c],
+        [L + c, -c - 0.05],
+      ],
+      position = rows.flatMap(([x, z]) => [x, 0, z, x, L, z]),
+      s: Shape = {
+        position: Float32Array.from(position),
+        normal: Float32Array.from(rows.flatMap(() => [Math.SQRT1_2, 0, Math.SQRT1_2, Math.SQRT1_2, 0, Math.SQRT1_2])),
+        uv: Float32Array.from(rows.flatMap((_, i) => [i / 4, 0, i / 4, 1])),
+        index: [Uint32Array.from([0, 1, 2].flatMap((i) => [2 * i, 2 * i + 2, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 1]))],
+      },
+      { shape, index } = renormal(s, s.index),
+      dir = (i: number) => [...shape.normal.subarray(3 * index[0][i], 3 * index[0][i] + 3)];
+    // tampo: quase reto em todos os cantos, porque ele pesa cem vezes mais que o chanfro
+    for (const i of [0, 1, 2, 3, 4, 5]) expect(dir(i)[2]).toBeGreaterThan(0.999);
+    // lateral: idem, na outra direção; entre as duas há 90°, então nenhuma puxa a outra
+    for (const i of [12, 13, 14, 15, 16, 17]) expect(dir(i)[0]).toBeGreaterThan(0.999);
+    for (let i = 0; i < shape.normal.length; i += 3) expect(Math.hypot(...shape.normal.subarray(i, i + 3))).toBeCloseTo(1, 5);
+    // cilindro de 12 lados continua redondo: a direção em cada ponto é a do raio
+    const cil: number[] = [],
+      I: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      cil.push(Math.cos(a), Math.sin(a), 0, Math.cos(a), Math.sin(a), 1);
+      const [p, q] = [2 * i, 2 * ((i + 1) % 12)];
+      I.push(p, q, q + 1, p, q + 1, p + 1);
+    }
+    const r = renormal(
+      { position: Float32Array.from(cil), normal: Float32Array.from(cil), uv: new Float32Array(48), index: [Uint32Array.from(I)] },
+      [Uint32Array.from(I)],
+    );
+    expect(r.shape.position.length).toBe(cil.length);
+    for (let i = 0; i < r.shape.position.length; i += 3)
+      expect(r.shape.normal[i] * r.shape.position[i] + r.shape.normal[i + 1] * r.shape.position[i + 1]).toBeGreaterThan(0.9999);
+  });
+  test('triângulo leve nenhum estica a textura além do que a malha original estica', async () => {
+    const s = ball(0.2, 64),
+      r = await slim([s], [{ shape: 0, at: [at([0, 0, 0])] }], { tris: 900, hide: false }),
+      { shape, index } = sew(s, r.index[0]),
+      I = index[0],
+      gap = (A: Float32Array, w: number, a: number, b: number) =>
+        Math.hypot(...Array.from({ length: w }, (_, k) => A[w * a + k] - A[w * b + k]));
+    expect(I.length / 3).toBeLessThan(1000);
+    for (let i = 0; i < I.length; i += 3)
+      for (let e = 0; e < 3; e++) {
+        const a = I[i + e],
+          b = I[i + ((e + 1) % 3)];
+        // longe dos polos, onde a própria textura da esfera se aperta
+        if (Math.abs(shape.position[3 * a + 1]) < 0.15 && Math.abs(shape.position[3 * b + 1]) < 0.15)
+          expect(gap(shape.uv, 2, a, b)).toBeLessThan(8 * gap(shape.position, 3, a, b) + 0.01);
+      }
+  });
   test('tira o que está fechado dentro de outra peça e guarda o que aparece em alguma pose', async () => {
     const S = [ball(0.2), ball(0.05), ball(0.05)],
       longe: [number, number, number] = [0.6, 0, 0],

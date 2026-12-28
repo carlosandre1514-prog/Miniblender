@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { poseAt, type Pose } from '../doc/anim.ts';
 import type { Studio } from '../doc/studio.ts';
-import { retangent, slim, type Shape, type Use } from '../game/leve.ts';
+import { renormal, retangent, sew, slim, type Shape, type Use } from '../game/leve.ts';
 import type { TexSet } from '../material/baker.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { Asset } from '../render/assets.ts';
@@ -191,7 +191,7 @@ export async function gameScene(
 ): Promise<{
   scene: THREE.Scene;
   pics: Map<string, Pics>;
-  stats: { tris: number; density: number; error: number };
+  stats: { tris: number; density: number; error: number; /** triângulos com a textura costurada */ sewn: number };
   frames: Frames;
   dispose: () => void;
 }> {
@@ -257,26 +257,31 @@ export async function gameScene(
           ),
       };
     }),
-    light = await slim(shapes, uses, { tris: o.tris ?? 60000, hide, say: o.onStep, pause }),
-    // tangentes novas, no padrão que os motores refazem
-    low = shapes.map((q, k) => {
-      const r = retangent(q, light.index[k]),
-        n = r.src.length,
-        take = <T extends Float32Array | Uint16Array>(a: T, w: number): T => {
-          const b = new (a.constructor as any)(w * n) as T;
-          for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) b[w * i + j] = a[w * r.src[i] + j];
-          return b;
-        };
-      return {
-        position: take(q.position, 3),
-        normal: take(q.normal, 3),
-        uv: take(q.uv, 2),
-        tangent: r.tangent,
-        joints: q.joints && take(q.joints, 4),
-        weights: q.weights && take(q.weights, 4),
-        index: r.index,
+    light = await slim(shapes, uses, { tris: o.tris ?? 60000, hide, say: o.onStep, pause });
+  let sewn = 0;
+  // tangentes novas, no padrão que os motores refazem
+  const low = shapes.map((whole, k) => {
+    const sound = sew(whole, light.index[k]),
+      // corpo com ossos já é liso por inteiro; peça rígida tem faces planas e quinas
+      { shape: q, index } = whole.joints ? sound : renormal(sound.shape, sound.index),
+      r = retangent(q, index),
+      n = r.src.length,
+      take = <T extends Float32Array | Uint16Array>(a: T, w: number): T => {
+        const b = new (a.constructor as any)(w * n) as T;
+        for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) b[w * i + j] = a[w * r.src[i] + j];
+        return b;
       };
-    });
+    sewn += sound.fixed;
+    return {
+      position: take(q.position, 3),
+      normal: take(q.normal, 3),
+      uv: take(q.uv, 2),
+      tangent: r.tangent,
+      joints: q.joints && take(q.joints, 4),
+      weights: q.weights && take(q.weights, 4),
+      index: r.index,
+    };
+  });
   // folhas: uma só, ou uma por parte do corpo
   o.onStep?.('Juntando as texturas');
   const split = (o.folhas ?? (limbs.size ? 4 : 1)) > 1 && limbs.size > 0,
@@ -354,6 +359,7 @@ export async function gameScene(
               a.geometry,
               { ...q, index: Uint32Array.from(q.index.reduce<number[]>((l, I) => (I.forEach((x) => l.push(x)), l), [])) },
               T,
+              light.error,
             )
           : null,
         p = readTextures(v, { tex: T, src: a.src }, size[i], true, n),
@@ -568,7 +574,7 @@ export async function gameScene(
   return {
     scene,
     pics: all,
-    stats: { tris, density: d[d.length >> 1], error: light.error },
+    stats: { tris, density: d[d.length >> 1], error: light.error, sewn },
     frames,
     dispose() {
       scene.traverse((q) => (q as THREE.Mesh).geometry?.dispose());

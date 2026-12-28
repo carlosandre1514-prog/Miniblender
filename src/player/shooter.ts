@@ -111,6 +111,8 @@ export class Shooter {
       for (const [t, n] of cues) if (t > t0 && t <= a.t) this.cue(a.id, n, was + t - t0);
       if (a.t >= a.seconds) {
         this.act = null;
+        // ferrolho aberto: puxado antes da cinta, a primeira bala entra no próprio disparo
+        if (a.id === 'vazia') this.feed();
         this.on('pronto', this.now);
         // pôs o carregador com a câmara vazia: falta puxar o ferrolho
         if (a.id === 'poe' && !this.chamber && this.mag > 0) this.later = { at: this.now + 0.12, do: () => this.rack() };

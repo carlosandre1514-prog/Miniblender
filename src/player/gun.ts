@@ -7,7 +7,7 @@ import type { PackClip, PackFile, PackTrack } from './pack.ts';
 export interface GunMaps {
   cor: THREE.Texture;
   orm: THREE.Texture;
-  luz: THREE.Texture;
+  /** só nas armas que têm luz própria */ luz?: THREE.Texture;
   normal: THREE.Texture;
 }
 /** o que muda no material enquanto o jogo roda */
@@ -99,8 +99,7 @@ export class Gun {
   /** o que o motor de efeitos enxerga */ nodes = new Map<string, FxNode>();
   body = dials();
   mag: GunDials;
-  crystal: THREE.MeshPhysicalMaterial;
-  stone: THREE.MeshStandardMaterial;
+  /** arma com luz própria: cristal e pedra. Arma comum: os materiais do pacote, na ordem */ mats: THREE.MeshStandardMaterial[];
   clips: Map<string, PackClip>;
   readonly magName: string;
   private file: PackFile;
@@ -116,19 +115,27 @@ export class Gun {
         metalnessMap: maps.orm,
         aoMap: maps.orm,
         normalMap: maps.normal,
-        emissiveMap: maps.luz,
-        emissive: 0xffffff,
-        emissiveIntensity: file.brilho,
+        ...(maps.luz ? { emissiveMap: maps.luz, emissive: 0xffffff, emissiveIntensity: file.brilho } : {}),
         metalness: 1,
         roughness: 1,
       },
       stone = (d: GunDials) => receive(new THREE.MeshStandardMaterial(base), U, d),
       crystal = (d: GunDials) =>
         receive(new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.45, clearcoatRoughness: 0.04, specularIntensity: 0.55 }), U, d);
-    this.stone = stone(this.body);
-    this.crystal = crystal(this.body);
-    const magMats = [crystal(this.mag), stone(this.mag)],
-      tex = { map: maps.cor, orm: maps.orm, normal: maps.normal, emissive: maps.luz };
+    this.mats = maps.luz
+      ? [crystal(this.body), stone(this.body)]
+      : (file.materiais ?? [{}]).map((k) =>
+          receive(
+            new THREE.MeshStandardMaterial({
+              ...base,
+              ...(k.vidro ? { transparent: true, opacity: k.opacidade ?? 1 } : {}),
+              ...(k.recorte ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}),
+            }),
+            U,
+          ),
+        );
+    const magMats = maps.luz ? [crystal(this.mag), stone(this.mag)] : this.mats,
+      tex = { map: maps.cor, orm: maps.orm, normal: maps.normal, emissive: maps.luz ?? null };
     for (const q of file.nos) {
       const g = new THREE.Group();
       g.name = q.id;
@@ -145,12 +152,12 @@ export class Gun {
       });
       const G = geo.get(q.id);
       if (!G) continue;
-      // cristal primeiro, pedra depois: um pedaço da malha para cada material
-      const mats = q.id === magName ? magMats : [this.crystal, this.stone],
+      // um pedaço da malha para cada material; com luz própria, cristal primeiro e pedra depois
+      const mats = q.id === magName ? magMats : this.mats,
         glass = (x: { tem: string[] }) => x.tem.some((t) => /cristal|cristais|espinhos|escamas acesas/i.test(t));
       for (const x of q.pecas ?? []) {
         const last = G.groups.at(-1),
-          mi = glass(x) ? 0 : 1;
+          mi = maps.luz ? (glass(x) ? 0 : 1) : (x.mat ?? 0);
         if (last && last.materialIndex === mi) last.count += x.n;
         else G.addGroup(x.i, x.n, mi);
         const part = new THREE.BufferGeometry();
@@ -232,7 +239,11 @@ export class Gun {
     const c = this.clips.get(name);
     if (c) for (const k of c.trilhas) if (!use || use(k.no)) apply(k, t, this.joints.get(k.no)!);
   }
+  /** solta a malha e os materiais; as texturas são de quem as abriu */
   dispose() {
-    for (const m of this.meshes.values()) m.geometry.dispose();
+    for (const m of this.meshes.values()) {
+      m.geometry.dispose();
+      for (const q of m.material as THREE.Material[]) q.dispose();
+    }
   }
 }

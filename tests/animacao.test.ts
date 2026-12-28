@@ -118,12 +118,13 @@ describe('versão de jogo', () => {
     });
     expect(packSquares([2048, 1024], 2048)).toBeNull();
   });
-  test('tom de exportação: escurece aço oxidado e madeira, preserva aço polido e latão', () => {
+  test('tom de exportação: escurece madeira, e o aço oxidado só um pouco, para as lâmpadas do mapa aparecerem nele', () => {
     const map = new Uint8ClampedArray([96, 98, 102, 255, 190, 190, 192, 255, 200, 160, 80, 255, 170, 110, 60, 255]),
       orm = new Uint8ClampedArray([255, 100, 255, 255, 255, 60, 255, 255, 255, 60, 255, 255, 255, 120, 0, 255]);
     studioTone(map, orm);
-    expect(map[0]).toBeGreaterThan(45);
-    expect(map[0]).toBeLessThan(65);
+    expect(map[0]).toBeGreaterThan(80);
+    expect(map[0]).toBeLessThan(92);
+    // aço polido e latão ficam como estão
     expect(map[4]).toBeGreaterThan(180);
     expect(map[8]).toBeGreaterThan(190);
     expect(map[12]).toBeLessThan(140);

@@ -256,7 +256,7 @@ export async function slim(S0: Shape[], U: Use[], opts: SlimOpts): Promise<Slim>
       hide: true,
       pixel: 0.0018,
       views: 32,
-      weights: [0.04, 2] as [number, number],
+      weights: [0.04, 8] as [number, number],
       say: () => {},
       pause: async () => {},
       ...opts,
@@ -279,7 +279,8 @@ export async function slim(S0: Shape[], U: Use[], opts: SlimOpts): Promise<Slim>
             null,
             0,
             e,
-            // ilhas pequenas da textura podem sumir inteiras: o peso da textura impede que um triângulo pule de uma ilha para outra
+            // ilhas pequenas da textura podem sumir inteiras: o peso da textura quase sempre impede que um triângulo pule de uma ilha
+            // para outra, e sew() conserta o resto
             ['ErrorAbsolute', 'Prune', 'Sparse', 'Permissive', ...(S0[k].joints ? (['RegularizeLight'] as const) : [])],
           )[0]
         : I,
@@ -371,6 +372,191 @@ export async function slim(S0: Shape[], U: Use[], opts: SlimOpts): Promise<Slim>
     goal *= o.tris / tris;
   }
   return { index: best, show, tris, error };
+}
+
+/**
+ * Costura da textura. Triângulo muito fino custa quase nada ao simplificador, e ele aceita que um canto pule para outro pedaço da
+ * textura; esticado assim, o triângulo mancharia o mapa normal dos vizinhos. Cada canto fora do lugar troca para o ponto de mesma
+ * posição que fecha melhor com os outros; se nenhum servir, ganha um ponto novo com a textura do canto mais perto.
+ */
+export function sew(s: Shape, light: Uint32Array[]): { shape: Shape; index: Uint32Array[]; fixed: number } {
+  const { position: P, uv: T } = s,
+    n = T.length / 2,
+    W = welded(P),
+    far = (a: number, b: number) => Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]),
+    run = (a: number, b: number) => Math.hypot(T[2 * a] - T[2 * b], T[2 * a + 1] - T[2 * b + 1]),
+    /** quanto a malha original estica a textura em volta de cada lugar */ pull = new Float32Array(n);
+  for (const X of s.index)
+    for (let i = 0; i < X.length; i += 3) {
+      const [a, b, c] = [X[i], X[i + 1], X[i + 2]],
+        k = Math.max(...[far(a, b), far(b, c), far(c, a)].map((d, e) => (d > 1e-5 ? run(X[i + e], X[i + ((e + 1) % 3)]) / d : 0)));
+      for (const v of [a, b, c]) pull[W[v]] = Math.max(pull[W[v]], k);
+    }
+  /** quanto a aresta passa do que a malha original esticaria, em frações da textura */
+  const over = (a: number, b: number, k: number) => run(a, b) - 2.5 * k * far(a, b),
+    slack = 0.002,
+    bad: [number, number][] = [],
+    spot = new Map<number, number[]>();
+  light.forEach((X, c) => {
+    for (let i = 0; i < X.length; i += 3) {
+      const [a, b, d] = [X[i], X[i + 1], X[i + 2]],
+        k = Math.max(pull[W[a]], pull[W[b]], pull[W[d]]);
+      if (Math.max(over(a, b, k), over(b, d, k), over(d, a, k)) <= slack) continue;
+      bad.push([c, i]);
+      for (const v of [a, b, d]) spot.set(W[v], []);
+    }
+  });
+  if (!bad.length) return { shape: s, index: light, fixed: 0 };
+  // tudo o que a malha original tem nesses lugares, um ponto por canto da textura
+  for (const X of s.index)
+    for (const v of X) {
+      const L = spot.get(W[v]);
+      if (L && L.length < 8 && !L.some((q) => run(q, v) < 1e-5)) L.push(v);
+    }
+  const from: number[] = [],
+    look: number[] = [],
+    made = new Map<string, number>(),
+    index = light.map((X) => X.slice()),
+    twin = (v: number, uv: number) => {
+      const k = v + ' ' + uv;
+      let q = made.get(k);
+      if (q === undefined) {
+        made.set(k, (q = n + from.length));
+        from.push(v);
+        look.push(uv);
+      }
+      return q;
+    };
+  for (const [c, i] of bad) {
+    const X = index[c],
+      V = [X[i], X[i + 1], X[i + 2]],
+      k = Math.max(...V.map((v) => pull[W[v]])),
+      worst = (q: number[]) => Math.max(over(q[0], q[1], k), over(q[1], q[2], k), over(q[2], q[0], k)),
+      L = V.map((v) => [v, ...spot.get(W[v])!]);
+    let best = V,
+      least = worst(V);
+    for (const a of L[0])
+      for (const b of L[1])
+        for (const d of L[2]) {
+          const e = worst([a, b, d]);
+          if (e < least) ((least = e), (best = [a, b, d]));
+        }
+    let R = best;
+    if (least > slack) {
+      // dois cantos que se entendem ficam; o outro copia a textura do mais perto
+      const pairs = [0, 1, 2].map((e) => over(best[e], best[(e + 1) % 3], k)),
+        e = pairs.indexOf(Math.min(...pairs)),
+        [a, b, d] = [e, (e + 1) % 3, (e + 2) % 3];
+      R = best.slice();
+      if (pairs[e] > slack) R[b] = twin(best[b], best[a]);
+      R[d] = twin(best[d], pairs[e] > slack || far(best[d], best[a]) < far(best[d], best[b]) ? best[a] : best[b]);
+    }
+    X.set(R, i);
+  }
+  const grow = <A extends Float32Array | Uint16Array>(a: A, w: number, L: number[]): A => {
+    const b = new (a.constructor as any)(a.length + w * L.length) as A;
+    b.set(a);
+    L.forEach((v, i) => b.set(a.subarray(w * v, w * v + w), a.length + w * i));
+    return b;
+  };
+  return {
+    shape: {
+      ...s,
+      position: grow(P, 3, from),
+      normal: grow(s.normal, 3, from),
+      uv: grow(T, 2, look),
+      joints: s.joints && grow(s.joints, 4, from),
+      weights: s.weights && grow(s.weights, 4, from),
+    },
+    index,
+    fixed: bad.length,
+  };
+}
+
+/**
+ * Direções novas para uma peça rígida já reduzida: cada canto soma os triângulos em volta pelo tamanho, sem passar de uma quina
+ * (crease, em graus). As faces grandes voltam a ser lisas, e o mapa normal só precisa corrigir o que a malha perdeu.
+ */
+export function renormal(s: Shape, light: Uint32Array[], crease = 50): { shape: Shape; index: Uint32Array[] } {
+  const P = s.position,
+    W = welded(P),
+    n = light.reduce((q, x) => q + x.length, 0) / 3,
+    F = new Float64Array(3 * n),
+    /** tamanho do triângulo vezes o ângulo em cada canto; fino demais não conta */ K = new Float64Array(3 * n),
+    seat = new Map<number, number[]>();
+  let t = 0;
+  for (const X of light)
+    for (let i = 0; i < X.length; i += 3, t++) {
+      const v = [X[i], X[i + 1], X[i + 2]],
+        e = [0, 1, 2].map((k) => [0, 1, 2].map((c) => P[3 * v[(k + 1) % 3] + c] - P[3 * v[k] + c])),
+        [a, b] = e,
+        c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+        L = e.map((q) => Math.hypot(q[0], q[1], q[2])),
+        A = Math.hypot(c[0], c[1], c[2]);
+      if (!(A > 2e-5 * Math.max(...L))) continue;
+      for (let k = 0; k < 3; k++) {
+        const p = (k + 2) % 3,
+          cos = -(e[k][0] * e[p][0] + e[k][1] * e[p][1] + e[k][2] * e[p][2]) / (L[k] * L[p]);
+        F[3 * t + k] = c[k] / A;
+        K[3 * t + k] = A * Math.acos(Math.max(-1, Math.min(1, cos)));
+        const w = W[v[k]],
+          q = seat.get(w);
+        if (q) q.push(3 * t + k);
+        else seat.set(w, [3 * t + k]);
+      }
+    }
+  const lim = Math.cos((crease * Math.PI) / 180),
+    from: number[] = [],
+    N: number[] = [],
+    made = new Map<string, number>();
+  t = 0;
+  const index = light.map((X) => {
+    const out = new Uint32Array(X.length);
+    for (let i = 0; i < X.length; i += 3, t++)
+      for (let k = 0; k < 3; k++) {
+        const v = X[i + k],
+          own = K[3 * t] > 0,
+          // triângulo fino demais segue a direção que o ponto tinha na malha detalhada
+          r = own ? F.subarray(3 * t, 3 * t + 3) : s.normal.subarray(3 * v, 3 * v + 3);
+        let x = 0,
+          y = 0,
+          z = 0;
+        for (const q of seat.get(W[v]) ?? []) {
+          const u = 3 * Math.floor(q / 3);
+          if (F[u] * r[0] + F[u + 1] * r[1] + F[u + 2] * r[2] < lim) continue;
+          x += F[u] * K[q];
+          y += F[u + 1] * K[q];
+          z += F[u + 2] * K[q];
+        }
+        const l = Math.hypot(x, y, z),
+          d = l > 0 ? [x / l, y / l, z / l] : [r[0], r[1], r[2]],
+          key = `${v} ${d.map((q) => Math.round(q * 2000)).join(' ')}`;
+        let j = made.get(key);
+        if (j === undefined) {
+          made.set(key, (j = from.length));
+          from.push(v);
+          N.push(...d);
+        }
+        out[i + k] = j;
+      }
+    return out;
+  });
+  const take = <A extends Float32Array | Uint16Array>(a: A, w: number): A => {
+    const b = new (a.constructor as any)(w * from.length) as A;
+    from.forEach((v, i) => b.set(a.subarray(w * v, w * v + w), w * i));
+    return b;
+  };
+  return {
+    shape: {
+      position: take(P, 3),
+      normal: Float32Array.from(N),
+      uv: take(s.uv, 2),
+      index,
+      joints: s.joints && take(s.joints, 4),
+      weights: s.weights && take(s.weights, 4),
+    },
+    index,
+  };
 }
 
 /** tangentes MikkTSpace da malha leve: devolve de que ponto original vem cada ponto novo e os triângulos renumerados, na mesma ordem */

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Arsenal Ferrabrás</title>
+    <meta
+      name="claude:search"
+      content="Página para ver e testar em 3D os 11 fuzis e as 7 metralhadoras leves da marca Ferrabrás, feitos para um jogo de tiro. Dá para escolher a arma, girar, aproximar, atirar com um toque ou segurar para a rajada, ouvir o disparo com o clarão, recarregar, tirar o carregador e mexer nas peças. As armas ficam numa sala com parede pintada e uma lâmpada que balança e reflete no metal."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#8f8468" />
+    <link rel="stylesheet" href="./estilo.css" />
+  </head>
+  <body data-fase="carrega">
+    <canvas id="cena" tabindex="0" aria-label="Arma em 3D. Arraste ou use as setas para girar."></canvas>
+    <header id="titulo">
+      <h1 id="nome">Arsenal</h1>
+      <p id="ficha"></p>
+      <p id="serie"></p>
+    </header>
+    <button id="mudo" class="placa" type="button" aria-pressed="false" aria-label="Desligar o som">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9.5v5h3.4l4.600 3.800V5.700L7.400 9.500z" />
+        <path class="onda" d="M15.300 9.200a4 4 0 0 1 0 5.600M17.900 6.600a7.700 7.700 0 0 1 0 10.800" />
+        <path class="corte" d="M15.500 9.500l5 5m0-5l-5 5" />
+      </svg>
+    </button>
+    <div id="espera">
+      <div id="barra" role="progressbar" aria-label="Carregando a arma" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <p id="peso">Abrindo a sala</p>
+    </div>
+    <div id="pe">
+      <p id="dica" role="status">Arraste para girar. Segure Atirar para a rajada.</p>
+      <div id="acoes">
+        <button id="recarregar" class="placa" type="button">Recarregar</button>
+        <button id="pente" class="placa" type="button">Tirar o carregador</button>
+        <button id="ferrolho" class="placa" type="button">Puxar o ferrolho</button>
+        <button id="pecas" class="placa" type="button">Mexer nas peças</button>
+        <button id="lenta" class="placa" type="button" aria-pressed="false">Câmera lenta</button>
+      </div>
+      <button id="atirar" type="button" aria-label="Atirar. Segure para a rajada.">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle class="trilho" r="54" />
+          <circle id="aro" r="54" transform="rotate(-90)" />
+        </svg>
+        <strong id="conta">30</strong><span>Atirar</span>
+      </button>
+      <nav id="rack" aria-label="Escolher a arma">
+        <div id="abas" role="group" aria-label="Tipo de arma"></div>
+        <ul id="fila"></ul>
+      </nav>
+    </div>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

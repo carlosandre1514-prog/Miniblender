@@ -60,8 +60,9 @@ const canvas = (d: Uint8ClampedArray, n: number, max: number) => {
 
 /** lê as texturas assadas da GPU no formato que os outros programas esperam */
 /**
- * O estúdio ilumina com pouca luz e muito contraste; outros programas abrem o arquivo num ambiente claro, onde aço oxidado
- * vira cinza e madeira desbota. Escurece só isso: aço polido, quinas gastas e metais coloridos ficam como estão.
+ * O estúdio ilumina com pouca luz e muito contraste; outros programas abrem o arquivo num ambiente claro, onde madeira e polímero
+ * desbotam. Escurece isso, e o aço oxidado só um pouco: mais do que isso ele devolve menos luz que um plástico e as lâmpadas do mapa
+ * não aparecem nele. Aço polido, quinas gastas e metais coloridos ficam como estão.
  */
 export function studioTone(map: Uint8ClampedArray, orm: Uint8ClampedArray): void {
   const lin = Float32Array.from({ length: 256 }, (_, i) => ((i /= 255) <= 0.04045 ? i / 12.92 : ((i + 0.055) / 1.055) ** 2.4)),
@@ -76,7 +77,7 @@ export function studioTone(map: Uint8ClampedArray, orm: Uint8ClampedArray): void
       // quanto de cor o metal tem: latão, cobre e ouro não escurecem
       c = hi > 0 ? Math.min(1, Math.max(0, ((hi - Math.min(r, g, b)) / hi - 0.3) / 0.3)) : 0,
       keep = Math.max(t * t * (3 - 2 * t), c),
-      f = (1 - me) * 0.55 + me * (0.3 + 0.7 * keep);
+      f = (1 - me) * 0.55 + me * (0.8 + 0.2 * keep);
     map[i] = enc(r * f);
     map[i + 1] = enc(g * f);
     map[i + 2] = enc(b * f);

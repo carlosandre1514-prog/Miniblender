@@ -232,6 +232,19 @@ export class FxScene {
     if (!this.noise) this.cook();
     return this.noise!.texture as THREE.Data3DTexture;
   }
+  /** outro modelo no lugar do que estava: esquece os pontos, as superfícies e os brilhos do antigo */
+  swap(host: FxHost) {
+    this.host = host;
+    this.list = [];
+    this.clouds.clear();
+    this.surfaces.clear();
+    for (const s of this.skins.values()) {
+      s.o.removeFromParent();
+      s.m.dispose();
+    }
+    this.skins.clear();
+    this.dirty = true;
+  }
   /** a placa perdeu o que tinha: refaz no próximo desenho */
   reset() {
     this.noise = null;

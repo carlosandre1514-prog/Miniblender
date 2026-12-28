@@ -1,4 +1,4 @@
-/** Abre o pacote leve de uma arma (arma.json, feito por ferramentas/vitrine.mjs). Serve às páginas e ao jogo. */
+/** Abre o pacote leve de uma arma (arma.json, feito por ferramentas/pacote.mjs). Serve às páginas e ao jogo. */
 import { unzlibSync } from 'fflate';
 import * as THREE from 'three';
 import type { Effect } from '../fx/engine.ts';
@@ -8,6 +8,7 @@ export interface PackPart {
   /** nome do grupo que os efeitos acendem, ou do que sobrou */ id: string;
   /** pedaço da lista de índices */ i: number;
   n: number;
+  /** qual material, quando não é o primeiro */ mat?: number;
   /** peças da receita que ficaram dentro */ tem: string[];
 }
 export interface PackNode {
@@ -44,10 +45,17 @@ export interface PackSound {
   volta?: boolean;
   /** segundos até o estouro, na gravação sem compressão */ ataque: number;
 }
+/** material fora do comum: vidro ou plástico fumê, ou recorte pela transparência da textura */
+export interface PackMat {
+  vidro?: boolean;
+  opacidade?: number;
+  recorte?: boolean;
+}
 export interface PackFile {
   nome: string;
   /** metros por unidade guardada */ escala: number;
   /** força da luz própria */ brilho: number;
+  /** só quando a arma tem mais de um */ materiais?: PackMat[];
   nos: PackNode[];
   clipes: PackClip[];
   efeitos: Effect[];

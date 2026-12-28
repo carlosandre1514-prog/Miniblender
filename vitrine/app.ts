@@ -1,4 +1,4 @@
-/** Estande da AK Dragão de Cristal: girar, atirar, recarregar, tirar o pente. Os motores são os mesmos da Forja e do jogo. */
+/** Estande do fuzil Dragão de Cristal: girar, atirar, recarregar, tirar o pente. Os motores são os mesmos da Forja e do jogo. */
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { frameOf } from '../src/fx/engine.ts';
@@ -19,7 +19,7 @@ declare const __PESOS__: Record<string, number>;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T,
   ARMA = 'akcristal/',
   TIRO = 'Disparo',
-  REAL = 'AK-47 de verdade',
+  REAL = 'Fuzil de verdade',
   calmo = matchMedia('(prefers-reduced-motion: reduce)').matches,
   lim = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)),
   suave = (x: number) => ((x = lim(x, 0, 1)), x * x * (3 - 2 * x)),
@@ -263,7 +263,7 @@ async function monta() {
     };
   {
     const novo = (m: THREE.MeshStandardMaterial) => receive(m.clone(), U, velho.d),
-      q = new THREE.Mesh(malhaPente.geometry, [novo(arma.crystal), novo(arma.stone)]);
+      q = new THREE.Mesh(malhaPente.geometry, arma.mats.map(novo));
     q.position.copy(centro).negate();
     q.frustumCulled = false;
     velho.g.add(q);
