@@ -2398,6 +2398,7 @@ export class Gun {
       foot?: 'pé' | 'espora';
       /** perna de tubo torneado ou de chapa dobrada em U, com furos e trava de altura */ leg?: 'tubo' | 'chapa';
       /** cabeça própria da arma: não põe o bloco do eixo */ bare?: boolean;
+      /** capa de polímero nas pernas: cria também a peça "Capas do bipé" */ cover?: Mat;
     } = {},
   ) {
     const r = o.r ?? 4.5,
@@ -2487,15 +2488,44 @@ export class Gun {
                   ),
               this.pin(8, 0, r * 0.6, r * 3.4),
             ]),
-      L = [1, -1].map((s) =>
-        o.open === false
-          ? leg.rotate(0, s * 2.2, o.back ? 180 : 0).move(x, y, s * (r * 2))
-          : leg
-              .rotate(0, 0, -90)
-              .rotate(s * -sp, 0, 0)
-              .rotate(0, 0, 4)
-              .move(x, y, s * r * 1.4),
+      pair = (m: Mesh) =>
+        [1, -1].map((s) =>
+          o.open === false
+            ? m.rotate(0, s * 2.2, o.back ? 180 : 0).move(x, y, s * (r * 2))
+            : m
+                .rotate(0, 0, -90)
+                .rotate(s * -sp, 0, 0)
+                .rotate(0, 0, 4)
+                .move(x, y, s * r * 1.4),
+        ),
+      L = pair(leg);
+    if (o.cover) {
+      const a = len * 0.17,
+        b = len * 0.7,
+        h = r * 2.1;
+      this.part(
+        'Capas do bipé',
+        pair(
+          this.plate(
+            [
+              [a, h],
+              [b, h * 0.86],
+              [b, -h * 0.86],
+              [a, -h],
+            ],
+            r * 3.7,
+            { r: 3, b: 2.6, seg: 5 },
+          ).subtract(
+            ...[0, 1, 2, 3, 4, 5].flatMap((i) =>
+              [1, -1].map((s) =>
+                this.box(a + (b - a) * (0.16 + i * 0.13), a + (b - a) * (0.2 + i * 0.13), s * h - 1.1, s * h + 1.1, r * 5, { r: 0.8 }),
+              ),
+            ),
+          ),
+        ),
+        o.cover,
       );
+    }
     this.part('Bipé', o.bare ? L : [...L, this.box(x - 9, x + 9, y - 5, y + 7, r * 5, { r: 2 })], M);
   }
   /** cartucho deitado em x (ponta para a frente). rim: raio do culote; shoulder: raio do gargalo ou 0 em cartucho reto */
@@ -2998,7 +3028,9 @@ export class Gun {
     }
   }
   /** polímero de arma moderna: fosco acetinado, com grão fino, que ainda pega um reflexo suave da luz */
-  polymer(color = '#1d1f22', rough = 0.5): Mat {
+  polymer(color = '#1d1f22', rough = 0.5, keep = false): Mat {
+    // "Coronha e punho" trocado na tela vale também para o polímero; keep = peça que não acompanha, como a caixa de munição
+    if (!keep && this.stock !== (this.o.stock ?? 'Preto')) return this.furniture();
     return mat('plastic', { color, rough, grain: 0.75 })
       .glsl(
         // textura corroída do molde e a linha fina onde as duas metades do molde se encontram
