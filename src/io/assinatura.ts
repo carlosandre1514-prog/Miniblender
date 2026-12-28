@@ -235,7 +235,9 @@ export function assina(scene: THREE.Object3D, selo: Selo): boolean {
   const g = alvo.geometry,
     I = g.index!,
     p = g.getAttribute('position') as THREE.BufferAttribute,
-    [from, count] = parte ? [parte[2], parte[3]] : [0, I.count],
+    // o começo de cada peça conta a partir do grupo do material dela
+    grupo = parte ? parte[1] : 0,
+    [from, count] = parte ? [(g.groups[grupo]?.start ?? 0) + parte[2], parte[3]] : [0, I.count],
     // referência com X para a frente, no eixo do cano
     axis = boca ? boca.matrixWorld.clone() : alvo.matrixWorld.clone(),
     toAxis = axis.clone().invert().multiply(alvo.matrixWorld),
@@ -271,11 +273,20 @@ export function assina(scene: THREE.Object3D, selo: Selo): boolean {
       for (let j = 0; j < w; j++) arr[(n0 + i) * w + j] = name === 'position' ? s.position[3 * i + j] : A.array[copy * w + j];
     out.setAttribute(name, new THREE.BufferAttribute(arr, w, A.normalized));
   }
-  const idx = new Uint32Array(I.count + s.index.length);
-  idx.set(I.array as Uint32Array);
-  s.index.forEach((q, i) => (idx[I.count + i] = q + n0));
+  // entra logo depois dos triângulos do cano, como parte dele; o que vem depois anda para a frente
+  const corte = from + count,
+    mais = s.index.length,
+    idx = new Uint32Array(I.count + mais);
+  idx.set((I.array as Uint32Array).subarray(0, corte));
+  s.index.forEach((q, i) => (idx[corte + i] = q + n0));
+  idx.set((I.array as Uint32Array).subarray(corte), corte + mais);
   out.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.groups.forEach((q, i) => out.addGroup(q.start, q.count + (i === g.groups.length - 1 ? s.index.length : 0), q.materialIndex));
+  g.groups.forEach((q, i) => out.addGroup(q.start + (i > grupo ? mais : 0), q.count + (i === grupo ? mais : 0), q.materialIndex));
+  if (parte) {
+    for (const q of alvo.userData.pecas as [string, number, number, number][])
+      if (q[1] === grupo && q[2] >= parte[2] + parte[3]) q[2] += mais;
+    parte[3] += mais;
+  }
   out.userData = g.userData;
   alvo.geometry = out;
   return true;

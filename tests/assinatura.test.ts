@@ -76,6 +76,38 @@ describe('assinatura escondida', () => {
     expect(assina(s, { modelo: 'X', serie: 'FB-26-025' })).toBe(true);
     expect(ler(m.geometry)).toBe(codigoDe('FB-26-025'));
   });
+  it('na malha de jogo com vidro, fica no material do cano e não mexe nas outras peças', () => {
+    const { s, m } = cena(0.0085, 0.0028, 0.5),
+      g = m.geometry,
+      n = g.index!.count;
+    // quatro peças, dois materiais: o cano fica no meio do primeiro grupo
+    g.setIndex([...Array.from({ length: 6 }, (_, i) => i), ...g.index!.array, 7, 8, 9, ...Array.from({ length: 9 }, (_, i) => i)]);
+    g.addGroup(0, 9 + n, 0);
+    g.addGroup(9 + n, 9, 1);
+    m.userData.pecas = [
+      ['Caixa', 0, 0, 6],
+      ['Cano', 0, 6, n],
+      ['Mola', 0, 6 + n, 3],
+      ['Carregador', 1, 0, 9],
+    ];
+    m.parent!.name = 'corpo';
+    expect(assina(s, { modelo: 'X', serie: 'FB-26-017' })).toBe(true);
+    const G = m.geometry.groups,
+      I = [...m.geometry.index!.array];
+    expect(G.map((q) => [q.start, q.count, q.materialIndex])).toEqual([
+      [0, 9 + n + 216, 0],
+      [9 + n + 216, 9, 1],
+    ]);
+    expect(m.userData.pecas).toEqual([
+      ['Caixa', 0, 0, 6],
+      ['Cano', 0, 6, n + 216],
+      ['Mola', 0, 6 + n + 216, 3],
+      ['Carregador', 1, 0, 9],
+    ]);
+    expect(I.slice(6 + n + 216, 9 + n + 216)).toEqual([7, 8, 9]);
+    expect(I.slice(G[1].start)).toEqual(Array.from({ length: 9 }, (_, i) => i));
+    expect(leCodigo(m.geometry.getAttribute('position').array, I.slice(6, 6 + n + 216))).toBe(codigoDe('FB-26-017'));
+  });
   it('sobrevive a girar, aumentar, juntar com outra malha e arredondar os vértices', () => {
     const { s, m } = cena(0.0085, 0.0028, 0.5);
     assina(s, { modelo: 'X', serie: 'FB-26-020' });
