@@ -44,6 +44,17 @@ function repouso(S) {
   });
   return { p, q, u };
 }
+/** posições da malha. Se ela já usa quase toda a escala dos números inteiros do arquivo, passa a usar números com vírgula, para caber mais comprida */
+function comFolga(g) {
+  const X = g.attributes.position;
+  let m = 0;
+  for (let i = 0; i < X.count; i++) m = Math.max(m, Math.abs(X.getX(i)), Math.abs(X.getY(i)), Math.abs(X.getZ(i)));
+  if (!X.normalized || m < 0.8) return X;
+  const N = new T.BufferAttribute(new Float32Array(X.count * 3), 3);
+  for (let i = 0; i < X.count; i++) N.setXYZ(i, X.getX(i), X.getY(i), X.getZ(i));
+  g.setAttribute('position', N);
+  return N;
+}
 /** estica os braços de uma malha com esqueleto até o tamanho dos de uma pessoa (braco.js). Devolve quanto cada osso andou, em metros */
 export function alonga(malhas) {
   const feitos = new Set();
@@ -58,7 +69,8 @@ export function alonga(malhas) {
       d = [0, 0, 0];
     if (!feitos.has(v.geometry)) {
       feitos.add(v.geometry);
-      const { position: X, skinIndex: J, skinWeight: W } = v.geometry.attributes;
+      const { skinIndex: J, skinWeight: W } = v.geometry.attributes,
+        X = comFolga(v.geometry);
       for (let i = 0; i < X.count; i++) {
         let dx = 0,
           dy = 0,
@@ -197,8 +209,6 @@ export class Manejo extends Manejador {
     this.mv = new T.Vector3();
     this.um = new T.Vector3(1, 1, 1);
     this.lixo = new T.Vector3();
-    /** ombro no repouso, dentro da clavícula: na primeira pessoa ele acompanha a câmera */
-    this.ombro0 = { L: o.upperarm_L.position.clone(), R: o.upperarm_R.position.clone() };
   }
   /** lê o quadril que o clipe das pernas deixou, nos eixos do corpo */
   leQuadril() {
@@ -254,7 +264,6 @@ export class Manejo extends Manejador {
   escreve() {
     const { corpo } = this,
       { q } = corpo;
-    this.poeOmbros();
     this.osso('spine', q.spine, corpo.quadrilQ, 'hips');
     this.osso('chest', q.chest, q.spine, 'spine');
     this.osso('neck', q.neck, q.chest, 'chest');
@@ -289,25 +298,6 @@ export class Manejo extends Manejador {
       for (let i = 0; i < 15; i++) L[i].quaternion.set(F[i][0], F[i][1], F[i][2], F[i][3]);
     }
   }
-  /** na primeira pessoa o ombro sai do lugar para acompanhar a câmera; no corpo inteiro ele volta ao dele */
-  poeOmbros() {
-    const { corpo, op } = this;
-    if (!this.primeira) return this.voltaOmbros();
-    for (const l of ['L', 'R']) {
-      const b = op.o['upperarm_' + l],
-        c = 'clavicle_' + l;
-      // do corpo para dentro da clavícula
-      contra(A, corpo.q[c]);
-      for (let i = 0; i < 3; i++) this.w3[i] = corpo.p['ombro_' + l][i] - corpo.p[c][i];
-      gira(this.x3, A, this.w3);
-      contra(A, this.giro0[c]);
-      gira(this.w3, A, this.x3);
-      b.position.fromArray(this.w3);
-    }
-  }
-  voltaOmbros() {
-    for (const l of ['L', 'R']) this.op.o['upperarm_' + l].position.copy(this.ombro0[l]);
-  }
   w3 = [0, 0, 0];
   x3 = [0, 0, 0];
   z3 = [0, 0, 0];
@@ -319,7 +309,7 @@ export class Manejo extends Manejador {
     const w = op.w;
     for (let i = 0; i < this.avisos.length; i++) if (this.avisos[i][0] === 'clipe') op.clipeArma(this.avisos.splice(i--, 1)[0][1]);
     this.leQuadril();
-    if (this.coldre.k > 0 && !this.primeira) this.leColdre(w);
+    if (this.coldre.k > 0) this.leColdre(w);
     this.poePecas(w);
     this.lePecas(w);
     const b = op.o['Eixo_do_braço'];

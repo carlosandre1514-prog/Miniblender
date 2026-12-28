@@ -4,7 +4,7 @@ import { Fisica } from './fisica.js';
 import { Mundo } from './mundo.js';
 import { Operador, ARMAS } from './operador.js';
 import * as Maos from './acoes.js';
-import { giroArma } from './corpo.js';
+import { giroArma, OLHAR } from './corpo.js';
 import { Luneta } from './luneta.js';
 import { som, ligaSom, volume, grava } from './som.js';
 import { Lascas, acende as acendeCristal, fundo as fundoCristal } from './cristal.js';
@@ -49,7 +49,7 @@ async function modelo(id) { if (!modelos.has(id)) for (const n of GRAVADOS[id] ?
 async function troca(a) {
   if (a === arma || J.acao || carregando) return;
   carregando = true; $('nomeArma').textContent = 'Abrindo ' + a.nome; let g; try { g = await modelo(a.id); } catch { modelos.delete(a.id); carregando = false; mostraMunicao(); lobby.falhouArma(); avisa('Não consegui baixar a arma. Tente de novo.'); return; } carregando = false;
-  const poe = () => { arma = a; if (!a.pistola) ultima = a; op.poeArma(a, g, !cofre[a.id]); lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); };
+  const poe = () => { arma = a; if (!a.pistola) ultima = a; op.poeArma(a, g, !cofre[a.id]); VM.ok = false; lun.poe(a, op.w); mostraMunicao(); som.clique(1500, 0.25); marcaArma(); pintaArma(a.id); };
   // na tela inicial e na folha de animações ela já aparece nas mãos; na partida uma desce, ou vai para o coldre, e a outra sobe
   if (lobby.aberto || J.exibe) { largaAcao(); poe(); op.manejo.poe(lobby.aberto ? 'doca' : 'pronta', true); return; }
   J.recarga = false; age('Trocar', arma.pistola ? Maos.guarda() : Maos.abaixa(), () => { poe(); op.manejo.poe('baixa'); if (a.pistola) op.manejo.coldre.k = 1; age('Trocar', a.pistola ? Maos.saca() : Maos.levanta()); });
@@ -207,7 +207,7 @@ function passoLobby(dt) {
     const b = pist ? 'Mirar pistola' : mirando ? 'Mirar' : 'Arma baixa'; op.baixo.toca(b, { some: 0.25 }); op.cima.toca('');
     // a cabeça acompanha o dedo ou o mouse
     let vx = 0, vy = 0; if (cais.dedo && !mirando && !J.acao && !calmo) { const f = area ?? { x: 0, y: 0, w: Giro.w, h: Giro.h }; vx = lim((cais.dedo[0] - f.x - f.w / 2) / Giro.w, -0.5, 0.5) * 1.5; vy = lim((f.y + f.h * 0.2 - cais.dedo[1]) / Giro.h, -0.5, 0.5) * 0.7; } const g = dif(vx, J.corpo), k = Math.min(1, dt * 5); D.vira += ((Math.abs(g) < 1.4 && cais.dedo ? lim(g, -0.9, 0.9) : 0) - D.vira) * k; D.sobe += (vy - D.sobe) * k;
-    op.raiz.position.set(0, 0, 0); op.raiz.rotation.y = J.corpo; eLobby.estado = mirando ? 'mira' : 'doca'; eLobby.yaw = (mirando ? dif(J.yaw, J.corpo) : D.vira) / GR; eLobby.pitch = (mirando ? D.pitch : D.sobe) / GR; op.manejo.primeira = false; op.quadro(dt, eLobby); ouveMaos();
+    op.raiz.position.set(0, 0, 0); op.raiz.rotation.y = J.corpo; eLobby.estado = mirando ? 'mira' : 'doca'; eLobby.yaw = (mirando ? dif(J.yaw, J.corpo) : D.vira) / GR; eLobby.pitch = (mirando ? D.pitch : D.sobe) / GR; op.quadro(dt, eLobby); ouveMaos();
   } else op.arma.visible = false;
   if (arsenal && op.w) naBancada(); cais.sombra(arsenal ? null : op); if (op.w) fotos.anda(); cais.quadro(dt, { calmo }); cais.desenha();
 }
@@ -254,20 +254,20 @@ function anda(dt) {
   if (J.chao && J.anda > 0.5) { J.passos += J.anda * dt; const p = corre ? 1.15 : 0.72; if (J.passos > p) { J.passos = 0; som.passo(J.tipo, (corre ? 1.3 : 0.7) * (J.agachado ? 0.35 : 1)); } }
 }
 /** o que o corpo faz neste quadro: estado da arma, olhar (graus, a partir do corpo), passada e pernas */
-const eJogo = { estado: 'pronta', yaw: 0, pitch: 0, fase: 0, passo: 0, giroPernas: 0, passoAgachado: 0, rumo: 0, temArma: true, vel: 1 }, FASE = { 'Andar com arma': 0, 'Andar mirando': 0, 'Correr com arma': 0 };
+const eJogo = { estado: 'pronta', yaw: 0, pitch: 0, fase: 0, passo: 0, giroPernas: 0, passoAgachado: 0, rumo: 0, temArma: true, vel: 1 }, FASE = { 'Andar com arma': 0.2, 'Andar mirando': 0.19, 'Correr com arma': 0.33 };
 /** passada do clipe das pernas, de 0 a 1 a partir do pé esquerdo no meio do caminho para a frente */
 const passada = () => { const a = op.baixo.acao; return a ? a.time / a.getClip().duration + (FASE[op.baixo.nome] ?? 0) : 0; };
 function anima(dt) {
-  const E = eJogo, M = op.manejo; op.raiz.position.copy(J.p); M.primeira = J.primeira && !J.exibe;
+  const E = eJogo, M = op.manejo; op.raiz.position.copy(J.p);
   if (J.exibe) { const m = MOSTRA[J.exibe]; J.tExibe += dt * velExibe; if (J.tExibe > J.volta) exibe(J.exibe, true); op.mix.timeScale = E.vel = velExibe; op.raiz.rotation.y = J.corpo; E.estado = m?.estado ?? 'pronta'; E.yaw = E.pitch = E.giroPernas = E.passoAgachado = 0; E.passo = m?.passo ?? 0; E.fase = passada(); E.temArma = !!m; op.quadro(dt, E); ouveMaos(); return; }
   if (J.recarga && !(op.propria > 0) && !M.acao) recarrega();
   const pist = arma.pistola, mirando = J.mirando || J.fogo || tempo - J.atirou < 0.9, aponta = J.primeira || mirando || J.agachado || pist, andando = J.anda > 0.35, rumo = Math.atan2(J.v.x, J.v.z); let alvo = J.yaw; if (!aponta && andando && !J.acao) alvo = rumo; else if (!aponta && !andando && !J.acao) alvo = Math.abs(dif(J.yaw, J.corpo)) > 1.0 || J.virando ? J.yaw : J.corpo; J.virando = Math.abs(dif(J.yaw, J.corpo)) > 0.05 && (J.virando || Math.abs(dif(J.yaw, J.corpo)) > 1.0); J.corpo += dif(alvo, J.corpo) * (J.primeira ? 1 : Math.min(1, dt * (aponta ? 18 : 8)));
   let giro = andando ? dif(rumo, J.corpo) : 0, re = 1; if (Math.abs(giro) > 1.75) { giro = dif(giro + Math.PI, 0); re = -1; } giro = lim(giro, -1.45, 1.45);
   let b, vb = 1; if (!J.chao && tempo - (J.pulo ?? -9) < 1.2) { b = 'Pular'; } else if (J.agachado) b = 'Agachado mirando'; else if (andando) { if (J.correndo) { b = 'Correr com arma'; vb = (J.anda / 3.3) * 0.92; } else if (aponta) { b = 'Andar mirando'; vb = (J.anda / 0.79) * 0.72; } else { b = 'Andar com arma'; vb = (J.anda / 1.2) * 0.82; } } else b = pist ? 'Mirar pistola' : aponta ? 'Mirar' : 'Arma baixa';
   op.baixo.toca(b, { vel: b === 'Pular' ? 1 : vb * re, laco: b !== 'Pular', some: 0.16 }); op.cima.toca(''); op.raiz.rotation.y = J.corpo;
-  E.estado = mirando || J.agachado ? 'mira' : J.correndo ? 'corre' : 'pronta'; E.temArma = true; E.vel = 1; E.giroPernas = giro; E.rumo = rumo; E.passoAgachado = J.agachado ? Math.min(1, J.anda) : 0; E.fase = passada(); E.passo += ((andando && J.chao && !J.agachado ? Math.min(1, J.anda / (J.correndo ? 4.5 : 2.2)) : 0) - E.passo) * Math.min(1, dt * 8);
+  E.estado = J.primeira || mirando || J.agachado ? 'mira' : J.correndo ? 'corre' : 'pronta'; E.temArma = true; E.vel = 1; E.giroPernas = giro; E.rumo = rumo; E.passoAgachado = J.agachado ? Math.min(1, J.anda) : 0; E.fase = passada(); E.passo += ((andando && J.chao && !J.agachado ? Math.min(1, J.anda / (J.correndo ? 4.5 : 2.2)) : 0) - E.passo) * Math.min(1, dt * 8);
   // sem mirar, só a cabeça segue a câmera, até onde o pescoço vai; quando a câmera está nas costas, ele olha para a frente
-  let y = dif(J.yaw, J.corpo) / GR, p = J.pitch / GR; if (E.estado !== 'mira') { y = lim(y, -50, 50) * lim((140 - Math.abs(y)) / 40, 0, 1); p = lim(p * 0.6, -28, 28); } const k = Math.min(1, dt * (E.estado === 'mira' ? 26 : 9)); if (J.primeira) E.yaw = E.pitch = 0; else { E.yaw += (y - E.yaw) * k; E.pitch += (p - E.pitch) * k; }
+  let y = dif(J.yaw, J.corpo) / GR, p = lim(J.pitch / GR, -OLHAR, OLHAR); if (E.estado !== 'mira') { y = lim(y, -50, 50) * lim((140 - Math.abs(y)) / 40, 0, 1); p = lim(p * 0.6, -28, 28); } const k = Math.min(1, dt * (E.estado === 'mira' ? 26 : 9)); if (J.primeira) E.yaw = E.pitch = 0; else { E.yaw += (y - E.yaw) * k; E.pitch += (p - E.pitch) * k; }
   if (J.primeira) poeVista(dt); op.quadro(dt, E); ouveMaos();
 }
 const dif = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; }, eOlho = V(-0.03, 0.05, 0.1), estavel = { y: 1.66 };
@@ -280,12 +280,12 @@ function camera(dt) {
   } else { if (cam.view?.enabled) cam.clearViewOffset(); J.zoom = 1; const alto = J.agachado ? 1.12 : 1.52; estavel.t = mis(estavel.t ?? alto, alto, Math.min(1, dt * 9)); alvoCam.set(J.p.x, J.p.y + estavel.t, J.p.z); const lado = mis(0.42, 0.46, J.mira), h0 = fis.raio(alvoCam.x, alvoCam.y, alvoCam.z, dirt.x, dirt.y, dirt.z, lado + 0.2); alvoCam.addScaledVector(dirt, h0 ? Math.max(0, h0.t - 0.2) : lado); const D = mis(2.35, 1.15, J.mira), h = fis.raio(alvoCam.x, alvoCam.y, alvoCam.z, -dir.x, -dir.y, -dir.z, D + 0.2), q = h ? Math.max(0.25, h.t - 0.2) : D; estavel.d = q < (estavel.d ??= D) ? q : mis(estavel.d, q, Math.min(1, dt * 6)); cam.position.copy(alvoCam).addScaledVector(dir, -estavel.d); cam.position.y += 0.1 * (estavel.d / D); cam.lookAt(V().copy(cam.position).add(dir)); fov = mis(68, 50, J.mira); visiveis(estavel.d > 0.55); }
   if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = mis(cam.fov, fov, Math.min(1, dt * 14)); cam.updateProjectionMatrix(); }
 }
-/** os braços são os do operador; a câmera deles é o olho dele, e quem se mexe é a arma: descansa em prontidão, sobe para apontar e, ao mirar, a linha de mira vem para o olho */
+/** os braços e a arma são os do operador, na mesma postura que os outros veem; a câmera deles fica perto do olho dele e se acerta pela arma: em prontidão ela descansa de lado, sobe para apontar e, ao mirar, a linha de mira vem para o olho */
 const VM = { v: new Float64Array(7), ok: false, gx: 0, gy: 0, yaw: 0, pitch: 0, an: 0, queda: 0, k: 0 }, YV = V(0, 1, 0), GR = Math.PI / 180, bal = { t: 0 };
 /** cabo na vista [direita, cima, frente] em metros, arma [para a esquerda, para cima, tombada para a direita] em graus, e abertura da câmera */
-const POSES = { aponta: [0.1, -0.165, 0.24, 3, 1, -3, 60], pronta: [0.095, -0.185, 0.28, 24, -9, -8, 62], corre: [0.06, -0.21, 0.26, 48, 12, 14, 64], recarga: [0.1, -0.15, 0.27, 10, 14, 10, 62], baixa: [0.12, -0.42, 0.2, 14, -42, 0, 62], pistola: [0.055, -0.13, 0.4, 0, 0, 0, 60], pistolaPronta: [0.05, -0.17, 0.36, 12, 6, -6, 60], pistolaCorre: [0.07, -0.19, 0.33, 22, 26, -6, 60], pistolaRecarga: [0.05, -0.12, 0.33, 14, 12, 14, 60], pistolaBaixa: [0.14, -0.44, 0.22, 0, -46, 0, 60] };
+const POSES = { aponta: [0.1, -0.165, 0.24, 3, 1, -3, 60], pronta: [0.095, -0.185, 0.28, 24, -9, -8, 62], corre: [0.06, -0.21, 0.26, 48, 12, 14, 64], recarga: [0.1, -0.15, 0.27, 10, 14, 10, 62], baixa: [0.12, -0.42, 0.2, 14, -42, 0, 62], pistola: [0.055, -0.13, 0.4, 0, 0, 0, 60], pistolaPronta: [0.05, -0.17, 0.36, 12, 6, -6, 60], pistolaCorre: [0.07, -0.19, 0.33, 22, 26, -6, 60], pistolaRecarga: [0.07, -0.075, 0.36, 6, 30, 32, 60], recargaDireita: [0.085, -0.15, 0.29, 14, 16, -26, 62], visor: [0.05, -0.19, 0.26, 8, -8, 0, 64], pistolaVisor: [0.05, -0.16, 0.36, 6, 0, 0, 60], pistolaBaixa: [0.14, -0.44, 0.22, 0, -46, 0, 60] };
 /** aponta enquanto atira ou logo depois; no resto do tempo a arma descansa em prontidão */
-const poseAgora = () => { const a = J.acao?.nome, n = a === 'Trocar' ? (op.manejo.acao?.postura === 'baixa' || op.manejo.coldre.k > 0.5 || op.manejo.coldre.para === 1 ? 'baixa' : 'aponta') : /^(Recarregar|nvg)$/.test(a) ? 'recarga' : J.fogo || J.mirando || tempo - J.atirou < 0.75 ? 'aponta' : J.correndo ? 'corre' : 'pronta'; return arma.pistola ? (n === 'aponta' ? 'pistola' : 'pistola' + n[0].toUpperCase() + n.slice(1)) : n; };
+const poseAgora = () => { const a = J.acao?.nome, n = a === 'Trocar' ? (op.manejo.acao?.postura === 'baixa' ? 'baixa' : 'aponta') : a === 'nvg' ? 'visor' : a === 'Recarregar' ? (arma.direita && arma.cartucho ? 'recargaDireita' : 'recarga') : J.fogo || J.mirando || tempo - J.atirou < 0.75 ? 'aponta' : J.correndo ? 'corre' : 'pronta'; return arma.pistola ? (n === 'aponta' ? 'pistola' : 'pistola' + n[0].toUpperCase() + n.slice(1)) : n; };
 function poeVista(dt) {
   const M = op.manejo, w = VM.v, nome = VM.fixa ?? poseAgora(), P = POSES[nome], v = VM.ok ? 1 - Math.exp(-dt * (/^(aponta|pistola)$/.test(nome) ? 17 : /aixa$/.test(nome) ? 12 : 8)) : 1; for (let i = 0; i < 7; i++) w[i] += (P[i] - w[i]) * v; VM.ok = true;
   // balanço do passo e atraso ao virar
@@ -294,8 +294,9 @@ function poeVista(dt) {
   L[0] = mis(w[0] + c * 0.026 * VM.an, 0, k); L[1] = mis(w[1] - s * 0.03 * VM.an + Math.sin(tempo * 1.5) * 0.0022 + VM.queda, -o[1], k); L[2] = mis(w[2] - K[0] * 1.6, -o[0] - K[0] * z, k);
   giroArma(M.vista.giro, (w[3] + (c * 0.03 * VM.an - VM.gx) / GR) * l, (w[4] + (Math.sin(f * 2) * 0.02 * VM.an - VM.gy) / GR + K[1] * 1.3) * l, (w[5] - (c * 0.05 * VM.an - VM.gx * 0.8) / GR) * l);
 }
-/** a câmera dos braços no olho dele, olhando reto para a frente do corpo */
-function camBracos() { camA.position.fromArray(op.manejo.olho).applyMatrix4(op.raiz.matrixWorld); camA.quaternion.setFromAxisAngle(YV, J.corpo + Math.PI); const f = mis(VM.v[6], 50, VM.k); if (Math.abs(camA.fov - f) > 1e-3) { camA.fov = f; camA.updateProjectionMatrix(); } camA.updateMatrixWorld(); }
+/** a câmera dos braços fica onde a arma aparece no lugar certo da tela (Manejador.deOnde) */
+const MEIA = new T.Quaternion(0, 1, 0, 0);
+function camBracos() { const M = op.manejo; camA.position.fromArray(M.olho).applyMatrix4(op.raiz.matrixWorld); camA.quaternion.fromArray(M.olhar).premultiply(op.raiz.quaternion).multiply(MEIA); const f = mis(VM.v[6], 50, VM.k); if (Math.abs(camA.fov - f) > 1e-3) { camA.fov = f; camA.updateProjectionMatrix(); } camA.updateMatrixWorld(); }
 function visiveis(q) { const g = op.glock, p = op.perto; for (const m of op.malhas) m.visible = (q || (!!m.userData.braco && !p)) && !(g && m.userData.pistola); if (p) for (const m of p) m.visible = !q; }
 function quadro(agora) {
   requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < 1 / N.fps - 0.005) return; /* trava nos quadros do nível, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) mede(); }
@@ -345,4 +346,4 @@ async function carregaPartida() {
   } catch (e) { console.error(e); lobby.falhou('A internet falhou. Toque para tentar de novo.'); }
 }
 comeca().catch((e) => { console.error(e); lobby.falhou('Não consegui abrir: ' + e.message); });
-window.doca = { T, FARDAS, lobby, cais, abreLobby, J, EN, D, get op() { return op; }, get mundo() { return mundo; }, get fis() { return fis; }, get N() { return N; }, get pronto() { return pronto; }, get jogando() { return jogando; }, cam, render, cena, troca, ARMAS, VM, POSES, recarrega, noite, atira, folha, exibe, passo: passoJogo, vista, agacha, mira, tocou, resol, memoria, entra: entraNaPartida };
+window.doca = { T, FARDAS, lobby, cais, abreLobby, J, EN, D, cofre, get op() { return op; }, get mundo() { return mundo; }, get fis() { return fis; }, get N() { return N; }, get pronto() { return pronto; }, get jogando() { return jogando; }, cam, render, cena, troca, ARMAS, VM, POSES, recarrega, noite, atira, folha, exibe, passo: passoJogo, vista, agacha, mira, tocou, resol, memoria, entra: entraNaPartida };

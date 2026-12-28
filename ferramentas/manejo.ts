@@ -1,12 +1,12 @@
 /**
  * Toca cada ação de cada arma fora do jogo e mede os braços a cada quadro: junta que pediu mais do que uma pessoa gira, mão que não
  * alcançou e cotovelo que pulou de um lado para o outro.
- *   node ferramentas/manejo.ts [armas] [ação]
+ *   node ferramentas/manejo.ts [armas] [ação, ou mira]
  */
 import { readFileSync } from 'node:fs';
 import * as Maos from '../jogo/acoes.js';
 import { gira, LIMITES, vezes } from '../jogo/braco.js';
-import { contra, euler } from '../jogo/corpo.js';
+import { contra, euler, OLHAR } from '../jogo/corpo.js';
 import { Glb } from './pegada/glb.ts';
 import { em, iMao } from './postura.ts';
 
@@ -22,6 +22,8 @@ export interface Laudo {
   pior: { graus: number; onde: string };
   falta: { cm: number; onde: string };
   cotovelo: { ms: number; onde: string };
+  /** a mão que atira ficou no cabo o tempo todo */
+  cabo: boolean;
 }
 export const PEGADAS = JSON.parse(readFileSync(new URL('../jogo/dados/pegadas.json', import.meta.url), 'utf8'));
 /** clipe da arma no tiro, das que se engatilham com a mão */
@@ -119,6 +121,37 @@ export const ACOES = (id: string) => [
   'tira visor',
   ...(id === 'glock17' ? ['saca', 'guarda'] : ['abaixa', 'levanta']),
 ];
+/** quanto uma junta do pulso passou do limite, em graus */
+const passou = (b: any, k: 'vira' | 'dobra' | 'desvia') => Math.max(LIMITES[k][0] - b.pediu[k], b.pediu[k] - LIMITES[k][1]);
+/** parado, mirando para onde olha manda (graus, no corpo): a junta que mais passou do limite e o que faltou de alcance */
+export function mira(id: string, olha: { yaw: number; pitch: number }): Laudo {
+  const man: any = new Maos.Manejador(em, iMao, PEGADAS.soltas),
+    M = man.corpo,
+    h = QUADRIL[id === 'glock17' ? 'pistola' : 'mira'],
+    laudo: Laudo = {
+      arma: id,
+      acao: 'mira',
+      pior: { graus: 0, onde: '' },
+      falta: { cm: 0, onde: '' },
+      cotovelo: { ms: 0, onde: '' },
+      cabo: true,
+    };
+  man.usa(id, PEGADAS.armas[id], false);
+  man.poe('mira', true);
+  man.anda(DT, { estado: 'mira', ...olha, fase: 0, passo: 0 });
+  M.quadrilP = h.slice(0, 3);
+  euler(M.quadrilQ, h[3], h[4], 0);
+  man.monta();
+  for (const l of ['L', 'R']) {
+    const b = M.braco[l];
+    for (const k of ['vira', 'dobra', 'desvia'] as const) {
+      const g = passou(b, k);
+      if (g > laudo.pior.graus) laudo.pior = { graus: g, onde: `${l} ${k} ${b.pediu[k].toFixed(0)}` };
+    }
+    if (b.falta * 100 > laudo.falta.cm) laudo.falta = { cm: b.falta * 100, onde: l };
+  }
+  return laudo;
+}
 /** uma ação do começo ao fim; olha = para onde ele olha, em graus */
 export async function toca(id: string, acao: string, olha = { yaw: 0, pitch: 0 }): Promise<Laudo> {
   if (!abertos.has(id)) abertos.set(id, Clipes.abre(id));
@@ -135,6 +168,7 @@ export async function toca(id: string, acao: string, olha = { yaw: 0, pitch: 0 }
       pior: { graus: 0, onde: '' },
       falta: { cm: 0, onde: '' },
       cotovelo: { ms: 0, onde: '' },
+      cabo: true,
     };
   let clipe = '',
     desde = 0,
@@ -172,13 +206,13 @@ export async function toca(id: string, acao: string, olha = { yaw: 0, pitch: 0 }
   const fim = Math.max(man.acao?.dur ?? 0, TIRO[id] && acao === 'tiro' ? clipes.dura(TIRO[id]) : 0) + 0.4;
   for (t = 0; t < fim; t += DT) {
     quadro();
+    if (man.mao.R.para !== man.E.cabo) laudo.cabo = false;
     for (const l of ['L', 'R']) {
       const b = M.braco[l],
         m = man.mao[l],
         onde = (o: string) => `${l} ${o} em ${t.toFixed(2)} s, ${nome(m.de)}→${nome(m.para)} ${m.k.toFixed(2)}`;
       for (const k of ['vira', 'dobra', 'desvia'] as const) {
-        const [a, z] = LIMITES[k],
-          g = Math.max(a - b.pediu[k], b.pediu[k] - z);
+        const g = passou(b, k);
         if (g > laudo.pior.graus) laudo.pior = { graus: g, onde: onde(`${k} ${b.pediu[k].toFixed(0)}`) };
       }
       if (b.falta * 100 > laudo.falta.cm) laudo.falta = { cm: b.falta * 100, onde: onde('alcance') };
@@ -192,6 +226,15 @@ export async function toca(id: string, acao: string, olha = { yaw: 0, pitch: 0 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [, , armas, so] = process.argv;
+  if (!so || so === 'mira')
+    for (const id of armas ? armas.split(',') : Object.keys(PEGADAS.armas)) {
+      const l = [-OLHAR, -40, -30, -15, 0, 15, 30, 40, OLHAR].map((pitch) => {
+        const { pior, falta } = mira(id, { yaw: 0, pitch });
+        return `${pitch}: ${pior.graus > 0.05 ? `${pior.graus.toFixed(1)}° ${pior.onde}` : 'ok'}${falta.cm > 0.5 ? ` falta ${falta.cm.toFixed(1)} cm` : ''}`;
+      });
+      console.log(`${id.padEnd(11)}mira       ${l.join(' | ')}`);
+    }
+  if (so === 'mira') process.exit(0);
   for (const id of armas ? armas.split(',') : Object.keys(PEGADAS.armas))
     for (const a of so ? [so] : ACOES(id)) {
       const { pior, falta, cotovelo } = await toca(id, a);

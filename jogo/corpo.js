@@ -113,6 +113,15 @@ export const OLHO = [-0.034, 0.058, 0.065];
 /** até onde o ombro vai para a frente e para cima, em graus */
 export const OMBRO = { frente: 28, tras: 14, cima: 24, baixo: 8 };
 
+/** até onde ele aponta para cima e para baixo, em graus; além disso as costas não dobram mais */
+export const OLHAR = 55;
+/** quanto do olhar para cima ou para baixo é do tronco: metade, e a partir de 30 graus quase tudo, porque os braços já deram o deles */
+const doTronco = (p, seg) => {
+  const a = Math.abs(p),
+    k = 0.32 + 0.2 * seg;
+  return Math.sign(p) * (k * Math.min(a, 30) + (k + (0.92 - k) * seg) * Math.max(0, a - 30));
+};
+
 export class Corpo {
   /** em(osso) = lugar no repouso: hips, spine, chest, neck, head, clavicle_L, upperarm_L, forearm_L, hand_L e a primeira junta dos dedos */
   constructor(em) {
@@ -139,13 +148,9 @@ export class Corpo {
   tronco(v, olha, g, s) {
     const { em, p, q } = this,
       L = LUGAR,
-      seg = v[L.segue];
-    euler(
-      q.chest,
-      v[L.peito + 1] + olha.yaw * seg + s.vira,
-      v[L.peito] - olha.pitch * (0.32 + 0.2 * seg) + s.inclina,
-      v[L.peito + 2] + s.tomba,
-    );
+      seg = v[L.segue],
+      costas = doTronco(olha.pitch, seg);
+    euler(q.chest, v[L.peito + 1] + olha.yaw * seg + s.vira, v[L.peito] - costas + s.inclina, v[L.peito + 2] + s.tomba);
     entre(q.spine, this.quadrilQ, q.chest, 0.5);
     soma(p.spine, this.quadrilP, this.quadrilQ, em.spine, em.hips);
     soma(p.chest, p.spine, q.spine, em.chest, em.spine);
@@ -162,7 +167,7 @@ export class Corpo {
     Ta[2] = v[L.soleira + 2];
     if (g.solta) {
       // sem coronha: os braços sobem e descem o que falta para a pistola continuar na frente do olho, e quanto mais longe do reto, mais dobram
-      const a = olha.pitch * seg * 0.48 * G,
+      const a = (olha.pitch - costas) * seg * G,
         c = Math.cos(a),
         f = Math.sin(a),
         y = Ta[1] - 1.66,

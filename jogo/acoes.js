@@ -308,7 +308,6 @@ export class Manejador {
     /** neste quadro tudo vai direto para o lugar, sem passar pelo caminho */
     this.salta = true;
     this.segue = 1;
-    this.primeira = false;
     /** quanto o braço da visão noturna girou desde guardado, em graus: 120 = na frente dos olhos */
     this.nvg = 0;
     /** pistola no coldre: 0 = na mão, 1 = guardada; e o lugar dela ali, no corpo */
@@ -716,11 +715,9 @@ export class Manejador {
   /** monta o corpo inteiro; chame depois de anda() e de ler o quadril e as peças */
   monta() {
     const { corpo, v, olha, g, s } = this;
-    if (this.primeira) this.corpoDePerto();
-    else {
-      corpo.tronco(v, olha, g, s);
-      corpo.cabeca(v, olha, g);
-    }
+    corpo.tronco(v, olha, g, s);
+    corpo.cabeca(v, olha, g);
+    this.deOnde();
     this.bracos();
   }
   /**
@@ -768,43 +765,21 @@ export class Manejador {
     this.conduz('R', p, x, y, k, polo);
     this.naMao(corpo.braco.R, e, armaP, armaQ);
   }
-  /** de primeira pessoa: tronco reto e a arma onde a câmera mandou (vista = lugar [direita, cima, frente] e giro nos eixos do corpo) */
-  corpoDePerto() {
-    const { corpo } = this,
-      { em, p, q } = corpo;
-    for (const b in q) {
-      q[b][0] = q[b][1] = q[b][2] = 0;
-      q[b][3] = 1;
-    }
-    let c = corpo.quadrilP,
-      d = em.hips;
-    for (const b of ['spine', 'chest', 'neck', 'head']) {
-      for (let i = 0; i < 3; i++) p[b][i] = c[i] + (b === 'spine' ? this.gQ(i) : em[b][i] - d[i]);
-      c = p[b];
-      d = em[b];
-    }
-    for (const k of ['clavicle_L', 'clavicle_R']) for (let i = 0; i < 3; i++) p[k][i] = p.chest[i] + em[k][i] - em.chest[i];
-    const o = this.olho;
-    o[0] = p.head[0];
-    o[1] = p.head[1] + 0.058;
-    o[2] = p.head[2] + 0.065;
-    const { lugar, giro } = this.vista;
-    corpo.armaP[0] = o[0] - lugar[0];
-    corpo.armaP[1] = o[1] + lugar[1];
-    corpo.armaP[2] = o[2] + lugar[2];
-    for (let i = 0; i < 4; i++) corpo.armaQ[i] = giro[i];
+  /**
+   * De onde a primeira pessoa vê: a câmera é que vai para o lugar que deixa a arma onde vista manda (lugar = [direita, cima, frente] do
+   * cabo e giro da arma, os dois a partir do olho). O corpo e os braços são os mesmos que os outros veem, com os mesmos limites.
+   */
+  deOnde() {
+    const { armaP, armaQ } = this.corpo,
+      { lugar, giro } = this.vista;
+    contra(B, giro);
+    vezes(this.olhar, armaQ, B);
+    C[0] = -lugar[0];
+    C[1] = lugar[1];
+    C[2] = lugar[2];
+    gira(A, this.olhar, C);
+    for (let i = 0; i < 3; i++) this.olho[i] = armaP[i] - A[i];
   }
-  /** a coluna sai do quadril que o clipe deixou */
-  gQ(i) {
-    const { em, quadrilQ } = this.corpo;
-    if (!i) {
-      for (let k = 0; k < 3; k++) C[k] = em.spine[k] - em.hips[k];
-      gira(A, quadrilQ, C);
-    }
-    return A[i];
-  }
-  /** ombros da primeira pessoa, a partir do olho */
-  static OMBRO = { L: [0.185, -0.235, -0.03], R: [-0.185, -0.235, -0.07] };
   bracos() {
     const { corpo } = this;
     // o carregador na mão segue a mão; ela vai primeiro
@@ -816,7 +791,7 @@ export class Manejador {
         b = corpo.braco[l];
       b.segue = this.salta ? 1 : this.segue;
       let k = 1;
-      if (l === 'R' && this.coldre.k > 0 && !this.primeira) this.noColdre();
+      if (l === 'R' && this.coldre.k > 0) this.noColdre();
       else if (m.k < 1) {
         // vai de uma pega à outra pelas juntas: no caminho nenhuma passa de onde já estava ou de onde vai chegar
         const [x, y] = this.rascunho[l],
@@ -864,36 +839,13 @@ export class Manejador {
   }
   /** leva um braço, ou o rascunho dele, a uma pose da mão */
   alcanca(l, P, G, b, polo) {
-    const { corpo } = this;
-    if (!this.primeira) return corpo.leva(l, this.v, P, G, b, polo);
-    return b.resolve(this.ombroDePerto(l, P), P, G, l === 'L' ? POLO_L : POLO_R, corpo.q.chest, corpo.p.chest);
+    return this.corpo.leva(l, this.v, P, G, b, polo);
   }
   /** põe o pulso em P com o cotovelo e a mão entre os de x e os de y */
   conduz(l, P, x, y, k, polo) {
-    const { corpo, ang } = this,
-      phi = x.phi + (y.phi - x.phi) * k;
+    const { ang } = this;
     for (const n in ang) ang[n] = x.ang[n] + (y.ang[n] - x.ang[n]) * k;
-    if (!this.primeira) return corpo.conduz(l, this.v, P, phi, ang, polo);
-    return corpo.braco[l].conduz(this.ombroDePerto(l, P), P, l === 'L' ? POLO_L : POLO_R, corpo.q.chest, corpo.p.chest, phi, ang);
-  }
-  ombroDePerto(l, P) {
-    const { corpo, olho } = this,
-      o = Manejador.OMBRO[l],
-      s = corpo.p['ombro_' + l],
-      b = corpo.braco[l];
-    for (let i = 0; i < 3; i++) s[i] = olho[i] + o[i];
-    // se a mão foi longe, o ombro acompanha
-    const x = P[0] - s[0],
-      y = P[1] - s[1],
-      z = P[2] - s[2],
-      f = Math.hypot(x, y, z),
-      falta = f - 0.94 * (b.la + b.lb);
-    if (falta > 0) {
-      s[0] += (x / f) * falta;
-      s[1] += (y / f) * falta;
-      s[2] += (z / f) * falta;
-    }
-    return s;
+    return this.corpo.conduz(l, this.v, P, x.phi + (y.phi - x.phi) * k, ang, polo);
   }
   /** indicador direito: ao longo da arma, no gatilho, apertando ou no retém do carregador */
   indicador(m, k) {
@@ -942,7 +894,6 @@ export class Manejador {
     if (d.C && l === this.M.mao && this.bala.modo === 'mao') objeto(this.bala, d.C);
   }
   olho = V();
+  olhar = Q();
   vista = { lugar: V(), giro: Q() };
 }
-const POLO_L = [0.42, -1, -0.1],
-  POLO_R = [-0.5, -1, -0.15];

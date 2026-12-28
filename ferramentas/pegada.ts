@@ -1,10 +1,8 @@
 /**
  * Pegada medida: para cada arma, mede a espessura onde cada mão vai ficar e calcula quanto cada dedo do operador fecha até encostar.
- *   node ferramentas/pegada.ts [id …]        (sem nomes: todas as armas de jogo/dados)
- * Lê jogo/dados/<id>.glb e jogo/dados/bracos.glb; grava jogo/dados/pegadas.json, que o jogo usa. Toda arma nova passa por aqui.
+ * Lê jogo/dados/<id>.glb e jogo/dados/bracos.glb. Quem chama é ferramentas/postura.ts, que escolhe também a postura do corpo e grava
+ * jogo/dados/pegadas.json; toda arma nova passa por lá.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { spawn } from 'node:child_process';
 import * as M from '../src/kernel/math.ts';
 import { field } from '../src/runtime/field.ts';
 import {
@@ -487,58 +485,4 @@ export async function pegadaDePistola(
       P: M_.pose('L', G.magazine(), pente),
     };
   return { pegada: r, hold };
-}
-/** jeito de cada arma do jogo, lido da própria lista dele */
-export function jeitos(): Record<string, Jeito> {
-  const t = readFileSync(RAIZ + 'jogo/operador.js', 'utf8'),
-    r: Record<string, Jeito> = {};
-  for (const l of t.split('\n')) {
-    const id = /^\s*\{ id: '(\w+)'/.exec(l)?.[1];
-    if (id)
-      r[id] = {
-        apoio: +(/apoio: \[([\d.]+)/.exec(l)?.[1] ?? 0) || undefined,
-        pistola: /pistola: true/.test(l),
-        ferrolho: /puxa: true/.test(l) ? /direita: '(\w+)'/.exec(l)?.[1] : undefined,
-      };
-  }
-  return r;
-}
-if (process.argv[1]?.endsWith('pegada.ts')) {
-  const [, , ...arg] = process.argv,
-    J = jeitos();
-  if (arg[0] === '--uma') {
-    const t = Date.now(),
-      M_ = await Maos.abre(),
-      r = (await pegadaDe(arg[1], M_, J[arg[1]])).pegada;
-    process.stdout.write(JSON.stringify({ id: arg[1], r, ms: Date.now() - t }));
-  } else {
-    const todas = readdirSync(DADOS)
-        .filter((f) => f.endsWith('.glb') && !/^(operador|bracos)/.test(f))
-        .map((f) => f.slice(0, -4))
-        .filter((id) => id in J && !J[id].pistola),
-      fila = arg.length ? [...arg] : todas,
-      out: Record<string, Pegada> = existsSync(SAIDA) ? JSON.parse(readFileSync(SAIDA, 'utf8')) : {};
-    // três de cada vez: uma por núcleo, com folga
-    await Promise.all(
-      [0, 1, 2].map(async () => {
-        for (let id = fila.shift(); id; id = fila.shift()) {
-          const txt = await new Promise<string>((ok, no) => {
-              const p = spawn(process.execPath, [process.argv[1], '--uma', id!], { stdio: ['ignore', 'pipe', 'inherit'] });
-              let s = '';
-              p.stdout.on('data', (d) => (s += d));
-              p.on('close', (c) => (c ? no(new Error(`${id} parou com ${c}`)) : ok(s)));
-            }),
-            { r, ms } = JSON.parse(txt) as { r: Pegada; ms: number };
-          out[id] = r;
-          const f = (n: string, p?: Pose) => (p ? `${n} ${p.nota} (folga ${p.folga}, aperto ${p.aperto})` : '');
-          console.log(
-            id.padEnd(11),
-            [f('cabo', r.D), f('apoio', r.E), f('carregador', r.P), f('ferrolho', r.F)].filter(Boolean).join('  '),
-            `${(ms / 1000).toFixed(0)} s`,
-          );
-        }
-      }),
-    );
-    writeFileSync(SAIDA, JSON.stringify(Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)))));
-  }
 }

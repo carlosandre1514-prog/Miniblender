@@ -93,7 +93,7 @@ export class Operador {
   /** um quadro: pernas do clipe, e tronco, braços e arma do manejo. e = { estado, yaw, pitch, fase, passo (manejo.js), giroPernas, passoAgachado, rumo, temArma, vel } */
   quadro(dt, e) {
     this.anima(dt); this.viraPernas(dt, e.giroPernas ?? 0); if (e.passoAgachado > 0.01) this.andaAgachado(dt, e); this.recuo = Math.max(0, this.recuo - dt * 7);
-    const w = this.w; if (!(this.arma.visible = !!w && !!this.pegadas && e.temArma !== false)) return this.manejo.voltaOmbros();
+    const w = this.w; if (!(this.arma.visible = !!w && !!this.pegadas && e.temArma !== false)) return;
     const d = dt * (e.vel ?? 1); if (this.propria > 0) { this.propria -= d; w.mix.update(d); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } }
     this.manejo.quadro(d, e); this.mE.copy(this.arma.matrix); this.uni.uGrude.value.copy(this.mE).invert(); if (this.w.pentes) { andaCristal(dt); this.w.pentes.anda(dt, this.aoQuebrar); }
   }
