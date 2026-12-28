@@ -124,17 +124,17 @@ const cordasPe = cache('oni-cordas-pe', { CORPO }, () => {
   return { corda: join(L), ouro: join(g) };
 });
 /* sandália: tampo com aro duplo de ouro, bloco grande na frente, arco no meio, bloco do salto, cantoneiras com gancho */
-const sandalia = cache('oni-sandalia', { CORPO }, () => {
+const sandalia = cache('oni-sandalia', { CORPO, v: 2 }, () => {
   const M = (y0) => (t, s, h) => noChao(s, t, y0 + h), inv = vd(vx(LP, PF), [0, 1, 0]) < 0, Mi = (y0) => Object.assign(M(y0), { inv });
   const C = [[-0.044, -0.09], [0.046, -0.09], [0.054, -0.076], [0.052, 0.03, 1], [0.064, 0.12, 1], [0.066, 0.196], [0.046, 0.242], [-0.046, 0.246], [-0.069, 0.214], [-0.07, 0.13, 1], [-0.054, 0.04, 1], [-0.053, -0.076]];
   const extr = (S1, y0, y1, bv) => { const m = extrudeShape(S1, y1 - y0, { bevel: bv, bevelSegments: 2 }).refine({ edge: 0.03 }).warp((v) => M(0)(v.x, v.y, v.z + (y0 + y1) / 2)); return inv ? m.flip() : m; }, base = shape(contorno(C, 0.008));
   const corte = (a, b, enc, inc = 0) => base.offset(-enc).intersect(shape([[-0.1, a - inc], [0.1, a + inc], [0.1, b], [-0.1, b]]));
   const S = [[corte(-0.1, -0.008, 0.0025), 0], [corte(0.1, 0.26, 0.0025, 0.004), 0]], tampo = extr(base, 0.034, SOLA, 0.0022), meio = extr(corte(-0.012, 0.104, 0.005), 0.0225, 0.0345, 0.0015);
-  const L = [tampo, meio, ...S.map(([q]) => extr(q, 0, 0.0345, 0.0028))], fr = [moldura(C, Mi(0.0465), { w: 0.0052, a: 0.0072, e: 0.0065, fora: 0.36 }), moldura(C, Mi(0.0352), { w: 0.003, a: 0.0024, e: 0.0022, fora: 0.55, perfil: BISEL })];
+  const L = [tampo, meio, ...S.map(([q]) => extr(q, 0, 0.0345, 0.0028))], fr = [moldura(C, Mi(0.0465), { w: 0.0042, a: 0.0034, e: 0.0032, fora: 0.4 })];
   // moldura baixa, cantoneiras e ganchos na lateral dos blocos
   const lateral = (P, k, y, h) => { const n = P.length, a = P[(k + n - 1) % n], b = P[(k + 1) % n], t = [b[0] - a[0], b[1] - a[1]], q = Math.hypot(...t) || 1; return M(0)(P[k][0] + t[1] / q * h, P[k][1] - t[0] / q * h, y); };
   for (const [q] of S) { const P = reamostra([...q.outer.map(([x, y]) => [x, y]), [q.outer[0][0], q.outer[0][1]]], 0.004).slice(0, -1); if (area(P) < 0) P.reverse(); const n = P.length;
-    fr.push(moldura(P.map(([x, y]) => [x, y, 1]), Mi(0.0062), { w: 0.0034, a: 0.0026, e: 0.0024, fora: 0.55, perfil: BISEL }));
+    fr.push(moldura(P.map(([x, y]) => [x, y, 1]), Mi(0.0062), { w: 0.0024, a: 0.0018, e: 0.0016, fora: 0.55, perfil: BISEL }));
     // quinas: onde o contorno vira mais
     const viraK = P.map((_, i) => { const a = P[(i + n - 4) % n], b = P[i], c = P[(i + 4) % n], u = Math.atan2(b[1] - a[1], b[0] - a[0]), v = Math.atan2(c[1] - b[1], c[0] - b[0]); return Math.abs(wrapA(v - u)); }), quinas = viraK.map((v, i) => [v, i]).filter(([v, i]) => v > 0.42 && [1, 2, 3, 4, 5].every((d) => viraK[(i + d) % n] <= v && viraK[(i + n - d) % n] < v)).map(([, i]) => i);
     for (const k of quinas) { const faz = (ys, off) => tube(ys.map(([d, y, r]) => [...lateral(P, (k + d + off + n) % n, y, 0.0008), r]), { segments: 8, steps: 20, caps: 'round' }); fr.push(faz([[0, 0.032, 0.0032], [0, 0.02, 0.0024], [0, 0.007, 0.0032]], 0)); for (const l of [1, -1]) fr.push(faz([[0, 0.03, 0.0024], [2 * l, 0.029, 0.0022], [4 * l, 0.025, 0.0018], [5 * l, 0.0195, 0.0014], [4 * l, 0.0165, 0.0006]], 0)); fr.push(bola(0.0034).move(...lateral(P, k, 0.019, 0.002))); }
@@ -148,5 +148,5 @@ function pernas() {
   add('Joelheiras', pares(noJoelho(joelheira.concha)), MT.ferro); add('Ouro das joelheiras', pares(join([noJoelho(joelheira.ouro), cordaoJoelho.ouro, cordasPe.ouro, fecho.asas])), MT.ouro);
   for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) { const g = (m) => { const q = m.scale(0.33).rotate(-8, 0, 0).rotate(0, fecho.g, 0).move(...fecho.c); return l > 0 ? q : espelha(q); }; oniDourado('Oni do tornozelo ' + n, g, { nivel: 2, sem: ['argola'] }); }
   add('Pés', pares(pes), MT.couro); add('Chapas dos pés', pares(join([armaduraPe.placa, dedosPe.placa, cano.cano])), MT.chapa); add('Ouro dos pés', pares(join([armaduraPe.friso, dedosPe.ouro, cano.ouro])), MT.ouro); add('Laca dos pés', pares(join([armaduraPe.laca, dedosPe.unha])), MT.laca);
-  add('Sandálias', pares(sandalia.sola), MT.madeira); add('Ouro das sandálias', pares(sandalia.friso), MT.bronze);
+  add('Sandálias', pares(sandalia.sola), MT.madeira); add('Ouro das sandálias', pares(sandalia.friso), MT.ouro);
 }

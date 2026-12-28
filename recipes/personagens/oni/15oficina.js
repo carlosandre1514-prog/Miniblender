@@ -82,10 +82,15 @@ const rasgado = (C, M, { esp = 0.0016, onda = 0.006, seed = 1, aresta = 0.006, f
   const m = enche(Q, aresta), D = distancia(P.filter((_, i) => !(i % 4))), H = (x, y) => onda * (dobra(x * dir[0] + y * dir[1], y * dir[2], seed) - 0.3) + 0.0012 * noise(x * 170, y * 170, 3) + 0.0014 * S01(0.012, 0.002, D(x, y));
   return lado_(join([leve(m.warp((v) => M(v.x, v.y, H(v.x, v.y) + esp)), 0.25, 0.3), leve(m.flip().warp((v) => M(v.x, v.y, H(v.x, v.y) - esp)), 0.25, 0.3)]), M);
 };
+// distância de cada ponto do desenho até o contorno, em milímetros: dá o fio claro na beira do bordado
+const comBeira = Object.fromEntries(['nuvem', 'nuvem2', 'costas', 'barra', 'aba', 'flancoD', 'flancoE', 'mangaE', 'mangaD'].map((n) => { const R = RL[n], { w, h, mask } = R, p = Math.abs(R.dx), D = new Float32Array(w * h); for (let i = 0; i < w * h; i++) D[i] = mask[i] > 0.5 ? 99 : 0; const puxa = (k, q, d) => { if (D[q] + d < D[k]) D[k] = D[q] + d; };
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = i + j * w; if (D[k]) { puxa(k, k - 1, 1); puxa(k, k - w, 1); puxa(k, k - w - 1, 1.414); puxa(k, k - w + 1, 1.414); } }
+  for (let j = h - 2; j > 0; j--) for (let i = w - 2; i > 0; i--) { const k = i + j * w; if (D[k]) { puxa(k, k + 1, 1); puxa(k, k + w, 1); puxa(k, k + w + 1, 1.414); puxa(k, k + w - 1, 1.414); } }
+  for (let i = 0; i < w * h; i++) D[i] *= p; return [n, { ...R, extra: { ...R.extra, beira: D } }]; }));
 /* bordado em relevo tirado da referência, assentado numa superfície M(x, y, altura). lado -1 espelha */
 const bordado = (mp, M, { c = [0, 0], k = 1, gira = 0, lado = 1, alto = 1, base = 0.0012, step = 2 } = {}) => {
-  const f = reliefAt(RL[mp], 'tom'), g = gira * DEG, co = Math.cos(g), se = Math.sin(g);
-  let m = relief(RL[mp], { at: (x, y, h) => [x, y, h], step }).mask('tom', (v) => f(v.x, v.y)).warp((v) => { const x = v.x * k * lado / 1000, y = v.y * k / 1000; return M(c[0] + x * co - y * se, c[1] + x * se + y * co, base + v.z * alto / 1000); });
+  const f = reliefAt(RL[mp], 'tom'), fb = reliefAt(comBeira[mp], 'beira'), g = gira * DEG, co = Math.cos(g), se = Math.sin(g);
+  let m = relief(RL[mp], { at: (x, y, h) => [x, y, h], step }).mask('tom', (v) => f(v.x, v.y)).mask('beira', (v) => 1 + fb(v.x, v.y) * k).warp((v) => { const x = v.x * k * lado / 1000, y = v.y * k / 1000; return M(c[0] + x * co - y * se, c[1] + x * se + y * co, base + v.z * alto / 1000); });
   return lado_(lado < 0 ? m.flip() : m, M).shade(60);
 };
 // contorno inteiro a partir da metade esquerda: borda de cima e borda de baixo, as duas de fora para o meio

@@ -78,14 +78,14 @@ const chamas = cache('oni-chamas-manga', { EIXO_M, RAIO_M, v: 5 }, () => {
     [[234.6, 192.2, 1.2], [236.4, 194.8, 1.0], [236.6, 197.8, 0.2]], [[243.2, 180.4, 0.3], [246.6, 183.6, 1.2], [249.6, 189, 1.5], [252, 195, 1.7], [254, 201, 2.0]],
     [[226.2, 192.6, 0.2], [228.6, 195.2, 1.0], [230.2, 199.2, 1.1], [229.6, 203, 0.3]], [[232.2, 198.6, 0.2], [231.4, 201.6, 1.2], [233.4, 205, 1.6], [236.8, 206.6, 1.8]], [[227.4, 204.6, 0.2], [229.2, 208.2, 1.2], [231.8, 212, 1.6], [233, 216.4, 1.4]],
   ];
-  return join(T.map((q) => { const C = curve(q.map(([x, y, w]) => [(x - 163) / 334, (690 - y) / 334, 0, w / 334])), nv = q.length * 7, nu = 10; return gridSurface(nu, nv, (i, j) => { const t = j / nv, p = C.at(t), d = C.tangent(t), l = Math.hypot(d[0], d[1]) || 1, u = i / nu * 2 - 1, w = C.radius(t); return mangaF(p[0] - d[1] / l * u * w, p[1] + d[0] / l * u * w, 0.0004 + 0.0034 * (1 - u ** 4) * Math.min(1, w * 334)); }, { flip: true }).mask('tom', (v) => 0.45 + 0.55 * (1 - Math.abs((v.i % (nu + 1)) / nu * 2 - 1) ** 2)); })).shade(60);
+  return join(T.map((q) => { const C = curve(q.map(([x, y, w]) => [(x - 163) / 334, (690 - y) / 334, 0, w / 334])), nv = q.length * 7, nu = 10; return gridSurface(nu, nv, (i, j) => { const t = j / nv, p = C.at(t), d = C.tangent(t), l = Math.hypot(d[0], d[1]) || 1, u = i / nu * 2 - 1, w = C.radius(t); return mangaF(p[0] - d[1] / l * u * w, p[1] + d[0] / l * u * w, 0.0004 + 0.0034 * (1 - u ** 4) * Math.min(1, w * 334)); }, { flip: true }).mask('tom', (v) => 0.45 + 0.55 * (1 - Math.abs((v.i % (nu + 1)) / nu * 2 - 1) ** 2)).mask('beira', (v) => 1 + 1000 * C.radius(Math.floor(v.i / (nu + 1)) / nv) * (1 - Math.abs((v.i % (nu + 1)) / nu * 2 - 1))); })).shade(60);
 });
 const pares = (m) => join([m, espelha(m)]);
 // a ombreira inteira vira um pouco para a frente, para o oni aparecer também no quadro de frente
 const viraSode = (m, l = 1) => m.move(-0.21 * l, 0, 0.004).rotate(0, -19 * l, 0).move(0.226 * l, 0, -0.004);
 function ombros() {
   add('Ombreiras', pares(viraSode(sode.placa)), MT.lilas); add('Bossas das ombreiras', pares(laminas.bossa), MT.conta); add('Lâminas das ombreiras', pares(laminas.placa), MT.lilas); add('Frisos das ombreiras', pares(join([viraSode(sode.friso), laminas.friso])), MT.ouro);
-  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) oniDourado('Oni do ombro ' + n, (m) => { const q = m.scale(0.92).rotate(0, 0, 6).rotate(-3, 0, 0).rotate(0, 67, 0).move(...W3(248, 128, 404)); return l > 0 ? q : espelha(q); }, { ombro: true });
+  for (const [n, l] of [['esquerdo', 1], ['direito', -1]]) oniDourado('Oni do ombro ' + n, (m) => { const q = m.scale(0.92).rotate(0, 0, 6).rotate(-3, 0, 0).rotate(0, 60, 0).move(...W3(248, 128, 404)); return l > 0 ? q : espelha(q); }, { ombro: true });
   add('Cordões dos ombros', pares(cordaoOmbro), MT.corda);
   add('Mangas', pares(manga.pano), MT.pano); add('Punhos das mangas', pares(manga.punho), MT.trapo); add('Debrum das mangas', pares(manga.debrum), MT.trapo); add('Nuvens das mangas', join([pares(manga.nuvens), chamas]), MT.bordado);
 }

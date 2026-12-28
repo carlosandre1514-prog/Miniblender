@@ -4,7 +4,7 @@ const ZM = -100, ESM = 0.000564, RM = RL.mascara, quadroM_ = [870, 1368];
 // lugar de cada ponto na pintura: à esquerda da folha as peças soltas, à direita o rosto sem nada na frente
 const tinta = (m, rosto = false) => m.mask('fu', (v) => ((rosto ? 522 + (Math.max(-113, -Math.abs(v.x)) + 114) * 3 : (Math.max(-171, -Math.abs(v.x)) + 172) * 3) / quadroM_[0])).mask('fv', (v) => 1 - (rosto ? 178 - v.y : 206 - v.y) * 3 / quadroM_[1]);
 const viradoF = (m, q = 1) => m.mask('fz', (v) => clamp(v.nz * q, 0.002, 1)), dosDois = (m) => join([m, espelha(m)]);
-const mascaraB = cache('oni-mascara-bronze', { v: 6 }, () => {
+const mascaraB = cache('oni-mascara-bronze', { v: 7 }, () => {
   const alt = reliefAt(RM, 'height'), Z0 = -116;
   // rosto: a beirada arredonda para trás e tem grossura de chapa
   const rosto = (passo, k, erro) => { const m = relief(RM, { step: passo, at: (x, y, h, e, r) => [x, y, Z0 + alt(x, y) - 2.4 * (1 - r) + h * 0.0001], foot: (x, y) => [x * 0.985, y * 0.985, Z0 + alt(x, y) - 9] }); return viradoF(tinta(m.decimate(k, { error: erro }).shade(60), true)); };
@@ -25,7 +25,7 @@ const mascaraB = cache('oni-mascara-bronze', { v: 6 }, () => {
   const argola = (a, b) => { const an = torus(43, 8.2, { segments: a, sides: b }).rotate(90, 0, 0).move(0, -177, -15), col = tube([[-6.4, -219.4, -15, 9.4], [-4.8, -219.9, -15, 10.4], [0, -220, -15, 10], [4.8, -219.9, -15, 10.4], [6.4, -219.4, -15, 9.4]], { segments: b, steps: 10, caps: 'round' }), se = chisel([[-10, -226], [0, -245], [10, -226], [0, -229.5]], { rise: 5.5, wall: 1.5, lip: 0.4, back: 'flat' }).move(0, 0, -18); return viradoF(tinta(join([an, col, se])), 2).move(0, 134, 15).rotate(-7, 0, 0).move(0, -134, -15); };
   // três distâncias: 0 = ombro e cintura, 1 = joelho, 2 = tornozelo
   const T = (o) => { for (const k in o) o[k] = o[k].move(0, 0, -ZM).scale(ESM); return o; };
-  return [T({ rosto: rosto(1, 0.24, 0.0012), forro: forro(1), abas: abas(1, 0.3, tras(-100, 0.8)), abertas: abas(1, 0.3, tras(-92, 0.3)), gancho: gancho(1, 0.3), ganchoF: gancho(1, 0.3, -94, 0.05), chifres: chifres(44, 60), presas: presas(20, 26), olhos: olhos(8), argola: argola(72, 20) }), T({ rosto: rosto(2, 0.4, 0.003), forro: forro(2), abertas: abas(2, 0.4, tras(-92, 0.3)), ganchoF: gancho(2, 0.4, -94, 0.05), chifres: chifres(22, 26), presas: presas(12, 14), olhos: olhos(5), argola: argola(40, 12) }), T({ rosto: rosto(4, 0.5, 0.01), forro: forro(3), abertas: abas(4, 0.6, tras(-92, 0.3)), ganchoF: gancho(4, 0.6, -94, 0.05), chifres: chifres(12, 12), presas: presas(8, 8), olhos: olhos(3), argola: argola(24, 8) })];
+  return [T({ rosto: rosto(1, 0.15, 0.002), forro: forro(1), abas: abas(1, 0.16, tras(-100, 0.8)), abertas: abas(1, 0.16, tras(-92, 0.3)), gancho: gancho(1, 0.14), ganchoF: gancho(1, 0.14, -94, 0.05), chifres: chifres(44, 60), presas: presas(20, 26), olhos: olhos(8), argola: argola(72, 20) }), T({ rosto: rosto(2, 0.4, 0.003), forro: forro(2), abertas: abas(2, 0.4, tras(-92, 0.3)), ganchoF: gancho(2, 0.4, -94, 0.05), chifres: chifres(22, 26), presas: presas(12, 14), olhos: olhos(5), argola: argola(40, 12) }), T({ rosto: rosto(4, 0.5, 0.01), forro: forro(3), abertas: abas(4, 0.6, tras(-92, 0.3)), ganchoF: gancho(4, 0.6, -94, 0.05), chifres: chifres(12, 12), presas: presas(8, 8), olhos: olhos(3), argola: argola(24, 8) })];
 });
 // bronze: a cor vem da pintura da folha onde a peça olha para a frente; nas laterais, bronze calculado com as mesmas cores. Riscos finos por cima
 const daFolha = (rough, metal, luz) => mat({ color: '#9a6032', rough, metal }).glsl(`
@@ -34,6 +34,6 @@ const daFolha = (rough, metal, luz) => mat({ color: '#9a6032', rough, metal }).g
   .decal({ image: RM.img, at: [0.5, 0.5, 0], normal: [0, 0, 1], size: [1, 1], depth: 1, flat: ['fu', 'fv'], mask: 'smoothstep(0.10,0.36,attr(fz))' })
   .glsl(`float l=dot(s.color,vec3(0.3,0.55,0.15)), g=fbm(P*420.0,3), r=scratches(vec2(P.x+0.6*P.z,P.y)*190.0,1.0,0.05)*fine(0.0004); s.color=pow(s.color,vec3(0.88))*$luz*(1.0+0.16*g)*(1.0+0.35*smoothstep(0.35,0.9,l))*mix(vec3(1.18,0.97,0.64),vec3(1.0,1.04,0.98),smoothstep(0.30,0.95,l)); s.color+=0.10*r*vec3(1.0,0.72,0.45)*smoothstep(0.01,0.12,l);
   s.metal=$metal*(0.55+0.45*smoothstep(0.004,0.10,l)); s.rough=sat($rough+0.24*smoothstep(0.10,0.006,l)-0.08*smoothstep(0.25,0.8,l)+0.07*g); s.height+=0.00003*g;`, { luz, metal, rough });
-MT.bronzeV = daFolha(0.42, 0.40, 1.8).res(2); MT.chifreV = daFolha(0.36, 0.45, 2.3); MT.olhoV = daFolha(0.34, 0.1, 1.8);
+MT.bronzeV = daFolha(0.40, 0.40, 2.2).res(2); MT.chifreV = daFolha(0.34, 0.45, 2.7); MT.olhoV = daFolha(0.34, 0.1, 1.8);
 /* põe uma máscara de bronze com a matriz dada por mover(m). nivel 0 = de perto, 1 = joelho, 2 = miniatura */
 const oniDourado = (nome, mover, { nivel = 0, sem = [], ombro = false } = {}) => { const q = mascaraB[nivel], P = (n, k, m = MT.bronzeV) => sem.includes(k) || add(nome + n, mover(q[k]), m); P('', 'rosto'); P(' – chifres', 'chifres', MT.chifreV); P(' – orelhas', ombro ? 'abas' : 'abertas'); P(' – ganchos', ombro ? 'gancho' : 'ganchoF'); P(' – presas', 'presas'); P(' – olhos', 'olhos', MT.olhoV); P(' – argola', 'argola'); P(' – forro', 'forro', MT.couro); };
