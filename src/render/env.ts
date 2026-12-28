@@ -130,6 +130,26 @@ export const ENVS: Record<string, EnvDef> = {
       { az: 180, el: 52, w: 0.6, h: 0.24, i: 6, c: COOL },
     ],
   },
+  duelo: {
+    l: 'Duelo: fundo preto e recortes finos',
+    bg: ['#0b0b0d', '#15151a', '#08080a'],
+    level: 0.92,
+    // luz de arte de personagem: principal pequena e alta, faixas finas dos lados e quase nenhum preenchimento. Metal fica escuro com fio claro na quina
+    sky: grad([
+      [-1, g(0.008)],
+      [0, g(0.014)],
+      [1, g(0.034)],
+    ]),
+    lamps: [
+      { az: -30, el: 54, w: 0.22, h: 0.24, i: 40, c: [1, 0.96, 0.94], key: true },
+      { az: 34, el: 40, w: 0.13, h: 0.3, i: 13, c: [1, 0.96, 0.95] },
+      { az: 64, el: 8, w: 0.035, h: 0.85, i: 13, c: [1, 0.93, 0.9] },
+      { az: -64, el: 8, w: 0.035, h: 0.85, i: 13, c: [1, 0.93, 0.9] },
+      { az: 118, el: 26, w: 0.09, h: 1.0, i: 30, c: [1, 0.95, 0.97] },
+      { az: -118, el: 26, w: 0.09, h: 1.0, i: 30, c: [1, 0.95, 0.97] },
+      { az: 180, el: 58, w: 0.55, h: 0.12, i: 14, c: [0.98, 0.95, 1] },
+    ],
+  },
   dia: {
     l: 'Dia de sol',
     outdoor: true,
