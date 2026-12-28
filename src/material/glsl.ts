@@ -30,6 +30,8 @@ vec3 warp(vec3 p, float amt, float freq){ return p + amt*vec3(noise(p*freq), noi
 /* células: x=dist. ao centro, y=2ª dist., z=dist. à borda, w=id 0..1 */
 vec4 cells(vec3 p){ vec3 i=floor(p), f=p-i, mb=vec3(0), mr=vec3(0); float d=9.0, d2=9.0, id=0.0; for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 g=vec3(x,y,z), h=hash3(i+g), r=g+h-f; float q=dot(r,r); if(q<d){ d2=d; d=q; mb=g; mr=r; id=h.x; } else if(q<d2) d2=q; }
   float e=9.0; for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 g=mb+vec3(x,y,z), r=g+hash3(i+g)-f, k=r-mr; if(dot(k,k)>1e-5) e=min(e, dot(0.5*(mr+r), normalize(k))); } return vec4(sqrt(d), sqrt(d2), e, id); }
+/* pontos soltos, mais barato que cells: x=dist. ao mais perto, y=id 0..1 */
+vec2 dots(vec3 p){ vec3 i=floor(p), f=p-i; float d=9.0, id=0.0; for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 g=vec3(x,y,z), h=hash3(i+g), r=g+h-f; float q=dot(r,r); if(q<d){ d=q; id=h.x; } } return vec2(sqrt(d), id); }
 vec4 cells(vec2 p){ vec2 i=floor(p), f=p-i, mb=vec2(0), mr=vec2(0); float d=9.0, d2=9.0, id=0.0; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), h=hash2(i+g), r=g+h-f; float q=dot(r,r); if(q<d){ d2=d; d=q; mb=g; mr=r; id=h.x; } else if(q<d2) d2=q; }
   float e=9.0; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec2 g=mb+vec2(x,y), r=g+hash2(i+g)-f, k=r-mr; if(dot(k,k)>1e-5) e=min(e, dot(0.5*(mr+r), normalize(k))); } return vec4(sqrt(d), sqrt(d2), e, id); }
 /* riscos finos e retos, 0..1 (1 = risco) */
@@ -49,4 +51,4 @@ vec2 rot2(vec2 p, float deg){ float a=radians(deg), c=cos(a), s=sin(a); return m
 Surf mixSurf(Surf a, Surf b, float t){ return Surf(mix(a.color,b.color,t), mix(a.rough,b.rough,t), mix(a.metal,b.metal,t), mix(a.height,b.height,t), mix(a.emit,b.emit,t), mix(a.alpha,b.alpha,t), mix(a.coat,b.coat,t)); }
 `;
 /** nomes para o guia */
-export const LIB_DOC = `noise(p) fbm(p[,oct]) -1..1 · ridge(p,oct) 0..1 · cells(p)->vec4(dist,dist2,borda,id) · warp(p,amt,freq) · scratches(vec2,dens,larg) · bricks(vec2,tam,junta)->(local.xy,dist junta,id) · hexes(vec2)->(local.xy,borda,id) · weave(vec2)->(altura,fio) · hash(x) hash2 hash3 · fine(tamanho)->0..1 apaga detalhe menor que o texel · line(dist,meia largura) 0..1 linha sem serrilhado · sat remap(x,a,b) tint(cor,hue,sat,val) hsv ramp3(a,b,c,t) rot2(p,graus) luma`;
+export const LIB_DOC = `noise(p) fbm(p[,oct]) -1..1 · ridge(p,oct) 0..1 · cells(p)->vec4(dist,dist2,borda,id) · dots(p)->vec2(dist,id) pontos soltos · warp(p,amt,freq) · scratches(vec2,dens,larg) · bricks(vec2,tam,junta)->(local.xy,dist junta,id) · hexes(vec2)->(local.xy,borda,id) · weave(vec2)->(altura,fio) · hash(x) hash2 hash3 · fine(tamanho)->0..1 apaga detalhe menor que o texel · line(dist,meia largura) 0..1 linha sem serrilhado · sat remap(x,a,b) tint(cor,hue,sat,val) hsv ramp3(a,b,c,t) rot2(p,graus) luma`;

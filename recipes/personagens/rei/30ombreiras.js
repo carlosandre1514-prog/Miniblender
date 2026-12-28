@@ -1,0 +1,95 @@
+/* ---------- ombreiras: a cúpula é a mesma dos dois lados; os traços saem da vista de frente e das vistas de lado. Tudo montado no lado esquerdo dele (+X) e o direito, que é diferente, é espelhado no fim ---------- */
+const OC = [0.243, -0.06], ORX = 0.131, ORZ = 0.158, OF = [[1.5, 1.22], [1.56, 1.14], [1.62, 1.07], [1.68, 1.04], [1.72, 1.0], [1.75, 0.92], [1.776, 0.8], [1.8, 0.62], [1.818, 0.4], [1.83, 0.16], [1.834, 0.02]];
+const lerT = (T, y) => { let i = 0; while (i < T.length - 2 && T[i + 1][0] < y) i++; const [a, u] = T[i], [b, v] = T[i + 1]; return lerp(u, v, clamp((y - a) / (b - a), 0, 1)); };
+// ponto da cúpula: ph = 0 na frente, 90° para fora; m estica o raio
+const noOmbro = (ph, y, h = 0, m = 1) => { const f = lerT(OF, y) * m, s = Math.sin(ph), c = Math.cos(ph), df = (lerT(OF, y - 0.006) - lerT(OF, y + 0.006)) / 0.012, n = vn([s / ORX, df * 1.0 / 0.14 * 0.14, c / ORZ].map((v, i) => (i === 1 ? df * 1.0 : v * 0.145))); return va([OC[0] + ORX * f * s, y, OC[1] + ORZ * f * c], vm(n, h)); };
+const altDe = (f) => { let i = 0; while (i < OF.length - 2 && OF[i + 1][1] > f) i++; const [a, u] = OF[i], [b, v] = OF[i + 1]; return lerp(a, b, clamp((u - f) / (u - v || 1), 0, 1)); };
+const dobra = (d, Y, lim) => { if (Y < lim) return null; const f = lerT(OF, Y); if (Y < 1.834 && Math.abs(d) <= f) return [Math.asin(d / f), Y, 1]; const Ys = altDe(Math.abs(d)), Y2 = Math.max(1.5, 2 * Ys - Y); return [Math.asin(clamp(d / lerT(OF, Y2), -1, 1)), Y2, -1]; };
+const angDe = (s) => (Math.abs(s) < 0.95 ? [Math.asin(s), 1] : [Math.asin(0.95) * Math.sign(s), Math.abs(s) / 0.95]);
+const OMF = mapa(1 / PXM, (x, y, h = 0) => { const Y = FY(y), q = dobra((FX(x) - OC[0]) / ORX, Y, 1.79); if (q) return noOmbro(q[2] > 0 ? q[0] : Math.PI - q[0], q[1], h); const f = lerT(OF, Y), [ph, m] = angDe((FX(x) - OC[0]) / (ORX * f)); return noOmbro(ph, Y, h, m); }, true); // vista de frente
+const OML = mapa(1 / PXM, (x, y, h = 0) => { const Y = FY(y), q = dobra(((x - 412.4) / PXM - OC[1]) / ORZ, Y, 1.752); if (q) return noOmbro(q[2] * (Math.PI / 2 - q[0]), q[1], h); const f = lerT(OF, Y), [ph, m] = angDe(((x - 412.4) / PXM - OC[1]) / (ORZ * f)); return noOmbro(Math.PI / 2 - ph, Y, h, m); }, false); // vista do lado esquerdo: a frente fica à direita
+const OMC = mapa(1 / PXM, (x, y, h = 0) => { const Y = FY(y), q = dobra(((662 - x) / PXM - OC[0]) / ORX, Y, 1.79); if (q) return noOmbro(q[2] > 0 ? Math.PI - q[0] : q[0], q[1], h); const f = lerT(OF, Y), [ph, m] = angDe(((662 - x) / PXM - OC[0]) / (ORX * f)); return noOmbro(Math.PI - ph, Y, h, m); }, true); // vista de costas
+// janela ao pé do pescoço, virada para a frente e para cima
+const JNQ = quadroM([0.152, 1.79, 0.002], [0.95, 0.05, 0.3], [-0.06, 0.8, -0.6]), OMJ = mapa(1 / PXM, (x, y, h = 0) => JNQ((x - 200) / PXM, (88 - y) / PXM * 1.25, h), true);
+const vidroO = (L, P, M, o) => L.push(gema(P, M, { alto: 0.12, mesa: 0.55, ...o }));
+// casca escura de um andar: do topo até a barra, que muda de altura em volta, coberta de escamas em relevo
+const casca = (y0, barra, h, { de = -180, ate = 180, nu = 190, nv = 34, esc = 0.0135 } = {}) => { const todo = ate - de >= 360, voltas = Math.max(6, Math.round((ate - de) * DEG * 0.142 / esc / 2) * 2), M = (i, j) => { const ph = lerp(de, ate, i / nu), a = barra(ph), b = y0(ph); return [ph, lerp(a, b, j / nv), i / nu * voltas, (lerp(a, b, j / nv) - a) / (esc * 0.8)]; };
+  const cols = todo ? nu : nu + 1, E = (k) => { const q = M(k % cols, Math.floor(k / cols)); return escama(q[2], q[3])[1]; };
+  const fr = gridSurface(nu, nv, (i, j) => { const [ph, y, u, v] = M(i, j); return noOmbro(ph * DEG, y, h * (1 - 0.25 * (j / nv)) + 0.0024 * escama(u, v)[0]); }, { wrapU: todo }).mask('esc', (v) => 0.02 + E(v.i)), tr = gridSurface(48, 6, (i, j) => { const ph = lerp(de, ate, i / 48), a = barra(ph); return noOmbro(ph * DEG, lerp(a, y0(ph), j / 6), h * (1 - 0.25 * (j / 6)) - 0.0035); }, { wrapU: todo }).flip(); return join([leve(fr, 0.16, 0.2), tr]); };
+const tabA = (T) => (ph) => lerT(T, ((ph % 360) + 540) % 360 - 180);
+const fino = (P) => P.map(([x, y, w]) => [x, y, w > 1.6 ? w * 0.86 : w]); // traço um pouco mais fino, para o aço escuro aparecer entre eles
+const ombreira = (esq) => {
+  const O = [], G = [], V_ = [], K = [], f = (P, o) => O.push(tira(fino(P), OMF, o)), l = (P, o) => O.push(tira(fino(P), OML, o)), T1 = 0.021, T2 = 0.011;
+  // três andares de aço escuro
+  K.push(casca(() => 1.8335, tabA([[-180, 1.752], [-100, 1.772], [-40, 1.768], [0, 1.757], [60, 1.762], [90, 1.758], [150, 1.762], [180, 1.752]]), T1 - 0.004));
+  K.push(casca(() => 1.785, tabA([[-180, 1.712], [-120, 1.74], [-40, 1.735], [0, 1.708], [45, 1.69], [90, 1.7], [150, 1.708], [180, 1.712]]), T2 - 0.004, { de: -60, ate: 215 }));
+  K.push(casca(() => 1.73, tabA(esq ? [[-180, 1.7], [20, 1.68], [38, 1.63], [58, 1.606], [78, 1.575], [92, 1.6], [112, 1.65], [150, 1.67], [180, 1.7]] : [[-180, 1.7], [20, 1.68], [40, 1.63], [62, 1.6], [85, 1.565], [108, 1.545], [124, 1.6], [150, 1.655], [180, 1.7]]), -0.001, { de: 16, ate: 172 }));
+  if (esq) {
+    // --- chifre grande, com as quinas correndo para a frente, para trás e para o pescoço
+    O.push(chifre([[0.189, 1.815, -0.058], [0.186, 1.856, -0.061], [0.187, 1.894, -0.056], [0.193, 1.94, -0.047]], [[[0, 0, 1], 0.092, -0.006], [[1, 0, 0.1], 0.066, 0.03], [[0, 0, -1], 0.094, -0.006], [[-1, 0, 0.35], 0.058, -0.03]], { n: 24 }));
+    // --- moldura da gema na quina da frente
+    O.push(moldura([[190, 99.5], [196, 92.5], [204.5, 91], [210, 96], [208.4, 103], [205, 110.5], [201, 103.4], [196, 100.4]].map(([x, y]) => [FX(x), FY(y)]), Object.assign((x, y, h) => noOmbro(Math.asin(clamp((x - OC[0]) / (ORX * lerT(OF, y)), -0.96, 0.96)), y, h + T1 + 0.003, Math.max(1, Math.abs((x - OC[0]) / (ORX * lerT(OF, y))) / 0.96)), { k: 1 }), { w: 0.0085, a: 0.007, e: 0.012, passo: 0.002 }));
+    G.push(gema([[197.6, 96.2], [204.6, 94.4], [207, 97.6], [204.6, 102], [200, 99.6]], sobe(OMF, T1 + 0.003), { alto: 0.34, mesa: 0.5 }));
+    // --- frente, andar de cima: arco, janela azul e chifre pequeno
+    f([[202, 92, 3], [207, 85.6, 4], [215.5, 83, 4], [226, 87, 3.6], [234, 89, 4], [241, 91.6, 1.4]], { alto: T1 }); f([[208, 95, 1.4], [218, 95.4, 2.6], [228, 92.6, 3], [239, 92.4, 1.4]], { alto: T1 - 0.001 });
+    vidroO(V_, [[209.6, 93], [211, 88], [217, 86.6], [226, 90], [218, 93.4]], sobe(OMF, T1 - 0.003));
+    O.push(espinho(OMF(227.4, 88, T1 - 0.008), [0.05, 1, 0.12], 0.056, 0.02, [-0.004, 0, 0.002]));
+    // --- frente, andar do meio: a faixa larga que termina em bico, o olho escuro e a pálpebra com argola
+    f([[208, 100, 2.4], [214, 97.4, 6.4], [224, 97.6, 7.4], [235, 101.6, 6.6], [246, 106.4, 5], [257.5, 104.6, 0.8]], { alto: T2 + 0.003, a: 0.5 }); f([[211, 104, 1.6], [221, 104.2, 4], [231, 108, 4.2], [239, 114, 3.6], [249, 118, 1.2]], { alto: T2 });
+    f([[210, 110.5, 1], [217, 115.6, 4.6], [226, 118.4, 4], [234, 117.4, 3.6], [241, 121.6, 1]], { alto: T2 - 0.004 }); O.push(tira([[230.4, 118], [228, 115.8], [225.6, 118], [228, 120.4]].map((p) => [...p, 1.7]), sobe(OMF, T2), { fechada: true, perfil: 'cana', a: 0.7, passo: 0.8 }));
+    vidroO(V_, [[214, 111], [221, 107.6], [229, 110.6], [234, 114.4], [226, 115.4], [218, 114]], sobe(OMF, T2 - 0.006));
+    // --- frente, andar de baixo: janela redonda e o bico comprido
+    f([[229, 121.6, 1], [230.6, 128.6, 3.6], [237, 133.6, 4.2], [244.4, 134, 4], [248, 128, 3], [245, 120.4, 1]], { alto: 0.003 }); vidroO(V_, [[233, 123], [241, 121], [245.4, 127], [243, 131.4], [236.4, 130.6]], OMF);
+    f([[240, 114.6, 1.6], [248, 124, 4.6], [253.4, 134, 5], [258, 145, 3.4], [262, 154.6, 0.6]], { alto: 0.002 }); f([[232, 133, 1.4], [241, 137.4, 4], [250, 141, 4.6], [257, 147.4, 3.4], [262, 155, 0.6]], { alto: 0.001 });
+    // --- lado: quinas do chifre, faixa com o bico no meio, gema, escamas e a chapa de baixo com a janela redonda
+    l([[404, 66, 2], [412, 69.4, 3.6], [421, 77, 4], [430.6, 90, 4], [433, 97, 1]], { alto: T1 + 0.002, perfil: 'gume', a: 0.5 }); l([[396, 72, 1.6], [408, 74, 3.2], [421, 82, 3.4], [430, 94, 1.6]], { alto: T1 }); l([[396, 64, 2], [388, 69.6, 4], [377, 76, 4], [366, 84, 1.2]], { alto: T1 + 0.002, perfil: 'gume', a: 0.5 }); l([[391, 69, 1.4], [395, 77, 3], [400, 84.6, 1.4]], { alto: T1 - 0.001 });
+    l([[430, 100, 0.8], [425, 95.4, 4.4], [417.4, 91, 6.6], [408, 92, 6], [399, 102, 3]], { alto: T2 + 0.003, a: 0.5 }); l([[399, 102, 3], [391.4, 96.6, 5.6], [383.4, 90.4, 5], [373, 88, 4.6], [363.6, 93, 3.8], [357, 105, 0.8]], { alto: T2 + 0.003, a: 0.5 }); l([[399, 107, 2], [392, 102, 3], [385, 95, 3], [374, 93.4, 2.4], [367, 99, 1]], { alto: T2 }); l([[399, 107, 2], [408, 98, 3], [417, 97, 3], [427, 103, 1.2]], { alto: T2 });
+    G.push(gema([[392.6, 90], [396, 87], [402, 91], [398.4, 97.6]], sobe(OML, T2 + 0.007), { alto: 0.34 })); l([[384, 84, 1], [392, 83.6, 3], [402.6, 87.4, 3], [407, 90, 1]], { alto: T2 + 0.007 });
+    for (const [a, b] of [[401, 78], [405.4, 80.2], [409.8, 82.8], [414.2, 85.6], [404, 84], [408.4, 86.6]]) vidroO(V_, [[a - 2.6, b], [a, b - 2.4], [a + 2.8, b + 0.6], [a + 0.2, b + 3]], sobe(OML, T1 - 0.004), { alto: 0.3 });
+    l([[366, 102, 1.2], [366.6, 112, 3.8], [375, 117, 4], [386, 121, 4], [394, 126, 3.6], [398.4, 133, 0.6]], { alto: 0.002 }); l([[398.4, 133, 0.6], [402, 125, 3.6], [410, 121.6, 3.6], [418, 116, 1.2]], { alto: 0.002 });
+    l([[396, 106.6, 1], [393.6, 113, 3], [398, 119, 3.4], [408, 119.6, 3.6], [416, 115.4, 3.4], [416, 108.4, 1]], { alto: 0.005 }); vidroO(V_, [[397.6, 112], [401, 107.6], [410, 107], [414, 111], [408, 116.4], [400.6, 116.4]], sobe(OML, 0.002));
+    for (let i = 0; i < 5; i++) l([[374 + i * 3.4, 99 + i * 0.5, 0.8], [376.4 + i * 3.3, 107 + i, 2.6], [380.6 + i * 2.9, 115 + i * 1.5, 0.8]], { alto: 0.001, perfil: 'gume', a: 0.5 }); l([[371, 97, 1], [375, 101.6, 3], [386, 102, 1.4]], { alto: 0.004 }); l([[401, 106, 1.4], [406, 103.6, 4.6], [413, 101.6, 0.8]], { alto: 0.007, perfil: 'gume' });
+  } else {
+    // --- alto: dois chifres menores, garra curva e janela junto do pescoço
+    O.push(chifre([[0.2, 1.815, -0.05], [0.202, 1.848, -0.053], [0.206, 1.886, -0.052], [0.214, 1.93, -0.043]], [[[0, 0, 1], 0.092, -0.006], [[1, 0, 0.1], 0.062, 0.026], [[0, 0, -1], 0.076, 0], [[-1, 0, 0.35], 0.058, -0.022]], { n: 24 }));
+    O.push(espinho(OML(381, 85, T1 - 0.01), [0.1, 1, -0.05], 0.09, 0.034, [0.002, 0, -0.012], { n: 14 }), espinho(OMF(232, 92, T1 - 0.008), [0.55, 1, 0.12], 0.068, 0.024, [-0.016, 0.004, 0], { n: 14 }));
+    f([[211, 78.6, 1.6], [217, 84, 7], [213.4, 91, 6], [208, 98.6, 2.4]], { alto: T1 + 0.003, a: 0.5 }); O.push(moldura([[208, 79.4], [200, 80], [193.4, 91], [205, 97.4], [211, 90]].map(([x, y]) => [x, y]), Object.assign((x, y, h) => OMJ(x, y, h), { k: 1, inv: true }), { w: 2.6, a: 0.006, e: 0.02, perfil: FRISO, passo: 0.6 })); vidroO(V_, [[206, 83], [201.6, 83.6], [198, 90], [205, 93.6], [208, 88.6]], sobe(OMJ, -0.002)); K.push(enche(contorno([[208, 79.4], [200, 80], [193.4, 91], [205, 97.4], [211, 90]], 1), 1.4).warp((v) => OMJ(v.x, v.y, -0.003)).flip());
+    f([[205, 77.6, 1], [216, 79, 3.2], [222, 82.6, 3.2], [225.4, 75, 0.6]], { alto: T1 }); f([[214, 87, 1.4], [222, 87.4, 3], [230, 91.4, 3.2], [238, 92.6, 1.2]], { alto: T1 }); vidroO(V_, [[217, 91], [224, 89.6], [231, 93], [224, 95]], sobe(OMF, T1 - 0.003));
+    // --- gema de três pontas na quina
+    O.push(moldura([[193, 90.6], [201, 96], [209, 97], [218, 102.6], [212.6, 107], [206, 113.6], [203.4, 104]].map(([x, y]) => [FX(x), FY(y)]), Object.assign((x, y, h) => noOmbro(Math.asin(clamp((x - OC[0]) / (ORX * lerT(OF, y)), -0.96, 0.96)), y, h + T1 + 0.002, Math.max(1, Math.abs((x - OC[0]) / (ORX * lerT(OF, y))) / 0.96)), { k: 1 }), { w: 0.0078, a: 0.007, e: 0.012, passo: 0.002 })); G.push(gema([[206.6, 100], [213.6, 102.6], [208.4, 108.4]], sobe(OMF, T1 + 0.003), { alto: 0.34, mesa: 0.5 }));
+    // --- andar do meio
+    f([[213, 103.6, 2.4], [224, 98.8, 6.6], [234, 101.6, 6.8], [244, 105.4, 5.6], [254, 107, 4.4], [260, 104, 0.6]], { alto: T2 + 0.003, a: 0.5 }); f([[226, 95.6, 1], [236, 94.6, 3.6], [243, 98.4, 3], [248.6, 95.4, 0.6]], { alto: T2 + 0.006 });
+    f([[208, 113.4, 1.2], [217, 109, 3], [224, 104.8, 4], [234, 105.8, 4.4], [243, 112, 1.4]], { alto: T2 }); f([[217.6, 113, 1], [223, 118.6, 4.4], [230, 121, 4.4], [238, 117.4, 1.4]], { alto: T2 - 0.003 }); f([[219, 116, 1], [228, 124, 3.4], [238, 121.6, 3.8], [245, 115, 1.4]], { alto: T2 - 0.007 }); f([[241, 112, 1.6], [246, 117, 3.6], [252, 121.6, 3.6], [260, 126, 0.6]], { alto: T2 - 0.004 }); vidroO(V_, [[221, 113], [226, 108.4], [234, 109], [237, 113.6], [230, 117.6], [224, 116.4]], sobe(OMF, T2 - 0.006));
+    // --- andar de baixo: janela e o bico comprido
+    f([[249, 129, 1], [249, 136.6, 3.4], [240.4, 139.4, 4.2], [233, 133, 4], [229.6, 125, 1]], { alto: 0.003 }); vidroO(V_, [[245.6, 127], [245.4, 134], [239.6, 136], [234.6, 131], [237, 126]], OMF); f([[245, 119, 1], [250.6, 129, 4], [255, 139, 4.4], [261, 149, 3], [267, 158.6, 0.6]], { alto: 0.002 }); f([[231, 134, 1.2], [241, 142, 4.4], [252, 145.6, 5], [260, 151, 3.4], [267, 159, 0.6]], { alto: 0.001 });
+    // --- lado: faixa grande, argola, asa comprida com nervuras e os bicos de trás
+    l([[408, 64, 2], [419, 72, 4], [429, 85, 1]], { alto: T1 + 0.002, perfil: 'gume', a: 0.5 }); l([[384, 74, 1.6], [394, 78, 4], [402, 87, 4.4], [410, 95, 2]], { alto: T1 + 0.003, perfil: 'gume', a: 0.5 }); l([[380, 84, 1.4], [374, 92, 4], [366, 101, 1]], { alto: T1, perfil: 'gume' });
+    l([[365, 121, 0.8], [376, 111, 5], [388, 103.6, 7], [400, 96.6, 7], [412, 92.4, 6], [422, 91.4, 4], [430, 96, 0.8]], { alto: T2 + 0.003, a: 0.5 }); l([[404, 83, 1.4], [412, 85.6, 4], [424, 88, 3], [436, 92, 1]], { alto: T1 }); G.push(gema([[402.6, 100], [408, 97.6], [413, 99.6], [408, 103.6]], sobe(OML, T2 + 0.002), { alto: 0.3 }));
+    O.push(tira([[414, 110], [416.4, 117.4], [424.6, 119.4], [431, 113.6], [429.6, 104.6], [420.4, 101.6]].map((p) => [...p, 3.4]), sobe(OML, 0.005), { fechada: true })); vidroO(V_, [[417.4, 110], [420, 105], [427, 106.4], [428, 112], [423.6, 116], [418.6, 115]], sobe(OML, 0.002));
+    l([[428, 119, 0.8], [418, 121.6, 3.6], [407, 126, 6], [394, 136, 7], [383, 146, 5], [373, 155, 0.6]], { alto: 0.003 }); l([[414, 109, 1], [402, 117, 4.4], [390, 128, 4.6], [380, 141, 4], [373, 154, 0.6]], { alto: 0.002 }); for (let i = 0; i < 4; i++) l([[388 + i * 6, 108 - i * 1.6, 0.8], [386 + i * 5.4, 117 - i * 1.2, 3], [383 + i * 4.6, 127 - i * 2, 0.8]], { alto: 0.001, perfil: 'gume', a: 0.5 });
+    l([[379, 117, 1.4], [370, 125, 4], [362, 134, 0.6]], { alto: 0.004, perfil: 'gume' }); l([[378, 127, 1.4], [367, 137, 4], [357, 147, 0.6]], { alto: 0.002, perfil: 'gume' });
+  }
+  // costas: faixas, gema redonda na quina de dentro e o bico que aponta para a coluna
+  const c = (P, o) => O.push(tira(fino(P), OMC, o));
+  c([[596, 93, 1], [606, 86.6, 4], [618, 83, 4.4], [630, 86.6, 4.4], [640, 97, 4.6], [650, 108, 4], [662, 115.6, 0.6]], { alto: T1 + 0.001, a: 0.5 }); c([[600, 98, 1.2], [612, 100.4, 5], [624, 103, 5.6], [631, 108.6, 3]], { alto: T2 + 0.004, a: 0.5 }); c([[606, 95, 1], [614, 91.6, 3], [625, 92.6, 3.2], [633, 100, 1.4]], { alto: T1 - 0.001 });
+  c([[602, 108, 1], [612, 106.4, 3.6], [622, 108.6, 4], [630, 114.6, 3.6], [636.6, 122.4, 0.8]], { alto: T2, a: 0.5 }); c([[596, 121, 1], [608, 118, 4.4], [620, 115.4, 4.6], [629, 119, 4], [637, 122.6, 3], [640, 114.6, 1]], { alto: 0.004, a: 0.5 });
+  O.push(tira([[637, 98.6], [630.4, 102.4], [630.4, 109.6], [637, 113.4], [643.6, 109.6], [643.6, 102.4]].map((p) => [...p, 2.6]), sobe(OMC, T1 + 0.002), { fechada: true, passo: 1 })); G.push(gema([[637, 100], [631.6, 103], [631.6, 109], [637, 112], [642.4, 109], [642.4, 103]], sobe(OMC, T1 + 0.003), { alto: 0.3, mesa: 0.5 }));
+  vidroO(V_, [[611, 95.6], [618, 93.4], [627, 97], [619, 98.4]], sobe(OMC, T1 - 0.004)); vidroO(V_, [[604, 113.6], [612, 110.4], [622, 111.4], [612, 114.6]], sobe(OMC, T2 - 0.006));
+  // costas da cúpula: costelas que descem do chifre e uma faixa dupla no andar do meio
+  const pol = (P, h, o) => O.push(tira(P.map(([a, y, w]) => [a * DEG * 0.14, y, w]), mapa(1, (x, y, h_ = 0) => noOmbro(x / 0.14, y, h_ + h)), { passo: 0.005, ...o }));
+  pol([[100, 1.829, 0.003], [112, 1.816, 0.011], [126, 1.797, 0.014], [139, 1.775, 0.011], [150, 1.756, 0.002]], T1 + 0.002, { a: 0.5 }); pol([[196, 1.829, 0.003], [186, 1.812, 0.01], [174, 1.792, 0.013], [164, 1.772, 0.01], [156, 1.757, 0.002]], T1 + 0.002, { a: 0.5 }); pol([[132, 1.822, 0.002], [142, 1.808, 0.008], [152, 1.788, 0.009], [158, 1.77, 0.002]], T1 + 0.001, { perfil: 'gume', a: 0.5 });
+  pol([[98, 1.752, 0.003], [114, 1.741, 0.014], [132, 1.737, 0.016], [150, 1.729, 0.014], [168, 1.716, 0.003]], T2 + 0.003, { a: 0.5 }); pol([[104, 1.728, 0.002], [122, 1.717, 0.009], [140, 1.712, 0.009], [156, 1.706, 0.002]], T2, { perfil: 'gume', a: 0.5 });
+  // lado de dentro: a barra continua até o pescoço
+  const volta = (de, ate, y, w, h, o) => O.push(tira(Array.from({ length: 9 }, (_, i) => { const t = i / 8, p = lerp(de, ate, t); return [p * DEG * 0.14, typeof y === 'function' ? y(p) : y, w * Math.sin(Math.PI * clamp(0.12 + 0.76 * t, 0, 1)) ** 0.6]; }), mapa(1, (x, y_, h_ = 0) => noOmbro(x / 0.14, y_, h_ + h)), { passo: 0.006, ...o }));
+  volta(212, 268, (p) => 1.76 + 0.012 * S01(212, 268, p), 0.012, T1); volta(-92, -40, (p) => 1.77 - 0.008 * S01(-92, -40, p), 0.013, T1); volta(146, 172, 1.672, 0.013, 0.002);
+  return { ouro: join(O), gema: join(G), vidro: join(V_), escuro: join(K).shade(40) };
+};
+// na folha o ombro cai mais para fora, a cúpula é mais fina de lado e quem marca o contorno são as pontas
+const caiOmbro = (v) => [v.x - 0.13 * Math.max(0, v.x - OC[0] - 0.03), v.y - (0.01 + 0.024 * S01(0.25, 0.37, v.x)) * S01(1.63, 1.8, v.y), OC[1] + (v.z - OC[1]) * 0.93];
+// pontas em gancho que saltam da barra de cada andar: ângulo, altura, folga, quanto sobem, comprimento, largura, curva
+const PONTAS = {
+  esq: [[60, 1.746, 0.011, 0.05, 0.052, 0.017, 0.034], [46, 1.788, 0.021, 0.2, 0.038, 0.013, 0.022], [72, 1.622, 0, -0.75, 0.056, 0.017, 0.016], [104, 1.742, 0.011, 0, 0.046, 0.016, 0.028], [142, 1.738, 0.011, 0, 0.046, 0.016, 0.026]],
+  dir: [[58, 1.744, 0.011, 0.05, 0.058, 0.018, 0.038], [66, 1.676, 0.004, -0.3, 0.048, 0.016, 0.016], [74, 1.6, 0, -0.95, 0.064, 0.018, 0.016], [48, 1.79, 0.021, 0.45, 0.044, 0.014, 0.024], [104, 1.742, 0.011, 0, 0.046, 0.016, 0.028], [142, 1.738, 0.011, 0, 0.046, 0.016, 0.026]],
+};
+const pontas = (L) => join(L.map(([ph, y, h, up, len, w, k]) => { const a = ph * DEG, p = noOmbro(a, y, h - 0.007), b = caiOmbro({ x: p[0], y: p[1], z: p[2] }); return espinho(b, [Math.sin(a), up, Math.cos(a)], len, w, [0.004 * Math.sin(a), k, 0.004 * Math.cos(a)], { n: 16 }); }));
+const OMB = cache('rei-ombreiras12', [], () => { const a = ombreira(true), b = ombreira(false), o = Object.fromEntries(Object.keys(a).map((k) => [k, join([a[k].warp(caiOmbro), espelha(b[k].warp(caiOmbro))])])); return { ...o, ouro: join([o.ouro, pontas(PONTAS.esq), espelha(pontas(PONTAS.dir))]) }; });

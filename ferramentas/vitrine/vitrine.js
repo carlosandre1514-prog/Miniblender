@@ -3,6 +3,7 @@ import * as T from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { makeEnv } from '../../src/render/env.ts';
+import { DET_FAZ, DET_FRAG, DET_U, DET_VERT, DET_VERT_FAZ, figuraDetalhe } from './detalhe.js';
 
 const $ = (q) => document.querySelector(q),
   CALMO = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -52,7 +53,7 @@ async function pega(nome) {
 /* ---------- palco ---------- */
 const render = new T.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance' });
 render.toneMapping = T.NeutralToneMapping;
-render.toneMappingExposure = 1.3;
+render.toneMappingExposure = ficha.exposicao ?? 1.3;
 render.shadowMap.enabled = true;
 render.shadowMap.type = T.PCFShadowMap;
 render.shadowMap.autoUpdate = false;
@@ -117,6 +118,14 @@ vec3 solta( vec3 p ) {
     m.onBeforeCompile = (sh) => {
       veste(sh);
       let f = sh.fragmentShader;
+      if (ficha.detalhe) {
+        DET_U.uDet.value ??= figuraDetalhe(Math.min(4, render.capabilities.getMaxAnisotropy()));
+        Object.assign(sh.uniforms, DET_U);
+        sh.vertexShader = troca(sh.vertexShader, '#include <common>', '#include <common>\n' + DET_VERT);
+        sh.vertexShader = troca(sh.vertexShader, 'vec3 transformed = solta(', DET_VERT_FAZ + ' vec3 transformed = solta(');
+        f = troca(f, '#include <common>', '#include <common>\n' + DET_FRAG);
+        f = troca(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DET_FAZ);
+      }
       f = troca(
         f,
         '#include <common>',
@@ -177,26 +186,54 @@ vec3 shIrr( vec3 n ) { return max( vec3( 0.0 ), uSH[0]*0.886227 + 2.0*0.511664*(
   fundura = new T.MeshDepthMaterial();
 fundura.onBeforeCompile = veste;
 
-/* ---------- fundo: sol vermelho nascendo na fumaça ---------- */
+/* ---------- fundo, chão e partículas de cada tema ---------- */
+const RUIDO = `float h2( vec2 p ){ p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+float vn( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*(3.0-2.0*f); return mix( mix( h2(i), h2(i+vec2(1,0)), f.x ), mix( h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x ), f.y ); }
+float fb( vec2 p ){ return 0.5*vn(p) + 0.27*vn(p*2.1+7.0) + 0.15*vn(p*4.3+3.0) + 0.08*vn(p*9.0); }`,
+  // luz que a água desenha: três ondas dobradas uma na outra
+  AGUA = `float caustica( vec2 p, float t ){ float c = 1.0; vec2 i = p; for( int n = 0; n < 4; n++ ){ float k = t * ( 1.0 - 0.28 * float( n + 1 ) ); i = p + vec2( cos( k - i.x ) + sin( k + i.y ), sin( k - i.y ) + cos( k + i.x ) ); c += 1.0 / length( vec2( p.x / ( sin( i.x + k ) * 160.0 ), p.y / ( cos( i.y + k ) * 160.0 ) ) ); } c = 1.17 - pow( c / 4.0, 1.4 ); return pow( abs( c ), 8.0 ); }`,
+  TEMAS = {
+    // sol vermelho nascendo na fumaça
+    sol: {
+      fundo: `vec2 p = ( vP - uS.xy ) / uS.z; float d = length( p );
+	float borda = smoothstep( 1.006, 0.994, d + ( fb( p * 9.0 ) - 0.5 ) * 0.016 );
+	float nevoa = smoothstep( -1.05, 0.25, p.y + ( fb( p * vec2( 1.5, 2.6 ) ) - 0.5 ) * 0.8 );
+	vec3 sol = mix( vec3( 0.24, 0.022, 0.030 ), vec3( 0.46, 0.042, 0.050 ), smoothstep( -0.7, 0.9, p.y ) ) * ( 0.94 + 0.12 * fb( p * vec2( 1.6, 26.0 ) ) );
+	vec3 c = mix( vec3( 0.024, 0.018, 0.020 ), vec3( 0.082, 0.026, 0.031 ), exp( - 0.55 * d * d ) );
+	c = mix( c, sol, borda * nevoa );`,
+      chao: 'vec3 c = vec3( 0.092, 0.080, 0.084 );',
+      cor: 'vec3( 1.0, 0.27, 0.10 )',
+      sobe: 1,
+      grao: 1,
+    },
+    // fundo do mar: feixes de luz que descem da superfície e azul que fecha embaixo
+    mar: {
+      fundo: `vec2 p = ( vP - uS.xy ) / uS.z; float d = length( p * vec2( 0.8, 0.62 ) ), t = uT * 0.10;
+	vec2 q = p - vec2( 0.35, 3.4 ); float a = atan( q.x, - q.y ), raio = 0.0;
+	raio += smoothstep( 0.42, 0.80, vn( vec2( a * 13.0 + t, 1.0 ) ) ) * 0.60 + smoothstep( 0.45, 0.85, vn( vec2( a * 31.0 - t * 1.7, 5.0 ) ) ) * 0.40;
+	raio *= smoothstep( 5.4, 1.2, length( q ) ) * smoothstep( 0.62, 0.05, abs( a ) );
+	vec3 c = mix( vec3( 0.004, 0.012, 0.028 ), vec3( 0.012, 0.062, 0.115 ), exp( - 0.70 * d * d ) );
+	c += vec3( 0.010, 0.060, 0.095 ) * smoothstep( -0.6, 2.4, p.y + 0.5 * fb( p * 1.4 + vec2( t, 0.0 ) ) ) + vec3( 0.045, 0.165, 0.230 ) * raio * 0.55;
+	c *= 0.90 + 0.22 * fb( p * vec2( 1.2, 2.4 ) - vec2( 0.0, t * 0.7 ) );`,
+      chao: 'vec3 c = vec3( 0.030, 0.062, 0.092 ) + vec3( 0.05, 0.15, 0.20 ) * caustica( vP.xz * 4.4 + 3.0, uT * 0.55 + 7.0 );',
+      cor: 'vec3( 0.42, 0.78, 1.0 ) * 0.55',
+      sobe: 1.5,
+      grao: 0.8,
+    },
+  },
+  tema = TEMAS[ficha.tema ?? 'sol'];
 const fundo = new T.Mesh(
   new T.PlaneGeometry(40, 24),
   new T.ShaderMaterial({
     depthWrite: false,
     toneMapped: false,
-    uniforms: { uS: { value: new T.Vector3(0, 0, 1) } },
+    uniforms: { uS: { value: new T.Vector3(0, 0, 1) }, uT: U.uT },
     vertexShader:
       'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: `varying vec2 vP; uniform vec3 uS;
-float h2( vec2 p ){ p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float vn( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*(3.0-2.0*f); return mix( mix( h2(i), h2(i+vec2(1,0)), f.x ), mix( h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x ), f.y ); }
-float fb( vec2 p ){ return 0.5*vn(p) + 0.27*vn(p*2.1+7.0) + 0.15*vn(p*4.3+3.0) + 0.08*vn(p*9.0); }
+    fragmentShader: `varying vec2 vP; uniform vec3 uS; uniform float uT;
+${RUIDO}
 void main(){
-	vec2 p = ( vP - uS.xy ) / uS.z; float d = length( p );
-	float borda = smoothstep( 1.006, 0.994, d + ( fb( p * 9.0 ) - 0.5 ) * 0.016 );
-	float nevoa = smoothstep( -1.05, 0.25, p.y + ( fb( p * vec2( 1.5, 2.6 ) ) - 0.5 ) * 0.8 );
-	vec3 sol = mix( vec3( 0.24, 0.022, 0.030 ), vec3( 0.46, 0.042, 0.050 ), smoothstep( -0.7, 0.9, p.y ) ) * ( 0.94 + 0.12 * fb( p * vec2( 1.6, 26.0 ) ) );
-	vec3 c = mix( vec3( 0.024, 0.018, 0.020 ), vec3( 0.082, 0.026, 0.031 ), exp( - 0.55 * d * d ) );
-	c = mix( c, sol, borda * nevoa );
+	${tema.fundo}
 	c += ( h2( gl_FragCoord.xy ) - 0.5 ) / 200.0;
 	gl_FragColor = vec4( c, 1.0 );
 }`,
@@ -212,14 +249,16 @@ const chao = new T.Mesh(
       transparent: true,
       depthWrite: false,
       toneMapped: false,
-      uniforms: { tC: { value: null }, uL: { value: ficha.chao.metros } },
+      uniforms: { tC: { value: null }, uL: { value: ficha.chao.metros }, uT: U.uT },
       vertexShader:
         'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-      fragmentShader: `varying vec3 vP; uniform sampler2D tC; uniform float uL;
+      fragmentShader: `varying vec3 vP; uniform sampler2D tC; uniform float uL, uT;
+${ficha.tema === 'mar' ? AGUA : ''}
 void main(){
+	${tema.chao}
 	float r = length( vP.xz ), a = smoothstep( 3.3, 0.5, r );
 	vec2 q = vP.xz / uL + 0.5; float o = mix( 1.0, texture2D( tC, q ).r, smoothstep( 0.5, 0.42, max( abs( q.x - 0.5 ), abs( q.y - 0.5 ) ) ) );
-	gl_FragColor = vec4( vec3( 0.092, 0.080, 0.084 ) * ( 0.35 + 0.9 * exp( - r * r * 0.9 ) ) * o * o, a );
+	gl_FragColor = vec4( c * ( 0.35 + 0.9 * exp( - r * r * 0.9 ) ) * o * o, a );
 }`,
     }),
   ),
@@ -230,7 +269,7 @@ sombra.receiveShadow = true;
 prato.add(chao);
 cena.add(sombra);
 
-/* fagulhas */
+/* fagulhas no sol, bolhas no mar */
 const NF = 46,
   brasa = new T.Points(
     new T.BufferGeometry().setAttribute(
@@ -246,11 +285,11 @@ const NF = 46,
       toneMapped: false,
       blending: T.AdditiveBlending,
       uniforms: { uT: U.uT, uPx: { value: 1 } },
-      vertexShader: `uniform float uT, uPx; varying float vB; void main(){ vec3 s = position; float t = fract( s.y + uT * ( 0.012 + 0.02 * s.z ) );
+      vertexShader: `uniform float uT, uPx; varying float vB; void main(){ vec3 s = position; float t = fract( s.y + uT * ( 0.012 + 0.02 * s.z ) * ${tema.sobe.toFixed(2)} );
 	vec3 p = vec3( ( s.x - 0.5 ) * 3.4 + 0.16 * sin( uT * 0.5 + s.z * 40.0 + t * 7.0 ), t * 2.9 - 0.1, ( s.z - 0.72 ) * 3.0 );
 	vec4 q = modelViewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * q; vB = smoothstep( 0.0, 0.12, t ) * smoothstep( 1.0, 0.6, t ) * ( 0.55 + 0.45 * sin( uT * ( 1.0 + 2.0 * s.x ) + s.y * 30.0 ) );
-	gl_PointSize = uPx * ( 0.006 + 0.010 * fract( s.x * 7.0 ) ) / - q.z; }`,
-      fragmentShader: `varying float vB; void main(){ float d = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vec3( 1.0, 0.27, 0.10 ) * vB * smoothstep( 1.0, 0.1, d ) * 0.9, 1.0 ); }`,
+	gl_PointSize = ${tema.grao.toFixed(2)} * uPx * ( 0.006 + 0.010 * fract( s.x * 7.0 ) ) / - q.z; }`,
+      fragmentShader: `varying float vB; void main(){ float d = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( ${tema.cor} * vB * smoothstep( 1.0, 0.1, d ) * 0.9, 1.0 ); }`,
     }),
   );
 brasa.frustumCulled = false;
@@ -551,8 +590,8 @@ $('#girar').addEventListener('click', (e) => {
   giro = !giro;
   e.currentTarget.setAttribute('aria-pressed', giro);
 });
-$('#colar').addEventListener('click', (e) => {
-  const o = partes.colar;
+$('#peca')?.addEventListener('click', (e) => {
+  const o = partes[ficha.botao?.parte];
   if (!o) return;
   o.visible = !o.visible;
   e.currentTarget.setAttribute('aria-pressed', o.visible);

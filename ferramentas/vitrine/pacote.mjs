@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import { DETALHES } from './detalhe.js';
 
 /* árvore de caixas e raio: a sombra de contato é quanto de cada ponto o resto do corpo tapa */
 function arvore(P, I) {
@@ -315,15 +316,18 @@ if (!isMainThread) {
               }
       return bi < 0 ? '' : NM.nomes[bi];
     },
-    vento = new Uint8Array(2 * nv);
+    vento = new Uint8Array(2 * nv),
+    materia = new Uint8Array(nv);
   for (const q of G)
     for (let i = 0; i < q.P.length / 3; i++) {
       const [x, y, z] = q.P.subarray(3 * i, 3 * i + 3),
-        [w, f] = F.vento({ parte: q.nome, peca: nomeDe(x, y, z), x, y, z }) ?? [0, 0];
+        onde = { parte: q.nome, peca: nomeDe(x, y, z), x, y, z },
+        [w, f] = F.vento(onde) ?? [0, 0];
+      materia[q.b + i] = 1 + DETALHES.indexOf(F.materia?.(onde) ?? '');
       vento[2 * (q.b + i)] = Math.round(255 * Math.max(0, Math.min(1, w)));
       vento[2 * (q.b + i) + 1] = Math.round(255 * (((f % 1) + 1) % 1));
     }
-  diz('vento pronto');
+  diz('vento e matéria prontos');
 
   /* caixa comum, arredondamento e compressão */
   const lo = [1e9, 1e9, 1e9],
@@ -332,7 +336,20 @@ if (!isMainThread) {
     lo[i % 3] = Math.min(lo[i % 3], P[i]);
     hi[i % 3] = Math.max(hi[i % 3], P[i]);
   }
-  const ficha = { titulo: F.titulo, luz: F.luz, caixa: [lo, hi], chao: { lado: K, metros: LC }, vistas: F.vistas, partes: [] },
+  const ficha = {
+      titulo: F.titulo,
+      busca: F.busca,
+      tema: F.tema,
+      cores: F.cores,
+      botao: F.botao,
+      detalhe: !!F.materia,
+      exposicao: F.exposicao,
+      luz: F.luz,
+      caixa: [lo, hi],
+      chao: { lado: K, metros: LC },
+      vistas: F.vistas,
+      partes: [],
+    },
     blocos = [],
     // só os bits que se enxergam: o resto é ruído que não comprime
     s16 = (v, bits) => Math.max(-32767, Math.min(32767, Math.round(v * 2 ** (bits - 1)) * 2 ** (16 - bits))),
@@ -378,6 +395,7 @@ if (!isMainThread) {
         dv.setUint8(o + 28, AO[q.b + i]);
         dv.setUint8(o + 29, vento[2 * (q.b + i)]);
         dv.setUint8(o + 30, vento[2 * (q.b + i) + 1]);
+        dv.setUint8(o + 31, materia[q.b + i]);
       }
       const [leve0] = MeshoptSimplifier.simplify(idx, pos, 3, 3 * Math.floor((idx.length / 3) * (F.sombra ?? 0.25)), 0.02, ['Permissive']),
         leve = Uint32Array.from(leve0),

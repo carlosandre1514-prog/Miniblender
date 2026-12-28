@@ -28,6 +28,20 @@ fs.writeFileSync(path.join(para, 'dados/ficha.json'), JSON.stringify(ficha));
 const botoes = Object.entries(ficha.vistas)
   .map(([k, v]) => `<button data-v="${k}" aria-pressed="false">${v.nome}</button>`)
   .join('');
-fs.writeFileSync(path.join(para, 'index.html'), fs.readFileSync(path.join(aqui, 'index.html'), 'utf8').replace('<!--vistas-->', botoes));
+const C = ficha.cores,
+  troca = {
+    '<!--titulo-->': ficha.titulo,
+    '<!--busca-->': ficha.busca,
+    '<!--noite-->': C.noite,
+    '/*cores*/': Object.entries(C)
+      .map(([k, v]) => `--${k}: ${v};`)
+      .join('\n        '),
+    '<!--peca-->': ficha.botao ? `<button id="peca" aria-pressed="true"><i></i>${ficha.botao.nome}</button>` : '',
+    '<!--vistas-->': botoes,
+  };
+fs.writeFileSync(
+  path.join(para, 'index.html'),
+  Object.entries(troca).reduce((h, [a, b]) => h.replaceAll(a, () => b), fs.readFileSync(path.join(aqui, 'index.html'), 'utf8')),
+);
 const soma = Object.values(ficha.pesos).reduce((a, b) => a + b, 0);
 console.log('página pronta:', (soma / 1048576).toFixed(1), 'MB de dados');

@@ -5,6 +5,18 @@ const S = (a, b, x) => {
 };
 export default {
   titulo: 'Samurai Oni',
+  busca: 'Personagem samurai oni em 3D para girar com o dedo: máscara vermelha, cabelo branco, armadura e onis de bronze',
+  tema: 'sol',
+  cores: {
+    osso: '#efe6e2',
+    cinza: '#b3a5a3',
+    marca: '#d3242b',
+    noite: '#0a0708',
+    chapa: 'rgb(16 11 12 / 0.72)',
+    fio: 'rgb(239 230 226 / 0.16)',
+    abertura: 'radial-gradient(circle at 50% 44%, #4b0c10 0 min(29vw, 19vh), #0a0708 calc(min(29vw, 19vh) + 1px))',
+  },
+  botao: { parte: 'colar', nome: 'Colar de contas' },
   luz: 'duelo',
   partes: ['corpo', 'cabeca', 'cabelo', 'colar'],
   metades: ['corpo'],

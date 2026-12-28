@@ -45,6 +45,9 @@ export function tone(c: C, look: Look): C {
 }
 /** cor HDR que, depois da curva, vira exatamente a cor pedida (linear) */
 export function untone(c: C, look: Look): C {
+  // no 'natural' a conta tem volta exata: a busca abaixo se perde nas cores quase pretas (o fundo saía esverdeado)
+  const m = Math.min(...c);
+  if (look === 'natural' && Math.max(...c) < 0.76) return map(c, (v) => v - m + (m < 0.04 ? Math.sqrt(m / 6.25) : m + 0.04));
   let x: C = [Math.max(0.004, c[0]), Math.max(0.004, c[1]), Math.max(0.004, c[2])];
   for (let i = 0; i < 160; i++) {
     const t = tone(x, look);
