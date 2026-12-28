@@ -34,7 +34,7 @@ async function run(inp: RunIn, say: (s: string) => void) {
   await Promise.all([
     initManifold({ locateFile: () => wasmUrl }),
     initSimplifier(),
-    /\b(text|textShape|decal|mark)\b/.test(inp.code) || Object.values(inp.edit?.meshes ?? {}).length ? loadFonts() : 0,
+    /\b(text|textShape|decal|mark|brand)\b/.test(inp.code) || Object.values(inp.edit?.meshes ?? {}).length ? loadFonts() : 0,
     /\breliefMaps\b/.test(inp.code) ? loadReliefs() : 0,
   ]);
   if (/\b(human|person|creature|humanShapes|humanExpressions)\b/.test(inp.code)) await loadHuman(say);

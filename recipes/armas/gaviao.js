@@ -103,13 +103,13 @@ g.part('Argola dianteira', g.wire([[X + 5.9, -15.6, -8.6], [X + 5.9, -15.6, 8.6]
 
 /* ---------- guarda-mão de duas metades, quatro trilhos e respiros inclinados nas quinas ---------- */
 const X0 = 10, X1 = 317, oito = shape([[-10, 21], [10, 21], [21.6, 10], [21.6, -10], [10, -21], [-10, -21], [-21.6, -10], [-21.6, 10]]).round(1.6), miolo = shape([[-8.6, 18], [8.6, 18], [18.4, 8.6], [18.4, -8.6], [8.6, -18], [-8.6, -18], [-18.4, -8.6], [-18.4, 8.6]]).round(2);
-const vaos = [45, 135, 225, 315].flatMap((a) => Array.from({ length: 13 }, (_, i) => extrudeShape(shape([[-8.6, -3.7], [3.4, -3.7], [8.6, 3.7], [-3.4, 3.7]]).round(1.3), 16, { axis: 'y' }).move(X0 + 24 + i * 21.6, 22, 0).rotate(a, 0, 0)));
+const vaos = [45, 135, 225, 315].flatMap((a) => Array.from({ length: 13 }, (_, i) => extrudeShape(shape([[-8.6, -3.7], [3.4, -3.7], [8.6, 3.7], [-3.4, 3.7]]).round(1.3), 16, { axis: 'y' }).move(X0 + 24 + i * 21.6, 14, 0).rotate(a, 0, 0)));
 let mR = M; for (let i = 0; i < 7; i++) mR = g.mark(mR, 'T' + (17 + i * 4), X0 + 14 + i * 40.04, 25.4, 10.6, 6, {});
 g.part('Guarda-mão', [g.bar(oito, X0, X1, { b: 0.7 }).subtract(g.bar(miolo, X0 - 2, X1 + 2), ...vaos, g.both((s) => g.box(X0 - 1, X1 + 1, -0.35, 0.35, 5, { z: 20.6 * s }))), g.rail(X0, X1, 22.3, { base: 3 }), ...[90, 180, 270].map((a) => g.rail(X0 + 3, X1 - 2, 22.3, { base: 3 }).rotate(a, 0, 0))], mR);
 g.part('Anel delta', [g.turn([[1, 18.6], [1.6, 24], [3, 25.4], [7.4, 25.4], [9.4, 23.4]], { bore: 12, seg: 72 }), g.turn([[X1, 20.4], [X1 + 1, 21.4], [X1 + 2.6, 21.4], [X1 + 3, 20.4]], { bore: 9, seg: 64 })], F);
 if (tampas) {
   // tampas de borracha dura que cobrem os trilhos dos lados e o de baixo
-  const capa = (a, b) => { const n = Math.floor((b - a - 14) / 7.4); return g.bar(shape([[-13.2, 1.4], [-12.8, 9.4], [-10, 12.4], [10, 12.4], [12.8, 9.4], [13.2, 1.4], [11, 1.4], [11, 8.6], [-11, 8.6], [-11, 1.4]]), a, b, { b: 0.7 }).subtract(...Array.from({ length: n }, (_, i) => extrudeShape(shape([[-1.5, -11], [1.7, -11], [6.7, 0], [1.7, 11], [-1.5, 11], [3.5, 0]]), 6, { axis: 'y' }).move(a + 6 + i * 7.4, 13.4, 0))); };
+  const capa = (a, b) => { const n = Math.floor((b - a - 14) / 7.4); return g.bar(shape([[-13.2, 1.4], [-12.8, 9.4], [-10, 12.4], [10, 12.4], [12.8, 9.4], [13.2, 1.4], [11, 1.4], [11, 8.6], [-11, 8.6], [-11, 1.4]]), a, b, { b: 0.7 }).subtract(...Array.from({ length: n }, (_, i) => extrudeShape(shape([[-1.5, -11], [1.7, -11], [6.7, 0], [1.7, 11], [-1.5, 11], [3.5, 0]]), 6, { axis: 'y' }).move(a + 6 + i * 7.4, 10.3, 0))); };
   g.part('Tampas dos trilhos', [90, 180, 270].flatMap((q) => [capa(18, 160), capa(164, 306)].map((m) => m.move(0, 22.3, 0).rotate(q, 0, 0))), g.furniture());
 }
 

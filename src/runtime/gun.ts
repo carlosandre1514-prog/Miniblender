@@ -206,12 +206,12 @@ function relief(p: V2[], at: (q: V2) => V3, side: (t: V2, q: V2) => V3, up: (q: 
 /** cor e brilho de cada acabamento de metal */
 export const FINISHES: Record<string, { color: string; rough: number; metal: number; wear: string; grain: number }> = {
   Oxidado: { color: '#5b5d60', rough: 0.33, metal: 1, wear: '#9ba0a4', grain: 0.2 },
-  Fosfatizado: { color: '#606466', rough: 0.6, metal: 0.75, wear: '#b0b4b6', grain: 0.9 },
-  Anodizado: { color: '#45494e', rough: 0.44, metal: 0.55, wear: '#bcc0c3', grain: 0.5 },
+  Fosfatizado: { color: '#5d6163', rough: 0.5, metal: 1, wear: '#b0b4b6', grain: 0.9 },
+  Anodizado: { color: '#4b4f55', rough: 0.41, metal: 1, wear: '#bcc0c3', grain: 0.5 },
   Inox: { color: '#b4b7ba', rough: 0.27, metal: 1, wear: '#dcdee0', grain: 0.12 },
   Niquelado: { color: '#cfcfc9', rough: 0.14, metal: 1, wear: '#8d8a80', grain: 0.05 },
-  Areia: { color: '#a08a66', rough: 0.55, metal: 0, wear: '#6d7073', grain: 0.6 },
-  Verde: { color: '#4c5440', rough: 0.56, metal: 0, wear: '#7c8084', grain: 0.6 },
+  Areia: { color: '#a08a66', rough: 0.45, metal: 0.5, wear: '#6d7073', grain: 0.6 },
+  Verde: { color: '#4f5843', rough: 0.46, metal: 0.5, wear: '#7c8084', grain: 0.6 },
   Dourado: { color: '#d8a13c', rough: 0.2, metal: 1, wear: '#f5dc98', grain: 0.08 },
   Bronze: { color: '#7a5a34', rough: 0.34, metal: 1, wear: '#c29a5e', grain: 0.2 },
 };
@@ -224,6 +224,8 @@ export interface GunOpts {
   /** cor própria do material da coronha */ stockColor?: string;
 }
 export type Side = 1 | -1;
+/** cabeças de pino e parafuso de fix() */
+export type FixKind = 'pino' | 'furo' | 'mola' | 'rebite' | 'trava' | 'sextavado' | 'fenda' | 'allen' | 'torx' | 'phillips';
 /** deslocamento a partir do repouso: milímetros e graus */
 export interface Rel {
   x?: number;
@@ -262,6 +264,8 @@ export interface Action {
   auto?: boolean;
   /** força do coice, 1 = fuzil */ kick?: number;
   /** pose da arma durante a recarga */ tilt?: Rel;
+  /** metralhadora de cinta: a tampa abre antes de trocar a caixa e fecha depois */ cover?: { joint: string; open: Rel };
+  /** o que anda um passo a cada tiro, como a cinta na bandeja: eixo → deslocamento de um cartucho */ feed?: Record<string, Rel>;
 }
 export class Gun {
   readonly group: Piece;
@@ -323,8 +327,11 @@ export class Gun {
    * puxar o ferrolho, atirar, rajada e trocar o seletor. Cada parte cita o eixo criado com joint().
    */
   clips(o: Action): void {
-    const { mag, bolt, trigger, select, latch, shell } = o,
+    const { mag, bolt, trigger, select, latch, shell, cover } = o,
       self = this.group.name,
+      // cinta: a troca espera a tampa abrir, e a tampa fecha no fim
+      lead = cover ? 0.5 : 0,
+      tail = cover ? 0.5 : 0,
       // caminho do carregador: solta, desce, some embaixo
       out = mag?.out ?? [{ y: -30 }, { y: -160 }, { y: -330, x: -20 }],
       far = out[out.length - 1],
@@ -428,6 +435,16 @@ export class Gun {
             t0,
           );
       },
+      lid = (T: Record<string, Move[]>, a: number, b: number) => {
+        if (!cover) return;
+        const z = zero(cover.open);
+        add(T, cover.joint, [
+          [a, z],
+          [a + 0.32, cover.open],
+          [b, cover.open],
+          [b + 0.24, { ...z, ease: 'entra' }],
+        ]);
+      },
       hold = o.tilt ?? { rx: -36, rz: 6 },
       tilt = (T: Record<string, Move[]>, a: number, b: number) =>
         add(T, self, [
@@ -437,34 +454,53 @@ export class Gun {
           [b + 0.35, zero(hold)],
         ]);
     if (mag) {
-      const A: Record<string, Move[]> = {};
-      drop(A, 0);
+      const abre: [number, string][] = cover ? [[0.12, 'tampa_abre']] : [],
+        A: Record<string, Move[]> = {};
+      if (cover)
+        A[cover.joint] = [
+          [0, zero(cover.open)],
+          [0.32, cover.open],
+        ];
+      drop(A, lead);
       this.anim(
         'Tirar o carregador',
         {
-          seconds: 0.75,
-          cues: [
-            [0.12, 'retem'],
-            [0.2, 'carregador_solta'],
-          ],
+          seconds: 0.75 + lead,
+          cues: [...abre, [0.12 + lead, 'retem'], [0.2 + lead, 'carregador_solta']],
         },
         A,
       );
       const B: Record<string, Move[]> = {};
       push(B, 0);
-      this.anim('Colocar o carregador', { seconds: 0.7, cues: [[0.58, 'carregador_trava']] }, B);
+      if (cover)
+        B[cover.joint] = [
+          [0, cover.open],
+          [0.75, cover.open],
+          [1, { ...zero(cover.open), ease: 'entra' }],
+        ];
+      this.anim(
+        'Colocar o carregador',
+        {
+          seconds: cover ? 1.1 : 0.7,
+          cues: [[0.58, 'carregador_trava'], ...((cover ? [[0.98, 'tampa_fecha']] : []) as [number, string][])],
+        },
+        B,
+      );
       const C: Record<string, Move[]> = { ...fire };
-      tilt(C, 0.3, 1.75);
-      drop(C, 0.3);
-      push(C, 1.2);
+      tilt(C, 0.3, 1.75 + lead + tail);
+      lid(C, 0.28, 1.95 + lead);
+      drop(C, 0.3 + lead);
+      push(C, 1.2 + lead);
       this.anim(
         'Recarga',
         {
-          seconds: 2.2,
+          seconds: 2.2 + lead + tail,
           cues: [
-            [0.42, 'retem'],
-            [0.5, 'carregador_solta'],
-            [1.78, 'carregador_trava'],
+            ...((cover ? [[0.4, 'tampa_abre']] : []) as [number, string][]),
+            [0.42 + lead, 'retem'],
+            [0.5 + lead, 'carregador_solta'],
+            [1.78 + lead, 'carregador_trava'],
+            ...((cover ? [[2.17 + lead, 'tampa_fecha']] : []) as [number, string][]),
           ],
         },
         C,
@@ -476,25 +512,51 @@ export class Gun {
           add(D, bolt.joint, [[0, { x: -bolt.travel }]]);
           for (const [k, p] of Object.entries({ ...bolt.with, ...bolt.held })) add(D, k, [[0, p]]);
         }
-        tilt(D, 0.3, bolt.lock ? 2.2 : 2.6);
-        drop(D, 0.3);
-        push(D, 1.2);
-        rack(D, 2.05, bolt.lock);
-        const end = bolt.lock ? 2.25 : 2.55;
-        this.anim(
-          'Recarga vazia',
-          {
-            seconds: bolt.lock ? 2.7 : 3.1,
-            cues: [
-              [0.42, 'retem'],
-              [0.5, 'carregador_solta'],
-              [1.78, 'carregador_trava'],
-              ...(bolt.lock ? [] : [[2.2, 'ferrolho_abre'] as [number, string]]),
-              [end, 'ferrolho_fecha'],
-            ],
-          },
-          D,
-        );
+        if (cover) {
+          // ordem militar da cinta: arma primeiro, depois abre a tampa, troca a caixa, assenta a cinta e fecha
+          const q = 0.62 + lead;
+          tilt(D, 0.75, 2.7 + lead + tail);
+          rack(D, 0.08);
+          lid(D, 0.9, 2.57 + lead);
+          drop(D, 0.3 + q);
+          push(D, 1.2 + q);
+          this.anim(
+            'Recarga vazia',
+            {
+              seconds: 3.15 + lead + tail,
+              cues: [
+                [0.24, 'ferrolho_abre'],
+                [0.56, 'ferrolho_fecha'],
+                [1.02, 'tampa_abre'],
+                [0.42 + q, 'retem'],
+                [0.5 + q, 'carregador_solta'],
+                [1.78 + q, 'carregador_trava'],
+                [2.79 + lead, 'tampa_fecha'],
+              ],
+            },
+            D,
+          );
+        } else {
+          tilt(D, 0.3, bolt.lock ? 2.2 : 2.6);
+          drop(D, 0.3);
+          push(D, 1.2);
+          rack(D, 2.05, bolt.lock);
+          const end = bolt.lock ? 2.25 : 2.55;
+          this.anim(
+            'Recarga vazia',
+            {
+              seconds: bolt.lock ? 2.7 : 3.1,
+              cues: [
+                [0.42, 'retem'],
+                [0.5, 'carregador_solta'],
+                [1.78, 'carregador_trava'],
+                ...(bolt.lock ? [] : [[2.2, 'ferrolho_abre'] as [number, string]]),
+                [end, 'ferrolho_fecha'],
+              ],
+            },
+            D,
+          );
+        }
       }
     }
     if (bolt) {
@@ -524,6 +586,19 @@ export class Gun {
           add(T, bolt.joint, L({ x: -bolt.travel }), t0);
           for (const [k, p] of Object.entries(bolt.with ?? {})) if (!o.still?.includes(k)) add(T, k, L(p), t0);
         }
+        // a cinta puxa um cartucho e volta ao começo: o seguinte já está no lugar dele
+        for (const [k, p] of Object.entries(o.feed ?? {}))
+          add(
+            T,
+            k,
+            [
+              [0, zero(p)],
+              [d * 0.3, zero(p)],
+              [d * 0.86, p],
+              [d * 0.97, { ...zero(p), ease: 'passo' }],
+            ],
+            t0,
+          );
         if (shell) {
           const [vx, vy, vz] = shell.speed ?? [0.6, 1.6, 2.6],
             n = Math.max(3, Math.round(fly / 0.04)),
@@ -801,6 +876,588 @@ export class Gun {
       L.push(c.rotate(0, 0, o.lean ?? 0).move(x, (y0 + y1) / 2, z));
     }
     return join(L);
+  }
+  /** perfil [raio, altura] torneado saindo da face z, para o lado de fora da arma */
+  private stud(p: V2[], x: number, y: number, z: number, o: { seg?: number; closed?: boolean } = {}): Mesh {
+    const m = lathe(p, { segments: o.seg ?? 32, closed: o.closed }).rotate(90, 0, 0);
+    return (z >= 0 ? m : m.rotate(0, 180, 0)).move(x, y, z);
+  }
+  /**
+   * Pinos, rebites e parafusos com a cabeça certa, dos dois lados da arma: [x, y, raio, tipo, giro]. w = largura da peça naquele lugar.
+   * 'pino' (ponta chanfrada com furo de centro), 'furo' (pino oco), 'mola' (pino elástico, com a fenda), 'rebite' (cabeça com gola),
+   * 'trava' (pino de empurrar, com círculos no meio), 'sextavado', 'fenda', 'allen', 'torx' e 'phillips'.
+   */
+  fix(list: [number, number, number, FixKind?, number?][], w: number, o: { side?: Side; z?: number } = {}): Mesh {
+    const L: Mesh[] = [];
+    for (const [x, y, r, kind = 'pino', turn = 20] of list)
+      for (const s of (o.side ? [o.side] : [1, -1]) as Side[]) {
+        const z = (o.z ?? 0) + (s * w) / 2 || s * 1e-6,
+          c = Math.min(0.45, r * 0.2);
+        if (kind === 'pino')
+          L.push(
+            this.stud(
+              [
+                [0, -1],
+                [r, -1],
+                [r, 0.2],
+                [r - c, 0.2 + c],
+                [r * 0.42, 0.2 + c],
+                [r * 0.2, c - 0.2],
+                [0, c - 0.2],
+              ],
+              x,
+              y,
+              z,
+            ),
+          );
+        else if (kind === 'furo' || kind === 'mola') {
+          const m = this.stud(
+            [
+              [r, -1.2],
+              [r, 0.25],
+              [r - c, 0.25 + c],
+              [r * 0.66, 0.25 + c],
+              [r * 0.56, 0],
+              [r * 0.56, -1.2],
+            ],
+            x,
+            y,
+            z,
+            { closed: true },
+          );
+          L.push(
+            kind === 'furo'
+              ? m
+              : m.subtract(
+                  boxOf(r * 1.2, r * 0.34, 6)
+                    .move(r * 0.8, 0, 0)
+                    .rotate(0, 0, turn)
+                    .move(x, y, z),
+                ),
+          );
+        } else if (kind === 'rebite') {
+          const P: V2[] = [
+            [0, -0.8],
+            [r * 1.2, -0.8],
+            [r * 1.2, 0.12],
+            [r * 1.08, 0.3],
+          ];
+          for (let i = 0; i <= 6; i++) {
+            const a = (i / 6) * (Math.PI / 2);
+            P.push([i === 6 ? 0 : r * Math.cos(a), 0.3 + r * 0.5 * Math.sin(a)]);
+          }
+          L.push(this.stud(P, x, y, z));
+        } else if (kind === 'trava') {
+          const h = Math.min(1.5, r * 0.28),
+            g = h * 0.35;
+          L.push(
+            this.stud(
+              [
+                [0, -1],
+                [r, -1],
+                [r, h - c],
+                [r - c, h],
+                [r * 0.74, h],
+                [r * 0.7, h - g],
+                [r * 0.58, h - g],
+                [r * 0.54, h],
+                [r * 0.4, h],
+                [r * 0.36, h - g],
+                [r * 0.24, h - g],
+                [r * 0.2, h],
+                [0, h],
+              ],
+              x,
+              y,
+              z,
+              { seg: 40 },
+            ),
+          );
+        } else if (kind === 'sextavado') {
+          const h = r * 0.62,
+            top = this.stud(
+              [
+                [0, -2],
+                [r * 1.3, -2],
+                [r * 1.3, h * 0.55],
+                [r * 0.94, h],
+                [0, h],
+              ],
+              x,
+              y,
+              z,
+            );
+          L.push(
+            extrudeShape(ngon(6, r * 1.12, turn), h * 2 + 2)
+              .move(x, y, z)
+              .intersect(top),
+            this.stud(
+              [
+                [0, -0.8],
+                [r * 1.42, -0.8],
+                [r * 1.42, 0.25],
+                [r * 1.3, 0.45],
+                [0, 0.45],
+              ],
+              x,
+              y,
+              z,
+            ),
+          );
+        } else
+          L.push(
+            this.screw(x, y, z, r, ({ fenda: 'slot', allen: 'hex', torx: 'torx', phillips: 'phillips' } as const)[kind], turn),
+            this.stud(
+              [
+                [r * 1.16, -0.8],
+                [r * 1.16, 0.08],
+                [r * 1.06, 0.2],
+                [r * 0.96, 0.2],
+                [r * 0.96, -0.8],
+              ],
+              x,
+              y,
+              z,
+              { closed: true },
+            ),
+          );
+      }
+    return join(L);
+  }
+  /** botão de girar deitado em z, com serrilha de verdade: raio r, altura h para fora da face z. slot = fenda para moeda, n = dentes */
+  knob(x: number, y: number, z: number, r: number, h: number, o: { n?: number; slot?: boolean; turn?: number } = {}): Mesh {
+    const s = Math.sign(z) || 1,
+      core = this.stud(
+        [
+          [0, -0.5],
+          [r * 0.8, -0.5],
+          [r * 0.88, h * 0.16],
+          [r * 0.88, h * 0.92],
+          [r * 0.8, h],
+          [0, h],
+        ],
+        x,
+        y,
+        z,
+        { seg: 40 },
+      ),
+      teeth = extrudeShape(gear({ teeth: o.n ?? Math.max(12, Math.round(r * 4)), radius: r, depth: Math.min(0.7, r * 0.1) }), h * 0.66, {
+        bevel: Math.min(0.3, h * 0.08),
+        bevelSegments: 1,
+      }).move(x, y, z + s * h * 0.54),
+      m = join([core, teeth]);
+    return o.slot === false
+      ? m
+      : m.subtract(
+          boxOf(r * 1.5, r * 0.24, h * 0.5)
+            .rotate(0, 0, o.turn ?? 30)
+            .move(x, y, z + s * h),
+        );
+  }
+  /** alavanca de seletor ou trava na face z: disco do eixo com fenda, braço afinado e ponta serrilhada. ang = para onde aponta (0 = frente, 90 = cima) */
+  lever(
+    x: number,
+    y: number,
+    z: number,
+    o: { len?: number; ang?: number; w?: number; r?: number; t?: number; ribs?: number; slot?: boolean } = {},
+  ): Mesh {
+    const s = Math.sign(z) || 1,
+      L = o.len ?? 22,
+      w = o.w ?? 7,
+      r = o.r ?? 5.6,
+      t = o.t ?? 2.6,
+      n = o.ribs ?? 4,
+      a = s > 0 ? (o.ang ?? 0) : 180 - (o.ang ?? 0),
+      arm = Shape.of([
+        [0, w * 0.5],
+        [L * 0.55, w * 0.44],
+        [L - w * 0.3, w * 0.42],
+        [L, w * 0.16],
+        [L, -w * 0.16],
+        [L - w * 0.3, -w * 0.42],
+        [L * 0.55, -w * 0.44],
+        [0, -w * 0.5],
+      ] as V2[])
+        .round(0.6)
+        .union(circle(r, 40)),
+      tip = extrudeShape(rect(L * 0.34, w * 0.8, w * 0.22), t * 1.5, { bevel: t * 0.22, bevelSegments: 2 })
+        .move(L * 0.8, 0, t * 1.15)
+        .subtract(
+          ...Array.from({ length: n }, (_, i) =>
+            boxOf((L * 0.34) / n / 2.2, w, t * 0.7).move(L * (0.68 + (0.25 * (i + 0.2)) / n), 0, t * 1.95),
+          ),
+        ),
+      disc = this.stud(
+        [
+          [0, -1],
+          [r * 0.84, -1],
+          [r * 0.84, t + 0.5],
+          [r * 0.72, t + 0.9],
+          [0, t + 0.9],
+        ],
+        0,
+        0,
+        1e-6,
+        { seg: 40 },
+      );
+    let m = join([extrudeShape(arm, t, { bevel: t * 0.24, bevelSegments: 2 }).move(0, 0, t / 2), tip, disc]);
+    if (o.slot !== false) m = m.subtract(boxOf(r * 1.3, r * 0.2, 1.2).move(0, 0, t + 0.9));
+    m = m.rotate(0, 0, a);
+    return (s > 0 ? m : m.rotate(0, 180, 0)).move(x, y, z);
+  }
+  /** argola de bandoleira de arame em (x, y): w de largura, h de comprimento, pendendo para ang (−90 = para baixo), com o olhal da base */
+  loop(x: number, y: number, o: { z?: number; w?: number; h?: number; r?: number; ang?: number; eye?: boolean } = {}): Mesh {
+    const w = (o.w ?? 30) / 2,
+      h = o.h ?? 12,
+      r = o.r ?? 1.6,
+      a = ((o.ang ?? -90) * Math.PI) / 180,
+      z = o.z ?? 0,
+      q = (d: number, k: number): V3 => [x + Math.cos(a) * d, y + Math.sin(a) * d, z + k],
+      W = this.wire(
+        [
+          q(0, -w * 0.72),
+          q(h * 0.55, -w),
+          q(h * 0.9, -w),
+          q(h, -w * 0.8),
+          q(h, 0),
+          q(h, w * 0.8),
+          q(h * 0.9, w),
+          q(h * 0.55, w),
+          q(0, w * 0.72),
+          q(0, 0),
+        ],
+        r,
+        {
+          closed: true,
+          seg: 12,
+        },
+      );
+    return o.eye === false
+      ? W
+      : join([
+          W,
+          this.bar(circle(r * 2.1, 28), x - r, x + r)
+            .rotate(0, 90, 0)
+            .move(0, 0, 0)
+            .rotate(0, -90, 0)
+            .move(0, y, z),
+          this.pin(x, y, r * 2.2, w * 1.1, { b: 0.5 }).move(0, 0, z),
+        ]);
+  }
+  /** abraçadeira em volta do cano, de x0 a x1 sobre o raio r: anel com orelha fendida e parafuso. ang = lado da orelha (−90 = embaixo) */
+  clamp(x0: number, x1: number, r: number, o: { y?: number; t?: number; ang?: number; ear?: number } = {}): Mesh {
+    const t = o.t ?? 2.6,
+      R = r + t,
+      e = o.ear ?? 9,
+      w = Math.abs(x1 - x0),
+      c = (x0 + x1) / 2,
+      ring = this.turn(
+        [
+          [x0, R - 0.6],
+          [x0 + 0.7, R],
+          [x1 - 0.7, R],
+          [x1, R - 0.6],
+        ],
+        { bore: r, seg: 64 },
+      ),
+      // orelha montada para baixo e depois girada em volta do cano
+      ear = this.box(x0 + 0.6, x1 - 0.6, -R - e, -r - 0.4, 9, { r: 1.2 }).subtract(this.box(x0 - 1, x1 + 1, -R - e - 1, -r + 0.6, 1.6)),
+      bolt = join([
+        this.screw(c, -R - e * 0.46, 4.4, Math.min(w * 0.3, 2.8), 'hex'),
+        extrudeShape(ngon(6, Math.min(w * 0.34, 3.2)), 2.4, { bevel: 0.3 }).move(c, -R - e * 0.46, -5.4),
+      ]);
+    return join([ring, ear, bolt])
+      .rotate(-(o.ang ?? -90) - 90, 0, 0)
+      .move(0, o.y ?? 0, 0);
+  }
+  /**
+   * Mira de metal para trilho, já levantada: 'alça' (visor de furo com roseta), 'massa' (poste com orelhas) ou 'tambor' (tambor giratório de quatro furos).
+   * (x, y) = centro da base, na altura do topo dos dentes; h = altura da linha de mira acima disso.
+   */
+  sight(kind: 'alça' | 'massa' | 'tambor', x: number, y: number, o: { h?: number; look?: Mat; name?: string } = {}): Piece {
+    const h = o.h ?? 34,
+      M = o.look ?? this.metal('Anodizado', this.wear * 0.6),
+      sec = (p: V2[], a: number, b: number, bv = 0.8) => this.bar(Shape.of(p).round(1.2), x + a, x + b, { b: bv }),
+      oco = Shape.of([
+        [-7.9, -14],
+        [7.9, -14],
+        [7.9, -5.7],
+        [10.8, -2.9],
+        [10.8, -1.4],
+        [9.3, 0.1],
+        [-9.3, 0.1],
+        [-10.8, -1.4],
+        [-10.8, -2.9],
+        [-7.9, -5.7],
+      ] as V2[]),
+      base = this.plate(
+        [
+          [x - 15, y - 6],
+          [x + 15, y - 6],
+          [x + 15, y + 3],
+          [x + 11, y + 7],
+          [x - 11, y + 7],
+          [x - 15, y + 3],
+        ],
+        26,
+        { r: 1.4, b: 1.4, seg: 3 },
+      ).subtract(this.bar(oco, x - 20, x + 20, { y })),
+      L: Mesh[] = [
+        base,
+        this.knob(x + 5, y - 2.4, 12.8, 4.6, 5, { turn: 70 }),
+        extrudeShape(ngon(6, 4.4), 3, { bevel: 0.4 }).move(x + 5, y - 2.4, -14),
+        this.fix([[x - 6, y + 4.4, 2.1, 'mola']], 26),
+      ];
+    if (kind === 'massa') {
+      const U: V2[] = [
+        [-7.6, 3],
+        [-7.6, h - 13],
+        [-11.6, h - 7],
+        [-12, h + 4],
+        [-8.4, h + 9.6],
+        [-5.8, h + 9.6],
+        [-9, h + 3.4],
+        [-8.8, h - 5.6],
+        [-4.6, h - 10.6],
+        [4.6, h - 10.6],
+        [8.8, h - 5.6],
+        [9, h + 3.4],
+        [5.8, h + 9.6],
+        [8.4, h + 9.6],
+        [12, h + 4],
+        [11.6, h - 7],
+        [7.6, h - 13],
+        [7.6, 3],
+      ].map(([a, b]) => [a, b + y] as V2);
+      L.push(
+        sec(U, -5, 5, 1).subtract(...[-1, 1].map((s) => this.box(x - 6, x + 6, y + 9, y + h - 15, 3, { z: s * 7.6, r: 1 }))),
+        extrudeShape(gear({ teeth: 8, radius: 3.6, depth: 0.6 }), 2.4, { axis: 'y', bevel: 0.3 }).move(x, y + h - 11.6, 0),
+        lathe(
+          [
+            [0, 0],
+            [1.9, 0],
+            [1.9, 2],
+            [1.05, 3],
+            [0.9, 11.6],
+            [0, 11.6],
+          ],
+          { segments: 20 },
+        ).move(x, y + h - 11, 0),
+      );
+    } else if (kind === 'alça') {
+      const P: V2[] = [
+          [-8.6, 3],
+          [-8.6, h - 12],
+          [-11, h - 7],
+          [-11, h + 3],
+          [-7, h + 9],
+          [7, h + 9],
+          [11, h + 3],
+          [11, h - 7],
+          [8.6, h - 12],
+          [8.6, 3],
+        ].map(([a, b]) => [a, b + y] as V2),
+        ring = (r: number, b: number, a: number, w: number) =>
+          this.turn(
+            [
+              [x + a, r - 0.5],
+              [x + a + 0.5, r],
+              [x + a + w - 0.5, r],
+              [x + a + w, r - 0.5],
+            ],
+            { y: y + h, bore: b, seg: 40 },
+          );
+      L.push(
+        sec(P, -4.5, 3.5, 1).subtract(
+          this.bar(circle(7, 48), x - 9, x + 9, { y: y + h }),
+          this.box(x - 9, x + 9, y + 9, y + h - 15, 8, { r: 2 }),
+        ),
+        ring(7.4, 5.4, -1.4, 3),
+        ring(5.6, 1.5, -0.6, 1.4),
+        this.box(x - 1, x + 1, y + h + 5, y + h + 11.4, 5, { r: 0.8 }),
+        this.knob(x - 0.6, y + h - 3, 11, 5.4, 5.6, {}),
+        this.fix([[x - 0.6, y + h - 3, 2.4, 'mola']], 22, { side: -1 }),
+        ...[0, 1, 2].map((i) => this.box(x + 3, x + 4.2, y + 15 + i * 3.2, y + 16 + i * 3.2, 9 - i * 2, {})),
+      );
+    } else {
+      const drum = lathe(
+          [
+            [0, 0],
+            [8.6, 0],
+            [9.2, 0.6],
+            [9.2, 13],
+            [8.4, 14],
+            [0, 14],
+          ],
+          { segments: 56 },
+        ).subtract(
+          ...[1.2, 1.7, 2.2, 3].map((r, i) =>
+            cylinder(r, 30, { segments: 24 })
+              .rotate(90, 0, 0)
+              .move(0, 7.4, 15)
+              .rotate(0, 90 * i + 90, 0),
+          ),
+        ),
+        top = extrudeShape(gear({ teeth: 20, radius: 8.4, depth: 0.7 }), 3, { axis: 'y', bevel: 0.4 }).move(0, 14, 0),
+        berco: V2[] = [
+          [-12.6, 3],
+          [-12.6, h - 12],
+          [-10, h - 9],
+          [10, h - 9],
+          [12.6, h - 12],
+          [12.6, 3],
+        ].map(([a, b]) => [a, b + y] as V2);
+      L.push(
+        sec(berco, -13, 13, 1.4),
+        join([
+          drum,
+          top,
+          lathe(
+            [
+              [0, 17],
+              [3.4, 17],
+              [3.4, 18.6],
+              [2.8, 19.2],
+              [0, 19.2],
+            ],
+            { segments: 28 },
+          ),
+        ]).move(x, y + h - 7.4, 0),
+        ...[-1, 1].map((s) =>
+          this.plate(
+            [
+              [x - 9, y + h - 10],
+              [x + 9, y + h - 10],
+              [x + 6, y + h + 3],
+              [x - 6, y + h + 3],
+            ],
+            2.4,
+            { r: 1.6, b: 0.6, z: s * 11 },
+          ),
+        ),
+        this.knob(x - 4, y + h - 13, 12.4, 4.4, 4, {}),
+        this.fix([[x + 5, y + h - 13, 2.4, 'phillips']], 25.2),
+      );
+    }
+    return this.part(o.name ?? { alça: 'Alça de mira', massa: 'Massa de mira', tambor: 'Alça de tambor' }[kind], L, M);
+  }
+  /**
+   * Mecanismo de alimentação por cinta, à vista quando a tampa abre. x0 = parede de trás da bandeja e x1 = a da frente; y = altura do fundo da
+   * bandeja, w = largura; side = lado por onde a cinta entra; r = raio do cartucho. Devolve a bandeja (fixa) e as peças presas embaixo da tampa.
+   */
+  feeder(o: { x0: number; x1: number; y: number; w: number; side: Side; r?: number; top?: number; back?: number }): {
+    tray: Mesh;
+    guts: Mesh;
+  } {
+    const { x0, x1, y, w, side: s } = o,
+      r = o.r ?? 4.8,
+      Y = o.top ?? y + r * 2 + 3,
+      c = (x0 + x1) / 2,
+      l = x1 - x0,
+      out = (s * w) / 2,
+      bk = o.back ?? x0 - 90,
+      tray = join([
+        this.box(x0, x1, y - 2.4, y, w, { r: 0.6 }).subtract(this.box(x0 + l * 0.1, x1 - l * 0.12, y - 6, y + 4, r * 2.1, { r: 1 })),
+        // paredes que guiam o culote e a ponta, e os frisos onde os elos correm
+        this.box(x0 - 0.6, x0 + 1.4, y - 2.4, y + r * 1.5, w, { r: 0.5 }),
+        this.box(x1 - 1.4, x1 + 0.6, y - 2.4, y + r * 1.3, w, { r: 0.5 }).subtract(this.box(x1 - 4, x1 + 4, y + 1, y + r * 3, r * 2)),
+        ...[0.24, 0.46, 0.68].map((k) => this.box(x0 + l * k, x0 + l * k + 2.4, y - 0.6, y + 0.9, w * 0.34, { z: s * w * 0.3, r: 0.4 })),
+        // batente do cartucho, retém da cinta e o lábio enrolado da entrada
+        this.box(x0 + l * 0.2, x1 - l * 0.34, y - 0.4, y + r * 1.3, 2.4, { z: -s * (r * 1.12 + 1.2), r: 0.6 }),
+        this.box(x0 + l * 0.34, x0 + l * 0.5, y - 0.4, y + 3, 7, { z: s * w * 0.36, r: 0.8 }),
+        this.turn(
+          [
+            [x0, 2.2],
+            [x0 + 0.6, 2.6],
+            [x1 - 0.6, 2.6],
+            [x1, 2.2],
+          ],
+          { y: y - 2, z: out, seg: 20 },
+        ),
+        this.turn(
+          [
+            [x0 + l * 0.3, 1.2],
+            [x0 + l * 0.54, 1.2],
+          ],
+          { y: y + 1.4, z: s * w * 0.44, seg: 14 },
+        ),
+      ]),
+      // corrediça com dois dentes, braço curvo que vem do ferrolho, guias de mola e mola do retém
+      dente = (z: number) =>
+        this.box(x0 + l * 0.36, x0 + l * 0.56, Y - 4.6, Y - 1.2, 8, { z, r: 0.8 }).union(
+          this.box(x0 + l * 0.4, x0 + l * 0.52, Y - 6.4, Y - 3, 2.4, { z: z - s * 2.4, r: 0.5 }),
+        ),
+      guts = join([
+        this.box(x0 + l * 0.3, x0 + l * 0.62, Y - 1.8, Y, w * 0.72, { z: s * w * 0.06, r: 0.8 }),
+        dente(s * w * 0.12),
+        dente(s * w * 0.32),
+        extrudeShape(
+          Shape.of(
+            smooth2(
+              [
+                [bk, -3 * s],
+                [lerp(bk, x0, 0.4), 4 * s],
+                [lerp(bk, x0, 0.85), -5 * s],
+                [x0 + l * 0.46, 6 * s],
+              ] as V2[],
+              8,
+            )
+              .flatMap((q, i, A) => {
+                const p = A[Math.max(0, i - 1)],
+                  n = A[Math.min(A.length - 1, i + 1)],
+                  d = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1;
+                return [[q[0] - ((n[1] - p[1]) / d) * 4.2, q[1] + ((n[0] - p[0]) / d) * 4.2] as V2];
+              })
+              .concat(
+                smooth2(
+                  [
+                    [bk, -3 * s],
+                    [lerp(bk, x0, 0.4), 4 * s],
+                    [lerp(bk, x0, 0.85), -5 * s],
+                    [x0 + l * 0.46, 6 * s],
+                  ] as V2[],
+                  8,
+                )
+                  .map((q, i, A) => {
+                    const p = A[Math.max(0, i - 1)],
+                      n = A[Math.min(A.length - 1, i + 1)],
+                      d = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1;
+                    return [q[0] + ((n[1] - p[1]) / d) * 4.2, q[1] - ((n[0] - p[0]) / d) * 4.2] as V2;
+                  })
+                  .reverse(),
+              ),
+          ),
+          2.6,
+          { axis: 'y', bevel: 0.5 },
+        ).move(0, Y - 3.4, 0),
+        lathe(
+          [
+            [0, 0],
+            [5, 0],
+            [5, 1.2],
+            [3.4, 1.8],
+            [3.4, 3],
+            [0, 3],
+          ],
+          { segments: 32 },
+        )
+          .rotate(180, 0, 0)
+          .move(bk + 5, Y - 2.4, -2 * s),
+        ...[0.12, 0.74].map((k) =>
+          this.strip(
+            [
+              [x0 + l * k, Y - 0.6],
+              [x0 + l * (k + 0.07), Y - 4.6],
+              [x0 + l * (k + 0.14), Y - 0.6],
+            ],
+            0.8,
+            w * 0.36,
+            { smooth: 5, b: 0.2 },
+          ),
+        ),
+        this.spring(x0 + l * 0.62, x1 - 4, Y - 2.6, 1.7, 0.4, 7, s * w * 0.3),
+      ]);
+    return { tray, guts };
   }
   /** cano com alma, raias e boca trabalhada: [x, raio] do fecho para a boca */
   barrel(p: V2[], cal: number, o: { y?: number; seg?: number; crown?: number } = {}): Mesh {
@@ -1732,47 +2389,104 @@ export class Gun {
     x: number,
     y: number,
     len: number,
-    o: { open?: boolean; spread?: number; r?: number; look?: Mat; back?: boolean; foot?: 'pé' | 'espora' } = {},
+    o: {
+      open?: boolean;
+      spread?: number;
+      r?: number;
+      look?: Mat;
+      back?: boolean;
+      foot?: 'pé' | 'espora';
+      /** perna de tubo torneado ou de chapa dobrada em U, com furos e trava de altura */ leg?: 'tubo' | 'chapa';
+      /** cabeça própria da arma: não põe o bloco do eixo */ bare?: boolean;
+    } = {},
   ) {
     const r = o.r ?? 4.5,
       M = o.look ?? this.metal(),
       sp = o.spread ?? 24,
-      leg = join([
-        this.turn(
-          [
-            [0, r * 1.25],
-            [1, r * 1.35],
-            [16, r * 1.35],
-            [17, r],
-            [len * 0.55, r],
-            [len * 0.56, r * 0.72],
-            [len - 14, r * 0.72],
-          ],
-          { seg: 24 },
-        ),
-        o.foot === 'espora'
-          ? this.plate(
-              [
-                [len - 16, -r],
-                [len - 16, r],
-                [len, r * 1.6],
-                [len + 4, 0],
-                [len, -r * 1.6],
-              ],
-              4,
-              { r: 1, b: 0.8 },
-            )
-          : this.turn(
-              [
-                [len - 15, r * 1.1],
-                [len - 13, r * 1.6],
-                [len - 3, r * 1.6],
-                [len, r * 0.8],
-              ],
-              { seg: 24 },
-            ),
-        this.pin(8, 0, r * 0.6, r * 3.4),
-      ]),
+      chapa = () => {
+        const a = len * 0.62,
+          h = r * 1.5,
+          w = r * 2.5;
+        return join([
+          // canal em U com janelas compridas, reforço na ponta e a perna de baixo que corre por dentro
+          this.plate(
+            [
+              [-r * 1.4, 0],
+              [0, h],
+              [a, h * 0.92],
+              [a, -h * 0.92],
+              [0, -h],
+            ],
+            w,
+            { r: r * 0.4, b: 0.6 },
+          ).subtract(
+            this.box(r * 2.4, a + 5, -h - 2, h * 0.62, w - 2.6),
+            ...[0, 1, 2].map((i) => this.box(a * (0.2 + i * 0.25), a * (0.36 + i * 0.25), -h * 0.4, h * 0.4, w + 4, { r: h * 0.34 })),
+          ),
+          this.box(a - 9, a + 4, -h, h, w + 1.6, { r: 1.2 }),
+          this.box(a * 0.3, len - 8, -h * 0.52, h * 0.52, w - 3.4, { r: 1 }).subtract(
+            ...[0, 1, 2, 3].map((i) => this.box(a + 9 + i * 9, a + 13 + i * 9, h * 0.2, h + 1, w)),
+          ),
+          this.pin(a - 2.5, h * 1.02, r * 0.75, w * 0.7, { b: 0.6 }),
+          // sapata curva com a espora no meio
+          this.plate(
+            [
+              [len - 9, -h * 2],
+              [len - 3, -h * 1.5],
+              [len - 1, 0],
+              [len - 3, h * 1.5],
+              [len - 9, h * 2],
+              [len - 7, h * 2.1],
+              [len, h * 1.6],
+              [len + 2, 0],
+              [len, -h * 1.6],
+              [len - 7, -h * 2.1],
+            ],
+            w * 1.5,
+            { r: 0.8, b: 0.6 },
+          ),
+          this.pin(0, 0, r * 0.8, w * 1.35, { b: 0.6, dome: true }),
+        ]);
+      },
+      leg =
+        o.leg === 'chapa'
+          ? chapa()
+          : join([
+              this.turn(
+                [
+                  [0, r * 1.25],
+                  [1, r * 1.35],
+                  [16, r * 1.35],
+                  [17, r],
+                  [len * 0.55, r],
+                  [len * 0.56, r * 0.72],
+                  [len - 14, r * 0.72],
+                ],
+                { seg: 24 },
+              ),
+              o.foot === 'espora'
+                ? this.plate(
+                    [
+                      [len - 16, -r],
+                      [len - 16, r],
+                      [len, r * 1.6],
+                      [len + 4, 0],
+                      [len, -r * 1.6],
+                    ],
+                    4,
+                    { r: 1, b: 0.8 },
+                  )
+                : this.turn(
+                    [
+                      [len - 15, r * 1.1],
+                      [len - 13, r * 1.6],
+                      [len - 3, r * 1.6],
+                      [len, r * 0.8],
+                    ],
+                    { seg: 24 },
+                  ),
+              this.pin(8, 0, r * 0.6, r * 3.4),
+            ]),
       L = [1, -1].map((s) =>
         o.open === false
           ? leg.rotate(0, s * 2.2, o.back ? 180 : 0).move(x, y, s * (r * 2))
@@ -1782,16 +2496,17 @@ export class Gun {
               .rotate(0, 0, 4)
               .move(x, y, s * r * 1.4),
       );
-    this.part('Bipé', [...L, this.box(x - 9, x + 9, y - 5, y + 7, r * 5, { r: 2 })], M);
+    this.part('Bipé', o.bare ? L : [...L, this.box(x - 9, x + 9, y - 5, y + 7, r * 5, { r: 2 })], M);
   }
   /** cartucho deitado em x (ponta para a frente). rim: raio do culote; shoulder: raio do gargalo ou 0 em cartucho reto */
   round(
     x: number,
     y: number,
     z: number,
-    o: { r?: number; len?: number; bullet?: number; tip?: number; neck?: number } = {},
+    o: { r?: number; len?: number; bullet?: number; tip?: number; neck?: number; seg?: number } = {},
   ): { shell: Mesh; bullet: Mesh } {
-    const r = o.r ?? 5,
+    const seg = o.seg ?? 28,
+      r = o.r ?? 5,
       L = o.len ?? 39,
       b = o.bullet ?? 3.9,
       nk = o.neck ?? b * 1.12;
@@ -1813,7 +2528,7 @@ export class Gun {
           [L - 9, nk * 0.86],
           [L - 9.2, 0.01],
         ],
-        { seg: 28 },
+        { seg },
       ).move(x, y, z),
       bullet: this.turn(
         [
@@ -1823,9 +2538,75 @@ export class Gun {
           [L + (o.tip ?? 16) * 0.92, b * 0.28],
           [L + (o.tip ?? 16), b * 0.1],
         ],
-        { seg: 28 },
+        { seg },
       ).move(x, y, z),
     };
+  }
+  /**
+   * Cinta de cartuchos com elos de aço. `path` são pontos [z, y] por onde ela passa, do cartucho da câmara até sumir na caixa;
+   * cada cartucho fica deitado em x, com o culote em `x`. n = quantos ao todo, skip = quantos pular do começo (para mover a
+   * parte da bandeja separada da que pende); `at` diz onde cada um ficou.
+   */
+  belt(
+    x: number,
+    path: V2[],
+    o: {
+      r?: number;
+      len?: number;
+      bullet?: number;
+      tip?: number;
+      neck?: number;
+      pitch?: number;
+      n?: number;
+      skip?: number;
+      seg?: number;
+    } = {},
+  ): { shell: Mesh; bullet: Mesh; link: Mesh; at: V2[] } {
+    const r = o.r ?? 4.8,
+      L = o.len ?? 45,
+      pitch = o.pitch ?? r * 2.3,
+      P = path.length > 2 ? smooth2(path, 12) : path,
+      at: V2[] = [];
+    let run = 0,
+      next = 0;
+    for (let i = 1; i < P.length; i++) {
+      const [a, b] = [P[i - 1], P[i]],
+        d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      while (next <= run + d && at.length < (o.n ?? 200)) {
+        const k = d ? (next - run) / d : 0;
+        at.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k)]);
+        next += pitch;
+      }
+      run += d;
+    }
+    const skip = o.skip ?? 0,
+      own = at.slice(skip),
+      one = this.round(0, 0, 0, { seg: 18, ...o, r, len: L }),
+      ring = join(
+        [
+          [0.3, 0.44],
+          [0.52, 0.6],
+        ].map(([a, b]) =>
+          this.turn(
+            [
+              [L * a, r + 0.5],
+              [L * a + 0.7, r + 1],
+              [L * b - 0.7, r + 1],
+              [L * b, r + 0.5],
+            ],
+            { seg: 18, bore: r * 0.96 },
+          ),
+        ),
+      ),
+      web = at.slice(Math.max(1, skip)).map((q, i) => {
+        const p = at[i + Math.max(0, skip - 1)],
+          d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        return this.box(L * 0.3, L * 0.6, -0.7, 0.7, d, { r: 0.3 })
+          .rotate((-Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, 0, 0)
+          .move(x, (p[1] + q[1]) / 2, (p[0] + q[0]) / 2);
+      }),
+      all = (m: Mesh) => join(own.map(([z, y]) => m.move(x, y, z)));
+    return { shell: all(one.shell), bullet: all(one.bullet), link: join([all(ring), ...web]), at: own };
   }
   /** luneta completa: x do centro, y do eixo. Devolve as peças já na cena */
   scope(
@@ -2074,17 +2855,46 @@ export class Gun {
     const w = wear;
     let m = mat({ color: f.color, rough: f.rough, metal: f.metal })
       .glsl(
-        'float a=fbm(P*22.0,4), b=noise(P*2600.0), c=noise(P*900.0), d=fbm(vec3(P.x*30.0,P.y*900.0,P.z*900.0),3); s.color*=1.0+0.10*a+$grain*0.16*b; s.rough=sat(s.rough+0.07*a+$grain*0.07*b+(1.0-$grain)*0.05*d); s.height+=$grain*(0.000006*b+0.000005*c)+(1.0-$grain)*0.0000015*d;',
+        // mancha larga de óleo e manuseio, grão do banho e marca de ferramenta: é o que quebra o reflexo e faz parecer metal
+        'float a=fbm(P*22.0,4), o=fbm(P*7.0+3.1,3), b=noise(P*2600.0), c=noise(P*900.0), d=fbm(vec3(P.x*30.0,P.y*900.0,P.z*900.0),3); s.color*=1.0+0.09*a+0.06*o+$grain*0.15*b; s.rough=sat(s.rough+0.06*a+0.07*o+$grain*0.06*b+(1.0-$grain)*0.05*d); s.height+=$grain*(0.000006*b+0.000005*c)+(1.0-$grain)*0.0000015*d;',
         { grain: f.grain },
         { label: 'Superfície usinada' },
       )
       .layer('cavitycolor', { color: '#070708', amount: 0.42 });
     if (w > 0.01)
       m = m
-        .layer('edgewear', { color: f.wear, amount: 0.04 + w * 0.6, metal: 1, rough: 0.34, scale: 5 })
+        .glsl(
+          'float a=fbm(P*130.0,4), g=fbm(P*21.0+5.0,3), n=noise(P*1500.0); float e=smoothstep(0.34,0.95,EDGE); float k=e*sat(0.30+1.25*g+0.45*a)*(0.35+0.65*$w); k=max(k,0.92*smoothstep(0.80,0.92,EDGE*(0.52+0.42*$w)+0.30*a+0.16*g+0.05*n)*e); s.color=mix(s.color,$color*(1.0+0.12*n),k); s.metal=mix(s.metal,1.0,k); s.rough=mix(s.rough,0.31+0.08*a,k*0.8); s.height-=k*0.00004;',
+          { w, color: f.wear },
+          { label: 'Desgaste nas arestas' },
+        )
         .layer('scratch', { amount: w * 0.3, scale: 3.2, depth: 0.12 })
         .layer('smudge', { amount: 0.18 + w * 0.3 });
     return m.name(k);
+  }
+  /** marcas do torno em peças redondas (canos, tubos): sulcos finíssimos em volta do eixo x */
+  lathed(m: Mat, k = 1): Mat {
+    return m.glsl(
+      'float q=fbm(vec3(P.x*2300.0,1.7,0.3),3), r=noise(vec3(P.x*420.0,4.0,2.0)); float w=smoothstep(0.75,0.35,abs(N.x))*$k; s.rough=sat(s.rough+w*(0.06*q+0.03*r)); s.color*=1.0+w*0.05*q; s.height+=w*0.0000022*q;',
+      { k },
+      { label: 'Marcas do torno' },
+    );
+  }
+  /** fuligem em volta de x (boca do cano, saída de gases, janela): escurece e deixa fosco. len = alcance em milímetros */
+  soot(m: Mat, x: number, len = 30, k = 0.6): Mat {
+    return m.glsl(
+      'float d=abs(P.x*1000.0-$x)/$len; float q=sat(sat(1.0-d)*1.5*(0.65+0.7*fbm(P*75.0,4))+0.35*CAV*sat(1.4-d))*$k; s.color=mix(s.color,vec3(0.017,0.0155,0.0145),q*0.82); s.rough=mix(s.rough,0.86,q*0.85); s.metal*=1.0-0.55*q;',
+      { x, len, k },
+      { label: 'Fuligem' },
+    );
+  }
+  /** cores de têmpera do aço que esquentou, de x0 (palha) a x1 (azul) */
+  heat(m: Mat, x0: number, x1: number, k = 0.55): Mat {
+    return m.glsl(
+      'float t=sat((P.x*1000.0-$a)/($b-$a)+0.05*fbm(P*40.0,3)); vec3 c=mix(vec3(0.36,0.23,0.10),vec3(0.17,0.09,0.20),smoothstep(0.22,0.52,t)); c=mix(c,vec3(0.07,0.13,0.27),smoothstep(0.52,0.84,t)); float q=smoothstep(0.0,0.2,t)*smoothstep(1.0,0.8,t)*$k; s.color=mix(s.color,s.color*0.45+c*0.6,q);',
+      { a: x0, b: x1, k },
+      { label: 'Cores de têmpera' },
+    );
   }
   /** aço polido de ferrolho, cano e pinos */
   steel(color = '#8f9396', rough = 0.27): Mat {
@@ -2185,7 +2995,12 @@ export class Gun {
   /** polímero de arma moderna: fosco acetinado, com grão fino, que ainda pega um reflexo suave da luz */
   polymer(color = '#1d1f22', rough = 0.5): Mat {
     return mat('plastic', { color, rough, grain: 0.75 })
-      .layer('bump', { size: 0.0008, depth: 0.00003, oct: 2 })
+      .glsl(
+        // textura corroída do molde e a linha fina onde as duas metades do molde se encontram
+        'vec4 c=cells(P*1150.0); float h=smoothstep(0.75,0.10,c.x), o=fbm(P*9.0,3), z=abs(P.z*1000.0), l=smoothstep(0.30,0.05,z)*smoothstep(0.55,0.25,abs(N.z)); s.height+=0.000016*h+0.00005*l; s.rough=sat(s.rough+0.05*(1.0-h)+0.06*o-0.08*EDGE); s.color*=1.0+0.07*o+0.05*h-0.06*l;',
+        {},
+        { label: 'Textura do molde' },
+      )
       .layer('cavitycolor', { color: '#08080a', amount: 0.38 })
       .layer('scratch', { amount: 0.05 + this.wear * 0.16, scale: 1.6, depth: 0.2 })
       .layer('smudge', { amount: 0.12 + this.wear * 0.25 })
@@ -2245,15 +3060,15 @@ export class Gun {
   }
   /**
    * Marcas redondas na lateral: [x, y, raio, lado, tipo]. Tipo 0 = rebite embutido (só o contorno aparece),
-   * 1 = rebite martelado com quatro puncionadas. Uma camada só, sem gastar geometria nem decalques.
+   * 1 = rebite martelado com quatro puncionadas, 2 = ponto de solda (um amassado raso). Uma camada só, sem gastar geometria nem decalques.
    */
-  spots(m: Mat, list: [number, number, number, Side, (0 | 1)?][]): Mat {
+  spots(m: Mat, list: [number, number, number, Side, (0 | 1 | 2)?][]): Mat {
     const n = list.length;
     if (!n) return m;
     const f = (v: number) => v.toFixed(2),
-      V = list.map(([x, y, r, s, k]) => `vec4(${f(x)},${f(y)},${f(r)},${f(s * (k ? 2 : 1))})`).join(',');
+      V = list.map(([x, y, r, s, k]) => `vec4(${f(x)},${f(y)},${f(r)},${f(s * (1 + (k ?? 0)))})`).join(',');
     return m.glsl(
-      `vec2 q=P.xy*1000.0; vec4 V[${n}]=vec4[${n}](${V}); for(int i=0;i<${n};i++){ vec4 c=V[i]; if(c.w*N.z<0.3||c.w*P.z<0.0) continue; vec2 e=q-c.xy; float d=length(e); if(d>c.z*1.8) continue; float ring=smoothstep(0.42,0.10,abs(d-c.z)); s.height-=0.00010*ring; s.color*=1.0-0.42*ring; float inn=smoothstep(c.z,c.z-0.5,d); s.rough=sat(s.rough+0.05*inn); if(abs(c.w)>1.5){ vec2 g=abs(vec2(e.x+e.y,e.x-e.y))*0.7071; float dm=min(length(g-vec2(c.z*0.72,0.0)),length(g-vec2(0.0,c.z*0.72))); float h=smoothstep(c.z*0.42,0.0,dm); s.height-=0.00022*h; s.color*=1.0-0.3*h; } }`,
+      `vec2 q=P.xy*1000.0; vec4 V[${n}]=vec4[${n}](${V}); for(int i=0;i<${n};i++){ vec4 c=V[i]; if(c.w*N.z<0.3||c.w*P.z<0.0) continue; vec2 e=q-c.xy; float d=length(e); if(d>c.z*1.8) continue; if(abs(c.w)>2.5){ float b=smoothstep(c.z,c.z*0.15,d); s.height-=0.00022*b; s.color*=1.0-0.10*b; s.rough=sat(s.rough+0.08*smoothstep(0.5,0.0,abs(d-c.z*0.9))); continue; } float ring=smoothstep(0.42,0.10,abs(d-c.z)); s.height-=0.00010*ring; s.color*=1.0-0.42*ring; float inn=smoothstep(c.z,c.z-0.5,d); s.rough=sat(s.rough+0.05*inn); if(abs(c.w)>1.5){ vec2 g=abs(vec2(e.x+e.y,e.x-e.y))*0.7071; float dm=min(length(g-vec2(c.z*0.72,0.0)),length(g-vec2(0.0,c.z*0.72))); float h=smoothstep(c.z*0.42,0.0,dm); s.height-=0.00022*h; s.color*=1.0-0.3*h; } }`,
       {},
       { label: 'Rebites embutidos' },
     );
