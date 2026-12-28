@@ -1,7 +1,7 @@
 // JAGUATIRICA 5,56 (carabina curta de caixa de aço, no estilo da SG 553), 5,56×45 mm. 730 mm aberta e 504 mm dobrada, cano de 227 mm, 30 tiros. Milímetros, x = 0 na câmara, y = 0 no eixo do cano.
-const g = gun('Jaguatirica', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1d1f22', wear: 0.3 });
+const g = gun('Jaguatirica', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#2b2d31', wear: 0.3 });
 const cor = param('cor', 'Preta', { options: ['Preta', 'Verde', 'Areia'], label: 'Cor do polímero' });
-const pol = g.polymer({ Preta: '#1d1f22', Verde: '#3f4835', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.25), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
+const pol = g.polymer({ Preta: '#2b2d31', Verde: '#3f4835', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.25), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
 const O = g.metal('Oxidado', 0.26), DOIS = [1, -1], pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
 // roseta: a mancha da jaguatirica, um anel aberto em três com o ponto no meio
 const roseta = (x, y, r, z, a = 0) => join([0, 1, 2].map((k) => g.bead(Array.from({ length: 9 }, (_, i) => { const t = (a + k * 120 + i * 10.5) * DEG; return [x + r * Math.cos(t), y + r * 0.86 * Math.sin(t)]; }), z, { w: r * 0.42, h: 0.9, smooth: 0 })).concat(pino(x, y, r * 0.24, 0.8, { b: 0.3 }).move(0, 0, z + (z > 0 ? 0.3 : -0.3))));
@@ -57,7 +57,7 @@ g.part('Ferrolho', [g.box(-122, -3, -9, 14, 22, { r: 3 }).subtract(g.box(-34, 4,
 g.part('Punho do ferrolho', [g.pin(-20, 7.2, 6.4, 13, { b: 2.4 }).move(0, 0, 32), ...[0, 1, 2].map((i) => g.pin(-20, 7.2, 6.9, 1.8, { b: 0.6 }).move(0, 0, 28.6 + i * 3.4))], bor);
 /* ---------- carregador fumê, com a curva puxada para a frente ---------- */
 const c = g.mag({ x: -45, y: -16, len: 188, d: 63, w: 25, lean: 6, straight: 40, radius: 400, r: 4, steps: 30, foot: [6, 2.4], lines: [...[-22, 22].map((u) => ({ p: Array.from({ length: 12 }, (_, i) => [lerp(48, 172, i / 11), u]), w: 4.6, h: 1 })), ...[66, 108, 150].map((q) => ({ p: [[q, -12], [q + 9, 0], [q, 12]], w: 5, h: 0.9 }))] });
-g.part('Carregador', [c.body, g.both((s) => g.plate([[-76, -6], [-50, -6], [-42, -9], [-40, -17], [-76, -17]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#4f4433', 0.5));
+g.part('Carregador', [c.body, g.both((s) => g.plate([[-76, -6], [-50, -6], [-42, -9], [-40, -17], [-76, -17]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#4a3f2e', 0.62));
 const emenda = [[76, -14], [134, -14], [76, 17], [134, 17]].map(([q, u]) => c.at(q, u));
 g.part('Engates do carregador', emenda.map((p, i) => g.fix([[p[0], p[1], i > 1 ? 4 : 3.6, i > 1 ? 'furo' : 'rebite']], 25.6)), g.smoked('#3f3628', 0.72));
 const fd = c.at(172, 0);

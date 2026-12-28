@@ -3028,13 +3028,13 @@ export class Gun {
     }
   }
   /** polímero de arma moderna: fosco acetinado, com grão fino, que ainda pega um reflexo suave da luz */
-  polymer(color = '#1d1f22', rough = 0.5, keep = false): Mat {
+  polymer(color = '#2b2d31', rough = 0.48, keep = false): Mat {
     // "Coronha e punho" trocado na tela vale também para o polímero; keep = peça que não acompanha, como a caixa de munição
     if (!keep && this.stock !== (this.o.stock ?? 'Preto')) return this.furniture();
     return mat('plastic', { color, rough, grain: 0.75 })
       .glsl(
-        // textura corroída do molde e a linha fina onde as duas metades do molde se encontram
-        'vec4 c=cells(P*1150.0); float h=smoothstep(0.75,0.10,c.x), o=fbm(P*9.0,3), z=abs(P.z*1000.0), l=smoothstep(0.30,0.05,z)*smoothstep(0.55,0.25,abs(N.z)); s.height+=0.000016*h+0.00005*l; s.rough=sat(s.rough+0.05*(1.0-h)+0.06*o-0.08*EDGE); s.color*=1.0+0.07*o+0.05*h-0.06*l;',
+        // textura corroída do molde e a linha fina onde as duas metades do molde se encontram; quina de uso um pouco mais clara e lisa
+        'vec4 c=cells(P*1150.0); float h=smoothstep(0.75,0.10,c.x), o=fbm(P*9.0,3), z=abs(P.z*1000.0), l=smoothstep(0.30,0.05,z)*smoothstep(0.55,0.25,abs(N.z)); s.height+=0.000016*h+0.00005*l; s.rough=sat(s.rough+0.05*(1.0-h)+0.06*o-0.12*EDGE); s.color*=(1.0+0.07*o+0.05*h-0.06*l)*(1.0+0.6*EDGE);',
         {},
         { label: 'Textura do molde' },
       )

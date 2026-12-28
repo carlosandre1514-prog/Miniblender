@@ -1,7 +1,7 @@
 // ARRAIA 5,56 (bullpup de casca lisa que ejeta pela frente, no estilo da F2000), 5,56×45 mm. 690 mm, cano de 400 mm, 30 tiros, luneta de 1,6× embutida. Milímetros, x = 0 na câmara, y = 0 no eixo do cano.
-const g = gun('Arraia', { finish: 'Anodizado', stock: 'Preto', stockColor: '#1f2124', wear: 0.25 });
+const g = gun('Arraia', { finish: 'Anodizado', stock: 'Preto', stockColor: '#2b2d31', wear: 0.25 });
 const cor = param('cor', 'Preta', { options: ['Preta', 'Verde', 'Areia'], label: 'Cor do corpo' });
-const pol = g.polymer({ Preta: '#1f2225', Verde: '#454c37', Areia: '#8d7b5f' }[cor], 0.46), pre = g.polymer('#17181a', 0.52), M = g.metal(undefined, 0.2), F = g.metal('Fosfatizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
+const pol = g.polymer({ Preta: '#2d3034', Verde: '#454c37', Areia: '#8d7b5f' }[cor], 0.46), pre = g.polymer('#232528', 0.5), M = g.metal(undefined, 0.2), F = g.metal('Fosfatizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
 const O = g.metal('Oxidado', 0.26), DOIS = [1, -1], pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
 // pintas da arraia: covas redondas que diminuem; asa: nervuras curvas que se abrem no guarda-mão
 const pinta = (x, y, r) => g.both((s) => extrudeShape(circle(r, 32), 3, { bevel: 0.7 }).move(x, y, 27.4 * s)), asa = (i, s) => g.bead([[122 + i * 5, 3 - i * 8.2], [164 + i * 7, 3.4 - i * 8.6], [218 + i * 3, -2 - i * 8.4], [264 - i * 7, -11 - i * 6.6]], 28.8 * s, { w: 4.6, h: 1.7, smooth: 6 });

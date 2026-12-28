@@ -1,7 +1,7 @@
 // ARAPONGA 5,56 (bullpup de corpo inteiriço, no estilo da AUG), 5,56×45 mm. 790 mm, cano de 508 mm, 30 tiros, luneta curta na alça. Milímetros, x = 0 na câmara, y = 0 no eixo do cano.
 const g = gun('Araponga', { finish: 'Anodizado', stock: 'Verde', stockColor: '#4b5138', wear: 0.3 });
 const cor = param('cor', 'Verde', { options: ['Verde', 'Preta', 'Areia'], label: 'Cor do corpo' });
-const pol = g.polymer({ Verde: '#474d38', Preta: '#1c1e21', Areia: '#8a785c' }[cor], 0.48), M = g.metal(undefined, 0.2), F = g.metal('Fosfatizado', 0.15), aco = g.steel('#7f8386', 0.33), bor = g.rubber();
+const pol = g.polymer({ Verde: '#474d38', Preta: '#2b2d31', Areia: '#8a785c' }[cor], 0.48), M = g.metal(undefined, 0.2), F = g.metal('Fosfatizado', 0.15), aco = g.steel('#7f8386', 0.33), bor = g.rubber();
 const O = g.metal('Oxidado', 0.26), DOIS = [1, -1], pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
 // onda: o canto da araponga em arcos que se abrem, usado na coronha, no punho e no carregador
 const onda = (cx, cy, r, a0, a1, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + ((a1 - a0) * i) / n) * DEG; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });

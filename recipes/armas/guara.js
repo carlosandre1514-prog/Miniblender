@@ -1,7 +1,7 @@
 // GUARÁ 5,56 (carabina curta de polímero, no estilo da G36C), 5,56×45 mm. 720 mm aberta e 500 mm dobrada, cano de 228 mm, 30 tiros. Milímetros, x = 0 na câmara, y = 0 no eixo do cano.
-const g = gun('Guará', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1d1f22', wear: 0.3 });
+const g = gun('Guará', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#2b2d31', wear: 0.3 });
 const cor = param('cor', 'Preta', { options: ['Preta', 'Verde', 'Areia'], label: 'Cor do corpo' });
-const pol = g.polymer({ Preta: '#1d1f22', Verde: '#3f4835', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.2), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
+const pol = g.polymer({ Preta: '#2b2d31', Verde: '#3f4835', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.2), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
 const O = g.metal('Oxidado', 0.26), DOIS = [1, -1], pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
 // crina: a juba comprida do guará, lâminas finas e curvas que caem para trás. x, y da raiz, comprimento, largura, ângulo
 const crina = (x, y, L, h, ang) => smooth2([[0, h * 0.5], [L * 0.35, h * 0.62], [L * 0.75, h * 0.1], [L, -h * 0.9], [L * 0.7, -h * 0.5], [L * 0.32, -h * 0.28], [0, -h * 0.5]], 3, true).map(([a, b]) => [x + a * Math.cos(ang * DEG) - b * Math.sin(ang * DEG), y + a * Math.sin(ang * DEG) + b * Math.cos(ang * DEG)]);
@@ -57,7 +57,7 @@ g.part('Ferrolho', [g.box(-118, -3, -8, 12, 22, { r: 2.6 }).subtract(g.box(-36, 
 g.part('Mola recuperadora', g.spring(-216, -120, 6, 5, 1, 18), aco);
 /* ---------- carregador fumê ---------- */
 const c = g.mag({ x: -48, y: -17, len: 168, d: 62.6, w: 25, lean: 4, straight: 46, radius: 560, r: 4, steps: 26, foot: [6, 2.6], lines: [...[-21, 21].map((u) => ({ p: [[40, u], [150, u]], w: 4, h: 0.9 })), ...Array.from({ length: 7 }, (_, i) => ({ p: [[58 + i * 13, -15], [58 + i * 13, 15]], w: 4.6, h: 0.8 }))] });
-g.part('Carregador', [c.body, g.both((s) => g.plate([[-78, -7], [-52, -7], [-44, -10], [-42, -18], [-78, -18]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#53462f', 0.5));
+g.part('Carregador', [c.body, g.both((s) => g.plate([[-78, -7], [-52, -7], [-44, -10], [-42, -18], [-78, -18]], 1.6, { b: 0.4, z: 10 * s }))], g.smoked('#4c402b', 0.62));
 const emenda = [[74, -4], [128, 0]].map(([q, u]) => c.at(q, u));
 g.part('Engates do carregador', emenda.map((p) => g.both((s) => g.turn([[0, 5.4], [1.4, 5.4], [2, 4.8]], { bore: 2.4, seg: 36 }).rotate(0, -90 * s, 0).move(p[0], p[1], 12.2 * s))), g.smoked('#3f3628', 0.72));
 const fd = c.at(150, 0);

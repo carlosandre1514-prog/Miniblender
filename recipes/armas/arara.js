@@ -1,7 +1,7 @@
 // ARARA 5,56 (bullpup de alça comprida, no estilo do FAMAS), 5,56×45 mm. 757 mm, cano de 488 mm, 25 tiros. Milímetros, x = 0 na câmara, y = 0 no eixo do cano.
-const g = gun('Arara', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#1b1d20', wear: 0.3 });
+const g = gun('Arara', { finish: 'Fosfatizado', stock: 'Preto', stockColor: '#2b2d31', wear: 0.3 });
 const cor = param('cor', 'Preta', { options: ['Preta', 'Verde', 'Areia'], label: 'Cor do corpo' });
-const pol = g.polymer({ Preta: '#1b1d20', Verde: '#3d4634', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.2), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
+const pol = g.polymer({ Preta: '#2b2d31', Verde: '#3d4634', Areia: '#8a785c' }[cor]), M = g.metal(undefined, 0.2), L = g.metal('Anodizado', 0.15), aco = g.steel('#83878a', 0.32), bor = g.rubber();
 const O = g.metal('Oxidado', 0.24), DOIS = [1, -1], pino = (x, y, r, w, o) => g.pin(x, y, r, w, o);
 // pena: o desenho da arara, usado nos respiros, na coronha e no carregador. x, y da raiz, comprimento, largura e ângulo
 const pena = (x, y, L, h, ang) => smooth2([[0, 0], [L * 0.22, h * 0.52], [L * 0.62, h * 0.5], [L, 0], [L * 0.68, -h * 0.3], [L * 0.26, -h * 0.42]], 3, true).map(([a, b]) => [x + a * Math.cos(ang * DEG) - b * Math.sin(ang * DEG), y + a * Math.sin(ang * DEG) + b * Math.cos(ang * DEG)]);
