@@ -23,6 +23,7 @@
           deitado,
           grande: deitado && G.h >= 700,
           baixa: G.h <= 480,
+          justa: deitado && G.h <= 372,
           estreita: !deitado && G.w <= 600,
           minima: G.w < 360,
           rasa: deitado && G.h < 356,
