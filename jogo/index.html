@@ -91,8 +91,8 @@
 <script>
 // página nova com código velho guardado no navegador: se o jogo não abrir, busca o código de novo e recomeça, uma vez só
 {
-  const cura = async () => {
-    if (document.querySelector('#lobby.viva')) return;
+  const cura = async (e) => {
+    if (document.querySelector('#lobby.viva') || /ResizeObserver/.test(e.message)) return; // esse aviso do navegador não é erro
     try { if (Date.now() - (+sessionStorage.doca7cura || 0) < 6e5) return; sessionStorage.doca7cura = Date.now(); } catch { return; }
     const L = new Set(performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.host === location.host && /\.(js|css)$/.test(u.pathname)).map((u) => u.href));
     await Promise.all([...L].map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload();
