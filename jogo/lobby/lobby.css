@@ -1015,6 +1015,27 @@
 .acao .moeda {
   gap: 6px;
 }
+/* esperando o segundo toque: a barra escoa e o botão volta ao que era */
+.acao[data-certeza] {
+  position: relative;
+  background: linear-gradient(#fff, #ffe48a);
+}
+.acao[data-certeza]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: #e07b00;
+  transform-origin: left;
+  animation: escoa 3.2s linear forwards;
+}
+@keyframes escoa {
+  to {
+    transform: scaleX(0);
+  }
+}
 /* moeda escura: amarela sobre o botão amarelo sumiria */
 .acao .moeda i {
   background: radial-gradient(circle at 50% 50%, #17130a 0 30%, #ffc400 31% 42%, #17130a 43%);

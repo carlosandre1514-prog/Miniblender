@@ -439,6 +439,22 @@ export class Lobby {
     this.sel = k;
     for (const x of this.painel.querySelectorAll('.cartao')) x.setAttribute('aria-pressed', x.dataset.item === k);
   }
+  /** gastar ou vender pede dois toques: o primeiro troca o botão por "Confirmar" durante três segundos */
+  comCerteza(b, faz) {
+    const t = b.firstChild,
+      antes = t.textContent;
+    b.onclick = () => {
+      if (b.dataset.certeza) return faz();
+      this.jogo.clique();
+      b.dataset.certeza = 1;
+      t.textContent = 'Confirmar';
+      setTimeout(() => {
+        delete b.dataset.certeza;
+        t.textContent = antes;
+      }, 3200);
+    };
+    return b;
+  }
   /** nome, raridade, preço e o botão do item escolhido */
   mostraItem(i, por = i.preco) {
     const farda = i.tipo === 'farda',
@@ -463,15 +479,14 @@ export class Lobby {
       });
     else if (falta > 0) b = botao(`Faltam ${num(falta)}`);
     else
-      b = botao(
-        'Comprar',
+      b = this.comCerteza(
+        botao('Comprar', () => {}, moeda(por)),
         () => {
           if (!this.bolsa.compra(i, por)) return;
           this.jogo.caixa?.();
           usa();
           this.avisa(`${i.nome} agora é sua.`);
         },
-        moeda(por),
       );
     const d = i.partes?.camisa.desenho;
     this.poeFicha(
@@ -586,23 +601,15 @@ export class Lobby {
       el('span', { className: 'selo', dados: { raro: raridade(i) } }, RARIDADES[raridade(i)]),
       el('h3', {}, i.nome),
       el('p', {}, i.tipo === 'farda' ? 'Skin' : 'Pintura de arma'),
-      el(
-        'button',
-        {
-          className: 'acao vende',
-          onclick: () => {
-            const v = this.bolsa.vende(i);
-            this.jogo.caixa?.();
-            this.prova = null;
-            this.valendo(true);
-            this.sel = null;
-            this.refaz();
-            this.poeFicha(el('p', {}, `Vendido por ${num(v)} moedas.`));
-          },
-        },
-        'Vender',
-        moeda(usado(i)),
-      ),
+      this.comCerteza(el('button', { className: 'acao vende' }, 'Vender', moeda(usado(i))), () => {
+        const v = this.bolsa.vende(i);
+        this.jogo.caixa?.();
+        this.prova = null;
+        this.valendo(true);
+        this.sel = null;
+        this.refaz();
+        this.poeFicha(el('p', {}, `Vendido por ${num(v)} moedas.`));
+      }),
     );
   }
 
