@@ -31,7 +31,6 @@ button:focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
 #treino small{font-size:12px;font-weight:600;opacity:.72}#treino b{font:800 19px/1 var(--titulo);min-width:1.4ch;text-align:right}
 #topo{position:absolute;right:calc(12px + var(--sr));top:calc(10px + var(--st));display:flex;gap:6px}
 #topo button{position:relative;width:46px;height:42px;padding:0;display:grid;place-items:center;background:var(--vidro);clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
-#topo button small{position:absolute;right:5px;bottom:1px;font-size:12px;font-weight:700;color:var(--laranja)}
 #topo button[aria-pressed=true]{background:var(--laranja);color:#1a0d04;text-shadow:none}
 #topo button:active,#vagas button:active{filter:brightness(1.5)}
 /* mira, e o xis de quando a bala pega */
