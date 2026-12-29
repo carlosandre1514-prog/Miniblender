@@ -99,5 +99,6 @@ html.justa #tFogo2{left:calc(140px + var(--sl));--y:196px}
 :where(html.estreita) #folha{left:0;top:auto;width:auto;height:calc(var(--H)*.46);border-left:0;border-top:3px solid var(--laranja);padding-top:12px}
 html.gira #folha,html.gira #folha *{touch-action:pan-x pan-y}html.gira #folha input[type=range]{touch-action:pan-x}
 
+#volta{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;background:#0a0c0f;color:#fff;text-align:center}#volta[hidden]{display:none}#volta b{font:900 44px/1 var(--titulo);text-transform:uppercase}#volta span{max-width:34em;font-size:17px;color:#b9c1ca}
 #medidor{position:fixed;left:50%;top:var(--st);translate:-50%;z-index:30;padding:4px 10px;background:#1b1413e0;color:#f1ebe0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 #medidor[data-alto]{background:#b3261a}

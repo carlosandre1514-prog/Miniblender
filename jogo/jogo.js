@@ -33,6 +33,13 @@ async function passo(url, tipo, conta = true) { const b = await deposito.pega(ur
 const fase = (t) => { tFase = t; anota(); };
 /* ---------- cena ---------- */
 fundoCristal.camadas = { baixo: 2, medio: 3, alto: 5 }[N.id];
+/** com pouca memória, o Android apaga o desenho do jogo quando se troca de aplicativo. As cópias das texturas já foram soltas para o jogo ficar leve, então o certo é reabrir: os arquivos, as moedas e os itens estão guardados no aparelho */
+let apagou = false; $('tela').addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); if (apagou) return; apagou = true; $('volta').hidden = false; let v = [];
+  if (!document.hidden) try { v = [...JSON.parse(sessionStorage.doca7apagou ?? '[]').filter((t) => Date.now() - t < 18e4), Date.now()]; sessionStorage.doca7apagou = JSON.stringify(v); } catch {} // só conta com o jogo na tela: em segundo plano é o aparelho arrumando espaço para outro aplicativo
+  if (v.length > 2 && Aj.nivel !== 'baixo') { Aj.nivel = 'baixo'; guarda(); $('volta').lastChild.textContent = 'O gráfico passou para o nível Baixo, para o jogo não cair de novo. Dá para mudar nos ajustes.'; } if (v.length > 5) return; // seis vezes em três minutos: para de tentar
+  const vai = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', vai); setTimeout(() => location.reload(), 350); }; document.addEventListener('visibilitychange', vai); vai();
+});
 const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: N.msaa, powerPreference: 'high-performance' }); render.toneMapping = T.ACESFilmicToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.info.autoReset = false;
 const cena = new T.Scene(); cena.fog = new T.Fog('#a9b6c2', 60, 420); const cam = new T.PerspectiveCamera(70, 1, 0.045, 700); cam.layers.enable(0); cena.add(cam);
 const camA = new T.PerspectiveCamera(62, 1, 0.012, 8); camA.layers.set(1); cena.add(camA); // câmera dos braços e da arma em primeira pessoa
@@ -348,7 +355,7 @@ const MEIA = new T.Quaternion(0, 1, 0, 0);
 function camBracos() { const M = op.manejo; camA.position.fromArray(M.olho).applyMatrix4(op.raiz.matrixWorld); camA.quaternion.fromArray(M.olhar).premultiply(op.raiz.quaternion).multiply(MEIA); const f = mis(VM.v[6], 50, VM.k); if (Math.abs(camA.fov - f) > 1e-3) { camA.fov = f; camA.updateProjectionMatrix(); } camA.updateMatrixWorld(); }
 function visiveis(q) { const g = op.glock, p = op.perto; for (const m of op.malhas) m.visible = (q || (!!m.userData.braco && !p)) && !(g && m.userData.pistola); if (p) for (const m of p) m.visible = !q; }
 function quadro(agora) {
-  requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < resol.alvo - 0.005) return; /* trava nos quadros escolhidos, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) { mede(); Aj.nitidez = [quem(), resol.memoria()]; guarda(); } }
+  if (apagou) return; requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < resol.alvo - 0.005) return; /* trava nos quadros escolhidos, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) { mede(); Aj.nitidez = [quem(), resol.memoria()]; guarda(); } }
 function passoJogo(dt) {
   tempo += dt; quadros++; render.info.reset(); devolve(); if (lobby.aberto) return passoLobby(dt); { anda(dt); if (J.fogo && !J.exibe && !J.correndo) atira(); if (J.sobe && tempo - J.atirou > 0.13) { const v = J.sobe < 2e-4 ? J.sobe : J.sobe * (1 - Math.exp(-dt * 7)); J.sobe -= v; J.pitch -= v; } const puxa = arma.puxa && op.propria > 0.25 && tempo - J.atirou > 0.22; J.mira += ((J.mirando && !J.acao && !puxa ? 1 : 0) - J.mira) * Math.min(1, dt * 13); anima(dt); camera(dt); }
   // luz do lugar no personagem e na arma, e o olho que se acostuma com claro e escuro
