@@ -9,7 +9,7 @@ const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|t
 const soPecas = (c) => new T.AnimationClip(c.name, c.duration, c.tracks.filter((t) => t.name.startsWith('eixo_')));
 /** o que muda de uma arma para outra. Como cada uma é segura e recarregada está em acoes.js e em dados/pegadas.json */
 export const ARMAS = [
-  { id: 'm4a1mk2', nome: 'Carcará', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179], capa: '#ff9a4a', reticulo: 0 },
+  { id: 'm4a1mk2', nome: 'Carcará', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179, 0.0236], capa: '#ff9a4a', reticulo: 0 },
   { id: 'ak47dragao', nome: 'Dragão Supremo', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
   { id: 'akcristal', nome: 'Dragão de Cristal', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada', cristal: true, claro: 2.4 },
   { id: 'akm', nome: 'Sertão', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
@@ -19,7 +19,7 @@ export const ARMAS = [
   { id: 'ump45', nome: 'Caititu', classe: 'Submetralhadora', calibre: '.45', cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada', atras: 0.24 },
   { id: 'rem870', nome: 'Bacamarte', classe: 'Escopeta', calibre: 'calibre 12', cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
   { id: 'puma', nome: 'Boiadeira', classe: 'Carabina', calibre: '.38', cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
-  { id: 'awm', nome: 'Suindara', classe: 'Precisão', calibre: '.338', cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184], capa: '#8a6bff', reticulo: 1 },
+  { id: 'awm', nome: 'Suindara', classe: 'Precisão', calibre: '.338', cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184, 0.0238], capa: '#8a6bff', reticulo: 1 },
   { id: 'glock17', nome: 'Mutuca', classe: 'Pistola', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4, atras: 0.34 },
 ];
 /** o modelo sai com os nomes de osso que a Unity reconhece; aqui dentro eles são curtos */

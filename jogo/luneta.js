@@ -46,7 +46,10 @@ export class Luneta {
     let d = this.discos.get(info.id); if (!info.lente || d) return; const [x, y, r] = info.lente, n = 64, P = [x, y, 0], D = [0, 0], I = []; for (let i = 0; i <= n; i++) { const a = (i / n) * 2 * Math.PI; P.push(x, y + Math.sin(a) * r, Math.cos(a) * r); D.push(Math.cos(a), Math.sin(a)); if (i) I.push(0, i, i + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('disco', new T.BufferAttribute(new Float32Array(D), 2)); g.setIndex(I); d = new T.Mesh(g, this.mat); d.name = 'vidro_da_luneta'; d.frustumCulled = false; d.renderOrder = 2; w.g.add(d);
     // parede preta por dentro da ocular
-    const [x0, r0] = info.ocular, c = new T.CylinderGeometry(r0, r * 0.985, x - x0, 72, 1, true).rotateZ(Math.PI / 2), t = new T.Mesh(c, new T.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.8, side: T.BackSide })); t.position.set((x + x0) / 2, y, 0); t.frustumCulled = false; d.add(t); this.discos.set(info.id, d);
+    const x0 = info.ocular[0], r0 = info.ocular[1] * 0.972, c = new T.CylinderGeometry(r0, r * 0.985, x - x0, 72, 1, true).rotateZ(Math.PI / 2), t = new T.Mesh(c, new T.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.8, side: T.BackSide })); t.position.set((x + x0) / 2, y, 0); t.frustumCulled = false; d.add(t);
+    // borracha da ocular: redonda de verdade, cobre a borda do tubo, que na malha leve tem quinas
+    const R = info.ocular[2] ?? r0 * 1.28, perfil = [[r0 * 0.985, 0.003], [r0, -0.003], [r0 + 0.001, -0.0042], [R - 0.0014, -0.0045], [R - 0.0003, -0.0036], [R, -0.002], [R, 0.0075], [R - 0.0012, 0.009], [r0, 0.0095]], b = new T.Mesh(new T.LatheGeometry(perfil.map(([k, z]) => new T.Vector2(k, z)), 72).rotateZ(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#0a0b0c', roughness: 0.7, side: T.DoubleSide }));
+    b.position.set(x0, y, 0); b.frustumCulled = false; d.add(b); this.discos.set(info.id, d);
   }
   /** quanto o olho fica atrás do ponto de mira para a lente encher a tela na medida certa */
   static recuo(info, w) { const [x, , r] = info.lente, n = w.n.soquete_mira; return n.position.x - (x - (r / ABRE) * Math.max(1, (0.8 * Giro.h) / Giro.w)); }
