@@ -11,6 +11,7 @@ const el = (tag, props = {}, ...filhos) => {
   return e;
 };
 const num = (n) => Math.round(n).toLocaleString('pt-BR');
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
 const ICONE = {
   cadeado: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
   certo: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
@@ -142,6 +143,7 @@ export class Lobby {
     this.mostraHora();
     this.cartaz();
     addEventListener('resize', () => this.cartaz());
+    setInterval(() => this.viraOferta(), 5200);
   }
 
   get hora() {
@@ -175,9 +177,15 @@ export class Lobby {
     this.ofertaDoDia();
   }
   /** a imagem viva entra num cartão da tela inicial assim que a cena 3D existe */
-  poeImagem(cartao, i, w, h) {
+  poeImagem(cartao, i, w, h, troca = false) {
     cartao.dataset.raro = raridade(i);
-    if (this.cena3d && this.pagina === 'inicio') cartao.querySelector('canvas').replaceWith(this.jogo.foto(i, w, h));
+    if (!this.cena3d || this.pagina !== 'inicio') return;
+    const [velha, ...sobra] = cartao.querySelectorAll('canvas'),
+      nova = this.jogo.foto(i, w, h);
+    for (const c of sobra) c.remove();
+    if (!troca) return velha.replaceWith(nova);
+    velha.after(nova);
+    nova.animate([{ opacity: 0 }, { opacity: 1 }], 420).onfinish = () => velha.remove();
   }
   /** o cartão da arma que ele está segurando */
   armaNaMao() {
@@ -189,15 +197,34 @@ export class Lobby {
     c.style.backgroundImage = `url(${this.jogo.figura(daArma(a.id))})`;
     this.poeImagem(c, p, 240, 106);
   }
-  /** a primeira oferta de hoje que ainda falta a ele; com tudo comprado, o cartão some */
-  ofertaDoDia() {
-    const o = ofertas().find((i) => !this.bolsa.tem(i)),
+  /** as ofertas de hoje que ainda faltam a ele, uma por vez; com tudo comprado, o cartão some */
+  ofertaDoDia(vira = false) {
+    const L = ofertas().filter((i) => !this.bolsa.tem(i)),
       c = $('lOferta');
+    this.vez = ((this.vez ?? 0) + (vira ? 1 : 0)) % (L.length || 1);
+    const o = L[this.vez];
     c.hidden = !o;
     if (!o) return;
     $('lOfertaNome').textContent = o.nome;
     $('lOfertaPor').replaceChildren(moeda(o.por), el('em', {}, `-${o.corte}%`));
-    this.poeImagem(c, o, 240, 72);
+    $('lOfertaVez').replaceChildren(...(L.length > 1 ? L.map((x) => el('i', { className: x === o ? 'agora' : '' })) : []));
+    this.poeImagem(c, o, 240, 72, vira);
+    if (vira)
+      for (const id of ['lOfertaNome', 'lOfertaPor'])
+        $(id).animate([{ opacity: 0, transform: 'translateX(-10px)' }, {}], { duration: 380, easing: 'ease-out' });
+  }
+  /** o cartão passa para a próxima oferta sozinho, só com a tela inicial à vista */
+  viraOferta() {
+    if (
+      this.aberto &&
+      this.cena3d &&
+      this.pagina === 'inicio' &&
+      !document.hidden &&
+      !CALMO.matches &&
+      !this.abrindo &&
+      $('lOfertaVez').children.length
+    )
+      this.ofertaDoDia(true);
   }
 
   /* ---------- carregamento ---------- */

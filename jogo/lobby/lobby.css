@@ -292,6 +292,8 @@
 #lPerfil b {
   display: block;
   max-width: 210px;
+  margin: -3px 0 -2px;
+  padding: 3px 0 5px; /* sem isto o corte da caixa comia a perna do g e do j */
   font: 800 24px/1 var(--titulo);
   letter-spacing: 0.01em;
   overflow: hidden;
@@ -459,7 +461,8 @@
   background: linear-gradient(90deg, #070a0ee0 24%, #070a0e00 70%);
 }
 #lArma :is(b, small),
-#lOferta :is(b, small, span) {
+#lOferta :is(b, small, span),
+#lOfertaVez {
   position: absolute;
   z-index: 1;
 }
@@ -498,6 +501,21 @@
   align-items: center;
   gap: 8px;
   font-size: 15px;
+}
+#lOferta #lOfertaVez {
+  right: 10px;
+  bottom: 9px;
+  display: flex;
+  gap: 4px;
+}
+#lOfertaVez i {
+  width: 14px;
+  height: 3px;
+  background: #ffffff66;
+  transition: background 0.3s;
+}
+#lOfertaVez .agora {
+  background: var(--sinal);
 }
 #lOferta .moeda {
   position: static;
