@@ -7,7 +7,7 @@ export const NIVEIS = {
     nome: 'Baixo',
     fps: 30,
     nitidez: 1.15, // pontos por pixel da página
-    msaa: false,
+    msaa: true, // as placas de celular alisam as bordas quase de graça
     pacote: 'baixo', // qual lista de arquivos baixa
     normalMeia: false, // os arquivos leves já vêm com o relevo reduzido
     solMapa: 1024, // sombra do sol sobre o mapa: desenhada uma vez só
@@ -31,7 +31,7 @@ export const NIVEIS = {
     nome: 'Médio',
     fps: 60,
     nitidez: 1.5,
-    msaa: false,
+    msaa: true,
     pacote: 'medio',
     normalMeia: true,
     solMapa: 2048,

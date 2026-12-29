@@ -9,18 +9,18 @@ const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BAIXO = /^(hips|t
 const soPecas = (c) => new T.AnimationClip(c.name, c.duration, c.tracks.filter((t) => t.name.startsWith('eixo_')));
 /** o que muda de uma arma para outra. Como cada uma é segura e recarregada está em acoes.js e em dados/pegadas.json */
 export const ARMAS = [
-  { id: 'm4a1mk2', nome: 'M4A1 MK2', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179], capa: '#ff9a4a', reticulo: 0 },
-  { id: 'ak47dragao', nome: 'AK-47 Dragão', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
-  { id: 'akcristal', nome: 'AK Dragão de Cristal', curto: 'AK de Cristal', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada', cristal: true },
-  { id: 'akm', nome: 'AKM', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
-  { id: 'scarl', nome: 'SCAR-L', calibre: '5,56 mm', cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada', atras: 0.23 },
-  { id: 'parafal', nome: 'ParaFAL', calibre: '7,62 mm', cad: 0.09, auto: true, tiros: 20, som: 0.74, tiro: 'Rajada' },
-  { id: 'mp5a3', nome: 'MP5A3', calibre: '9 mm', cad: 0.075, auto: true, tiros: 30, som: 1.25, tiro: 'Rajada' },
-  { id: 'ump45', nome: 'UMP45', calibre: '.45', cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada', atras: 0.24 },
-  { id: 'rem870', nome: 'Remington 870', calibre: 'calibre 12', cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
-  { id: 'puma', nome: 'Rossi Puma', calibre: '.38', cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
-  { id: 'awm', nome: 'AWM', calibre: '.338', cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184], capa: '#8a6bff', reticulo: 1 },
-  { id: 'glock17', nome: 'Glock 17', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4, atras: 0.34 },
+  { id: 'm4a1mk2', nome: 'Carcará', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada', luneta: 4, lente: [-0.151, 0.071, 0.0176], ocular: [-0.1562, 0.0179], capa: '#ff9a4a', reticulo: 0 },
+  { id: 'ak47dragao', nome: 'Dragão Supremo', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
+  { id: 'akcristal', nome: 'Dragão de Cristal', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada', cristal: true, claro: 2.4 },
+  { id: 'akm', nome: 'Sertão', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.1, auto: true, tiros: 30, som: 0.82, tiro: 'Rajada' },
+  { id: 'scarl', nome: 'Onça', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.1, auto: true, tiros: 30, som: 0.96, tiro: 'Rajada', atras: 0.23 },
+  { id: 'parafal', nome: 'Boitatá', classe: 'Fuzil', calibre: '7,62 mm', cad: 0.09, auto: true, tiros: 20, som: 0.74, tiro: 'Rajada' },
+  { id: 'mp5a3', nome: 'Quati', classe: 'Submetralhadora', calibre: '9 mm', cad: 0.075, auto: true, tiros: 30, som: 1.25, tiro: 'Rajada' },
+  { id: 'ump45', nome: 'Caititu', classe: 'Submetralhadora', calibre: '.45', cad: 0.1, auto: true, tiros: 25, som: 1.1, tiro: 'Rajada', atras: 0.24 },
+  { id: 'rem870', nome: 'Bacamarte', classe: 'Escopeta', calibre: 'calibre 12', cad: 1.0, tiros: 7, som: 0.55, tiro: 'Atirar e bombear', cicla: 'eixo_telha', cartucho: true, chumbos: 9 },
+  { id: 'puma', nome: 'Boiadeira', classe: 'Carabina', calibre: '.38', cad: 1.25, tiros: 10, som: 0.9, tiro: 'Atirar e recarregar', direita: 'eixo_alavanca', cartucho: true },
+  { id: 'awm', nome: 'Suindara', classe: 'Precisão', calibre: '.338', cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184], capa: '#8a6bff', reticulo: 1 },
+  { id: 'glock17', nome: 'Mutuca', classe: 'Pistola', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4, atras: 0.34 },
 ];
 /** o modelo sai com os nomes de osso que a Unity reconhece; aqui dentro eles são curtos */
 const OSSO = { Hips: 'hips', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head' }; for (const [l, s] of [['Left', 'L'], ['Right', 'R']]) for (const [a, b] of [['Shoulder', 'clavicle'], ['UpperArm', 'upperarm'], ['LowerArm', 'forearm'], ['Hand', 'hand'], ['UpperLeg', 'thigh'], ['LowerLeg', 'shin'], ['Foot', 'foot'], ['Toes', 'toes']]) OSSO[l + a] = `${b}_${s}`;
@@ -58,7 +58,7 @@ export class Operador {
       const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(I); const m = new T.SkinnedMesh(n, v.material); v.parent.add(m); m.position.copy(v.position); m.quaternion.copy(v.quaternion); m.scale.copy(v.scale); m.bind(v.skeleton, v.bindMatrix); m.frustumCulled = false; m.visible = false; L.push(m);
     }
   }
-  /** a pistola que está na mão é a própria Glock do arsenal */
+  /** a pistola que está na mão é a própria pistola do arsenal */
   get glock() { return !!(this.info?.pistola && this.w?.pistola); }
   veste(o) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; const M = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => { if (!m.userData.luz) { if (/^(OPERADOR|BRACOS)/.test(m.name)) m.userData.roupa = this.roupa; comLuz(m, this.uni, true); m.userData.luz = true; } return m; }); this.vivos.push(...M); o.layers.enable(1); }
   /** roupa do corpo e dos braços da primeira pessoa */
@@ -68,7 +68,7 @@ export class Operador {
   /** põe outra arma na mão; vazia = sem munição, com o ferrolho preso atrás */
   poeArma(info, gltf, vazia = false) {
     let w = this.armas.get(info.id);
-    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) { for (const m of [o.material].flat()) if (!m.transparent) { comTom(m, 2.4); if (info.cristal && !m.userData.cristal) poeEnergia(m, /_CRISTAL$/.test(m.name)); } this.veste(o); } }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, soPecas(c)])), pistola: !!info.pistola }; for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); if (info.cristal) w.pentes = doisPentes(w, (o) => this.veste(o)); this.armas.set(info.id, w); }
+    if (!w && gltf) { const g = gltf.scene, n = {}; g.traverse((o) => { n[o.name] = o; if (o.isMesh) { for (const m of [o.material].flat()) if (!m.transparent) { comTom(m, info.claro ?? 1.15); if (info.cristal && !m.userData.cristal) poeEnergia(m, /_CRISTAL$/.test(m.name)); } this.veste(o); } }); const d = n.soquete_mao_direita ? n.soquete_mao_direita.position : new T.Vector3(-0.18, -0.08, 0); w = { g, n, d: d.clone(), rep: {}, mix: new T.AnimationMixer(g), cl: new Map(gltf.animations.map((c) => [c.name, soPecas(c)])), pistola: !!info.pistola }; for (const k in n) if (k.startsWith('eixo_') && !k.endsWith('_malha')) w.rep[k] = { p: n[k].position.clone(), q: n[k].quaternion.clone() }; this.pente2(w); if (info.cristal) w.pentes = doisPentes(w, (o) => this.veste(o)); this.armas.set(info.id, w); }
     if (!w) return false; this.arma.clear(); this.w = w; this.info = info; w.g.position.copy(w.d).negate(); this.arma.add(w.g); w.mix.stopAllAction(); this.propria = 0; this.solta(); const d = this.pegadas?.[info.id]; if (d) this.manejo.usa(info.id, d, vazia); return true;
   }
   /** volta as peças da arma ao lugar */

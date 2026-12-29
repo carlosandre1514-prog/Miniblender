@@ -105,7 +105,8 @@ export class Fotos {
     cais.cam = cam;
     cais.estudio(this.centro);
     cais.sombraPropria();
-    cais.poeira.visible = false;
+    const pinga = cais.pingo.visible;
+    cais.poeira.visible = cais.pingo.visible = false;
     r.setRenderTarget(null);
     r.setViewport(0, 0, w / pr, h / pr);
     r.setScissor(0, 0, w / pr, h / pr);
@@ -124,6 +125,7 @@ export class Fotos {
     // tudo de volta como estava
     [op.raiz.visible, op.arma.visible, cais.abreH, cais.cam] = antes;
     cais.poeira.visible = true;
+    cais.pingo.visible = pinga;
     cais.ilumina(uni, cais.mostraArma);
     uni.uAmb.value.setScalar(antes[4]);
     if (!skin) {

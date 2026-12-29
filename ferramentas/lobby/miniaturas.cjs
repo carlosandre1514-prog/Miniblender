@@ -124,8 +124,8 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
   const armas = (await F(() => window.doca.ARMAS.map((a) => a.id))).filter(
     (id) => !process.env.ARMAS || process.env.ARMAS.split(',').includes(id),
   );
-  /** cristal e osso são claros e têm luz própria: com a luz das outras eles estouram */
-  const LUZ = { akcristal: 0.1 };
+  /** o metal polido devolve muita luz, e cristal e osso têm luz própria: cada uma pede menos estúdio */
+  const LUZ = { akcristal: 0.1, ak47dragao: 0.42 };
   for (const id of armas) {
     if (!quer('arma')) continue;
     await F(async (id) => {
@@ -205,7 +205,7 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
         z.imageSmoothingQuality = 'high';
         z.drawImage(o, 0, 0, 320, 128);
         return q.toDataURL('image/webp', 0.86);
-      }, LUZ[id] ?? 1),
+      }, LUZ[id] ?? 0.46),
     );
   }
   await p.close();

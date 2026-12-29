@@ -435,7 +435,7 @@ export class Cais {
     this.U.uChuva.value = H.chuva;
     this.foco.U.uBrilho.value = H.brilho;
     if (this.raio) this.raio.visible = H.raio > 0.02;
-    if (this.pingo) this.pingo.visible = H.chuva > 0.02;
+    if (this.pingo) this.pingo.visible = this.chove;
     this.U.uSombraD.value.fromArray(H.sombra).normalize();
     this.foco.U.uTom.value.fromArray(H.tom);
     this.foco.U.uSombra.value.fromArray(H.escuro);
@@ -725,6 +725,10 @@ export class Cais {
     this.avisa('ar', { p: V().copy(o).addScaledVector(d, 40) });
   }
 
+  /** a garoa cai lá fora: na bancada da oficina, não */
+  get chove() {
+    return this.H.chuva > 0.02 && !this.mostraArma;
+  }
   get mostraArma() {
     return !!VISTAS[this.pagina]?.arma;
   }
@@ -738,6 +742,7 @@ export class Cais {
       this.kV = this.mostraArma ? 1 : 0;
       this.giro = this.mostraArma ? 0 : POSE;
       this.vGiro = 0;
+      if (this.pingo) this.pingo.visible = this.chove;
     }
   }
 
@@ -779,7 +784,7 @@ export class Cais {
       const b = this.J.lugar.bancada,
         larg = this.compArma ?? 0.95;
       c = [b[0], b[1], b[2]];
-      d = (larg * F) / min(L.w * alvo.larg, L.h * 1.5) / this.zoomA;
+      d = (larg * F) / min(L.w * alvo.larg, L.h * 2.05) / this.zoomA;
     } else {
       c = [0, mis(alvo.alvo, 1.6, min(1, z * 0.9)), 0];
       d = (alvo.cabe * F) / (L.h * this.zoomA);

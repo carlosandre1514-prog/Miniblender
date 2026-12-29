@@ -16,18 +16,31 @@
 <div id="noite" hidden></div>
 <div id="hud" hidden>
   <div id="canto"><canvas id="mini" width="300" height="250" aria-label="Minimapa"></canvas><b id="lugar">Base de ataque</b></div>
-  <i id="mira"><s></s><s></s><s></s><s></s></i>
-  <nav id="topo"><button id="bVista">3ª pessoa</button><button id="bArmas">Armas</button><button id="bAnim">Animações</button><button id="bMais">Ajustes</button><button id="bMenu">Menu</button></nav>
-  <div id="municao"><span id="nomeArma">M4A1 MK2</span><b id="tiros">30</b><small id="pente">/ 30</small></div>
-  <div id="placar"></div>
+  <canvas id="bussola" width="640" height="60" aria-hidden="true"></canvas>
+  <p id="treino"><span><small>Alvos</small><b id="nAlvos">0</b></span><span><small>Precisão</small><b id="nPrecisao">0%</b></span><span><small>Moedas</small><b id="nMoedas">0</b></span></p>
+  <i id="mira"><s></s><s></s><s></s><s></s><u></u></i>
+  <i id="acerto" aria-hidden="true"><s></s><s></s><s></s><s></s></i>
+  <nav id="topo">
+    <button id="bVista" aria-label="Trocar entre primeira e terceira pessoa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg><small id="vistaDiz">3ª</small></button>
+    <button id="bMais" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+    <button id="bMenu" aria-label="Sair para a tela inicial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M15 7.500l4.500 4.500-4.500 4.500M19 12H9"/></svg></button>
+  </nav>
+  <div id="placar" role="status"></div>
+  <div id="pontos" aria-hidden="true"></div>
+  <b id="falta" hidden></b>
+  <div id="vagas">
+    <button id="vArma" aria-label="Escolher a arma"><i class="silhueta"></i><b id="nomeArma">Carcará</b><span><b id="tiros">30</b><small id="pente">30</small></span></button>
+    <button id="vOutra" aria-label="Pegar a outra arma"><i class="silhueta"></i><b id="nomeOutra">Mutuca</b></button>
+  </div>
   <div id="toque">
     <div id="alav"><i></i></div>
-    <button id="tFogo" aria-label="Atirar"><svg viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="6"/></svg></button>
-    <button id="tMira" aria-label="Mirar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h5M15 12h5M12 15v5"/></svg></button>
-    <button id="tPula" aria-label="Pular"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button>
-    <button id="tAgacha" aria-label="Agachar"><svg viewBox="0 0 24 24"><path d="M12 4v11M6 9l6 6 6-6M5 20h14"/></svg></button>
-    <button id="tRecarrega" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg></button>
-    <button id="tNoite" aria-label="Visão noturna"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="13" r="4"/><circle cx="16.5" cy="13" r="4"/><path d="M11 11h2M12 11V5"/></svg></button>
+    <button id="tFogo2" aria-label="Atirar"><svg viewBox="0 0 32 32"><path transform="rotate(45 16 16)" d="M16 2.500c2.600 2.400 4 5.400 4 8.600V13h-8v-1.900c0-3.200 1.400-6.200 4-8.600zM12 14.500h8V26h-8zM11.200 27.200h9.600V30h-9.600z"/></svg></button>
+    <button id="tFogo" aria-label="Atirar"><svg viewBox="0 0 32 32"><path transform="rotate(45 16 16)" d="M16 2.500c2.600 2.400 4 5.400 4 8.600V13h-8v-1.900c0-3.200 1.400-6.200 4-8.600zM12 14.500h8V26h-8zM11.200 27.200h9.600V30h-9.600z"/></svg></button>
+    <button id="tMira" aria-label="Mirar"><svg viewBox="0 0 32 32" class="linha"><circle cx="16" cy="16" r="9.500"/><path d="M16 2.500v9M16 20.500v9M2.500 16h9M20.500 16h9"/><circle cx="16" cy="16" r=".8"/></svg></button>
+    <button id="tPula" aria-label="Pular"><svg viewBox="0 0 32 32"><circle cx="19.500" cy="5.200" r="3.100"/><path d="M10.500 9.300l7.600-.5c1.900-.1 3.300 1.100 3.500 2.900l.5 5 4.700 1.700-1 2.900-6.100-2-1-3.100-2.300 2.900 3.200 3.100-2 7.200-3-.8 1.500-5.600-4.500-3.500c-1-.8-1.200-2.200-.4-3.300l2.600-3.900-2.300.2-1.900 3.900-2.700-1.300z"/></svg></button>
+    <button id="tAgacha" aria-label="Agachar"><svg viewBox="0 0 32 32"><circle cx="14" cy="7" r="3.200"/><path d="M10.200 12.500c.6-1 1.600-1.600 2.800-1.600h2.400c1 0 1.900.5 2.400 1.300l2.600 4.200 4.600.6-.4 2.900-6.200-.8-1.600-2.300-.6 3 5 2.100c.9.400 1.400 1.200 1.400 2.200V29h-3.100v-3.900l-6.700-1.700-2 5.600H7.500l2.200-7.500c-.5-.6-.7-1.400-.5-2.300z"/></svg></button>
+    <button id="tRecarrega" aria-label="Recarregar"><svg viewBox="0 0 32 32"><path d="M12 9.500h7.500l1.800 13.200-7.600 1z"/><path class="risco" d="M25.700 21.500A11.200 11.200 0 1 1 25 9"/><path d="M27.800 4.500l-.6 7.300-6.700-3z"/></svg></button>
+    <button id="tNoite" aria-label="Visão noturna"><svg viewBox="0 0 32 32"><path d="M13 5h6v5h-6zM5 10.500h22v3H5z"/><path fill-rule="evenodd" d="M10 14.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM22 14.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></button>
   </div>
 </div>
 <section id="folha" hidden><header><h2 id="fTit">Armas</h2><button id="fFecha">Fechar</button></header><div id="fCorpo"></div></section>

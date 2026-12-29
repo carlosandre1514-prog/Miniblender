@@ -101,17 +101,17 @@ export function recarga(id, { vazia = false, faltam = 1 } = {}) {
   if (vazia && M.tapa) {
     // alavanca atrás e travada em cima, antes de mexer no carregador
     r.em(0, 'L', 'alavanca', 0.28).anda(0.3).em(0, 'peca', M.alavanca, [-0.104, 0, 0], 0.15).em(0, 'peca', FERROLHO, [-0.088, 0, 0], 0.15);
-    r.anda(0.15).em(0, 'som', 900, 0.25).em(0.01, 'peca', M.alavanca, [-0.104, 0, 40], 0.08).anda(0.1);
+    r.anda(0.15).em(0, 'som', 'abre', 0.5).em(0.01, 'peca', M.alavanca, [-0.104, 0, 40], 0.08).anda(0.1);
   }
   if (larga && M.solta) {
     // o indicador aperta o retém e o vazio cai sozinho; a outra mão já foi buscar o novo
-    r.em(0.05, 'dedo', 1).em(0, 'L', 'bolsa', 0.34).em(0.16, 'som', 1300, 0.25).em(0.16, 'pente', 'velho', 'arma', 0, [1, 0.12]);
+    r.em(0.05, 'dedo', 1).em(0, 'L', 'bolsa', 0.34).em(0.16, 'som', 'sai', 0.5).em(0.16, 'pente', 'velho', 'arma', 0, [1, 0.12]);
     r.em(0.28, 'pente', 'velho', 'cai', 40).em(0.34, 'dedo', 0).anda(0.36);
   } else {
     r.em(0, 'L', 'velho', 0.28);
     if (M.solta) r.em(0.12, 'dedo', 1);
     r.anda(0.3)
-      .em(0, 'som', 1300, 0.25)
+      .em(0, 'som', 'sai', 0.5)
       .em(0, 'pente', 'velho', 'arma', 0, [1, sai])
       .anda(sai + 0.01)
       .em(0, 'dedo', 0);
@@ -121,23 +121,28 @@ export function recarga(id, { vazia = false, faltam = 1 } = {}) {
         .em(0, 'L', 'fundo', 0.3, CHEIA)
         .anda(0.32)
         .em(0, 'pente', 'velho', 'fora')
-        .em(0, 'som', 260, 0.1)
+        .em(0, 'som', 'pano')
         .em(0.02, 'L', 'bolsa', 0.25)
         .anda(0.29);
   }
   r.em(0, 'pente', 'novo', 'mao').em(0, 'bolso', 0).em(0, 'L', 'boca', 0.35, PORFORA).anda(0.36);
   r.em(0, 'pente', 'novo', 'arma', 1, [0, entra]).em(0, 'L', 'novo', 0.01).anda(entra);
   // bate, encaixa e puxa para baixo para conferir
-  r.em(0, 'som', 1000, 0.3).em(0, 'soco', 0.12, 26, 0).em(0, 'conta', Infinity).em(0.01, 'troca').em(0.07, 'soco', 0, -22, 0).anda(0.13);
+  r.em(0, 'som', 'encaixa', 0.6)
+    .em(0, 'soco', 0.12, 26, 0)
+    .em(0, 'conta', Infinity)
+    .em(0.01, 'troca')
+    .em(0.07, 'soco', 0, -22, 0)
+    .anda(0.13);
   if (!vazia) return r.em(0, 'L', 'guarda', 0.28).em(0.06, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
   if (M.retem) {
     r.em(0, 'L', 'retem', 0.2).anda(0.21);
-    solta(r, 2100).anda(0.05).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
+    solta(r).anda(0.05).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
     return r.em(0.3, 'bolso', 1).fim(0.3);
   }
   if (M.tapa) {
     r.em(0, 'L', 'tapa', 0.26).anda(0.27).em(0, 'L', 'bate', 0.07, CHEIA).anda(0.05).em(0, 'peca', M.alavanca, [0, 0, 0], 0.05);
-    solta(r, 1700).anda(0.08).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
+    solta(r).anda(0.08).em(0, 'L', 'guarda', 0.27).em(0.05, 'postura', null);
     return r.em(0.3, 'bolso', 1).fim(0.3);
   }
   if (M.alavanca) {
@@ -145,17 +150,17 @@ export function recarga(id, { vazia = false, faltam = 1 } = {}) {
     r.em(0, 'L', 'alavanca', 0.26).em(0.2, 'peca', 'eixo_dobra_alavanca', [0, 0, -80], 0.1).anda(0.3);
     r.em(0, 'peca', M.alavanca, [-0.086, 0, 0], 0.13).anda(0.15).em(0, 'L', 'guarda', 0.28);
     r.em(0.01, 'peca', M.alavanca, [0, 0, 0], 0.05).em(0.02, 'peca', 'eixo_dobra_alavanca', [0, 0, 0], 0.1);
-    return solta(r, 1700).em(0.08, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
+    return solta(r).em(0.08, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
   }
   // a esquerda volta a sustentar a arma e a direita engatilha
   r.em(0, 'L', 'guarda', 0.28).anda(0.2).em(0, 'R', 'ferrolho', 0.26).anda(0.27);
   if (M.giro) return r.em(0, 'clipe', M.ciclo).anda(0.89).em(0, 'R', 'cabo', 0.24).em(0.04, 'postura', null).em(0, 'bolso', 1).fim(0.25);
-  r.em(0, 'peca', FERROLHO, [-0.096, 0, 0], 0.14).em(0.08, 'som', 1100, 0.25).anda(0.16).em(0.012, 'R', 'cabo', 0.24);
-  return solta(r, 1700).em(0.06, 'postura', null).em(0, 'bolso', 1).fim(0.27);
+  r.em(0, 'peca', FERROLHO, [-0.096, 0, 0], 0.14).em(0.04, 'som', 'abre', 0.5).anda(0.16).em(0.012, 'R', 'cabo', 0.24);
+  return solta(r).em(0.06, 'postura', null).em(0, 'bolso', 1).fim(0.27);
 }
 /** o ferrolho vai à frente com a mola */
-const solta = (r, tom) =>
-  r.em(0, 'peca', FERROLHO, [0, 0, 0], 0.045).em(0.03, 'som', tom, 0.3).em(0.03, 'vazia', false).em(0.03, 'soco', 0.1, -14, 0);
+const solta = (r) =>
+  r.em(0, 'peca', FERROLHO, [0, 0, 0], 0.045).em(0, 'som', 'fecha', 0.6).em(0.03, 'vazia', false).em(0.03, 'soco', 0.1, -14, 0);
 function porCartucho(M, r, vazia, faltam) {
   const l = M.mao;
   r.anda(0.04);
@@ -167,7 +172,7 @@ function porCartucho(M, r, vazia, faltam) {
       .anda(0.25);
     r.em(0, l, 'dentro', 0.11, CHEIA)
       .em(0.07, 'bala', 'entra', 0.09)
-      .em(0.12, 'som', 1500, 0.2)
+      .em(0.1, 'som', 'cartucho', 0.5)
       .em(0.12, 'soco', 0, 9, 0)
       .em(0.13, 'conta', 1)
       .anda(0.14);
@@ -177,7 +182,7 @@ function porCartucho(M, r, vazia, faltam) {
 /** a mão volta para a arma e, sem bala na câmara, uma bombada ou uma volta da alavanca põe a primeira lá */
 function fechaCartucho(M, r, vazia) {
   r.em(0, M.mao, M.mao === 'L' ? 'guarda' : 'cabo', 0.27).anda(0.28);
-  if (vazia) r.em(0, 'clipe', M.ciclo).em(0.12, 'som', 700, 0.3).em(0.36, 'som', 900, 0.3).em(0.4, 'vazia', false).anda(0.55);
+  if (vazia) r.em(0, 'clipe', M.ciclo).em(0.1, 'som', 'abre', 0.55).em(0.34, 'som', 'fecha', 0.6).em(0.4, 'vazia', false).anda(0.55);
   return r.em(-0.1, 'postura', null).fim(0.05);
 }
 /** quem municia um por um pode parar no meio e atirar com o que já entrou */
@@ -185,13 +190,13 @@ export const fecha = (id, vazia) => fechaCartucho(MANEJO[id], roteiro(), vazia);
 function daPistola(r, vazia) {
   if (vazia) {
     // o polegar solta o vazio enquanto a esquerda pega o novo no cinto
-    r.em(0.04, 'dedo', 1).em(0, 'L', 'bolsa', 0.32).em(0.14, 'som', 1400, 0.25).em(0.14, 'pente', 'velho', 'arma', 0, [1, 0.1]);
+    r.em(0.04, 'dedo', 1).em(0, 'L', 'bolsa', 0.32).em(0.14, 'som', 'sai', 0.5).em(0.14, 'pente', 'velho', 'arma', 0, [1, 0.1]);
     r.em(0.24, 'pente', 'velho', 'cai', 20).em(0.3, 'dedo', 0).anda(0.34);
   } else {
     r.em(0, 'L', 'velho', 0.26)
       .em(0.12, 'dedo', 1)
       .anda(0.27)
-      .em(0, 'som', 1400, 0.25)
+      .em(0, 'som', 'sai', 0.5)
       .em(0, 'pente', 'velho', 'arma', 0, [1, 0.12])
       .anda(0.13);
     r.em(0, 'dedo', 0)
@@ -207,9 +212,9 @@ function daPistola(r, vazia) {
     .anda(0.33)
     .em(0, 'pente', 'novo', 'arma', 1, [0, 0.11])
     .em(0, 'L', 'novo', 0.01);
-  r.anda(0.11).em(0, 'som', 1000, 0.3).em(0, 'soco', 0.06, 40, 0).em(0, 'conta', Infinity).em(0.01, 'troca').anda(0.09);
+  r.anda(0.11).em(0, 'som', 'encaixa', 0.6).em(0, 'soco', 0.06, 40, 0).em(0, 'conta', Infinity).em(0.01, 'troca').anda(0.09);
   // o polegar direito solta o ferrolho enquanto a esquerda volta
-  if (vazia) solta(r, 1900);
+  if (vazia) solta(r);
   return r.em(0.02, 'L', 'guarda', 0.24).em(0.06, 'postura', null).fim(0.27);
 }
 /** depois do tiro: só o ferrolho de giro pede que a mão largue o cabo. A bomba e a alavanca levam a mão que está nelas */
