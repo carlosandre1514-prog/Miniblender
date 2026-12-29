@@ -2,6 +2,8 @@
 
 Versão para celular (aplicativo Android) do jogo de `jogo/`, feita no Godot 4.7.2 com desenho em Compatibility (GLES3). O mapa, o operador, as armas, os movimentos e os sons são os mesmos do jogo do navegador, levados para o motor; a tela inicial, o portão, o estúdio das armas e o controle de fluidez são novos daqui.
 
+Duas regras de quem é dono do jogo: a partida é **só em primeira pessoa** (nada de botão, ajuste ou câmera de fora; o operador inteiro só aparece na tela inicial), e as armas podem ter **nome real quando a lei deixa**: as que têm nome militar usam ele (M4A1, AKM, ParaFAL, MK16, L115A3); as que só têm marca de fábrica ficam com nome nosso. Nenhuma leva marca ou logotipo de fabricante.
+
 ## Onde está cada coisa
 
 | Pasta | O que tem |
@@ -15,14 +17,27 @@ Versão para celular (aplicativo Android) do jogo de `jogo/`, feita no Godot 4.7
 | `jogo/perfil.gd`, `itens.json` | moedas, itens, ofertas do dia e ajustes, guardados em `user://perfil.json` |
 | `jogo/nivel.gd`, `fluidez.gd` | níveis baixo, médio e alto; nitidez e quadros que se ajustam sozinhos |
 | `luz/` | os desenhos de luz (shaders) |
-| `dados/` | o que é gerado: malhas, texturas, movimentos, luz, sons e figuras |
+| `dados/` | o que é gerado: malhas, texturas, movimentos, luz, sons e figuras (fica fora do git, veja abaixo) |
 | `ferramentas/` | scripts que montam `dados/` e que jogam sozinhos para conferir |
+
+## Começar numa máquina nova
+
+`dados/` não está no git, porque já vai inteiro dentro do aplicativo pronto, em `aplicativo/Doca7.apk`. Para trabalhar, tire de lá:
+
+    unzip -q aplicativo/Doca7.apk 'assets/dados/*' -d /tmp/doca7 && cp -r /tmp/doca7/assets/dados godot/
+    godot --headless --path godot --import
+
+O motor é o Godot 4.7.2 normal (sem C#), dos lançamentos de `godotengine/godot` no GitHub.
 
 ## Rodar e conferir
 
     godot --path godot
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- nivel=medio pagina=arsenal espera=20 foto=/tmp/a.png
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- partida nivel=baixo arma=akm mira atira=8 foto=/tmp/b.png
+
+Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das doze armas, alvos, pausa, resultado):
+
+    godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
 
 Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de criar um arquivo com `class_name`, rode `godot --headless --path godot --import` uma vez.
 
@@ -32,13 +47,14 @@ Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de cria
 2. Com o jogo do navegador aberto e a partida começada, rode nele `ferramentas/godot/pagina.js` e depois `luz.js`: os dois mandam operador, armas, movimentos, sombra e reflexos por POST para `http://127.0.0.1:5601/<nome>`, que deve guardar cada um em `<sai>/<nome>`.
 3. `python3 ferramentas/godot/sons.py <sai>` calcula os sons e `python3 ferramentas/godot/planta.py <sai> godot/efeitos/planta.png` a planta do minimapa.
 4. `godot --headless --path godot --script res://ferramentas/monta.gd -- <sai>` monta tudo em `dados/` (dá para pedir só uma parte: `mapa`, `operador`, `armas`, `movimentos`, `luz`, `resto`, `sons`).
-5. `ferramentas/visao.gd` calcula o que se vê de cada canto (só precisa quando o mapa muda; leva alguns minutos).
-6. `ferramentas/fotos.gd` e `ferramentas/godot/fotos.py` fazem as fotos dos cartões; `ferramentas/godot/icone.py`, o ícone.
+5. `python3 ferramentas/godot/aperta.py` comprime texturas e reflexos. **Não pule:** o jogo só abre os reflexos neste formato.
+6. `ferramentas/visao.gd` e `ferramentas/raios.c` descobrem o que se vê de cada canto, para o jogo não desenhar o que está atrás das paredes (só quando o mapa muda; os quatro comandos estão no começo de `visao.gd`). `ferramentas/ve_visao.gd` confere se nada some.
+7. `ferramentas/fotos.gd` e `ferramentas/godot/fotos.py` fazem as fotos dos cartões; `ferramentas/godot/icone.py`, o ícone.
 
 ## Gerar o aplicativo
 
 Precisa dos modelos de exportação do Godot 4.7.2, de um Java 17 ou mais novo e, nas preferências do editor, `android_sdk_path` com `platform-tools/adb` e `build-tools/<versão>/apksigner`. A chave que assina o aplicativo não fica aqui: ela é passada por `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` e `_PASSWORD`. Com uma chave diferente da anterior, o celular só instala depois de remover a versão antiga.
 
-    godot --headless --path godot --export-release Android Doca7.apk
+    godot --headless --path godot --export-release Android aplicativo/Doca7.apk
 
-A cada versão nova, aumente `version/code` em `export_presets.cfg`.
+A cada versão nova, aumente `version/code` em `export_presets.cfg`. O arquivo tem que ficar abaixo de 100 MiB, que é o limite do GitHub. Para testar o mesmo pacote sem celular: `--export-pack Android doca7.pck` e abra o `doca7.pck` ao lado do `linux_release.x86_64` dos modelos de exportação.

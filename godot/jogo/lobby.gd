@@ -714,7 +714,7 @@ func _pg_arsenal() -> void:
 	_refaz = func():
 		_limpa(g)
 		for q in Perfil.PINTURAS:
-			_carta(g, Vector2(182, 92), {item = q}, _escolhe.bind(q))
+			_carta(g, Vector2(182, 89), {item = q}, _escolhe.bind(q))
 	_refaz.call()
 	# as doze, em fila
 	var h := HBoxContainer.new()
