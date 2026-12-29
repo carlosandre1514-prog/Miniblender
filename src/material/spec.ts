@@ -312,4 +312,5 @@ const PHYS = [
   'gem',
   'gemColor',
   'gemSize',
+  'gemGlow',
 ];

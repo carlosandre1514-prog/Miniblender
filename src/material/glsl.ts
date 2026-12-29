@@ -1,3 +1,5 @@
+import { GEMA_LIB } from './gema.ts';
+
 /** Biblioteca GLSL disponível para qualquer camada de material. Coordenadas em metros. */
 export const LIB = /* glsl */ `
 struct Surf { vec3 color; float rough; float metal; float height; vec3 emit; float alpha; float coat; };
@@ -49,6 +51,7 @@ float luma(vec3 c){ return dot(c, vec3(0.2126,0.7152,0.0722)); }
 vec3 ramp3(vec3 a, vec3 b, vec3 c, float t){ return t<0.5?mix(a,b,t*2.0):mix(b,c,t*2.0-1.0); }
 vec2 rot2(vec2 p, float deg){ float a=radians(deg), c=cos(a), s=sin(a); return mat2(c,s,-s,c)*p; }
 Surf mixSurf(Surf a, Surf b, float t){ return Surf(mix(a.color,b.color,t), mix(a.rough,b.rough,t), mix(a.metal,b.metal,t), mix(a.height,b.height,t), mix(a.emit,b.emit,t), mix(a.alpha,b.alpha,t), mix(a.coat,b.coat,t)); }
-`;
+
+${GEMA_LIB}`;
 /** nomes para o guia */
 export const LIB_DOC = `noise(p) fbm(p[,oct]) -1..1 · ridge(p,oct) 0..1 · cells(p)->vec4(dist,dist2,borda,id) · dots(p)->vec2(dist,id) pontos soltos · warp(p,amt,freq) · scratches(vec2,dens,larg) · bricks(vec2,tam,junta)->(local.xy,dist junta,id) · hexes(vec2)->(local.xy,borda,id) · weave(vec2)->(altura,fio) · hash(x) hash2 hash3 · fine(tamanho)->0..1 apaga detalhe menor que o texel · line(dist,meia largura) 0..1 linha sem serrilhado · sat remap(x,a,b) tint(cor,hue,sat,val) hsv ramp3(a,b,c,t) rot2(p,graus) luma`;

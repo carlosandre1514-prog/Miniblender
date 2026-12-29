@@ -187,7 +187,7 @@ function bend(G: P3[], keep: boolean[], step: number, loop: boolean): { G: P3[];
  * Peça facetada com as arestas onde você quer: joia lapidada, lâmina, garra, placa de armadura.
  * outline: [x, y, quanto a borda se solta do chão]; ridges: linhas [x, y, altura acima do chão] que viram arestas vivas;
  * sem a altura, a aresta sobe `rise` por milímetro de distância até a borda.
- * Uma linha pode começar ou terminar num ponto do contorno (mesmas coordenadas). Deitada no plano xy, voltada para +z.
+ * Uma linha pode começar ou terminar no contorno, num canto ou no meio de um lado. Deitada no plano xy, voltada para +z.
  * Guarda nas máscaras `rim` e `ridge` a distância até a borda e até a aresta, como o chisel; na parede `rim` é negativa.
  */
 export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[][] = [], o: GemcutOpts = {}): Mesh {
@@ -225,8 +225,29 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
     });
     loops.push(ids);
   };
-  addLoop(outline, true);
-  for (const h of o.holes ?? []) addLoop(h, false);
+  // aresta que nasce no meio de um lado da borda: esse lado ganha o ponto, senão sobraria uma fresta ali
+  const edges = [outline, ...(o.holes ?? [])].map((L) => Array.from(L)),
+    lines = ridges.map((R) =>
+      Array.from(R, (p, k) => {
+        if (k && k < R.length - 1) return p;
+        for (const L of edges)
+          for (let i = 0; i < L.length; i++) {
+            const a = L[i],
+              b = L[(i + 1) % L.length],
+              ex = b[0] - a[0],
+              ey = b[1] - a[1],
+              l = Math.hypot(ex, ey) || 1,
+              t = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l;
+            if (Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(p[0] - b[0], p[1] - b[1])) < 1e-3) return p;
+            if (t <= 0.02 || t >= l - 0.02 || Math.abs((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / l > 0.06) continue;
+            const q = [a[0] + (ex * t) / l, a[1] + (ey * t) / l, lerp(a[2] ?? 0, b[2] ?? 0, t / l)];
+            L.splice(i + 1, 0, q);
+            return [q[0], q[1]];
+          }
+        return p;
+      }),
+    );
+  edges.forEach((L, i) => addLoop(L, !i));
   const near = (x: number, y: number) => P.findIndex((p) => Math.abs(p[0] - x) < 1e-3 && Math.abs(p[1] - y) < 1e-3),
     dist = (p: ArrayLike<number>, E: [number, number][]) => {
       let d = Infinity;
@@ -242,7 +263,7 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
       const h = rise * dist(p, rims);
       return wall + (cap === Infinity ? h : cap * (1 - Math.exp(-h / cap)));
     };
-  for (const R of ridges) {
+  for (const R of lines) {
     let G = R.map((p) => [p[0], p[1], p[2] ?? auto(p)] as P3);
     // a linha que nasce no contorno começa na altura dele
     G = G.map((p) => {
@@ -297,7 +318,48 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
         ? add(p[0], p[1], g + p[2], dist(p, rims), 0)
         : add(p[0], p[1], g + lift[i] + (twin ? lerp(wall / 2, wall, w[i]) : wall * w[i]), 0, crests.length ? dist(p, crests) : 99);
     });
-  for (const [a, b, c] of T) F.push([top[a], top[b], top[c]]);
+  /**
+   * As máscaras são interpoladas dentro de cada triângulo. Um lado que não é aresta, mas liga dois pontos de aresta, sairia riscado:
+   * ganha um ponto no meio com a distância certa. Faceta cercada só por arestas ganha um ponto no centro. A forma não muda.
+   */
+  const facets = (tris: number[][], id: number[]) => {
+    const key = (a: number, b: number) => (a < b ? a + ',' + b : b + ',' + a),
+      R = new Set(rims.map(([a, b]) => key(id[a], id[b]))),
+      K = new Set(crests.map(([a, b]) => key(id[a], id[b]))),
+      M = new Map<string, number>(),
+      zero = (m: number[], ...v: number[]) => v.every((i) => m[i] < 1e-6),
+      put = (v: number[], k: number[]) => {
+        const s = k[0] + k[1] + (k[2] ?? 0),
+          q = [0, 1, 2].map((j) => v.reduce((a, i, n) => a + X[3 * i + j] * k[n], 0) / s);
+        return add(q[0], q[1], q[2], dist(q, rims), crests.length ? dist(q, crests) : 99);
+      },
+      mid = (a: number, b: number) => {
+        const k = key(a, b);
+        if (R.has(k) || (!zero(rim, a, b) && (K.has(k) || !zero(ridge, a, b)))) return -1;
+        if (!M.has(k)) M.set(k, put([a, b], [1, 1]));
+        return M.get(k)!;
+      },
+      side = (a: number, b: number) => Math.hypot(X[3 * a] - X[3 * b], X[3 * a + 1] - X[3 * b + 1], X[3 * a + 2] - X[3 * b + 2]),
+      done = (a: number, b: number, c: number) => {
+        if (!zero(rim, a, b, c) && !zero(ridge, a, b, c)) return void F.push([a, b, c]);
+        const m = put([a, b, c], [side(b, c), side(c, a), side(a, b)]);
+        F.push([a, b, m], [b, c, m], [c, a, m]);
+      };
+    for (let [a, b, c] of tris) {
+      let m = [mid(a, b), mid(b, c), mid(c, a)];
+      const n = m.filter((v) => v >= 0).length;
+      // gira até o lado partido ficar no começo (com dois partidos, o inteiro fica no fim)
+      while (n && n < 3 && (m[0] < 0 || (n === 2 && m[2] >= 0))) [a, b, c, m] = [b, c, a, [m[1], m[2], m[0]]];
+      if (!n) done(a, b, c);
+      else if (n === 1) (done(a, m[0], c), done(m[0], b, c));
+      else if (n === 2) (done(m[0], b, m[1]), done(a, m[0], m[1]), done(a, m[1], c));
+      else (done(a, m[0], m[2]), done(m[0], b, m[1]), done(m[2], m[1], c), done(m[0], m[1], m[2]));
+    }
+  };
+  facets(
+    T.map((t) => t.map((v) => top[v])),
+    top,
+  );
   const down = P.map((p, i) => {
     if (kind[i]) return -1;
     const g = on(p[0], p[1]);
@@ -314,7 +376,10 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
   if (twin) {
     // o outro lado é o reflexo no plano do meio da parede
     const under = P.map((p, i) => (kind[i] ? add(p[0], p[1], on(p[0], p[1]) + wall - p[2], rim[top[i]], 0) : down[i]));
-    for (const [a, b, c] of T) F.push([under[a], under[c], under[b]]);
+    facets(
+      T.map(([a, b, c]) => [under[a], under[c], under[b]]),
+      under,
+    );
   } else if (o.back !== 'none') {
     // o fundo só usa os pontos da borda, para não furar o chão
     const E: number[][] = [],
