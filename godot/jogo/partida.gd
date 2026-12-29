@@ -32,7 +32,6 @@ var p := NASCE
 var v := Vector3.ZERO
 var yaw := PI
 var pitch := 0.0
-var corpo := PI
 var no_chao := true
 var alto := 1.78
 var agachado := false
@@ -40,7 +39,6 @@ var mirando := false
 var correndo := false
 var fogo := false
 var soltou := true
-var primeira := false
 var noite := false
 var mira := 0.0
 var veloz := 0.0
@@ -55,7 +53,6 @@ var _atirou := -9.0
 var _pulo := -9.0
 var _passos := 0.0
 var _tipo := "concreto"
-var _virando := false
 var _dentro := false
 var _corpo: CharacterBody3D
 var _forma: CapsuleShape3D
@@ -82,8 +79,6 @@ var _vp := 0.0
 var _queda := 0.0
 var _abre := 60.0
 var _olho_y := 1.66
-var _alto3 := 1.52
-var _dist := 2.35
 var _solta_pente := false
 
 func prepara(niv: Dictionary) -> void:
@@ -123,9 +118,7 @@ func prepara(niv: Dictionary) -> void:
 func aquece() -> void:
 	p = NASCE
 	yaw = PI
-	op.visao(true)
-	primeira = true
-	cam.make_current()
+	_chega()
 	alvos.hora(mundo)
 	quadro(0.016)
 	_ilumina(0.016, true)
@@ -144,7 +137,6 @@ func aquece() -> void:
 		quadro(0.016)
 		await get_tree().process_frame
 	fx.limpa_marcas()
-	primeira = false
 	mira = 0.0
 	sai()
 
@@ -306,7 +298,7 @@ func atira() -> void:
 	_acha_boca()
 	if cristal:
 		_clarao = 1.0
-		fx.lasca(_boca, dir, 6, 7.0 if primeira else 5.0, 0.42, 0.0085, 0.42)
+		fx.lasca(_boca, dir, 6, 7.0, 0.42, 0.0085, 0.42)
 	var luz := _luz_do_lugar()
 	var pegou := false
 	var chumbos := int(arma.get("chumbos", 1))
@@ -321,7 +313,7 @@ func atira() -> void:
 			_acertou(al)
 			som.bate("alvo", fim, al.t)
 			fx.faisca(fim - d * 0.03, -d, 9, cristal)
-		elif h and (primeira or fim.distance_to(_boca) > 0.4):
+		elif h:
 			fx.impacto(fim, h.n, h.tipo, cristal, luz * (0.55 + 0.45 * maxf(0, h.n.dot(mundo.sol))))
 			if cristal:
 				fx.lasca(fim, h.n, 5, 2.6, 0.9, 0.013, 0.6)
@@ -332,8 +324,8 @@ func atira() -> void:
 	if pegou:
 		ganho.pegou += 1
 	tela.treino(ganho)
-	fx.dispara(arma.classe, cristal, 0.8 if primeira else 1.0)
-	fx.fumaca(_boca, dir, 0.17 if primeira else 0.26, 0.4 if chumbos > 1 else 0.25, 1.7, 0.75, Color("#c9b4ff") if cristal else Color.WHITE)
+	fx.dispara(arma.classe, cristal, 0.8)
+	fx.fumaca(_boca, dir, 0.17, 0.4 if chumbos > 1 else 0.25, 1.7, 0.75, Color("#c9b4ff") if cristal else Color.WHITE)
 	# o cano sobe; parte volta quando o dedo solta
 	var q := (0.0055 + randf() * 0.004) * forte * (0.7 if mirando else 1.0)
 	pitch = minf(1.35, pitch + q)
@@ -356,12 +348,11 @@ func _acertou(m: Dictionary) -> void:
 	if perfil.aj.vibra:
 		Input.vibrate_handheld(24 if m.cabeca else 10)
 
-## um lugar da arma, visto na primeira pessoa, no lugar do mapa em que ele aparece
+## um lugar da arma na tela, no lugar do mapa em que ele aparece
 func _pra_cena(t: Transform3D) -> Transform3D:
-	if primeira:
-		var q := cam.global_transform.affine_inverse() * t.origin
-		var k := tan(cam.fov * GR / 2) / tan(_abre * GR / 2)
-		t.origin = cam.global_transform * Vector3(q.x * k, q.y * k, q.z)
+	var q := cam.global_transform.affine_inverse() * t.origin
+	var k := tan(cam.fov * GR / 2) / tan(_abre * GR / 2)
+	t.origin = cam.global_transform * Vector3(q.x * k, q.y * k, q.z)
 	return t
 
 func _acha_boca() -> void:
@@ -500,13 +491,6 @@ func gatilho(q: bool) -> void:
 	fogo = q
 	soltou = true
 
-func troca_vista() -> void:
-	primeira = not primeira
-	perfil.ajuste("primeira", primeira)
-	op.visao(primeira)
-	_w_ok = false
-	tela.vista(primeira)
-
 ## arrasto do dedo ou do mouse, em pontos da tela
 func olha(d: Vector2, s := 1.0) -> void:
 	var k: float = 0.0024 * perfil.aj.sens * s
@@ -531,67 +515,36 @@ func vai_para(nome: String) -> void:
 	_olho_y = p.y + 1.65
 
 # ---------- corpo e braços ----------
+## na tela só aparecem os braços e a arma; o corpo acompanha para a sombra no chão sair certa
 func _anima(dt: float) -> void:
 	op.position = p
 	if quer_recarga and op.acao.is_empty():
 		recarrega()
-	var pist: bool = arma.get("pistola", false)
-	var apontando := mirando or fogo or tempo - _atirou < 0.9
-	var aponta: bool = primeira or apontando or agachado or pist
 	var andando := veloz > 0.35
-	var rumo := atan2(v.x, v.z)
-	var d := angle_difference(corpo, yaw)
-	var alvo := yaw
-	if not aponta and andando and acao == "":
-		alvo = rumo
-	elif not aponta and not andando and acao == "":
-		alvo = yaw if absf(d) > 1.0 or _virando else corpo
-	_virando = absf(d) > 0.05 and (_virando or absf(d) > 1.0)
-	corpo += angle_difference(corpo, alvo) * (1.0 if primeira else minf(1, dt * (18 if aponta else 8)))
-	var giro := angle_difference(corpo, rumo) if andando else 0.0
+	var giro := angle_difference(yaw, atan2(v.x, v.z)) if andando else 0.0
 	var re := 1.0
 	if absf(giro) > 1.75: # de costas ele anda para trás
 		giro = wrapf(giro + PI, -PI, PI)
 		re = -1.0
 	giro = clampf(giro, -1.45, 1.45)
-	var b := "Arma baixa"
+	var b := "Mirar pistola" if arma.get("pistola", false) else "Mirar"
 	var vb := 1.0
 	if not no_chao and tempo - _pulo < 1.2:
 		b = "Pular"
 		re = 1.0
 	elif agachado:
 		b = "Agachado mirando"
+	elif andando and correndo:
+		b = "Correr com arma"
+		vb = veloz / 3.3 * 0.92
 	elif andando:
-		if correndo:
-			b = "Correr com arma"
-			vb = veloz / 3.3 * 0.92
-		elif aponta:
-			b = "Andar mirando"
-			vb = veloz / 0.79 * 0.72
-		else:
-			b = "Andar com arma"
-			vb = veloz / 1.2 * 0.82
-	else:
-		b = "Mirar pistola" if pist else "Mirar" if aponta else "Arma baixa"
+		b = "Andar mirando"
+		vb = veloz / 0.79 * 0.72
 	op.anda_com(b, vb * re)
-	op.rotation.y = corpo
-	op.estado = "mira" if primeira or apontando or agachado else "corre" if correndo else "pronta"
+	op.rotation.y = yaw
 	op.giro_pernas += (giro - op.giro_pernas) * minf(1, dt * 9)
 	op.passo += ((minf(1, veloz / (4.5 if correndo else 2.2)) if andando and no_chao and not agachado else 0.0) - op.passo) * minf(1, dt * 8)
-	# sem mirar, só a cabeça segue a câmera, até onde o pescoço vai
-	var y := angle_difference(corpo, yaw) / GR
-	var q := clampf(pitch / GR, -55, 55)
-	if op.estado != "mira":
-		y = clampf(y, -50, 50) * clampf((140 - absf(y)) / 40, 0, 1)
-		q = clampf(q * 0.6, -28, 28)
-	var f := minf(1, dt * (26 if op.estado == "mira" else 9))
-	if primeira:
-		op.olha = Vector2.ZERO
-		op.alto = 0
-		_poe_vista(dt)
-	else:
-		op.alto += ((q if op.estado == "mira" else 0.0) - op.alto) * f
-		op.olha += (Vector2(y, q if op.estado != "mira" else q * 0.35) - op.olha) * f
+	_poe_vista(dt)
 	op.quadro(dt)
 
 func _postura() -> String:
@@ -645,50 +598,28 @@ func _poe_vista(dt: float) -> void:
 	_abre = lerpf(_w[6], 50, k)
 var _yp := 0.0
 
+## os olhos de quem joga: é a única câmera da partida
 func _camera(dt: float) -> void:
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var lado := Vector3(-cos(yaw), 0, sin(yaw))
-	var fov := 72.0
-	_zoom = 1.0
-	if primeira:
-		_bal += dt * (veloz * 2.1 if no_chao else 0.0)
-		var pe := p.y + alto * 0.925
-		var passo := minf(1, veloz / 3) * (1 - mira * 0.8)
-		_olho_y += (pe - _olho_y) * minf(1, dt * 16)
-		if absf(pe - _olho_y) > 0.6:
-			_olho_y = pe
-		cam.position = Vector3(p.x, _olho_y + sin(_bal * 2) * 0.014 * passo, p.z) + lado * (cos(_bal) * 0.01 * passo)
-		fov = lerpf(80.0 if correndo else 74.0, 50, mira)
-		if arma.has("luneta") and mira > 0.6:
-			_zoom = arma.luneta * 0.55
-	else:
-		_alto3 += ((1.12 if agachado else 1.52) - _alto3) * minf(1, dt * 9)
-		var o := Vector3(p.x, p.y + _alto3, p.z)
-		var l := lerpf(0.42, 0.46, mira)
-		var h := _bate(o, lado, l + 0.2)
-		o += lado * (maxf(0, h.t - 0.2) if h else l)
-		var D := lerpf(2.35, 1.15, mira)
-		h = _bate(o, -dir, D + 0.2)
-		var q: float = maxf(0.25, h.t - 0.2) if h else D
-		_dist = q if q < _dist else lerpf(_dist, q, minf(1, dt * 6))
-		cam.position = o - dir * _dist + Vector3(0, 0.1 * (_dist / D), 0)
-		fov = lerpf(74.0 if correndo else 68.0, 50, mira)
-		op.visible = _dist > 0.55
+	_bal += dt * (veloz * 2.1 if no_chao else 0.0)
+	var pe := p.y + alto * 0.925
+	var passo := minf(1, veloz / 3) * (1 - mira * 0.8)
+	_olho_y += (pe - _olho_y) * minf(1, dt * 16)
+	if absf(pe - _olho_y) > 0.6:
+		_olho_y = pe
+	cam.position = Vector3(p.x, _olho_y + sin(_bal * 2) * 0.014 * passo, p.z) + lado * (cos(_bal) * 0.01 * passo)
 	cam.look_at(cam.position + dir)
 	mundo.ve(cam.position)
+	var fov := lerpf(80.0 if correndo else 74.0, 50, mira)
 	if absf(cam.fov - fov) > 0.05:
 		cam.fov = lerpf(cam.fov, fov, minf(1, dt * 14))
-	if primeira:
-		op.visible = true
-		op.segura.global_transform = cam.global_transform * op.camera_dos_bracos.affine_inverse()
-		var a := Vector4(1, tan(cam.fov * GR / 2) / tan(_abre * GR / 2), 0, 0)
-		op.abertura(a)
-		luneta.visao(a)
-	else:
-		op.segura.global_transform = op.global_transform
-		op.segura.visible = op.visible
-		op.abertura(Vector4.ZERO)
-	op.segura.visible = primeira or op.visible
+	_zoom = arma.luneta * 0.55 if arma.has("luneta") and mira > 0.6 else 1.0
+	# os braços e a arma têm abertura própria: não esticam quando a do mapa muda
+	op.segura.global_transform = cam.global_transform * op.camera_dos_bracos.affine_inverse()
+	var a := Vector4(1, tan(cam.fov * GR / 2) / tan(_abre * GR / 2), 0, 0)
+	op.abertura(a)
+	luneta.visao(a)
 
 # ---------- luz ----------
 ## duas luzes que andam com a câmera, na cor do lugar: quanto e de que lado
@@ -717,17 +648,11 @@ func _ilumina(dt: float, ja := false) -> void:
 	if _sonda.is_empty():
 		return
 	var S := _sonda.duplicate()
-	var perto: Vector4
-	if primeira:
-		var f := perfil.freio(arma.id)
-		var g := 1 + 1.2 * f
-		for i in 6:
-			S[i] *= g
-		perto = acende_perto(mundo, 1.05 * f * (0.5 if arma.has("claro") else 1.0), 3.0, _sonda)
-	else:
-		for i in 6:
-			S[i] *= 1.8
-		perto = acende_perto(mundo, 0.9 * (1 + 1.8 * mundo.clima.luzes), 2.8, _sonda)
+	var f := perfil.freio(arma.id)
+	var g := 1 + 1.2 * f
+	for i in 6:
+		S[i] *= g
+	var perto := acende_perto(mundo, 1.05 * f * (0.5 if arma.has("claro") else 1.0), 3.0, _sonda)
 	var r := mundo.reflexo(p + Vector3(0, 1, 0), dt)
 	var q := Vector3(r[2], mundo.nivel_do_reflexo(), 1.0)
 	op.ilumina(S, r, q, perto)
@@ -759,16 +684,16 @@ func quadro(dt: float) -> void:
 	luneta.anda(dt, angle_difference(_yaw0, yaw) * i * 0.16, (pitch - _pitch0) * i * -0.16, mirando and acao == "", op.tranco[0])
 	_yaw0 = yaw
 	_pitch0 = pitch
-	luneta.quadro(cam, op.arma, m, _abre, primeira)
+	luneta.quadro(cam, op.arma, m, _abre, true)
 	# energia da arma de cristal: respira devagar e estoura no tiro
 	if arma.get("cristal", false):
 		_clarao *= exp(-dt * 13)
 		RenderingServer.global_shader_parameter_set("g_energia", Vector4(fmod(tempo, 6000), 0.86 + 0.3 * (0.5 - 0.5 * cos(tempo * 2.07)), _clarao, 0))
-	var nvg := noite and primeira and acao != "nvg"
+	var nvg := noite and acao != "nvg"
 	RenderingServer.global_shader_parameter_set("g_noite", Vector4(1 if nvg else 0, clampf(1.05 + (mundo.expo - 0.62) * 2.2, 1, 2.7), 0, 0))
 	tela.tubo(nvg)
 	mundo.segue_sombra(p)
-	tela.mira_abre((5.0 if mirando else 9 + veloz * 3 + op.tranco[0] * 60), not (primeira and mira > 0.5))
+	tela.mira_abre((5.0 if mirando else 9 + veloz * 3 + op.tranco[0] * 60), mira <= 0.5)
 	tela.anel(op.acao.t / op.acao.dur if acao == "Recarregar" and not op.acao.is_empty() else -1.0)
 	if tempo - _t_mini > 0.066:
 		_t_mini = tempo
@@ -788,12 +713,22 @@ func _olha_alvo() -> void:
 		_sobre = 2 if alvos.no_caminho(o, d, 70) else 1
 	tela.no_alvo(_sobre == 2)
 
+## sai da doca, onde se vê o operador inteiro, para os olhos dele
+func _chega() -> void:
+	op.visao(true)
+	op.estado = "mira"
+	op.olha = Vector2.ZERO
+	op.alto = 0
+	op.visible = true
+	op.segura.visible = true
+	_w_ok = false
+	cam.make_current()
+
 ## entra no mapa com a arma escolhida; na primeira vez, na base de ataque
 func entra(a: Dictionary) -> void:
 	ganho = {moedas = 0, alvos = 0, cabecas = 0, tiros = 0, pegou = 0}
 	tela.treino(ganho)
 	_seq = [0, -9.0]
-	primeira = perfil.aj.get("primeira", false)
 	noite = false
 	op.noite_quer = false
 	op.noite = 0.0
@@ -801,16 +736,12 @@ func entra(a: Dictionary) -> void:
 		cofre[k] = maxi(cofre[k], 0)
 	await pega(a)
 	larga()
-	op.visao(primeira)
-	op.estado = "pronta"
-	op.visible = true
-	tela.vista(primeira)
+	_chega()
 	tela.marca("noite", false)
 	quer_mira(false)
 	fogo = false
 	v = Vector3.ZERO
 	mira = 0.0
-	cam.make_current()
 	alvos.hora(mundo)
 	quadro(0.016)
 	_ilumina(0.016, true)

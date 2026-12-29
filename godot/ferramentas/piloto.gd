@@ -1,7 +1,7 @@
 extends SceneTree
 # Joga sozinho, para conferir a partida sem celular. Uso:
 #   godot --path godot --script res://ferramentas/piloto.gd -- partida nivel=medio [passos]
-# passos: arma=awm hora=noite p=x,y,z yaw=180 pitch=5 vista mira atira=10 solta espera=20 anda=x,y corre recarrega noite troca pula agacha
+# passos: arma=awm hora=noite p=x,y,z yaw=180 pitch=5 mira atira=10 solta espera=20 anda=x,y corre recarrega noite troca pula agacha
 #         toca=x,y arrasta=x,y,dx,dy foto=arquivo.png tira folha=arquivo.jpg,colunas hud leve diz
 var J: Node
 var fila := []
@@ -11,6 +11,7 @@ var quadros := 0
 var tira := false
 var quer := "" # arma que ainda está abrindo
 var folha: Array[Image] = []
+var _mede := 0
 const DT := 1.0 / 30.0
 
 func _initialize() -> void:
@@ -79,17 +80,19 @@ func _faz(x: String) -> void:
 			P._ilumina(0.03, true)
 			P.alvos.hora(J.mundo)
 		"p": P.p = Vector3(f[0], f[1], f[2])
-		"yaw":
-			P.yaw = deg_to_rad(f[0])
-			P.corpo = P.yaw
+		"yaw": P.yaw = deg_to_rad(f[0])
 		"pitch": P.pitch = deg_to_rad(f[0])
-		"vista": P.troca_vista()
 		"mira": P.quer_mira(not P.mirando)
 		"atira":
 			P.gatilho(true)
 			espera = int(f[0])
 		"solta": P.gatilho(false)
 		"espera": espera = int(f[0])
+		"mede": # quanto o processador gasta por quadro (com --headless, só a parte de fora da placa)
+			espera = int(f[0])
+			_mede = Time.get_ticks_usec()
+			fila.push_front("mediu=%d" % int(f[0]))
+		"mediu": print("%.2f ms por quadro (%d peças para a placa)" % [(Time.get_ticks_usec() - _mede) / 1000.0 / f[0], Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		"anda": J.tela.eixo = Vector2(f[0], f[1])
 		"corre": J.tela.corre = not J.tela.corre
 		"recarrega": P.recarrega()
@@ -180,4 +183,5 @@ func _faz(x: String) -> void:
 		"leve": # sem suavização: a placa de mentira demora demais com ela
 			root.msaa_3d = Viewport.MSAA_DISABLED
 			root.scaling_3d_scale = 1.0
+		"memoria": print("memória: texturas %d MB, malhas %d MB, resto %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576])
 		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])

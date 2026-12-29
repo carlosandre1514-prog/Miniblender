@@ -3,8 +3,8 @@ extends Node
 # Luneta de verdade: outra câmera olha pelo cano, com o aumento da luneta, e a imagem dela aparece no vidro.
 const FOLGA := 1.12
 const ABRE := 0.345
-var vp: SubViewport
-var cam: Camera3D
+var _vps: Array[SubViewport] = [] # a imagem grande, para mirar, e a pequena, para quando a arma está de lado
+var _cams: Array[Camera3D] = []
 var mat: ShaderMaterial
 var foco: ColorRect
 var _discos := {}
@@ -12,6 +12,7 @@ var _vai := Vector2.ZERO
 var _brilho := 1.0
 var _foi := false
 var _vez := 0
+var _usa := 1
 var _lado := 640
 var _borracha: ShaderMaterial
 var _leve := false
@@ -19,23 +20,26 @@ var _leve := false
 func prepara(nv: Dictionary, camada: CanvasLayer) -> void:
 	_lado = nv.luneta
 	_leve = nv.id == "baixo"
-	vp = SubViewport.new()
-	vp.size = Vector2i(_lado, _lado)
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.positional_shadow_atlas_size = 0
-	vp.mesh_lod_threshold = nv.lod
-	vp.handle_input_locally = false
-	vp.gui_disable_input = true
-	add_child(vp)
-	cam = Camera3D.new()
-	cam.near = 0.05
-	cam.far = nv.longe
-	cam.cull_mask = 1
-	vp.add_child(cam)
+	for k in [1, 3 if _leve else 2]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(_lado / k, _lado / k)
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.positional_shadow_atlas_size = 0
+		vp.mesh_lod_threshold = nv.lod
+		vp.handle_input_locally = false
+		vp.gui_disable_input = true
+		add_child(vp)
+		var cam := Camera3D.new()
+		cam.near = 0.05
+		cam.far = nv.longe
+		cam.cull_mask = 1
+		vp.add_child(cam)
+		_vps.append(vp)
+		_cams.append(cam)
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://luz/lente.gdshader")
-	mat.set_shader_parameter("t_vista", vp.get_texture())
+	mat.set_shader_parameter("t_vista", _vps[1].get_texture())
 	foco = ColorRect.new()
 	foco.set_anchors_preset(Control.PRESET_FULL_RECT)
 	foco.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,15 +85,16 @@ func poe(a: Operador.Arma) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 48:
 		for k in perfil.size() - 1:
+			var t := Vector2(perfil[k + 1][1] - perfil[k][1], perfil[k + 1][0] - perfil[k][0]).normalized()
+			var lado := -1.0 if k < 2 or k > 6 or t.x + t.y <= 0 else 1.0
 			var q := []
+			var n := []
 			for e in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]:
 				var g: float = e[0] / 48.0 * TAU
 				q.append(Vector3(x0 + perfil[e[1]][1], y + sin(g) * perfil[e[1]][0], cos(g) * perfil[e[1]][0]))
-			var meio := (i + 0.5) / 48.0 * TAU
-			var t := Vector2(perfil[k + 1][1] - perfil[k][1], perfil[k + 1][0] - perfil[k][0]).normalized()
-			var n := Vector3(-t.y, sin(meio) * t.x, cos(meio) * t.x)
-			st.set_normal(-n if k < 2 or k > 6 else (n if n.dot(Vector3(-1, sin(meio), cos(meio))) > 0 else -n))
+				n.append(Vector3(-t.y, sin(g) * t.x, cos(g) * t.x) * lado) # redonda em volta, com quina de um anel para o outro
 			for j in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n[j])
 				st.add_vertex(q[j])
 	var b := MeshInstance3D.new()
 	b.mesh = st.commit()
@@ -129,21 +134,27 @@ func quadro(olho: Camera3D, a: Operador.Arma, mira: float, abre: float, primeira
 	var fora := mira if d and primeira else 0.0
 	foco.visible = fora > 0.02
 	if not d or not primeira:
-		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		for vp in _vps:
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	var t: float = a.info.luneta
 	var M := d.global_transform
-	# de lado o vidro é pequeno na tela: a imagem é refeita de vez em quando
+	# de lado o vidro é pequeno na tela: basta a imagem pequena, refeita de vez em quando
 	_vez += 1
-	var refaz := mira > 0 or _vez % (4 if _leve else 2) == 0
-	if refaz:
+	var q := 0 if mira > 0 else 1
+	if q != _usa:
+		_usa = q
+		mat.set_shader_parameter("t_vista", _vps[q].get_texture())
+		_vez = 0
+	if mira > 0 or _vez % (4 if _leve else 2) == 0:
+		var cam := _cams[q]
 		var X := M.basis.x.normalized()
 		var Y := M.basis.y.normalized()
 		var Z := M.basis.z.normalized()
-		var q := Basis(Z, Y, -X).orthonormalized().get_rotation_quaternion()
-		cam.global_transform = Transform3D(Basis(q.slerp(olho.global_transform.basis.get_rotation_quaternion(), mira)), olho.global_position)
+		var g := Basis(Z, Y, -X).orthonormalized().get_rotation_quaternion()
+		cam.global_transform = Transform3D(Basis(g.slerp(olho.global_transform.basis.get_rotation_quaternion(), mira)), olho.global_position)
 		cam.fov = rad_to_deg(2 * atan(ABRE * FOLGA / t))
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_vps[q].render_target_update_mode = SubViewport.UPDATE_ONCE
 	var I := M.affine_inverse()
 	var e := I * olho.global_position
 	var f := (I.basis * -olho.global_transform.basis.z).normalized()
@@ -161,10 +172,10 @@ func quadro(olho: Camera3D, a: Operador.Arma, mira: float, abre: float, primeira
 	mat.set_shader_parameter("capa", Operador.cor(a.info.get("capa", "#9a6bff")))
 	var tela := olho.get_viewport().get_visible_rect().size
 	mat.set_shader_parameter("largo", maxf(1, 620.0 / tela.y))
-	var g := foco.material as ShaderMaterial
-	g.set_shader_parameter("forca", fora)
-	g.set_shader_parameter("aspecto", tela.x / tela.y)
-	g.set_shader_parameter("raio", ABRE / tan(deg_to_rad(abre / 2)))
+	var s := foco.material as ShaderMaterial
+	s.set_shader_parameter("forca", fora)
+	s.set_shader_parameter("aspecto", tela.x / tela.y)
+	s.set_shader_parameter("raio", ABRE / tan(deg_to_rad(abre / 2)))
 
 func visao(v: Vector4) -> void:
 	mat.set_shader_parameter("visao", v)

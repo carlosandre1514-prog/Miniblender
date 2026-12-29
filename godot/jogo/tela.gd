@@ -10,7 +10,7 @@ const BOTOES := {
 	fogo = [126, 150, 62, "fogo"], fogo2 = [-74, 288, 38, "fogo"], mira = [262, 116, 43, "mira"], pula = [62, 48, 38, "pula"], agacha = [156, 44, 38, "agacha"],
 	recarrega = [236, 214, 38, "recarrega"], noite = [122, 268, 33, "noite"],
 }
-const TOPO := ["vista", "ajustes", "sair"]
+const TOPO := ["ajustes", "sair"]
 const RAIO_ALAVANCA := 74.0
 class Bt:
 	var nome := ""
@@ -57,7 +57,6 @@ var _nos := {}
 var _lugar := ""
 var _ganho := {alvos = 0, tiros = 0, pegou = 0, moedas = 0}
 var _mun := [{}, 0, {}]
-var _terceira := true
 var _margem := Vector2.ZERO # recorte da câmera do aparelho, dos dois lados
 var _tubo: ColorRect
 
@@ -154,7 +153,6 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_R: partida.recarrega()
-			KEY_V: partida.troca_vista()
 			KEY_N: partida.vira_noite()
 			KEY_C, KEY_CTRL: partida.agacha()
 			KEY_SPACE: partida.pula()
@@ -256,7 +254,6 @@ func _age(n: String) -> void:
 		"agacha": partida.agacha()
 		"recarrega": partida.recarrega()
 		"noite": partida.vira_noite()
-		"vista": partida.troca_vista()
 		"ajustes": abre_ajustes.emit()
 		"sair": partida.quer_sair.emit()
 
@@ -265,9 +262,6 @@ func marca(n: String, q: bool) -> void:
 	if _bt[n].ligado != q:
 		_bt[n].ligado = q
 		_fixo.queue_redraw()
-func vista(primeira: bool) -> void:
-	_terceira = not primeira
-	_fixo.queue_redraw()
 func municao(a: Dictionary, n: int, o: Dictionary) -> void:
 	_mun = [a, n, o]
 	_vagas.queue_redraw()
@@ -354,7 +348,7 @@ func _desenha_fixo(c: Control) -> void:
 			var cor := Ui.ESCURO if b.baixo else Ui.TINTA
 			Pecas.em(c, "topo", b.c, Ui.LARANJA if b.baixo else Ui.VIDRO)
 			Pecas.em(c, "topo_fio", b.c)
-			Pecas.em(c, b.figura, b.c - Vector2(0, 7 if b.nome == "vista" else 0), cor)
+			Pecas.em(c, b.figura, b.c, cor)
 			continue
 		var forte := b.nome.begins_with("fogo")
 		var aceso := b.baixo or b.ligado
@@ -368,7 +362,6 @@ func _desenha_fixo(c: Control) -> void:
 		else:
 			Pecas.em(c, "anel%d" % int(b.r), b.c, Color(1, 0.62, 0.42, 0.85 * a) if forte else Color(1, 1, 1, 0.55 if aceso else 0.34))
 		Pecas.em(c, b.figura, b.c, Ui.ESCURO if aceso else Color(1, 1, 1, 0.94 * a), 0.61 if b.nome == "fogo2" else 1.0)
-	Ui.texto(c, "3ª" if _terceira else "1ª", _bt.vista.c + Vector2(0, 19), 15, Ui.ESCURO if _bt.vista.baixo else Ui.TINTA, "7", 1)
 
 func _desenha_alav(c: Control) -> void:
 	Pecas.em(c, "disco", _base, Color(0.04, 0.06, 0.08, 0.34))

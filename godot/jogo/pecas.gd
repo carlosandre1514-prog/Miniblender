@@ -56,7 +56,6 @@ static func _lista() -> Dictionary:
 		agacha = _figura("agacha", 40),
 		recarrega = _figura("recarrega", 40),
 		noite = _figura("noite", 35),
-		vista = _figura("vista", 25),
 		ajustes = _figura("ajustes", 28),
 		sair = _figura("sair", 28),
 	}

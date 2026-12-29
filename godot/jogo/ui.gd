@@ -49,6 +49,11 @@ static func texto(c: CanvasItem, t: String, p: Vector2, tam: int, cor := TINTA, 
 	c.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
 	return w
 
+## o tamanho de letra com que o texto cabe na largura
+static func ajeita(t: String, q: String, tam: int, largura: float) -> int:
+	var w := letra(q).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	return tam if w <= largura else maxi(11, floori(tam * largura / w))
+
 ## textos que saem juntos: primeiro todas as bordas, depois todas as letras, cada tamanho de uma vez (um desenho por grupo)
 class Fila:
 	var _b := {}

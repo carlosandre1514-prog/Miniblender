@@ -26,16 +26,35 @@ func ate(f: Callable, seg := 8.0) -> bool:
 		await process_frame
 	return f.call()
 
-func aperta(b: Control) -> void:
-	var p := root.get_final_transform() * (b.get_global_rect().get_center())
-	for q in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = q
-		e.position = p
-		e.global_position = p
-		root.push_input(e)
+## espera a arma chegar na mão: as texturas abrem em outras linhas, então o limite é de tempo de verdade
+func chega(f: Callable) -> bool:
+	var t := Time.get_ticks_msec()
+	while not f.call() and Time.get_ticks_msec() - t < 12000:
 		await process_frame
+	return await ate(func(): return f.call() and J.partida.acao == "", 4)
+
+## um dedo na tela, do jeito que o celular manda (i = qual dedo)
+func dedo(i: int, p: Vector2, q: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = root.get_final_transform() * p
+	e.pressed = q
+	Input.parse_input_event(e)
+
+func desliza(i: int, de: Vector2, para: Vector2, passos := 6) -> void:
+	for k in passos:
+		var e := InputEventScreenDrag.new()
+		e.index = i
+		e.position = root.get_final_transform() * de.lerp(para, (k + 1) / float(passos))
+		e.relative = root.get_final_transform().basis_xform((para - de) / passos)
+		Input.parse_input_event(e)
+		await process_frame
+
+func aperta(b: Control) -> void:
+	var p := b.get_global_rect().get_center()
+	for q in [true, false]:
+		dedo(0, p, q)
+		await quadros(2)
 
 func _initialize() -> void:
 	if FileAccess.file_exists(Perfil.ARQUIVO):
@@ -114,7 +133,7 @@ func _lobby() -> void:
 	var akm := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree())
 	ok(akm.size() >= 14, "o arsenal mostra armas e pinturas (%d botões)" % akm.size())
 	# ajustes
-	for x in [["sens", 1.4], ["nitidez", 0.8], ["som", 0.5], ["musica", 0.0], ["quadros", 1], ["quadros", 2], ["quadros", 0], ["nivel", "alto"], ["nivel", "medio"], ["nivel", "baixo"], ["primeira", true], ["vibra", false]]:
+	for x in [["sens", 1.4], ["nitidez", 0.8], ["som", 0.5], ["musica", 0.0], ["quadros", 1], ["quadros", 2], ["quadros", 0], ["nivel", "alto"], ["nivel", "medio"], ["nivel", "baixo"], ["vibra", false]]:
 		P.ajuste(x[0], x[1])
 		L.mudou_ajuste.emit(x[0])
 		await quadros(2)
@@ -148,25 +167,20 @@ func _armas() -> void:
 	for a in J.lista:
 		if P.arma.id != a.id:
 			P.troca(a)
-		var t := Time.get_ticks_msec()
-		while P.arma.id != a.id and Time.get_ticks_msec() - t < 12000: # abre as texturas em outras linhas: tempo de verdade
-			await process_frame
-		ok(await ate(func(): return P.arma.id == a.id and P.acao == "", 4), "pega " + a.nome)
+		ok(await chega(func(): return P.arma.id == a.id), "pega " + a.nome)
 		P.cofre[a.id] = int(a.tiros)
-		for vista in 2:
-			P.gatilho(true)
-			await quadros(50)
-			P.gatilho(false)
-			ok(P.cofre[a.id] < int(a.tiros), "%s atira (%d de %d)" % [a.nome, P.cofre[a.id], a.tiros])
-			await ate(func(): return P.acao == "", 4)
-			P.recarrega()
-			ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 14), "%s recarrega (%d de %d, %s)" % [a.nome, P.cofre[a.id], a.tiros, P.acao])
-			P.quer_mira(true)
-			await quadros(16)
-			ok(P.mira > 0.9, "%s mira (%.2f)" % [a.nome, P.mira])
-			P.quer_mira(false)
-			P.troca_vista()
-			await quadros(16)
+		P.gatilho(true)
+		await quadros(50)
+		P.gatilho(false)
+		ok(P.cofre[a.id] < int(a.tiros), "%s atira (%d de %d)" % [a.nome, P.cofre[a.id], a.tiros])
+		await ate(func(): return P.acao == "", 4)
+		P.recarrega()
+		ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 14), "%s recarrega (%d de %d, %s)" % [a.nome, P.cofre[a.id], a.tiros, P.acao])
+		P.quer_mira(true)
+		await quadros(16)
+		ok(P.mira > 0.9, "%s mira (%.2f)" % [a.nome, P.mira])
+		P.quer_mira(false)
+		await quadros(16)
 		P.cofre[a.id] = 1 # último tiro: recarrega sozinha ou no próximo toque
 		P.gatilho(true)
 		await quadros(8)
@@ -177,12 +191,80 @@ func _armas() -> void:
 	J.volta()
 	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "volta para a tela inicial")
 
+## a partida só com os dedos: andar com um, atirar com outro e olhar com o terceiro, tudo junto; depois cada botão
+func _dedos() -> void:
+	var P: Partida = J.partida
+	var T: Tela = J.tela
+	var B := func(n: String) -> Vector2: return T._bt[n].c
+	var anda: Vector2 = T._base
+	var olha := Vector2(T.raiz.size.x * 0.6, T.raiz.size.y * 0.35)
+	var de := P.p
+	var yaw := P.yaw
+	var balas: int = P.cofre[P.arma.id]
+	dedo(0, anda, true)
+	await desliza(0, anda, anda + Vector2(0, -70))
+	dedo(1, B.call("fogo"), true)
+	dedo(2, olha, true)
+	await desliza(2, olha, olha + Vector2(120, 0), 10)
+	await quadros(20)
+	ok(P.p.distance_to(de) > 0.6 and P.cofre[P.arma.id] < balas and absf(P.yaw - yaw) > 0.05, "três dedos: anda %.1f m, gasta %d balas, vira %.2f" % [P.p.distance_to(de), balas - P.cofre[P.arma.id], absf(P.yaw - yaw)])
+	yaw = P.yaw
+	await desliza(1, B.call("fogo"), B.call("fogo") + Vector2(-60, 0))
+	ok(P.fogo and absf(P.yaw - yaw) > 0.02, "arrastar o botão de tiro mira sem parar de atirar")
+	dedo(1, B.call("fogo"), false)
+	dedo(2, olha, false)
+	await quadros(3)
+	ok(not P.fogo and T.eixo.y > 0.5, "soltar o tiro não solta a alavanca")
+	await desliza(0, anda + Vector2(0, -70), anda + Vector2(0, -150))
+	await quadros(4)
+	ok(T.corre, "alavanca até o fim corre")
+	dedo(0, anda, false)
+	await quadros(12)
+	ok(T.eixo == Vector2.ZERO and not T.corre and P.veloz < 0.3, "tirar o dedo para")
+	var bate := func(p: Vector2, n := 6) -> void:
+		dedo(3, p, true)
+		await quadros(2)
+		dedo(3, p, false)
+		await quadros(n)
+	await bate.call(B.call("mira"))
+	ok(P.mirando, "botão da mira")
+	await bate.call(B.call("mira"))
+	await bate.call(B.call("agacha"))
+	ok(P.agachado, "botão de agachar")
+	await bate.call(B.call("agacha"), 14)
+	var y := P.p.y
+	await bate.call(B.call("pula"), 5)
+	ok(P.p.y > y + 0.15, "botão de pular")
+	await quadros(40)
+	await bate.call(B.call("recarrega"))
+	ok(P.acao == "Recarregar", "botão da recarga")
+	ok(await ate(func(): return P.acao == "", 8) and P.cofre[P.arma.id] == int(P.arma.tiros), "a recarga enche o pente")
+	ok(P.cam.current and P.cam.position.distance_to(P.p + Vector3(0, P.alto * 0.925, 0)) < 0.1, "a câmera está nos olhos")
+	ok(J.op.corpo.all(func(m): return not m.layers & P.cam.cull_mask), "o corpo não aparece na câmera")
+	var arma: String = P.arma.id
+	await bate.call(T._vaga[1].get_center())
+	ok(await chega(func(): return P.arma.id != arma), "toque na segunda arma troca")
+	await bate.call(T._vaga[1].get_center())
+	ok(await chega(func(): return P.arma.id == arma), "outro toque volta para a primeira")
+	await bate.call(T._vaga[0].get_center(), 12)
+	ok(J.folha.aberta == "armas", "toque na arma da mão abre as doze")
+	J.folha.fecha()
+	await quadros(6)
+	await bate.call(B.call("ajustes"), 12)
+	ok(J.folha.aberta == "ajustes", "botão dos ajustes")
+	J.folha.fecha()
+	await quadros(6)
+	P.p = Partida.NASCE
+	P.yaw = PI
+	await quadros(4)
+
 func _jogo() -> void:
 	var P: Partida = J.partida
 	var F: Perfil = J.perfil
 	var moedas := F.moedas
 	var partidas := F.partidas
 	await _joga()
+	await _dedos()
 	var livre := P.p
 	J.tela.eixo = Vector2(0, 1)
 	await quadros(40)
@@ -253,6 +335,7 @@ func _jogo() -> void:
 	await quadros(6)
 	J.volta()
 	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "sai da partida")
+	ok(J.op.corpo.all(func(m): return m.layers & 1), "na tela inicial o operador aparece inteiro")
 	ok(J.lobby.pagina == "resultado" and F.partidas == partidas + 1, "mostra o resultado (%s)" % J.lobby.pagina)
 	ok(J.lista.all(func(a): return P.cofre[a.id] == int(a.tiros)), "armas de pente cheio")
 	await quadros(20)

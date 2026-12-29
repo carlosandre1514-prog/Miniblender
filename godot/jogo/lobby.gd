@@ -265,7 +265,7 @@ func _pg_inicio() -> void:
 		var P := Ui.placa(r, 16)
 		P.append(P[0])
 		c.draw_polyline(P, Color(1, 1, 1, 0.28), 1.6, true)
-		Ui.texto(c, "Treino de tiro", Vector2(18, 112), 18, Ui.LARANJA, "7", 0, 4)
+		Ui.texto(c, "Treino de tiro", Vector2(18, 104), 18, Ui.LARANJA, "7", 0, 4)
 		Ui.texto(c, "Doca 7", Vector2(17, 152), 48, Color.WHITE, "t", 0, 5), func(): joga.emit())
 	for i in 3:
 		var h: Array = HORAS[i]
@@ -437,7 +437,8 @@ func _desenha_carta(c: Ui.Botao, b: bool) -> void:
 		Ui.texto(c, i.nome, Vector2(20, r.size.y - 50), 46, Color.WHITE, "t", 0, 5)
 		Ui.texto(c, "Skin do operador" if i.tipo == "farda" else "Pintura de arma", Vector2(22, r.size.y - 24), 17, Color(1, 1, 1, 0.8), "5")
 	else:
-		Ui.texto(c, i.nome, Vector2(11, r.size.y - 14), 16 if i.tipo == "pintura" and r.size.x < 200 else 18, Ui.TINTA, "7", 0, 4)
+		var livre := r.size.x - (22 if tem and not d.get("vende", false) else 84)
+		Ui.texto(c, i.nome, Vector2(11, r.size.y - 14), Ui.ajeita(i.nome, "7", 16 if i.tipo == "pintura" and r.size.x < 200 else 18, livre), Ui.TINTA, "7", 0, 4)
 	if d.get("vende", false):
 		_preco(c, Perfil.usado(i), Vector2(r.size.x - 10, r.size.y - 14), 17, Ui.TINTA, 2)
 	elif not tem:

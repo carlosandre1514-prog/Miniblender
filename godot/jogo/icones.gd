@@ -1,7 +1,6 @@
 class_name Icones
 # Figuras da tela, desenhadas em curvas e abertas no tamanho certo para cada aparelho.
 const SVG := {
-	vista = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></g></svg>',
 	ajustes = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></g></svg>',
 	sair = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M15 7.500l4.500 4.500-4.500 4.500M19 12H9"/></g></svg>',
 	fogo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="#fff" stroke="none"><path transform="rotate(45 16 16)" d="M16 2.500c2.600 2.400 4 5.400 4 8.600V13h-8v-1.900c0-3.200 1.400-6.200 4-8.600zM12 14.500h8V26h-8zM11.200 27.200h9.600V30h-9.600z"/></g></svg>',
