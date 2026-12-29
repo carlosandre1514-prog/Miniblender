@@ -1,0 +1,261 @@
+extends SceneTree
+# Joga e mexe na tela inicial sozinho, sem desenhar, e confere as contas: compra, venda, uso, ajustes, tiro, recarga, alvos, folhas, botão
+# voltar e o que fica guardado. Uso: godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
+# (mexe em user://perfil.json: guarda uma cópia antes e devolve no fim)
+var J: Node
+var certo := 0
+var errado := 0
+var _antigo := PackedByteArray()
+
+func ok(q: bool, t: String) -> void:
+	if q:
+		certo += 1
+	else:
+		errado += 1
+		print("  ERRADO: ", t)
+
+func quadros(n: int) -> void:
+	for i in n:
+		await process_frame
+
+## até acontecer, com limite de segundos de jogo
+func ate(f: Callable, seg := 8.0) -> bool:
+	for i in int(seg * 30):
+		if f.call():
+			return true
+		await process_frame
+	return f.call()
+
+func aperta(b: Control) -> void:
+	var p := root.get_final_transform() * (b.get_global_rect().get_center())
+	for q in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = q
+		e.position = p
+		e.global_position = p
+		root.push_input(e)
+		await process_frame
+
+func _initialize() -> void:
+	if FileAccess.file_exists(Perfil.ARQUIVO):
+		_antigo = FileAccess.get_file_as_bytes(Perfil.ARQUIVO)
+		DirAccess.remove_absolute(Perfil.ARQUIVO)
+	J = (load("res://jogo/principal.tscn") as PackedScene).instantiate()
+	root.add_child(J)
+	while not (J.pronto and J.na_doca) and Time.get_ticks_msec() < 40000: # sem desenhar, os quadros voam: aqui o limite é de tempo
+		await process_frame
+	ok(J.pronto and J.na_doca, "abre na tela inicial")
+	if not J.pronto:
+		quit(1)
+		return
+	await quadros(20)
+	var a := OS.get_cmdline_user_args()
+	if a.is_empty() or "lobby" in a:
+		await _lobby()
+	if a.is_empty() or "armas" in a:
+		await _armas()
+	if a.is_empty() or "jogo" in a:
+		await _jogo()
+	if _antigo.is_empty():
+		DirAccess.remove_absolute(Perfil.ARQUIVO)
+	else:
+		var f := FileAccess.open(Perfil.ARQUIVO, FileAccess.WRITE)
+		f.store_buffer(_antigo)
+		f.close()
+	print("%d certos, %d errados, %d s" % [certo, errado, Time.get_ticks_msec() / 1000])
+	quit(1 if errado else 0)
+
+func _lobby() -> void:
+	var L: Lobby = J.lobby
+	var P: Perfil = J.perfil
+	ok(P.moedas == Perfil.INICIO and P.farda_id == "urbano" and P.arma_id == "m4a1mk2", "começa com o perfil novo")
+	for p in ["personagem", "loja", "arsenal", "mercado", "perfil", "ajustes", "inicio"]:
+		L.vai(p)
+		await quadros(12)
+		ok(L.pagina == p, "abre a página " + p)
+	# cartões e abas pela tela, com toque de verdade
+	L.vai("loja")
+	await quadros(12)
+	var n := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree()).size()
+	ok(n > 8, "a loja mostra os cartões (%d botões)" % n)
+	var cara: Dictionary = Perfil.a_venda().filter(func(i): return i.preco > 1200)[0]
+	P.moedas = 100
+	L._compra(cara, cara.preco)
+	ok(P.moedas == 100 and not P.possui(cara), "sem moedas não compra")
+	for tipo in ["farda", "pintura"]:
+		var i: Dictionary = Perfil.a_venda().filter(func(x): return x.tipo == tipo)[1]
+		P.moedas = 5000
+		L._aba = tipo
+		L.vai("inicio")
+		await quadros(8)
+		L.vai("loja")
+		await quadros(12)
+		L._escolhe(i)
+		await quadros(6)
+		var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and c.dado is Dictionary and c.dado.get("t", "") == "Comprar")
+		ok(b.size() == 1, "aparece o botão de comprar " + tipo)
+		if b.size():
+			await aperta(b[0])
+			ok(not P.possui(i), "o primeiro toque só pede para confirmar")
+			await aperta(b[0])
+			await quadros(4)
+		ok(P.possui(i) and P.moedas == 5000 - int(i.preco), "compra %s: %d moedas" % [i.nome, P.moedas])
+		L._usa(i)
+		await quadros(6)
+		ok((P.farda_id == i.id) if tipo == "farda" else (P.pintura(L._da_vez()).id == i.id), "usa " + i.nome)
+		var antes := P.moedas
+		L._vende(i)
+		await quadros(6)
+		ok(not P.possui(i) and P.moedas == antes + Perfil.usado(i) and P.farda_id == "urbano" and P.pinta_id.is_empty(), "vende " + i.nome)
+	# arma da mão pelo arsenal
+	L.vai("arsenal")
+	await quadros(20)
+	var akm := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree())
+	ok(akm.size() >= 14, "o arsenal mostra armas e pinturas (%d botões)" % akm.size())
+	# ajustes
+	for x in [["sens", 1.4], ["nitidez", 0.8], ["som", 0.5], ["musica", 0.0], ["quadros", 1], ["quadros", 2], ["quadros", 0], ["nivel", "alto"], ["nivel", "medio"], ["nivel", "baixo"], ["primeira", true], ["vibra", false]]:
+		P.ajuste(x[0], x[1])
+		L.mudou_ajuste.emit(x[0])
+		await quadros(2)
+	for h in ["tarde", "noite", "dia"]:
+		P.ajuste("hora", h)
+		L.mudou_hora.emit(h)
+		await quadros(4)
+		ok(J.mundo.hora == h, "muda para " + h)
+	P.guarda()
+	var Q := Perfil.new()
+	ok(Q.aj == P.aj and Q.moedas == P.moedas, "os ajustes ficam guardados: %s" % [Q.aj])
+	# botão voltar
+	L.vai("perfil")
+	await quadros(8)
+	J._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await quadros(8)
+	ok(L.pagina == "inicio", "voltar sai da página")
+	J._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await quadros(4)
+	ok(J.na_doca, "um voltar na tela inicial só avisa")
+	J._voltou = -9.0
+
+func _joga() -> void:
+	J.joga()
+	ok(await ate(func(): return J.jogando and not J._ocupado, 20), "entra na partida")
+	await quadros(10)
+
+func _armas() -> void:
+	await _joga()
+	var P: Partida = J.partida
+	for a in J.lista:
+		if P.arma.id != a.id:
+			P.troca(a)
+		var t := Time.get_ticks_msec()
+		while P.arma.id != a.id and Time.get_ticks_msec() - t < 12000: # abre as texturas em outras linhas: tempo de verdade
+			await process_frame
+		ok(await ate(func(): return P.arma.id == a.id and P.acao == "", 4), "pega " + a.nome)
+		P.cofre[a.id] = int(a.tiros)
+		for vista in 2:
+			P.gatilho(true)
+			await quadros(50)
+			P.gatilho(false)
+			ok(P.cofre[a.id] < int(a.tiros), "%s atira (%d de %d)" % [a.nome, P.cofre[a.id], a.tiros])
+			await ate(func(): return P.acao == "", 4)
+			P.recarrega()
+			ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 14), "%s recarrega (%d de %d, %s)" % [a.nome, P.cofre[a.id], a.tiros, P.acao])
+			P.quer_mira(true)
+			await quadros(16)
+			ok(P.mira > 0.9, "%s mira (%.2f)" % [a.nome, P.mira])
+			P.quer_mira(false)
+			P.troca_vista()
+			await quadros(16)
+		P.cofre[a.id] = 1 # último tiro: recarrega sozinha ou no próximo toque
+		P.gatilho(true)
+		await quadros(8)
+		P.gatilho(false)
+		await quadros(20)
+		P.recarrega()
+		ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 16), a.nome + " recarrega vazia")
+	J.volta()
+	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "volta para a tela inicial")
+
+func _jogo() -> void:
+	var P: Partida = J.partida
+	var F: Perfil = J.perfil
+	var moedas := F.moedas
+	var partidas := F.partidas
+	await _joga()
+	var livre := P.p
+	J.tela.eixo = Vector2(0, 1)
+	await quadros(40)
+	ok(P.p.distance_to(livre) > 1.5, "anda (%.1f m)" % P.p.distance_to(livre))
+	J.tela.corre = true
+	P.yaw += PI
+	livre = P.p
+	await quadros(30)
+	ok(P.p.distance_to(livre) > 3, "corre (%.1f m)" % P.p.distance_to(livre))
+	J.tela.corre = false
+	J.tela.eixo = Vector2.ZERO
+	await quadros(10)
+	var y := P.p.y
+	P.pula()
+	var alto := y
+	for i in 20:
+		await process_frame
+		alto = maxf(alto, P.p.y)
+	ok(alto > y + 0.3, "pula (%.2f m)" % (alto - y))
+	await ate(func(): return absf(P.p.y - y) < 0.05, 3)
+	P.agacha()
+	await quadros(14)
+	P.agacha()
+	for k in Tela.LUGARES:
+		P.vai_para(k)
+		await quadros(4)
+		ok(P.p.is_finite() and P.p.y > -1 and P.p.y < 12, "vai para %s: %s" % [k, P.p])
+	# derruba um alvo de frente
+	var tentou := 0
+	while P.ganho.alvos == 0 and tentou < 8:
+		var a: Alvos.Alvo = P.alvos.lista[tentou]
+		tentou += 1
+		for r in [2.5, 4.0, 6.0]:
+			for g in 8:
+				var d := Vector3(sin(g * PI / 4), 0, cos(g * PI / 4))
+				var de: Vector3 = a.o.global_position + d * r
+				P.p = Vector3(de.x, a.o.global_position.y, de.z)
+				P.yaw = atan2(-d.x, -d.z)
+				P.pitch = 0
+				await quadros(4)
+				P.gatilho(true)
+				await quadros(12)
+				P.gatilho(false)
+				if P.cofre[P.arma.id] < 8:
+					P.cofre[P.arma.id] = int(P.arma.tiros)
+				if P.ganho.alvos:
+					break
+			if P.ganho.alvos:
+				break
+	ok(P.ganho.alvos > 0 and P.ganho.moedas >= 25, "derruba alvo e ganha moeda (%s)" % [P.ganho])
+	ok(F.moedas == moedas + int(P.ganho.moedas), "as moedas entram no perfil")
+	J._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await quadros(8)
+	ok(J.folha.aberta != "" and J.tela.travada, "voltar abre os ajustes na partida")
+	J._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await quadros(8)
+	ok(J.folha.aberta == "" and not J.tela.travada, "voltar de novo continua a partida")
+	J._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await quadros(8)
+	var G := Perfil.new()
+	ok(J.folha.aberta != "" and G.moedas == F.moedas, "sair do aplicativo pausa e guarda")
+	J.folha.fecha()
+	await quadros(6)
+	J._abre_folha("armas")
+	await quadros(8)
+	ok(J.folha.aberta == "armas", "abre as armas na partida")
+	J.folha.fecha()
+	await quadros(6)
+	J.volta()
+	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "sai da partida")
+	ok(J.lobby.pagina == "resultado" and F.partidas == partidas + 1, "mostra o resultado (%s)" % J.lobby.pagina)
+	ok(J.lista.all(func(a): return P.cofre[a.id] == int(a.tiros)), "armas de pente cheio")
+	await quadros(20)
+	await _joga()
+	J.volta()
+	ok(await ate(func(): return J.na_doca and not J._ocupado, 20) and J.lobby.pagina == "inicio", "sair sem atirar volta para o começo")

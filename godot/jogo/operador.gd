@@ -111,7 +111,7 @@ var _pose := PackedVector4Array()
 var _t := 0.0
 
 func carrega(nv: Dictionary, avisa := Callable()) -> void:
-	var c: Node3D = (load(Dados.D + "operador.scn") as PackedScene).instantiate()
+	var c: Node3D = Dados.cena("operador")
 	add_child(c)
 	K = c.get_node("Ossos")
 	var N: Dictionary = Dados.json("mov/ossos.json")
@@ -194,7 +194,7 @@ func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
 	a.info = info
 	a.cabo = Vector3(a.J.cabo[0], a.J.cabo[1], a.J.cabo[2])
 	a.mov = Mov.new(id)
-	a.no = (load(Dados.D + "arma_%s.scn" % id) as PackedScene).instantiate()
+	a.no = Dados.cena("arma_%s" % id)
 	a.no.position = -a.cabo
 	for o in [a.no] + a.no.find_children("*", "", true, false):
 		a.nos[String(o.name)] = o

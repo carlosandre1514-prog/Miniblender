@@ -70,14 +70,52 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 	for t in linhas:
 		t.wait_to_finish()
 
+## as malhas de uma cena, cada uma uma vez, sempre na mesma ordem
+static func malhas(c: Node) -> Array:
+	var foi := {}
+	for o: Node in [c] + c.find_children("*", "MeshInstance3D", true, false):
+		if o is MeshInstance3D and o.mesh is ArrayMesh:
+			foi[o.mesh] = true
+	return foi.keys()
+
+## cena guardada em duas partes: os nós com os materiais (.scn) e as malhas comprimidas juntas (.mal, feito por ferramentas/aperta.gd)
+static func cena(nome: String) -> Node:
+	var p: PackedScene = load(D + nome + ".scn")
+	var c := p.instantiate()
+	var M := malhas(c)
+	if M.is_empty() or M[0].get_surface_count() or not M[0].has_meta("mats"):
+		return c
+	c.free()
+	var f := FileAccess.open(D + nome + ".mal", FileAccess.READ)
+	var t := [f.get_32(), f.get_32(), f.get_32(), f.get_32()]
+	var L: Array = bytes_to_var(f.get_buffer(t[1]).decompress(t[0], FileAccess.COMPRESSION_ZSTD))
+	var im := Image.create_from_data(t[2] / 2, 2, false, Image.FORMAT_L8, f.get_buffer(t[3]).decompress(t[2], FileAccess.COMPRESSION_ZSTD))
+	im.rotate_90(COUNTERCLOCKWISE)
+	var I := im.get_data()
+	for i in M.size():
+		var mats: Array = M[i].get_meta("mats")
+		for k in L[i].size():
+			var s: Dictionary = L[i][k]
+			if mats[k]:
+				s.material = mats[k]
+			if s.has("index_data"):
+				s.index_data = I.slice(s.index_data[0], s.index_data[0] + s.index_data[1])
+			var q: Array = s.get("lods", [])
+			for j in q.size():
+				if q[j] is Array:
+					q[j] = I.slice(q[j][0], q[j][0] + q[j][1])
+		M[i].set("_surfaces", L[i])
+	return p.instantiate()
+
 ## reflexo de um lugar, já com os tamanhos borrados
 static func cubo(nome: String) -> Cubemap:
-	var f := FileAccess.open_compressed(D + "luz/" + nome + ".bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	var lado := f.get_32()
-	var um := (f.get_length() - 4) / 6
+	var b := FileAccess.get_file_as_bytes(D + "luz/" + nome + ".bin")
+	var lado := b.decode_u32(0)
+	var s := b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_ZSTD)
+	var um := s.size() / 6
 	var L: Array[Image] = []
 	for i in 6:
-		L.append(Image.create_from_data(lado, lado, true, Image.FORMAT_RGBE9995, f.get_buffer(um)))
+		L.append(Image.create_from_data(lado, lado, true, Image.FORMAT_RGBE9995, s.slice(i * um, (i + 1) * um)))
 	var c := Cubemap.new()
 	c.create_from_images(L)
 	return c

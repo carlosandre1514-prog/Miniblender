@@ -1,6 +1,8 @@
 extends SceneTree
 # Monta os dados do jogo a partir do que saiu do jogo do navegador (ferramentas/godot). Uso:
 #   godot --headless --path godot --script res://ferramentas/monta.gd -- <pasta> [mapa] [operador] [armas] [movimentos] [luz] [resto] [sons]
+## o nome militar, que é livre, no lugar do nosso. Glock, MP5, UMP, 870 e Puma são marca ou modelo de fabricante: ficam com o nome do jogo
+const NOMES := {m4a1mk2 = "M4A1", akm = "AKM", parafal = "ParaFAL", scarl = "MK16", awm = "L115A3"}
 const D := "res://dados/"
 var S := ""
 var bruto: PackedByteArray
@@ -42,9 +44,12 @@ func guarda(r: Resource, f: String) -> void:
 
 func empacota(n: Node, f: String) -> void:
 	_dono(n, n)
-	var p := PackedScene.new()
-	p.pack(n)
-	guarda(p, f)
+	if f == "chao.scn":
+		var p := PackedScene.new()
+		p.pack(n)
+		guarda(p, f)
+	else:
+		load("res://ferramentas/aperta.gd").cena(n, f)
 	n.free()
 
 func _dono(n: Node, d: Node) -> void:
@@ -290,6 +295,7 @@ func _armas() -> void:
 				nos[q.pai].add_child(no)
 		print("  ", id, " ", total)
 		empacota(nos[0], "arma_%s.scn" % id)
+		J.info.nome = NOMES.get(id, J.info.nome)
 		var f := FileAccess.open(D + "mov/arma_%s.json" % id, FileAccess.WRITE)
 		f.store_string(JSON.stringify({"info": J.info, "cabo": J.cabo, "vivas": J.vivas, "olho": J.olho, "M": J.M}))
 		f.close()

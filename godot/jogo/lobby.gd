@@ -529,6 +529,7 @@ func _acao(r: Rect2, e: Dictionary, pai: Control) -> Ui.Botao:
 			return
 		e.faz.call())
 	b.parado = not e.faz.is_valid()
+	b.dado = e
 	return b
 
 func _compra(i: Dictionary, v: int) -> void:

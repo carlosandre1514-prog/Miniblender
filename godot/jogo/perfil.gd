@@ -56,8 +56,8 @@ func abre() -> void:
 	var A: Dictionary = J.get("ajustes", {})
 	for k in AJUSTES:
 		if A.has(k) and typeof(A[k]) in [typeof(AJUSTES[k]), TYPE_FLOAT, TYPE_INT]:
-			aj[k] = A[k]
-	if not aj.quadros in [0, 1, 2, 0.0, 1.0, 2.0]:
+			aj[k] = type_convert(A[k], typeof(AJUSTES[k]))
+	if not aj.quadros in [0, 1, 2]:
 		aj.quadros = 0
 
 ## grava numa cópia e só depois troca: se o aparelho apagar no meio, o arquivo antigo continua inteiro

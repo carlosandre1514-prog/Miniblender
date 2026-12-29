@@ -23,7 +23,7 @@ func _prepara() -> void:
 	var chao: Node3D = (load("res://dados/chao.scn") as PackedScene).instantiate()
 	chao.collision_layer = 1
 	root.add_child(chao)
-	var malhas: Node3D = (load("res://dados/mapa.scn") as PackedScene).instantiate()
+	var malhas := Dados.cena("mapa")
 	await physics_frame
 	await physics_frame
 	var V := PackedVector3Array()
