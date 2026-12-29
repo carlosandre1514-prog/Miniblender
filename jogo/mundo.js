@@ -65,7 +65,7 @@ export function pinta(m, tons, p) { const t = m.userData.tom; if (!t) return; t.
 export const HORAS = {
   dia: { sol: [3.3, 2.75, 2.05], amb: [1, 1, 1], nevoa: ['#a9b6c2', 60, 420], luzes: 0, abre: 1, ceu: [0, 0] },
   tarde: { sol: [5.2, 2.05, 0.62], amb: [0.6, 0.44, 0.5], nevoa: ['#c98a6a', 25, 260], luzes: 0.45, abre: 1.08, ceu: [1, 0] },
-  noite: { sol: [0.16, 0.23, 0.42], amb: [0.05, 0.07, 0.13], nevoa: ['#0e1522', 12, 190], luzes: 1, abre: 1.5, ceu: [0, 1] },
+  noite: { sol: [0.2, 0.28, 0.5], amb: [0.11, 0.15, 0.26], nevoa: ['#0e1522', 12, 190], luzes: 1, abre: 1.5, ceu: [0, 1] },
 };
 const CEU = /* glsl */ `varying vec3 vD; uniform vec3 uSol; uniform vec2 uHora; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float r(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
