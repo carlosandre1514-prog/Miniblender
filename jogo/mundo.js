@@ -13,13 +13,14 @@ varying vec3 vMundo; varying vec3 vNm;
 float sombraViva() { // sombra do que se mexe
   if (uSomb < .5) return 1.; vec4 c = mSomb * vec4(vMundo, 1.); vec3 p = c.xyz * .5 + .5; if (p.x < .002 || p.y < .002 || p.x > .998 || p.y > .998 || p.z > 1.) return 1.;
   float s = 0., b = p.z - .0016; const float e = 1. / 1024.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += step(b, texture2D(tSomb, p.xy + vec2(x, y) * e * 1.1).r); return s / 9.; }`;
-const mapasLuz = (E, g) => /* glsl */ `
+const mapasLuz = (E, g, perto = '') => /* glsl */ `
 #define GANHO ${g}
 #if defined(RE_IndirectDiffuse)
   vec3 nW = inverseTransformDirection(normal, viewMatrix), nG = normalize(vNm) * (gl_FrontFacing ? 1. : -1.); ${E}
   float relevo = clamp(1. + .85 * dot(nW - nG, normalize(vec3(-.3, .75, .42))), .3, 1.8); luzAqui *= clareia(luzAqui) * uAmb; irradiance += luzAqui * relevo * PI * 1.15;
 #endif
 #if defined(RE_Direct)
+  ${perto}
   if (uLuzes > 0.) { // lâmpadas perto da câmera e o foco de mão: só com pouca luz do dia
     IncidentLight lz; lz.visible = true;
     for (int i = 0; i < LAMPADAS; i++) { vec3 L = uLamp[i].xyz - vMundo; float d2 = dot(L, L), j = max(0., 1. - d2 * uLamp[i].w); if (j <= 0.) continue; lz.color = uLampC[i] * j * j / (d2 + .35); lz.direction = normalize((viewMatrix * vec4(L, 0.)).xyz); RE_Direct(lz, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
@@ -29,6 +30,8 @@ const mapasLuz = (E, g) => /* glsl */ `
 #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
   radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * min(GANHO, dot(luzAqui, vec3(.3, .55, .15)) * GANHO * 1.6);
 #endif`;
+/** duas luzes que acompanham a câmera, uma de cima e outra rasante na lateral: só acendem na arma e nos braços da primeira pessoa, para o metal pegar brilho também na sombra */
+const GL_PERTO = /* glsl */ `if (uPerto.w > 0.) { IncidentLight lp; lp.visible = true; lp.color = uPerto.rgb; lp.direction = vec3(-.42, .80, .43); RE_Direct(lp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); lp.color *= uPerto.w; lp.direction = vec3(-.82, .20, -.536); RE_Direct(lp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`;
 /** farda e pintura de arma: quatro tons no lugar das cores da textura, pela luminosidade dela; o que já é colorido (bandeira, lente) fica como está */
 const GL_TOM = /* glsl */ `
 uniform vec3 uTons[4]; uniform vec4 uTom; uniform float uClaro; varying vec3 vObj; // uTom: força, metal, aspereza, desenho
@@ -45,12 +48,12 @@ export function comLuz(m, uni, vivo) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, m.userData.tom, m.userData.roupa); const c = T.ShaderChunk, tom = !!m.userData.tom, roupa = !!m.userData.roupa;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vNm;${tom ? 'varying vec3 vObj; uniform mat4 uGrude;' : ''}${roupa ? 'attribute float parte; varying float vParte; varying vec3 vRep;' : ''}${vivo ? '' : 'attribute vec4 luz; attribute vec2 uvl; varying vec4 vLuz; varying vec2 vUvl;'}`).replace('#include <project_vertex>', `#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal;${tom ? 'vObj = (uGrude * modelMatrix * vec4(position, 1.)).xyz;' : ''}${roupa ? 'vParte = parte; vRep = position;' : ''}${vivo ? '' : 'vLuz = luz; vUvl = uvl;'}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GL_COMUM}${vivo ? 'uniform vec3 uSonda[6];' : 'uniform sampler2D tLuz; varying vec4 vLuz; varying vec2 vUvl;'}${tom || roupa ? GL_DESENHO : ''}${tom ? GL_TOM : ''}${roupa ? GL_ROUPA : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GL_COMUM}${vivo ? 'uniform vec3 uSonda[6]; uniform vec4 uPerto;' : 'uniform sampler2D tLuz; varying vec4 vLuz; varying vec2 vUvl;'}${tom || roupa ? GL_DESENHO : ''}${tom ? GL_TOM : ''}${roupa ? GL_ROUPA : ''}`)
       .replace('#include <map_fragment>', tom ? '#include <map_fragment>\n if (uTom.x > 0.) diffuseColor.rgb = pintado(diffuseColor.rgb, uClaro);' : roupa ? '#include <map_fragment>\n#include <color_fragment>\n diffuseColor.rgb = roupa(diffuseColor.rgb);' : '#include <map_fragment>').replace('#include <color_fragment>\n#include <alphamap_fragment>', roupa ? '#include <alphamap_fragment>' : '#include <color_fragment>\n#include <alphamap_fragment>')
       .replace('#include <metalnessmap_fragment>', tom ? '#include <metalnessmap_fragment>\n if (uTom.x > 0. && uTom.y >= 0.) { metalnessFactor = mix(metalnessFactor, uTom.y, .85 * uTom.x); roughnessFactor = mix(roughnessFactor, uTom.z, .65 * uTom.x); }' : roupa ? '#include <metalnessmap_fragment>\n if (gCamo.w > 0.) { metalnessFactor = mix(metalnessFactor, 1., gCamo.w); roughnessFactor = mix(roughnessFactor, .30, .8 * gCamo.w); } else if (vParte > 6.5 && vParte < 7.5) { metalnessFactor *= .1; roughnessFactor = max(roughnessFactor, .74); } /* bota de couro e lona, sem brilho de lata */' : '#include <metalnessmap_fragment>')
       .replace('#include <normal_fragment_maps>', roupa ? c.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy *= 1. - smoothstep(.34, .62, dot(mapN.xy, mapN.xy)); mapN.z = max(mapN.z, .3);') : '#include <normal_fragment_maps>') // o relevo da farda tem manchas erradas onde o pano ficava escondido com o braço baixo
       .replace('#include <lights_fragment_begin>', c.lights_fragment_begin.replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '#if UNROLLED_LOOP_INDEX == 0\n directLight.color *= sombraViva();\n#endif\n directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'))
-      .replace('#include <lights_fragment_maps>', mapasLuz(vivo ? 'vec3 q2 = nW * nW; vec3 luzAqui = q2.x * (nW.x > 0. ? uSonda[0] : uSonda[1]) + q2.y * (nW.y > 0. ? uSonda[2] : uSonda[3]) + q2.z * (nW.z > 0. ? uSonda[4] : uSonda[5]);' : 'vec3 luzAqui = abreLuz(mix(vLuz.rgb, texture2D(tLuz, vUvl).rgb, step(.5, vLuz.a)));', vivo ? '1.9' : '1.2')); if (m.userData.cristal) costura(s, m.userData.cristal);
+      .replace('#include <lights_fragment_maps>', mapasLuz(vivo ? 'vec3 q2 = nW * nW; vec3 luzAqui = q2.x * (nW.x > 0. ? uSonda[0] : uSonda[1]) + q2.y * (nW.y > 0. ? uSonda[2] : uSonda[3]) + q2.z * (nW.z > 0. ? uSonda[4] : uSonda[5]);' : 'vec3 luzAqui = abreLuz(mix(vLuz.rgb, texture2D(tLuz, vUvl).rgb, step(.5, vLuz.a)));', vivo ? '1.9' : '1.2', vivo ? GL_PERTO : '')); if (m.userData.cristal) costura(s, m.userData.cristal);
   };
   m.customProgramCacheKey = () => (vivo ? 'vivo' : 'mundo') + (m.userData.tom ? '+tom' : '') + (m.userData.roupa ? '+roupa' : '') + chave(m.userData.cristal); return m;
 }
@@ -81,7 +84,7 @@ void main() { vec3 d = normalize(vD); float y = max(d.y, 0.), k = pow(1. - y, 3.
   #include <colorspace_fragment>
 }`;
 export class Mundo {
-  constructor(render, cena, baixa) { this.r = render; this.cena = cena; this.baixa = baixa; this.uni = { uGrude: { value: new T.Matrix4() }, tLuz: { value: null }, tSomb: { value: null }, mSomb: { value: new T.Matrix4() }, uSomb: { value: 0 }, uAmb: { value: new T.Vector3(1, 1, 1) }, uLuzes: { value: 0 }, uLamp: { value: Array.from({ length: LAMPADAS }, () => new T.Vector4(0, -99, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPADAS }, () => new T.Vector3()) }, uFocoP: { value: new T.Vector3() }, uFocoD: { value: new T.Vector3(0, 0, 1) }, uFocoC: { value: new T.Vector3() }, uSonda: { value: Array.from({ length: 6 }, () => new T.Vector3(0.3, 0.3, 0.3)) } }; }
+  constructor(render, cena, baixa) { this.r = render; this.cena = cena; this.baixa = baixa; this.uni = { uGrude: { value: new T.Matrix4() }, tLuz: { value: null }, tSomb: { value: null }, mSomb: { value: new T.Matrix4() }, uSomb: { value: 0 }, uAmb: { value: new T.Vector3(1, 1, 1) }, uPerto: { value: new T.Vector4(0, 0, 0, 0) }, uLuzes: { value: 0 }, uLamp: { value: Array.from({ length: LAMPADAS }, () => new T.Vector4(0, -99, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPADAS }, () => new T.Vector3()) }, uFocoP: { value: new T.Vector3() }, uFocoD: { value: new T.Vector3(0, 0, 1) }, uFocoC: { value: new T.Vector3() }, uSonda: { value: Array.from({ length: 6 }, () => new T.Vector3(0.3, 0.3, 0.3)) } }; }
   async carrega(passo) {
     const [json, bin, luz] = await Promise.all([passo('dados/mapa.json', 'json'), passo('dados/mapa.bin', 'bin'), passo('dados/luz.webp', 'img')]), J = (this.J = json), D = T.MeshoptDecoder; await D.ready;
     const u8 = new Uint8Array(bin), tira = ([o, n]) => u8.subarray(o, o + n), tl = (this.uni.tLuz.value = new T.Texture(luz)); Object.assign(tl, { flipY: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, colorSpace: T.NoColorSpace, needsUpdate: true });
