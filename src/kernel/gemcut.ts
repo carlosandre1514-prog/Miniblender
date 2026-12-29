@@ -1,0 +1,334 @@
+import { clamp, lerp } from './math.ts';
+import { Mesh } from './mesh.ts';
+
+export interface GemcutOpts {
+  /** altura das arestas dadas sem o terceiro número: tanto por milímetro de distância até a borda (1 = faceta a 45°) */ rise?: number;
+  /** altura que essas arestas não passam, mesmo onde o contorno é largo */ top?: number;
+  /** parede reta na borda. Nas pontas agudas ela afina até sumir */ wall?: number;
+  /** quanto a peça entra no chão */ sink?: number;
+  /** contorno e arestas curvos, amostrados neste passo; as pontas agudas continuam vivas. Sem ele, só facetas planas */ step?: number;
+  /** ângulo de quina entre as facetas, em graus */ crease?: number;
+  /** altura do chão onde a peça assenta */ on?: (x: number, y: number) => number;
+  /** costas: 'flat' fecha com um fundo (padrão); 'twin' repete as facetas do outro lado, como uma lâmina; 'none' deixa aberta */
+  back?: 'flat' | 'twin' | 'none';
+  /** buracos: contornos por dentro da peça */ holes?: ArrayLike<number>[][];
+}
+type P3 = [number, number, number];
+
+const cross = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>) =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+/** d está dentro do círculo que passa por a, b, c (anti-horário) */
+const inCircle = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>, d: ArrayLike<number>) => {
+  const ax = a[0] - d[0],
+    ay = a[1] - d[1],
+    bx = b[0] - d[0],
+    by = b[1] - d[1],
+    cx = c[0] - d[0],
+    cy = c[1] - d[1],
+    A = ax * ax + ay * ay,
+    B = bx * bx + by * by,
+    C = cx * cx + cy * cy;
+  return ax * (by * C - B * cy) - ay * (bx * C - B * cx) + A * (bx * cy - by * cx) > 1e-10 * (A + B + C) ** 2;
+};
+const area = (G: ArrayLike<number>[]) => {
+  let a = 0;
+  for (let i = 0, j = G.length - 1; i < G.length; j = i++) a += G[j][0] * G[i][1] - G[i][0] * G[j][1];
+  return a / 2;
+};
+const inside = (L: ArrayLike<number>[], x: number, y: number) => {
+  let c = false;
+  for (let i = 0, j = L.length - 1; i < L.length; j = i++)
+    if (L[i][1] > y !== L[j][1] > y && x < ((L[j][0] - L[i][0]) * (y - L[i][1])) / (L[j][1] - L[i][1]) + L[i][0]) c = !c;
+  return c;
+};
+
+/**
+ * Triangulação de Delaunay com arestas obrigatórias. P: pontos; must: pares de índices que têm de virar aresta.
+ * Devolve todos os triângulos do fecho convexo, no sentido anti-horário.
+ */
+export function cdt(P: ArrayLike<number>[], must: [number, number][]): number[][] {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const p of P) {
+    x0 = Math.min(x0, p[0]);
+    x1 = Math.max(x1, p[0]);
+    y0 = Math.min(y0, p[1]);
+    y1 = Math.max(y1, p[1]);
+  }
+  const n = P.length,
+    s = Math.max(x1 - x0, y1 - y0, 1e-6) * 60,
+    mx = (x0 + x1) / 2,
+    my = (y0 + y1) / 2,
+    Q: ArrayLike<number>[] = [...P, [mx - 2 * s, my - s], [mx + 2 * s, my - s], [mx, my + 2 * s]];
+  let T: number[][] = [[n, n + 1, n + 2]];
+  for (let i = 0; i < n; i++) {
+    const bad: number[][] = [],
+      ok: number[][] = [];
+    for (const t of T) (inCircle(Q[t[0]], Q[t[1]], Q[t[2]], Q[i]) ? bad : ok).push(t);
+    if (!bad.length) {
+      // ponto em cima de um círculo: entra no triângulo que o contém
+      const k = ok.findIndex((t) => t.every((_, j) => cross(Q[t[j]], Q[t[(j + 1) % 3]], Q[i]) >= -1e-9));
+      if (k >= 0) bad.push(...ok.splice(k, 1));
+    }
+    const E = new Set(bad.flatMap((t) => [0, 1, 2].map((j) => t[j] + ',' + t[(j + 1) % 3])));
+    for (const t of bad)
+      for (let j = 0; j < 3; j++) {
+        const a = t[j],
+          b = t[(j + 1) % 3];
+        if (!E.has(b + ',' + a)) ok.push([a, b, i]);
+      }
+    T = ok;
+  }
+  const has = (a: number, b: number) => T.some((t) => t.includes(a) && t.includes(b)),
+    cut = (a: number, b: number, c: number, d: number) =>
+      a !== c && a !== d && b !== c && b !== d && cross(Q[a], Q[b], Q[c]) * cross(Q[a], Q[b], Q[d]) < 0 && cross(Q[c], Q[d], Q[a]) * cross(Q[c], Q[d], Q[b]) < 0,
+    fixed = new Set(must.flatMap(([a, b]) => [a + ',' + b, b + ',' + a])),
+    /** troca a diagonal comum a dois triângulos vizinhos, se o quadrilátero for convexo */
+    flip = (a: number, b: number) => {
+      const L = T.filter((t) => t.includes(a) && t.includes(b));
+      if (L.length !== 2) return undefined;
+      const s0 = L.find((t) => t[(t.indexOf(a) + 1) % 3] === b)!,
+        s1 = L.find((t) => t !== s0)!,
+        c = s0.find((v) => v !== a && v !== b)!,
+        d = s1.find((v) => v !== a && v !== b)!;
+      if (cross(Q[d], Q[b], Q[c]) <= 1e-12 || cross(Q[c], Q[a], Q[d]) <= 1e-12) return undefined;
+      s0.splice(0, 3, c, a, d);
+      s1.splice(0, 3, d, b, c);
+      return [c, d] as [number, number];
+    };
+  for (const [a, b] of must) {
+    if (a === b || has(a, b)) continue;
+    const L: [number, number][] = [],
+      seen = new Set<string>();
+    for (const t of T)
+      for (let j = 0; j < 3; j++) {
+        const c = Math.min(t[j], t[(j + 1) % 3]),
+          d = Math.max(t[j], t[(j + 1) % 3]);
+        if (!seen.has(c + ',' + d) && cut(a, b, c, d)) L.push([c, d]);
+        seen.add(c + ',' + d);
+      }
+    for (let guard = 400; L.length && guard > 0; guard--) {
+      const [c, d] = L.shift()!,
+        e = flip(c, d);
+      if (!e) L.push([c, d]);
+      else if (cut(a, b, e[0], e[1])) L.push(e);
+    }
+  }
+  // de volta a Delaunay onde não há aresta obrigatória
+  for (let it = 0, moved = true; moved && it < 30; it++) {
+    moved = false;
+    const seen = new Set<string>();
+    for (const t of T.slice())
+      for (let j = 0; j < 3; j++) {
+        const a = t[j],
+          b = t[(j + 1) % 3],
+          k = Math.min(a, b) + ',' + Math.max(a, b);
+        if (seen.has(k) || fixed.has(a + ',' + b)) continue;
+        seen.add(k);
+        const L = T.filter((q) => q.includes(a) && q.includes(b));
+        if (L.length !== 2) continue;
+        const o = L.find((q) => q !== t)!.find((v) => v !== a && v !== b)!;
+        if (inCircle(Q[t[0]], Q[t[1]], Q[t[2]], Q[o]) && flip(a, b)) moved = true;
+      }
+  }
+  return T.filter((t) => t.every((v) => v < n));
+}
+
+const turn = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>) => {
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    vx = c[0] - b[0],
+    vy = c[1] - b[1];
+  return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+};
+/** curva que passa pelos pontos; keep diz quais continuam quina viva */
+function bend(G: P3[], keep: boolean[], step: number, loop: boolean): { G: P3[]; tip: boolean[] } {
+  const n = G.length,
+    out: P3[] = [],
+    tip: boolean[] = [],
+    at = (i: number) => G[loop ? ((i % n) + n) % n : clamp(i, 0, n - 1)],
+    kp = (i: number) => (loop ? keep[((i % n) + n) % n] : i <= 0 || i >= n - 1 || keep[i]),
+    mirror = (a: P3, b: P3): P3 => [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]];
+  for (let i = 0; i < (loop ? n : n - 1); i++) {
+    const p1 = at(i),
+      p2 = at(i + 1),
+      p0 = kp(i) ? mirror(p1, p2) : at(i - 1),
+      p3 = kp(i + 1) ? mirror(p2, p1) : at(i + 2),
+      d = (a: P3, b: P3) => Math.max(1e-6, Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1]))),
+      d1 = d(p0, p1),
+      d2 = d(p1, p2),
+      d3 = d(p2, p3),
+      // entre duas quinas vivas o lado é reto: não precisa de pontos no meio
+      k = kp(i) && kp(i + 1) ? 1 : Math.max(1, Math.round((d2 * d2) / step));
+    for (let j = 0; j < k; j++) {
+      const t = j / k;
+      out.push(
+        [0, 1, 2].map((c) => {
+          const m1 = p2[c] - p1[c] + d2 * ((p1[c] - p0[c]) / d1 - (p2[c] - p0[c]) / (d1 + d2)),
+            m2 = p2[c] - p1[c] + d2 * ((p3[c] - p2[c]) / d3 - (p3[c] - p1[c]) / (d2 + d3)),
+            a = 2 * (p1[c] - p2[c]) + m1 + m2,
+            b = -3 * (p1[c] - p2[c]) - 2 * m1 - m2;
+          return ((a * t + b) * t + m1) * t + p1[c];
+        }) as P3,
+      );
+      tip.push(!j && kp(i));
+    }
+  }
+  if (!loop) {
+    out.push(G[n - 1]);
+    tip.push(true);
+  }
+  return { G: out, tip };
+}
+
+/**
+ * Peça facetada com as arestas onde você quer: joia lapidada, lâmina, garra, placa de armadura.
+ * outline: [x, y, quanto a borda se solta do chão]; ridges: linhas [x, y, altura acima do chão] que viram arestas vivas;
+ * sem a altura, a aresta sobe `rise` por milímetro de distância até a borda.
+ * Uma linha pode começar ou terminar num ponto do contorno (mesmas coordenadas). Deitada no plano xy, voltada para +z.
+ * Guarda nas máscaras `rim` e `ridge` a distância até a borda e até a aresta, como o chisel; na parede `rim` é negativa.
+ */
+export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[][] = [], o: GemcutOpts = {}): Mesh {
+  if (outline.length < 3) throw new Error('gemcut precisa de um contorno com pelo menos 3 pontos.');
+  const { rise = 0.6, top: cap = Infinity, wall = 0, sink = 0, step = 0, on = () => 0 } = o,
+    twin = o.back === 'twin',
+    P: P3[] = [],
+    lift: number[] = [],
+    kind: number[] = [],
+    tipAt: boolean[] = [],
+    must: [number, number][] = [],
+    rims: [number, number][] = [],
+    crests: [number, number][] = [],
+    loops: number[][] = [];
+  const addLoop = (L: ArrayLike<number>[], ccw: boolean) => {
+    let G = L.map((p) => [p[0], p[1], p[2] ?? 0] as P3);
+    if (area(G) > 0 !== ccw) G.reverse();
+    // quina viva: vira mais de 33 graus (a ponta aguda, onde a parede afina, mais de 72)
+    const T = G.map((p, i) => turn(G[(i + G.length - 1) % G.length], p, G[(i + 1) % G.length]));
+    let tip = T.map((t) => Math.abs(t) > 0.58);
+    const sharp = new Set(G.filter((_, i) => T[i] > 1.25).map((p) => p[0] + ',' + p[1]));
+    if (step) ({ G, tip } = bend(G, tip, step, true));
+    const base = P.length,
+      ids = G.map((p, i) => {
+        P.push(p);
+        lift.push(p[2]);
+        kind.push(0);
+        tipAt.push(sharp.has(p[0] + ',' + p[1]));
+        return base + i;
+      });
+    ids.forEach((v, i) => {
+      const e: [number, number] = [v, ids[(i + 1) % ids.length]];
+      must.push(e);
+      rims.push(e);
+    });
+    loops.push(ids);
+  };
+  addLoop(outline, true);
+  for (const h of o.holes ?? []) addLoop(h, false);
+  const near = (x: number, y: number) => P.findIndex((p) => Math.abs(p[0] - x) < 1e-3 && Math.abs(p[1] - y) < 1e-3),
+    dist = (p: ArrayLike<number>, E: [number, number][]) => {
+      let d = Infinity;
+      for (const [a, b] of E) {
+        const ex = P[b][0] - P[a][0],
+          ey = P[b][1] - P[a][1],
+          t = clamp(((p[0] - P[a][0]) * ex + (p[1] - P[a][1]) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+        d = Math.min(d, Math.hypot(p[0] - P[a][0] - ex * t, p[1] - P[a][1] - ey * t));
+      }
+      return d;
+    },
+    /** altura da aresta pela distância até a borda, com o teto suave */ auto = (p: ArrayLike<number>) => {
+      const h = rise * dist(p, rims);
+      return wall + (cap === Infinity ? h : cap * (1 - Math.exp(-h / cap)));
+    };
+  for (const R of ridges) {
+    let G = R.map((p) => [p[0], p[1], p[2] ?? auto(p)] as P3);
+    // a linha que nasce no contorno começa na altura dele
+    G = G.map((p) => {
+      const k = near(p[0], p[1]);
+      return k >= 0 && !kind[k] ? ([P[k][0], P[k][1], lift[k] + wall] as P3) : p;
+    });
+    if (step && G.length > 2) G = bend(G, G.map((p, i) => i > 0 && i < G.length - 1 && Math.abs(turn(G[i - 1], p, G[i + 1])) > 0.58), step, false).G;
+    const ids = G.map((p) => {
+      const k = near(p[0], p[1]);
+      if (k >= 0) return k;
+      P.push(p);
+      lift.push(p[2]);
+      kind.push(1);
+      tipAt.push(false);
+      return P.length - 1;
+    });
+    for (let i = 1; i < ids.length; i++)
+      if (ids[i] !== ids[i - 1]) {
+        must.push([ids[i - 1], ids[i]]);
+        crests.push([ids[i - 1], ids[i]]);
+      }
+  }
+  // aresta que atravessa a borda deixaria um furo na peça: melhor dizer onde
+  for (const [a, b] of crests)
+    for (let j = 1; j < 12; j++) {
+      const x = lerp(P[a][0], P[b][0], j / 12),
+        y = lerp(P[a][1], P[b][1], j / 12);
+      if (!loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i))
+        throw new Error(
+          `gemcut: a aresta de (${P[a][0].toFixed(1)}, ${P[a][1].toFixed(1)}) a (${P[b][0].toFixed(1)}, ${P[b][1].toFixed(1)}) sai do contorno perto de (${x.toFixed(1)}, ${y.toFixed(1)}).`,
+        );
+    }
+  const T = cdt(P, must).filter((t) => {
+      const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
+        y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
+      return loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i);
+    }),
+    X: number[] = [],
+    F: number[][] = [],
+    rim: number[] = [],
+    ridge: number[] = [],
+    add = (x: number, y: number, z: number, a: number, b: number) => {
+      X.push(x, y, z);
+      rim.push(a);
+      ridge.push(b);
+      return X.length / 3 - 1;
+    },
+    /** parede que sobra em cada ponto da borda: some nas pontas agudas */ w = P.map((_, i) => (kind[i] || tipAt[i] ? 0 : 1)),
+    top = P.map((p, i) => {
+      const g = on(p[0], p[1]);
+      return kind[i]
+        ? add(p[0], p[1], g + p[2], dist(p, rims), 0)
+        : add(p[0], p[1], g + lift[i] + (twin ? lerp(wall / 2, wall, w[i]) : wall * w[i]), 0, crests.length ? dist(p, crests) : 99);
+    });
+  for (const [a, b, c] of T) F.push([top[a], top[b], top[c]]);
+  const down = P.map((p, i) => {
+    if (kind[i]) return -1;
+    const g = on(p[0], p[1]);
+    if (twin) return w[i] ? add(p[0], p[1], g + lift[i], 0, ridge[top[i]]) : top[i];
+    const h = wall * w[i] + sink + lift[i];
+    return h > 1e-6 ? add(p[0], p[1], g - sink, -h, ridge[top[i]]) : top[i];
+  });
+  for (const L of loops)
+    L.forEach((a, i) => {
+      const b = L[(i + 1) % L.length],
+        f = [down[a], down[b], top[b], top[a]].filter((v, k, q) => q.indexOf(v) === k);
+      if (f.length > 2) F.push(f);
+    });
+  if (twin) {
+    // o outro lado é o reflexo no plano do meio da parede
+    const under = P.map((p, i) => (kind[i] ? add(p[0], p[1], on(p[0], p[1]) + wall - p[2], rim[top[i]], 0) : down[i]));
+    for (const [a, b, c] of T) F.push([under[a], under[c], under[b]]);
+  } else if (o.back !== 'none') {
+    // o fundo só usa os pontos da borda, para não furar o chão
+    const E: number[][] = [],
+      rimOnly = cdt(P.filter((_, i) => !kind[i]), rims.map(([a, b]) => [a, b] as [number, number]));
+    for (const t of rimOnly) {
+      const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
+        y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
+      if (loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i)) E.push(t);
+    }
+    for (const [a, b, c] of E) F.push([down[a], down[c], down[b]]);
+  }
+  const f1 = (a: number[]) => ({ size: 1, data: Float32Array.from(a) });
+  return Mesh.from(X, F)
+    .share({ attrs: { rim: f1(rim), ridge: f1(ridge) } })
+    .triangulate()
+    .shade(o.crease ?? (step ? 24 : 7));
+}

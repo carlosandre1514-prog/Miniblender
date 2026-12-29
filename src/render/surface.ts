@@ -3,6 +3,7 @@ import { LAYERS, MICRO, type Micro, type Phys } from '../material/library.ts';
 import type { MatSpec } from '../material/spec.ts';
 import type { TexSet } from '../material/baker.ts';
 import { FX_LIGHTS, type FxLights, fxLights } from '../fx/lights.ts';
+import { GEMA_APPLY, GEMA_PARS, GEMA_VERT } from './gema.ts';
 
 /** Uniforms compartilhados por todos os materiais da cena. */
 export interface Shared extends FxLights {
@@ -235,6 +236,8 @@ function build(): string {
     `${HEAD}\nfloat gDetail = 1.0, gTrans = 0.0; uniform vec3 uSssTint; uniform float uSss; uniform float uSssDepth;\n${PAINT_HEAD}\n${MICRO_GLSL}\n${pars}`,
   );
   f = sub(f, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${VIS}`);
+  f = sub(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GEMA_APPLY}`);
+  f = sub(f, 'void main() {', `${GEMA_PARS}\nvoid main() {`);
   f = sub(
     f,
     '#include <normal_fragment_begin>',
@@ -270,7 +273,7 @@ export function upgrade(m: THREE.MeshPhysicalMaterial, U: Shared, extra: Record<
   FRAG ||= build();
   m.onBeforeCompile = (s) => {
     s.fragmentShader = FRAG;
-    for (const [a, b] of MICRO_VERT) s.vertexShader = sub(s.vertexShader, a, b);
+    for (const [a, b] of [...MICRO_VERT, ...GEMA_VERT]) s.vertexShader = sub(s.vertexShader, a, b);
     Object.assign(s.uniforms, U, extra);
   };
   m.customProgramCacheKey = () => 'argila';
@@ -311,6 +314,13 @@ function microUniforms(q: MicroOn, density: number): Record<string, THREE.IUnifo
   };
 }
 
+const gemUniforms = (p: Phys, diag: number): Record<string, THREE.IUniform> => {
+  const c = new THREE.Color(p.gemColor ?? '#22cc55');
+  return {
+    uGema: { value: new THREE.Vector4(p.gemSize ?? diag * 0.03, (p.gemSize ?? diag * 0.03) * 1.6, p.gem, p.ior ?? 1.58) },
+    uGemaCor: { value: new THREE.Vector3(c.r, c.g, c.b) },
+  };
+};
 /** Material final de um grupo: propriedades físicas + texturas assadas. */
 export function surface(spec: MatSpec, U: Shared, diag: number, density: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {
   const p: Phys = spec.phys;
@@ -357,12 +367,14 @@ export function surface(spec: MatSpec, U: Shared, diag: number, density: number,
     mx = Math.max(c.r, c.g, c.b, 1e-3),
     ss = p.subsurface ?? 0;
   if (ss > 0) (m.defines as any).ARGILA_SSS = '';
+  if (p.gem) (m.defines as any).ARGILA_GEMA = '';
   const mi = microOf(spec);
   if (mi) (m.defines as any).ARGILA_MICRO = '';
   return upgrade(m, U, {
     uSss: { value: ss },
     uSssTint: { value: new THREE.Vector3((c.r / mx) ** 0.5, Math.max(0.06, c.g / mx) ** 0.5, Math.max(0.06, c.b / mx) ** 0.5) },
     uSssDepth: { value: p.subsurfaceRadius ?? diag * 0.004 },
+    ...(p.gem ? gemUniforms(p, diag) : {}),
     ...(mi ? microUniforms(mi, density) : {}),
   });
 }

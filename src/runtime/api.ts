@@ -12,6 +12,7 @@ import * as Op from '../kernel/ops.ts';
 import * as Cs from '../kernel/csg.ts';
 import * as De from '../kernel/detail.ts';
 import { chisel } from '../kernel/chisel.ts';
+import { gemcut } from '../kernel/gemcut.ts';
 import { bevel } from '../kernel/bevel.ts';
 import { type InstOpts, type Spot, BVH, bvhOf, instance, placements, scatter, shrinkwrap } from '../kernel/bvh.ts';
 import { Sdf, sdf } from '../kernel/sdf.ts';
@@ -553,6 +554,8 @@ export function scope(run: Run): Record<string, any> {
     reliefAt: Re.reliefAt,
     /** placa talhada: chisel(contorno, {rise, top, wall, step}) sobe das bordas até uma aresta viva no meio */
     chisel,
+    /** joia, lâmina ou placa com as arestas onde você quer: gemcut(contorno, [linhas de aresta], {wall, sink, on, back, step, holes}) */
+    gemcut,
     superLoop: Su.superLoop,
     curve: Cu.toCurve,
     Curve: Cu.Curve,

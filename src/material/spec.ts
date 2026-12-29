@@ -309,4 +309,7 @@ const PHYS = [
   'foliage',
   'alpha',
   'dispersion',
+  'gem',
+  'gemColor',
+  'gemSize',
 ];

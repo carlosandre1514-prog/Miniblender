@@ -33,6 +33,9 @@ export interface Phys {
   /** folhagem em cartões: a luz segue a copa, sem inverter no verso */ foliage?: boolean;
   alpha?: 'opaque' | 'cutout' | 'blend';
   dispersion?: number;
+  /** pedra lapidada: força da luz que rebate nas facetas do fundo e volta (1 = joia) */ gem?: number;
+  /** cor que a pedra deixa passar */ gemColor?: string;
+  /** distância entre as facetas do fundo, em metros */ gemSize?: number;
 }
 export interface LayerDef {
   id: string;
@@ -267,6 +270,28 @@ def('gem', 'Gema', 'Vidro', { color: c('#1f9d6b') }, `s.color=$color; s.rough=0.
   attenuationDistance: 0.02,
   dispersion: 2,
 });
+
+// esmeralda, rubi, safira... A textura já traz as facetas do fundo como numa foto de estúdio; ao vivo, o `gem` faz os reflexos andarem.
+// Com as máscaras rim e ridge do gemcut e do chisel, as arestas ganham o fio de luz da lapidação
+def(
+  'jewel',
+  'Pedra lapidada',
+  'Vidro',
+  {
+    color: c('#12c043'),
+    size: n(0.005, 0.0005, 0.2, 'Facetas do fundo'),
+    glow: n(0.35, 0, 3, 'Luz própria'),
+    edge: n(0.6, 0, 1, 'Fio das arestas'),
+  },
+  `
+  float id=attr('id'), le=attr('rim'), lr=abs(attr('ridge')), tem=step(1e-5,abs(le)+lr); vec3 cv=max($color,vec3(0.004)), ab=-log(cv/max(max(cv.r,max(cv.g,cv.b)),0.01)*0.96)/($size*1.6), q=P, d=-N, lz=vec3(0.0), kl=normalize(vec3(-0.34,0.80,(N.z<0.0?-1.0:1.0)*0.50)); float L=0.0, pe=0.62, to=0.0;
+  for(int b=0;b<3;b++){ float pt=1e9, tb=0.5; vec3 n=-d; for(int i=0;i<3;i++){ vec3 a=i==0?vec3(0.302,0.905,0.301):i==1?vec3(-0.262,-0.287,0.921):vec3(0.914,-0.352,0.202); float sz=$size*(i==2?2.3:1.0), u=dot(q,a)/sz+0.37*float(i), v=dot(d,a)/sz; if(abs(v)*sz<1e-4) continue; float k=v>0.0?floor(u+1e-3)+1.0:ceil(u-1e-3)-1.0, t=(k-u)/v; if(t<pt){ vec3 h=hash3(vec3(k+511.0,float(i)*5.0+2.0,floor(dot(q,a.yzx)/(sz*2.6))+511.0)); pt=t; tb=h.y; n=normalize(-sign(v)*a+0.62*(h-0.5)); } }
+    q+=d*pt; L+=pt; if(dot(n,d)>0.0) n=-n; d=reflect(d,n); if(b==0) to=tb; float c=dot(d,kl); lz+=pe*(0.10+0.55*pow(sat(0.5+0.5*c),2.0)+2.4*smoothstep(0.80,0.95,c))*exp(-ab*L); pe*=0.66; }
+  float lado=0.5+0.5*dot(N,kl), fio=tem*max(line(lr*0.001,0.00012),0.8*line(le*0.001,0.00010))*step(-0.05,le); vec3 clara=mix($color,vec3(1.0),0.62);
+  vec3 g=lz*(0.35+0.95*lado); float y=max(g.r,max(g.g,g.b)); s.color=mix($color*0.10,$color,smoothstep(0.02,0.75,y)); s.color=mix(s.color,clara,0.8*smoothstep(0.75,1.7,y)); s.color=mix(s.color,clara,fio*$edge);
+  s.emit=(g+clara*fio*$edge*(0.35+0.65*lado))*$glow; s.rough=0.035+0.03*to; s.metal=0.0;`,
+  { gem: 1, ior: 1.58, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1 },
+);
 
 /* ---------- cerâmica ---------- */
 def(
