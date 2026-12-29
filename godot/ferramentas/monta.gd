@@ -1,8 +1,10 @@
 extends SceneTree
 # Monta os dados do jogo a partir do que saiu do jogo do navegador (ferramentas/godot). Uso:
 #   godot --headless --path godot --script res://ferramentas/monta.gd -- <pasta> [mapa] [operador] [armas] [movimentos] [luz] [resto] [sons]
-## o nome militar, que é livre, no lugar do nosso. Glock, MP5, UMP, 870 e Puma são marca ou modelo de fabricante: ficam com o nome do jogo
-const NOMES := {m4a1mk2 = "M4A1", akm = "AKM", parafal = "ParaFAL", scarl = "MK16", awm = "L115A3"}
+## o nome de cada arma no jogo, sempre de arma, nunca de bicho: o militar, quando existe, ou o tipo e o calibre. Glock, MP5, UMP, Remington e
+## Rossi são marca de fabricante. L131A1, L74A1 e L115A3 são os nomes do exército britânico para a Glock 17, a Remington 870 e a AWM; M1892 é
+## o modelo de 1892 da carabina de alavanca. Os mesmos nomes estão gravados no metal (ferramentas/godot/gravacao)
+const NOMES := {m4a1mk2 = "M4A1", akm = "AK-47", parafal = "ParaFAL", scarl = "MK16", awm = "L115A3", glock17 = "L131A1", mp5a3 = "SMG-9", ump45 = "SMG-45", rem870 = "L74A1", puma = "M1892"}
 const D := "res://dados/"
 var S := ""
 var bruto: PackedByteArray

@@ -134,6 +134,7 @@ func _lobby() -> void:
 	await quadros(20)
 	var akm := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree())
 	ok(akm.size() >= 14, "o arsenal mostra armas e pinturas (%d botões)" % akm.size())
+	await _skins()
 	# ajustes
 	for x in [["sens", 1.4], ["nitidez", 0.8], ["som", 0.5], ["musica", 0.0], ["quadros", 1], ["quadros", 2], ["quadros", 0], ["nivel", "alto"], ["nivel", "medio"], ["nivel", "baixo"], ["vibra", false]]:
 		P.ajuste(x[0], x[1])
@@ -158,6 +159,65 @@ func _lobby() -> void:
 	ok(J.na_doca, "um voltar na tela inicial só avisa")
 	J._voltou = -9.0
 
+## as skins que são uma arma inteira: só na arma delas, dá para ver antes de usar, e o resto do jogo continua chamando pela arma
+func _skins() -> void:
+	var L: Lobby = J.lobby
+	var P: Perfil = J.perfil
+	var N: Array = J.lista.map(func(a): return a.nome)
+	ok(N == ["M4A1", "AK-47", "MK16", "ParaFAL", "SMG-9", "SMG-45", "L74A1", "M1892", "L115A3", "L131A1"], "nomes de arma: %s" % [N])
+	var cartoes := func() -> Array: return L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.dado is Dictionary and c.dado.has("item"))
+	var abre := func(id: String) -> void:
+		L.vai("inicio")
+		await quadros(8)
+		L._arma_de = id
+		L.vai("arsenal")
+		await chega(func(): return J.partida.arma.id == id)
+		await quadros(12)
+	var cartao := func(id: String) -> Control: return cartoes.call().filter(func(c): return c.dado.item.id == id)[0]
+	await abre.call("m4a1mk2")
+	ok(cartoes.call().size() == 6 and cartoes.call().all(func(c): return not c.dado.item.has("modelo")), "a M4A1 não tem os dragões")
+	await abre.call("akm")
+	ok(cartoes.call().size() == 8 and J.op.arma.id == "akm", "a AK-47 tem as pinturas e os dois dragões")
+	for q in Perfil.pinturas("akm"):
+		ok(Ui.figura(Perfil.foto("akm", q)) != null, "foto da AK-47 com " + q.nome)
+	await aperta(cartao.call("cristal"))
+	ok(await chega(func(): return J.op.arma.id == "akcristal") and P.pintura("akm").id == "fabrica", "um toque só mostra a Dragão de Cristal")
+	await abre.call("akm")
+	ok(J.op.arma.id == "akm", "sair sem aplicar volta para a AK-47 que estava")
+	L._escolhe(cartao.call("cristal").dado.item)
+	L._escolhe(cartao.call("supremo").dado.item) # antes de a primeira abrir
+	ok(await chega(func(): return J.op.arma.id == "ak47dragao"), "tocando em duas seguidas, fica a última")
+	await quadros(30)
+	ok(J.op.arma.id == "ak47dragao" and J.partida.arma.id == "akm" and J.partida.arma.nome == "AK-47", "a Dragão Supremo é uma AK-47")
+	for x in [["cristal", "akcristal"], ["supremo", "ak47dragao"], ["ouro", "akm"], ["cristal", "akcristal"]]:
+		if x[0] == "ouro":
+			P.tem.append("pintura:ouro")
+		L._escolhe(cartao.call(x[0]).dado.item)
+		await quadros(4)
+		var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.dado is Dictionary and c.dado.get("t", "") == "Aplicar")
+		if b.size() == 1:
+			await aperta(b[0])
+		await quadros(6)
+		ok(b.size() == 1 and P.pintura("akm").id == x[0] and J.op.arma.id == x[1], "aplica %s: na mão, %s" % [x[0], J.op.arma.id])
+	P.tem.erase("pintura:ouro")
+	ok(P.arma_id == "akm" and P.pintura("m4a1mk2").id == "fabrica", "a skin não passa para as outras armas")
+	ok(Perfil.new().pintura("akm").id == "cristal", "a skin fica guardada")
+	# quem vem da versão em que os dragões eram armas à parte
+	var guardado := FileAccess.get_file_as_string(Perfil.ARQUIVO)
+	for x in [["akcristal", "cristal"], ["ak47dragao", "supremo"]]:
+		var V: Dictionary = JSON.parse_string(guardado)
+		V.arma = x[0]
+		V.pinta = {x[0]: "ouro", "awm": "ouro"}
+		var f := FileAccess.open(Perfil.ARQUIVO, FileAccess.WRITE)
+		f.store_string(JSON.stringify(V))
+		f.close()
+		var Q := Perfil.new()
+		ok(Q.arma_id == "akm" and Q.pinta_id == {"akm": x[1], "awm": "ouro"}, "perfil antigo com %s: %s %s" % [x[0], Q.arma_id, Q.pinta_id])
+	P.pinta_id = {}
+	P.arma_id = "m4a1mk2"
+	P.guarda()
+	await abre.call("m4a1mk2")
+
 func _joga() -> void:
 	J.joga()
 	ok(await ate(func(): return J.jogando and not J._ocupado, 20), "entra na partida")
@@ -166,10 +226,20 @@ func _joga() -> void:
 func _armas() -> void:
 	await _joga()
 	var P: Partida = J.partida
-	for a in J.lista:
-		if P.arma.id != a.id:
+	var L := J.lista.map(func(a): return [a, "fabrica"]) as Array
+	for q in Perfil.PINTURAS:
+		if q.has("modelo"):
+			L.append([J.info(q.arma), q.id])
+			L.append([J.info("glock17"), ""]) # entre uma skin e outra, larga a arma
+	for x in L:
+		var a: Dictionary = x[0]
+		if x[1]:
+			J.perfil.pinta_id[a.id] = x[1]
+		if not P.na_mao(a.id):
 			P.troca(a)
-		ok(await chega(func(): return P.arma.id == a.id), "pega " + a.nome)
+		ok(await chega(func(): return P.na_mao(a.id)), "pega %s (%s)" % [a.nome, J.op.arma.id])
+		if not x[1]:
+			continue
 		P.cofre[a.id] = int(a.tiros)
 		P.gatilho(true)
 		await quadros(50)
@@ -190,6 +260,7 @@ func _armas() -> void:
 		await quadros(20)
 		P.recarrega()
 		ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 16), a.nome + " recarrega vazia")
+	J.perfil.pinta_id.erase("akm")
 	J.volta()
 	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "volta para a tela inicial")
 
@@ -249,7 +320,7 @@ func _dedos() -> void:
 	await bate.call(T._vaga[1].get_center())
 	ok(await chega(func(): return P.arma.id == arma), "outro toque volta para a primeira")
 	await bate.call(T._vaga[0].get_center(), 12)
-	ok(J.folha.aberta == "armas", "toque na arma da mão abre as doze")
+	ok(J.folha.aberta == "armas", "toque na arma da mão abre as dez")
 	J.folha.fecha()
 	await quadros(6)
 	await bate.call(B.call("ajustes"), 12)

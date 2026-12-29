@@ -773,6 +773,22 @@
    "preco": 0
   },
   {
+   "id": "cristal",
+   "nome": "Dragão de Cristal",
+   "preco": 0,
+   "raro": "lendario",
+   "arma": "akm",
+   "modelo": "akcristal"
+  },
+  {
+   "id": "supremo",
+   "nome": "Dragão Supremo",
+   "preco": 0,
+   "raro": "lendario",
+   "arma": "akm",
+   "modelo": "ak47dragao"
+  },
+  {
    "id": "zarcao",
    "nome": "Zarcão",
    "preco": 400,

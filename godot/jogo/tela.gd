@@ -492,7 +492,7 @@ func _desenha_vagas(c: Control) -> void:
 			F.poe(a.nome, Vector2(r.get_center().x, r.end.y - 11), 17, Ui.FRACA, "6", 1)
 	for i in 2:
 		var a: Dictionary = _mun[0] if i == 0 else _mun[2]
-		var f := Ui.figura("arma-" + a.id) if a else null
+		var f := Ui.figura("arma-" + a.modelo) if a else null
 		if f:
 			var r: Rect2 = _vaga[i]
 			var w := 142.0 if i == 0 else 100.0

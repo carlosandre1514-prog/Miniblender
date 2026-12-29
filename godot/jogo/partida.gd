@@ -31,9 +31,10 @@ var luneta: Luneta
 var som: Som
 var tela: Tela
 var perfil: Perfil
-var lista: Array = [] # as doze armas
+var lista: Array = [] # as dez armas
+var modelos := {} # dados das skins que são uma malha própria: modelo -> info
 var cofre := {} # munição de cada arma
-var arma := {} # dados da arma na mão
+var arma := {} # dados da arma na mão; id é a arma, modelo é a malha que está na mão
 var ultima := {}
 # quem joga
 var p := NASCE
@@ -54,6 +55,7 @@ var veloz := 0.0
 var sobe := 0.0
 var acao := ""
 var abrindo := false
+var _pedido := 0
 var quer_recarga := false
 var ganho := {moedas = 0, alvos = 0, cabecas = 0, tiros = 0, pegou = 0}
 var tempo := 0.0
@@ -166,22 +168,40 @@ func outra() -> Dictionary:
 		return ultima
 	for a in lista:
 		if a.get("pistola", false):
-			return a
-	return lista[0]
+			return vestida(a)
+	return vestida(lista[0])
 
-## abre (se preciso) e põe na mão, sem gesto nenhum
-func pega(a: Dictionary) -> void:
-	if not op.armas.has(a.id):
+## a arma com a skin que está nela: munição, nome e pontaria são da arma; malha, som e brilho são do modelo da skin
+func vestida(a: Dictionary, q := perfil.pintura(a.id)) -> Dictionary:
+	var m := Perfil.modelo(a.id, q)
+	var v: Dictionary = (modelos.get(m, a) as Dictionary).duplicate()
+	v.id = a.id
+	v.nome = a.nome
+	v.modelo = m
+	return v
+
+## se é esta a arma, já com a malha da skin dela
+func na_mao(id: String) -> bool:
+	return arma.id == id and arma.modelo == Perfil.modelo(id, perfil.pintura(id))
+
+## abre (se preciso) e põe na mão, sem gesto nenhum. q: outra skin só para ver, sem usar
+func pega(a: Dictionary, q := perfil.pintura(a.id)) -> void:
+	a = vestida(a, q)
+	_pedido += 1
+	var n := _pedido
+	if not op.armas.has(a.modelo):
 		abrindo = true
 		await op.abre_arma(a, nv)
-		abrindo = false
+		if n != _pedido: # enquanto abria, pediram outra
+			return
+	abrindo = false
 	arma = a
 	if not a.get("pistola", false):
 		ultima = a
-	op.poe_arma(a.id)
+	op.poe_arma(a.modelo)
 	op.vazia = cofre[a.id] <= 0
 	luneta.poe(op.arma)
-	perfil.pinta(op, a.id)
+	perfil.pinta(op, a.id, q)
 	_w_ok = false
 	mostra_municao()
 
@@ -192,7 +212,8 @@ func troca(a: Dictionary) -> void:
 		larga()
 		op.esconde = ""
 		_fecha = 0.0
-	if not op.armas.has(a.id):
+	a = vestida(a)
+	if not op.armas.has(a.modelo):
 		abrindo = true
 		tela.avisa("Abrindo " + a.nome)
 		await op.abre_arma(a, nv)
@@ -202,7 +223,7 @@ func troca(a: Dictionary) -> void:
 	quer_recarga = false
 	var solta := func():
 		pega(a)
-		som.mao(a.id, "pano")
+		som.mao(a.modelo, "pano")
 		_age("Trocar", "saca" if a.get("pistola", false) else "levanta", Callable(), GESTO.pistola if a.get("pistola", false) else GESTO.troca)
 	_age("Trocar", "guarda" if arma.get("pistola", false) else "abaixa", solta, GESTO.pistola if arma.get("pistola", false) else GESTO.troca)
 
@@ -234,7 +255,7 @@ func recarrega() -> void:
 ## o que as mãos fizeram: barulho, munição e o carregador que cai
 func ouve(o: String, a: Variant, b: Variant) -> void:
 	if o == "som":
-		som.mao(arma.id, a, b if b != null else 0.5)
+		som.mao(arma.modelo, a, b if b != null else 0.5)
 	elif o == "conta":
 		cofre[arma.id] = mini(int(arma.tiros), cofre[arma.id] + int(a))
 		op.vazia = op.vazia and arma.get("cartucho", false)
@@ -304,7 +325,8 @@ func atira() -> void:
 	cofre[id] -= 1
 	ganho.tiros += 1
 	var cristal: bool = arma.get("cristal", false)
-	som.tiro(id, cristal)
+	var malha: String = arma.modelo
+	som.tiro(malha, cristal)
 	var frente := Vector3(sin(yaw), 0, cos(yaw))
 	var direita := Vector3(-cos(yaw), 0, sin(yaw))
 	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 / g if cicla else 0.62 / g if puxa else 0.02)
@@ -312,11 +334,11 @@ func atira() -> void:
 	op.vazia = cofre[id] <= 0
 	mostra_municao()
 	if cicla:
-		som.mao(id, "abre", 0.55, 0.43 / g)
-		som.mao(id, "fecha", 0.6, 0.64 / g)
+		som.mao(malha, "abre", 0.55, 0.43 / g)
+		som.mao(malha, "fecha", 0.6, 0.64 / g)
 	if puxa:
-		som.mao(id, "abre", 0.5, 0.56 / g)
-		som.mao(id, "fecha", 0.55, 1.02 / g)
+		som.mao(malha, "abre", 0.5, 0.56 / g)
+		som.mao(malha, "fecha", 0.55, 1.02 / g)
 	var forte: float = 2.6 if arma.som < 0.7 else 1.0
 	var o := cam.global_position
 	var dir := -cam.global_transform.basis.z

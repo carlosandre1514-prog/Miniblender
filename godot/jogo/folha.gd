@@ -1,6 +1,6 @@
 class_name Folha
 extends CanvasLayer
-# A folha que abre por cima da partida: os ajustes ou as doze armas. Enquanto ela está aberta, a partida espera.
+# A folha que abre por cima da partida: os ajustes ou as dez armas. Enquanto ela está aberta, a partida espera.
 signal fechou
 signal quer_arma(a: Dictionary)
 signal mudou_ajuste(k: String)
@@ -68,7 +68,7 @@ func abre(qual: String) -> void:
 				var q := Rect2(Vector2.ZERO, c.size)
 				var meu: bool = partida.arma.id == a.id
 				Lobby._chapa2(c, q, 11, Color(0.10, 0.135, 0.165) if baixo else Color(0.085, 0.112, 0.138), Color(0.36, 0.24, 0.05) if meu else Color(0.06, 0.08, 0.1), Ui.LARANJA if meu else Ui.FIO, 2.5 if meu else 1.5)
-				Lobby._cabe(c, Ui.figura("foto-arma-%s-%s" % [a.id, perfil.pintura(a.id).id]), Rect2(14, 10, q.size.x - 28, 66))
+				Lobby._cabe(c, Ui.figura(Perfil.foto(a.id, perfil.pintura(a.id))), Rect2(14, 10, q.size.x - 28, 66))
 				Ui.texto(c, a.nome, Vector2(12, 101), 19, Ui.TINTA, "7")
 				Ui.texto(c, Lobby.CLASSES[a.id], Vector2(12, 121), 14, Ui.FRACA, "5"))
 			b.custom_minimum_size = Vector2(201, 132)

@@ -187,9 +187,12 @@ func _veste(m: ShaderMaterial, t: Variant) -> void:
 # ---------- armas ----------
 ## abre o modelo, as texturas e os movimentos de uma arma, uma vez só
 func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
-	var id: String = info.id
+	var id: String = info.get("modelo", info.id)
+	while _abrindo.has(id): # já estão abrindo esta
+		await get_tree().process_frame
 	if armas.has(id):
 		return armas[id]
+	_abrindo[id] = true
 	var a := Arma.new()
 	a.id = id
 	a.J = Dados.json("mov/arma_%s.json" % id)
@@ -236,7 +239,10 @@ func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
 			a.mats.append(m)
 			a.forma.append(m)
 	armas[id] = a
+	_abrindo.erase(id)
 	return a
+
+var _abrindo := {}
 
 ## põe na mão uma arma já aberta
 func poe_arma(id: String) -> void:

@@ -6,7 +6,7 @@ signal mudou_hora(nome: String)
 signal mudou_ajuste(k: String)
 const TITULOS := {personagem = "Personagem", arsenal = "Arsenal", loja = "Loja", mercado = "Mercado", perfil = "Perfil", ajustes = "Ajustes", resultado = "Resultado"}
 const CAMUFLAGEM := ["", "floresta", "digital", "tigre", "nuvem", "estilhaço", "veios"]
-const CLASSES := {m4a1mk2 = "Fuzil de assalto", ak47dragao = "Fuzil de assalto", akcristal = "Fuzil de assalto", akm = "Fuzil de assalto", scarl = "Fuzil de assalto", parafal = "Fuzil de batalha", mp5a3 = "Submetralhadora", ump45 = "Submetralhadora", rem870 = "Escopeta", puma = "Carabina de alavanca", awm = "Fuzil de precisão", glock17 = "Pistola"}
+const CLASSES := {m4a1mk2 = "Fuzil de assalto", akm = "Fuzil de assalto", scarl = "Fuzil de assalto", parafal = "Fuzil de batalha", mp5a3 = "Submetralhadora", ump45 = "Submetralhadora", rem870 = "Escopeta", puma = "Carabina de alavanca", awm = "Fuzil de precisão", glock17 = "Pistola"}
 const HORAS := [["dia", "Dia"], ["tarde", "Tarde"], ["noite", "Noite"]]
 const CARVAO := Color(0.055, 0.078, 0.098, 0.9)
 var perfil: Perfil
@@ -190,7 +190,7 @@ static func _chapa2(c: CanvasItem, r: Rect2, corte: float, a: Color, b: Color, f
 	c.draw_polyline(P, fio, largo, true)
 
 func _foto(i: Dictionary, arma := "") -> Texture2D:
-	return Ui.figura("foto-farda-" + i.id if i.tipo == "farda" else "foto-arma-%s-%s" % [arma if arma else perfil.arma_id, i.id])
+	return Ui.figura("foto-farda-" + i.id if i.tipo == "farda" else Perfil.foto(arma if arma else perfil.arma_id, i))
 
 func _preco(c: CanvasItem, v: int, p: Vector2, tam := 20, cor := Ui.TINTA, lado := 0) -> void:
 	var w := Ui.letra("7").get_string_size(Ui.dinheiro(v), 0, -1, tam).x
@@ -315,7 +315,7 @@ func _pg_inicio() -> void:
 			_chapa2(c, Rect2(Vector2.ZERO, c.size), 12, Ui.LARANJA if b else CARVAO, Color("#ff9a1f") if b else Color(CARVAO, 0.6), Ui.FIO)
 			var k := Ui.ESCURO if b else Ui.TINTA
 			if q[0] == "arsenal":
-				_cabe(c, Ui.figura("foto-arma-%s-fabrica" % perfil.arma_id), Rect2(12, 12, c.size.x - 24, 38), Color(1.5, 1.5, 1.5) if not b else Color(0, 0, 0, 0.85))
+				_cabe(c, Ui.figura("foto-arma-%s-fabrica" % Perfil.modelo(perfil.arma_id, perfil.pintura(perfil.arma_id))), Rect2(12, 12, c.size.x - 24, 38), Color(1.5, 1.5, 1.5) if not b else Color(0, 0, 0, 0.85))
 			else:
 				Ui.figura_em(c, q[0], Vector2(c.size.x / 2, 33), 38, k)
 			Ui.texto(c, q[1], Vector2(c.size.x / 2, 73), 18, k, "7", 1), vai.bind(q[0]))
@@ -326,16 +326,16 @@ func _desenha_na_mao(c: Ui.Botao, b: bool, id: String, principal: bool) -> void:
 	var q := perfil.pintura(id)
 	var cor: Color = Perfil.COR_DA_RARIDADE[Perfil.raridade(q)]
 	_chapa2(c, r, 12, Color(CARVAO, 1) if b else CARVAO, Color(0.25, 0.30, 0.345, 0.9) if q.id == "fabrica" else Color(cor.darkened(0.45), 0.9), Ui.FIO)
-	_cabe(c, Ui.figura("foto-arma-%s-%s" % [id, q.id]), Rect2(14, 8, r.size.x - 28, r.size.y - 42), Color(1.45, 1.45, 1.45) if q.id == "fabrica" else Color.WHITE)
-	Ui.texto(c, partida_nome(id), Vector2(14, r.size.y - 13), 21, Ui.TINTA, "7")
+	_cabe(c, _foto(q, id), Rect2(14, 8, r.size.x - 28, r.size.y - 42), Color(1.45, 1.45, 1.45) if q.id == "fabrica" else Color.WHITE)
+	Ui.texto(c, _info(id).nome, Vector2(14, r.size.y - 13), 21, Ui.TINTA, "7")
 	if principal:
 		Ui.texto(c, CLASSES[id] if q.id == "fabrica" else q.nome, Vector2(r.size.x - 14, r.size.y - 13), 16, Ui.FRACA, "5", 2)
 
-func partida_nome(id: String) -> String:
+func _info(id: String) -> Dictionary:
 	for a in partida.lista:
 		if a.id == id:
-			return a.nome
-	return id
+			return a
+	return partida.lista[0]
 
 func _desenha_oferta(c: Ui.Botao, b: bool) -> void:
 	var L := Perfil.ofertas().filter(func(o): return not perfil.possui(o.item))
@@ -477,7 +477,7 @@ func _mostra_item(i: Dictionary, por := -1, vende := false) -> void:
 				var q: Variant = i.get("partes")
 				t = "Camuflagem " + CAMUFLAGEM[int(q.camisa.desenho)] if q and int(q.camisa.desenho) else "Camuflagem de fábrica"
 			else:
-				t = "Pintura na " + partida_nome(_da_vez())
+				t = "Pintura na " + _info(_da_vez()).nome
 			if not tem and v > perfil.moedas:
 				t = "Cada alvo paga 25 moedas, na cabeça 50"
 			Ui.texto(c, t, Vector2(0, 97), 18, Ui.FRACA, "5", 0, 4))
@@ -565,10 +565,19 @@ func _atualiza() -> void:
 			c.queue_redraw()
 	if _refaz.is_valid():
 		_refaz.call()
+	for c in corpo.find_children("*", "Control", true, false): # a fila das armas também mostra a pintura de cada uma
+		(c as Control).queue_redraw()
 
 func _veste_tudo() -> void:
 	perfil.veste(doca.op)
-	perfil.pinta(doca.op, doca.op.arma.id)
+	_poe_na_mao(_info(partida.arma.id))
+
+## a arma com a skin dela ou, só para ver, com outra; se a malha é a mesma, só a tinta muda
+func _poe_na_mao(a: Dictionary, q := perfil.pintura(a.id)) -> void:
+	if partida.abrindo or partida.arma.id != a.id or partida.arma.modelo != Perfil.modelo(a.id, q):
+		await partida.pega(a, q)
+	else:
+		perfil.pinta(doca.op, a.id, q)
 
 func _desprova() -> void:
 	if not prova.is_empty():
@@ -582,7 +591,7 @@ func _experimenta(i: Dictionary) -> void:
 		doca.op.farda(i.get("partes"))
 		doca.mostra_arma(false)
 	else:
-		doca.op.pinta_arma(doca.op.arma.id, i.get("tons"), i.get("p"))
+		_poe_na_mao(_info(_da_vez()), i)
 		doca.mostra_arma(true)
 	doca.pisca()
 	prova = i
@@ -670,10 +679,7 @@ func _pg_arsenal() -> void:
 		_arma = _arma_de if _arma_de else perfil.arma_id
 		_arma_de = ""
 	var w := raiz.size
-	var a: Dictionary = {}
-	for q in partida.lista:
-		if q.id == _arma:
-			a = q
+	var a := _info(_arma)
 	# dados
 	var rapida := 0.0
 	for q in partida.lista:
@@ -707,16 +713,21 @@ func _pg_arsenal() -> void:
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
-	g.position = Vector2(x, 80)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	corpo.add_child(g)
+	var P := Perfil.pinturas(_arma)
+	var alto := 89 if P.size() <= 6 else 81 # com mais de três filas, a quarta aparece um pouco: dá para ver que rola
+	var janela := Ui.rola(g)
+	janela.position = Vector2(x, 80)
+	janela.size = Vector2(372, 285)
+	corpo.add_child(janela)
 	_sel = Perfil.chave(perfil.pintura(_arma))
 	_refaz = func():
 		_limpa(g)
-		for q in Perfil.PINTURAS:
-			_carta(g, Vector2(182, 89), {item = q}, _escolhe.bind(q))
+		for q in P:
+			_carta(g, Vector2(182, alto), {item = q}, _escolhe.bind(q))
 	_refaz.call()
-	# as doze, em fila
+	var usa := P.find(perfil.pintura(_arma)) / 2
+	(func(): if is_instance_valid(janela): janela.scroll_vertical = maxi(0, (usa - 2) * (alto + 8))).call_deferred()
+	# as dez, em fila
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	var s := ScrollContainer.new()
@@ -732,7 +743,7 @@ func _pg_arsenal() -> void:
 			var r := Rect2(Vector2.ZERO, c.size)
 			var meu: bool = q.id == _arma
 			_chapa2(c, r, 10, Color(CARVAO, 1) if b else CARVAO, Color(0.36, 0.24, 0.05, 0.92) if meu else Color(0.21, 0.255, 0.295, 0.9), Ui.LARANJA if meu else Ui.FIO, 2.5 if meu else 1.5)
-			_cabe(c, Ui.figura("foto-arma-%s-%s" % [q.id, perfil.pintura(q.id).id]), Rect2(10, 8, 144, 58))
+			_cabe(c, _foto(perfil.pintura(q.id), q.id), Rect2(10, 8, 144, 58))
 			Ui.texto(c, q.nome, Vector2(82, 91), 18, Ui.TINTA, "7", 1)
 			if q.id == perfil.arma_id:
 				c.draw_circle(Vector2(c.size.x - 13, 14), 5, Color("#3fb56b"), true, -1, true), func():
@@ -745,7 +756,7 @@ func _pg_arsenal() -> void:
 			i0 = k
 	(func(): if is_instance_valid(s): s.scroll_horizontal = maxi(0, i0 * 172 - int(s.size.x / 2) + 82)).call_deferred()
 	_mostra_item(perfil.pintura(_arma))
-	if doca.op.arma.id != _arma:
+	if not partida.na_mao(_arma):
 		var quer := _arma
 		await partida.pega(a)
 		if pagina == "arsenal" and _arma == quer:

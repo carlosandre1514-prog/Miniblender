@@ -1,6 +1,6 @@
 extends Node
 # Começo do jogo: escolhe o nível de imagem, abre o mapa e o operador uma vez só, e alterna entre a tela inicial e a partida.
-const ARMAS := ["m4a1mk2", "ak47dragao", "akcristal", "akm", "scarl", "parafal", "mp5a3", "ump45", "rem870", "puma", "awm", "glock17"]
+const ARMAS := ["m4a1mk2", "akm", "scarl", "parafal", "mp5a3", "ump45", "rem870", "puma", "awm", "glock17"]
 var perfil := Perfil.new()
 var nv: Dictionary
 var mundo: Mundo
@@ -14,6 +14,7 @@ var cortina: Cortina
 var fluidez: Fluidez
 var som: Som
 var lista: Array = []
+var modelos := {} # dados das skins que trocam a arma inteira
 var jogando := false
 var na_doca := false
 var pronto := false
@@ -42,6 +43,9 @@ func _ready() -> void:
 		Nivel.alivia()
 	for id in ARMAS:
 		lista.append(Dados.json("mov/arma_%s.json" % id).info)
+	for q in Perfil.PINTURAS:
+		if q.has("modelo"):
+			modelos[q.modelo] = Dados.json("mov/arma_%s.json" % q.modelo).info
 	som = Som.new()
 	add_child(som)
 	Ui.Botao.ao_tocar = som.botao
@@ -65,6 +69,7 @@ func _ready() -> void:
 	partida.tela = tela
 	partida.perfil = perfil
 	partida.lista = lista
+	partida.modelos = modelos
 	for a in lista:
 		partida.cofre[a.id] = int(a.tiros)
 	tela.partida = partida
@@ -182,7 +187,6 @@ func joga() -> void:
 func _entra() -> void:
 	na_doca = false
 	lobby.fecha()
-	perfil.pinta(op, perfil.arma_id)
 	await partida.entra(info(perfil.arma_id))
 	tela.visible = true
 	tela.travada = false
@@ -208,7 +212,7 @@ func volta() -> void:
 	if g.tiros > 0:
 		perfil.partidas += 1
 	perfil.guarda()
-	if op.arma.id != perfil.arma_id:
+	if not partida.na_mao(perfil.arma_id):
 		await partida.pega(info(perfil.arma_id))
 	lobby.ganho = g
 	lobby.antes = perfil.derrubados - int(g.alvos)

@@ -1,8 +1,8 @@
 extends SceneTree
 # Joga sozinho, para conferir a partida sem celular. Uso:
 #   godot --path godot --script res://ferramentas/piloto.gd -- partida nivel=medio [passos]
-# passos: arma=awm hora=noite p=x,y,z yaw=180 pitch=5 mira atira=10 solta espera=20 anda=x,y corre recarrega noite troca pula agacha
-#         toca=x,y arrasta=x,y,dx,dy foto=arquivo.png tira folha=arquivo.jpg,colunas hud leve diz
+# passos: arma=awm pele=akm,cristal hora=noite p=x,y,z yaw=180 pitch=5 mira atira=10 solta espera=20 anda=x,y corre recarrega noite troca pula agacha
+#         mostra=pintura (no arsenal) toca=x,y arrasta=x,y,dx,dy foto=arquivo.png tira folha=arquivo.jpg,colunas hud leve diz
 var J: Node
 var fila := []
 var espera := 0
@@ -48,7 +48,7 @@ func _process(_d: float) -> bool:
 			RenderingServer.render_loop_enabled = false
 		return false
 	if quer:
-		if J.partida.arma.id == quer:
+		if J.partida.na_mao(quer):
 			quer = ""
 		return false
 	if espera > 0:
@@ -75,7 +75,15 @@ func _faz(x: String) -> void:
 	match n:
 		"arma":
 			quer = v
+			J.lobby._arma_de = v
 			P.pega(J.info(v))
+		"pele": # arma,pintura ou skin
+			J.perfil.pinta_id[v.get_slice(",", 0)] = v.get_slice(",", 1)
+		"mostra": # escolhe um cartão do arsenal ou da loja
+			for q in Perfil.PINTURAS:
+				if q.id == v:
+					J.lobby._escolhe(q)
+			espera = 40
 		"hora":
 			J.mundo.poe_hora(v)
 			P._ilumina(0.03, true)

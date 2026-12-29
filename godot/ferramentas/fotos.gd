@@ -24,6 +24,7 @@ func _prepara() -> void:
 	for h in J.mundo._halos:
 		h.visible = false
 	J.partida.alvos.visible = false
+	J.doca._veu.layers = 2 # a parede escura da vitrine não entra: a foto tem fundo transparente
 	root.size = Vector2i(16, 16)
 	vp = SubViewport.new()
 	vp.transparent_bg = true
@@ -40,8 +41,8 @@ func _prepara() -> void:
 			fila.append({tipo = "farda", id = f.id, partes = f.get("partes")})
 	for x in a.slice(1):
 		if x.begins_with("arma="):
-			for q in Perfil.PINTURAS:
-				fila.append({tipo = "arma", id = x.substr(5), pintura = q})
+			for q in Perfil.pinturas(x.substr(5)):
+				fila.append({tipo = "arma", id = x.substr(5), pintura = q, modelo = Perfil.modelo(x.substr(5), q)})
 
 func _process(_d: float) -> bool:
 	if not J.pronto or not J.na_doca:
@@ -54,7 +55,7 @@ func _process(_d: float) -> bool:
 			RenderingServer.render_loop_enabled = true
 		if passo == 0:
 			RenderingServer.render_loop_enabled = false
-			var n := "%s-%s" % [agora.tipo, agora.id] if agora.tipo != "arma" else "arma-%s-%s" % [agora.id, agora.pintura.id]
+			var n := "%s-%s" % [agora.tipo, agora.id] if agora.tipo != "arma" else Perfil.foto(agora.id, agora.pintura).trim_prefix("foto-")
 			vp.get_texture().get_image().save_png(saida + n + ".png")
 			agora = {}
 		return false
@@ -64,9 +65,9 @@ func _process(_d: float) -> bool:
 			quit()
 			return true
 		agora = fila.pop_front()
-		if agora.tipo == "arma" and J.op.arma.id != agora.id:
-			J.partida.pega(J.info(agora.id))
-	if agora.tipo == "arma" and J.op.arma.id != agora.id:
+		if agora.tipo == "arma":
+			J.partida.pega(J.info(agora.id), agora.pintura)
+	if agora.tipo == "arma" and J.op.arma.id != agora.modelo:
 		return false
 	J.doca.mostra_arma(agora.tipo == "arma")
 	if agora.tipo != "arma":
@@ -74,7 +75,6 @@ func _process(_d: float) -> bool:
 		vp.size = Vector2i(640, 768) if agora.tipo == "farda" else Vector2i(1536, 1536)
 		J.doca.frente = 0.0
 	else:
-		J.op.pinta_arma(agora.id, agora.pintura.get("tons"), agora.pintura.get("p"))
 		vp.size = Vector2i(1024, 400)
 	if agora.tipo == "icone":
 		J.mundo.poe_hora("tarde")
@@ -103,7 +103,7 @@ func _enquadra() -> void:
 		cam.look_at_from_position(p + Vector3(0.42, 1.36, 2.85), p + Vector3(0.03, 1.235, 0))
 	else:
 		cam.global_transform = J.doca.cam.global_transform
-		var c: AABB = J.doca._meio[agora.id]
+		var c: AABB = J.doca._meio[agora.modelo]
 		var centro: Vector3 = J.op.arma.no.global_transform * c.get_center()
 		cam.fov = 20
 		cam.look_at_from_position(centro + J.doca.cam.global_transform.basis.z * maxf(c.size.x / 2.56, c.size.y) * 1.12 / (2 * tan(deg_to_rad(10))), centro)

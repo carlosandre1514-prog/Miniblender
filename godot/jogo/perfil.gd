@@ -49,6 +49,7 @@ func abre() -> void:
 	farda_id = J.get("farda", farda_id)
 	pinta_id = J.get("pinta", {})
 	arma_id = J.get("arma", arma_id)
+	_vira_skin()
 	derrubados = int(J.get("derrubados", 0))
 	cabecas = int(J.get("cabecas", 0))
 	partidas = int(J.get("partidas", 0))
@@ -59,6 +60,15 @@ func abre() -> void:
 			aj[k] = type_convert(A[k], typeof(AJUSTES[k]))
 	if not aj.quadros in [0, 1, 2]:
 		aj.quadros = 0
+
+## até a versão 1.1, os dois dragões eram armas à parte: quem estava com um deles continua com ele, agora na AK-47
+func _vira_skin() -> void:
+	for q in PINTURAS:
+		if q.has("modelo"):
+			pinta_id.erase(q.modelo)
+			if arma_id == q.modelo:
+				arma_id = q.arma
+				pinta_id[q.arma] = q.id
 
 ## grava numa cópia e só depois troca: se o aparelho apagar no meio, o arquivo antigo continua inteiro
 func guarda() -> void:
@@ -92,7 +102,7 @@ func derrubou(g: int, cabeca: bool) -> void:
 static func chave(i: Dictionary) -> String:
 	return "%s:%s" % [i.tipo, i.id]
 static func raridade(i: Dictionary) -> String:
-	return "comum" if i.preco == 0 else "raro" if i.preco < 700 else "epico" if i.preco < 1000 else "lendario"
+	return i.raro if i.has("raro") else "comum" if i.preco == 0 else "raro" if i.preco < 700 else "epico" if i.preco < 1000 else "lendario"
 ## quanto o mercado paga por um item usado
 static func usado(i: Dictionary) -> int:
 	return roundi(i.preco / 20.0) * 10
@@ -150,7 +160,15 @@ func vende(i: Dictionary) -> int:
 func farda() -> Dictionary:
 	return acha(FARDAS, farda_id)
 func pintura(arma: String) -> Dictionary:
-	return acha(PINTURAS, pinta_id.get(arma, "fabrica"))
+	return acha(pinturas(arma), pinta_id.get(arma, "fabrica"))
+## o que serve numa arma: as pinturas de todas e as skins feitas só para ela
+static func pinturas(arma: String) -> Array:
+	return PINTURAS.filter(func(q): return q.get("arma", arma) == arma)
+## uma skin com "modelo" troca a arma inteira por outra malha; a cor de fábrica e as pinturas usam a malha da própria arma
+static func modelo(arma: String, q: Dictionary) -> String:
+	return q.get("modelo", arma)
+static func foto(arma: String, q: Dictionary) -> String:
+	return "foto-arma-%s-%s" % [modelo(arma, q), "fabrica" if q.has("modelo") else q.id]
 
 ## nível pelos alvos derrubados: o primeiro pede 10 e cada um pede 5 a mais que o anterior
 func nivel() -> Dictionary:
@@ -166,9 +184,8 @@ func nivel() -> Dictionary:
 # ---------- no operador ----------
 func veste(op: Operador) -> void:
 	op.farda(farda().get("partes"))
-func pinta(op: Operador, id: String) -> void:
-	var q := pintura(id)
-	op.pinta_arma(id, q.get("tons"), q.get("p"))
+func pinta(op: Operador, id: String, q := pintura(id)) -> void:
+	op.pinta_arma(modelo(id, q), q.get("tons"), q.get("p"))
 
 ## arma clara recebe menos luz de perto, para a cor não estourar
 func freio(id: String) -> float:

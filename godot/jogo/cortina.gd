@@ -1,7 +1,7 @@
 class_name Cortina
 extends CanvasLayer
 # O que cobre a tela nas passagens: a abertura com a barra de carregar e o portão de aço entre a doca e a partida.
-const RECADOS := ["Na cabeça vale o dobro: 50 moedas por alvo.", "Toque na sua arma, na partida, para trocar por outra das doze.", "O botão de fogo da esquerda atira enquanto a direita aponta.", "As ofertas do mercado trocam todo dia à meia-noite.", "Segure e arraste o botão de tiro para acertar a mira sem soltar o dedo.", "À noite, ligue a visão noturna antes de entrar nos galpões."]
+const RECADOS := ["Na cabeça vale o dobro: 50 moedas por alvo.", "Toque na sua arma, na partida, para trocar por outra das dez.", "O botão de fogo da esquerda atira enquanto a direita aponta.", "As ofertas do mercado trocam todo dia à meia-noite.", "Segure e arraste o botão de tiro para acertar a mira sem soltar o dedo.", "À noite, ligue a visão noturna antes de entrar nos galpões."]
 var _raiz: Control
 var _porta: ColorRect
 var _mat: ShaderMaterial
