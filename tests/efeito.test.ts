@@ -110,7 +110,7 @@ describe('controles', () => {
         const vals = c.options ? c.options.map((q) => q[0]) : typeof c.def === 'number' ? [c.min!, c.max!] : ['#00ff88'];
         for (const v of vals) {
           const base: any = { tipo: K.id, quantos: 5, [c.k]: v };
-          if (K.id === 'luz' || K.id === 'skin') delete base.quantos;
+          if (['luz', 'skin', 'aura'].includes(K.id)) delete base.quantos;
           if (c.k === 'quantos') base.quantos = Math.min(40, Number(v));
           for (const continuo of [false, true]) {
             const e = makeEffect('x', { ...base, continuo });

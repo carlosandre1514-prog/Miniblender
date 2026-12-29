@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { FX_LIGHTS, type FxLights } from '../fx/lights.ts';
 import type { FxHost, FxNode } from '../fx/render.ts';
-import type { PackClip, PackFile, PackTrack } from './pack.ts';
+import { GEMA_APPLY, GEMA_PARS, GEMA_VERT } from '../render/gema.ts';
+import type { PackClip, PackFile, PackMat, PackPart, PackTrack } from './pack.ts';
 
 export interface GunMaps {
   cor: THREE.Texture;
@@ -16,23 +17,39 @@ export interface GunDials {
   /** até onde a arma já acendeu, em metros ao longo do cano */ uAcorda: THREE.IUniform<number>;
   /** quanto da luz própria sobra */ uVida: THREE.IUniform<number>;
   /** onde a peça começa nesse eixo */ uAx: THREE.IUniform<number>;
+  /** luz da beira das lascas enquanto a peça se forma ou se desfaz */ uBeira: THREE.IUniform<THREE.Vector3>;
 }
-export const dials = (ax = 0): GunDials => ({ uForma: { value: 1 }, uAcorda: { value: 9 }, uVida: { value: 1 }, uAx: { value: ax } });
+export const dials = (ax = 0, beira = new THREE.Vector3(1.5, 0.5, 3.6)): GunDials => ({
+  uForma: { value: 1 },
+  uAcorda: { value: 9 },
+  uVida: { value: 1 },
+  uAx: { value: ax },
+  uBeira: { value: beira },
+});
+/** números da pedra lapidada para o sombreador: tamanho da faceta, luz própria, ambiente e refração; e a cor */
+type GemDials = { uGema: THREE.IUniform<THREE.Vector4>; uGemaCor: THREE.IUniform<THREE.Vector3> };
 
 const sub = (s: string, a: string, b: string) => {
   if (!s.includes(a)) throw new Error('O three mudou este trecho do sombreador: ' + a);
   return s.replace(a, b);
 };
 /** faz um material sentir as luzes dos efeitos (e, com `d`, acender aos poucos e se desfazer em lascas) */
-export function receive<M extends THREE.MeshStandardMaterial>(m: M, U: FxLights, d?: GunDials): M {
+export function receive<M extends THREE.MeshStandardMaterial>(m: M, U: FxLights, d?: GunDials, gem?: GemDials): M {
+  if (gem) m.defines = { ...m.defines, ARGILA_GEMA: '' };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uFxN: U.uFxN, uFxP: U.uFxP, uFxC: U.uFxC }, d);
+    Object.assign(s.uniforms, { uFxN: U.uFxN, uFxP: U.uFxP, uFxC: U.uFxC }, d, gem);
     s.fragmentShader = sub(
       sub(s.fragmentShader, '#include <common>', `#include <common>\n${FX_LIGHTS}`),
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
-	for ( int i = 0; i < uFxN; i ++ ) { vec3 fl = ( viewMatrix * vec4( uFxP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float fd = dot( fl, fl ); directLight.direction = fl / sqrt( max( fd, 1e-12 ) ); directLight.color = uFxC[ i ] / ( fd + uFxP[ i ].w ); directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }`,
+	for ( int i = 0; i < uFxN; i ++ ) { vec3 fl = ( viewMatrix * vec4( uFxP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float fd = dot( fl, fl ); directLight.direction = fl / sqrt( max( fd, 1e-12 ) ); directLight.color = uFxC[ i ] / ( fd + uFxP[ i ].w ); directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }${
+        gem ? sub(GEMA_APPLY, 'uClay < 0.5', 'true') : ''
+      }${gem && d ? '\n	totalEmissiveRadiance = totalEmissiveRadiance * ( 0.25 + 0.75 * brasa ) + uBeira * beira;' : ''}`,
     );
+    if (gem) {
+      s.fragmentShader = sub(s.fragmentShader, 'void main() {', `${GEMA_PARS}\nvoid main() {`);
+      for (const [a, b] of GEMA_VERT) s.vertexShader = sub(s.vertexShader, a, b);
+    }
     if (!d) return;
     s.vertexShader = sub(
       sub(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vPeca;'),
@@ -43,7 +60,7 @@ export function receive<M extends THREE.MeshStandardMaterial>(m: M, U: FxLights,
       s.fragmentShader,
       '#include <common>',
       `#include <common>
-uniform float uForma; uniform float uAcorda; uniform float uVida; uniform float uAx; varying vec3 vPeca;
+uniform float uForma; uniform float uAcorda; uniform float uVida; uniform float uAx; uniform vec3 uBeira; varying vec3 vPeca;
 vec3 sorte( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.xxy + p.yxx ) * p.zyx ); }
 /* cada lasca tem a sua hora de aparecer; devolve quanto falta para a de agora */
 float lasca( vec3 p ) { vec3 c = p * 120.0, id = floor( c ), f = c - id; float best = 9.0, h = 0.0; for ( int x = -1; x <= 1; x ++ ) for ( int y = -1; y <= 1; y ++ ) for ( int z = -1; z <= 1; z ++ ) { vec3 g = vec3( x, y, z ), r = g + sorte( id + g ) - f; float q = dot( r, r ); if ( q < best ) { best = q; h = sorte( id + g + 7.7 ).x; } } return h; }`,
@@ -58,10 +75,10 @@ float lasca( vec3 p ) { vec3 c = p * 120.0, id = floor( c ), f = c - id; float b
       s.fragmentShader,
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-	float aceso = uAcorda - vPeca.x - uAx; totalEmissiveRadiance *= uVida * smoothstep( 0.0, 0.05, aceso ) * ( 1.0 + 1.8 * exp( - aceso * aceso * 260.0 ) ); totalEmissiveRadiance += vec3( 1.5, 0.5, 3.6 ) * beira;`,
+	float aceso = uAcorda - vPeca.x - uAx, brasa = uVida * smoothstep( 0.0, 0.05, aceso ) * ( 1.0 + 1.8 * exp( - aceso * aceso * 260.0 ) ); totalEmissiveRadiance = totalEmissiveRadiance * brasa + uBeira * beira;`,
     );
   };
-  m.customProgramCacheKey = () => (d ? 'arma-viva' : 'sente-luz');
+  m.customProgramCacheKey = () => (d ? 'arma-viva' : 'sente-luz') + (gem ? '-gema' : '');
   return m;
 }
 
@@ -97,18 +114,32 @@ export class Gun {
   joints = new Map<string, THREE.Group>();
   meshes = new Map<string, THREE.Mesh>();
   /** o que o motor de efeitos enxerga */ nodes = new Map<string, FxNode>();
-  body = dials();
+  body: GunDials;
   mag: GunDials;
-  /** arma com luz própria: cristal e pedra. Arma comum: os materiais do pacote, na ordem */ mats: THREE.MeshStandardMaterial[];
+  /** arma com luz própria: cristal e pedra. Com pedra lapidada: os materiais do pacote e, por último, a pedra. Arma comum: os do pacote */
+  mats: THREE.MeshStandardMaterial[];
   clips: Map<string, PackClip>;
   readonly magName: string;
+  /** outra coleção dos mesmos materiais, com os seus próprios controles: o carregador que caiu, por exemplo */
+  readonly shelf: (d: GunDials) => THREE.MeshStandardMaterial[];
   private file: PackFile;
   private shapes = new Map<string, { P: Float32Array; S: Uint32Array; C: Uint32Array }>();
-  constructor(file: PackFile, geo: Map<string, THREE.BufferGeometry>, maps: GunMaps, U: FxLights, magName = 'eixo_carregador') {
+  constructor(
+    file: PackFile,
+    geo: Map<string, THREE.BufferGeometry>,
+    maps: GunMaps,
+    U: FxLights,
+    magName = 'eixo_carregador',
+    beira?: THREE.Vector3,
+  ) {
     this.file = file;
     this.magName = magName;
     this.clips = new Map(file.clipes.map((c) => [c.nome, c]));
-    this.mag = dials(file.nos.find((q) => q.id === magName)?.em[0] ?? 0);
+    // alavanca de armar ou ferrolho: para quem comanda a arma é o mesmo gesto
+    const puxa = file.clipes.find((c) => c.nome.startsWith('Puxar') && c.sinais.some(([, n]) => n === 'ferrolho_fecha'));
+    if (puxa && !this.clips.has('Puxar o ferrolho')) this.clips.set('Puxar o ferrolho', puxa);
+    this.body = dials(0, beira);
+    this.mag = dials(file.nos.find((q) => q.id === magName)?.em[0] ?? 0, beira);
     const base = {
         map: maps.cor,
         roughnessMap: maps.orm,
@@ -121,20 +152,44 @@ export class Gun {
       },
       stone = (d: GunDials) => receive(new THREE.MeshStandardMaterial(base), U, d),
       crystal = (d: GunDials) =>
-        receive(new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.45, clearcoatRoughness: 0.04, specularIntensity: 0.55 }), U, d);
-    this.mats = maps.luz
-      ? [crystal(this.body), stone(this.body)]
-      : (file.materiais ?? [{}]).map((k) =>
-          receive(
-            new THREE.MeshStandardMaterial({
-              ...base,
-              ...(k.vidro ? { transparent: true, opacity: k.opacidade ?? 1 } : {}),
-              ...(k.recorte ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}),
-            }),
-            U,
-          ),
-        );
-    const magMats = maps.luz ? [crystal(this.mag), stone(this.mag)] : this.mats,
+        receive(new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.45, clearcoatRoughness: 0.04, specularIntensity: 0.55 }), U, d),
+      common = (k: PackMat, d?: GunDials) =>
+        receive(
+          new THREE.MeshStandardMaterial({
+            ...base,
+            ...(k.vidro ? { transparent: true, depthWrite: false, opacity: k.opacidade ?? 1 } : {}),
+            ...(k.recorte ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}),
+          }),
+          U,
+          d,
+        ),
+      J = file.gema,
+      cor = new THREE.Color(J?.cor ?? '#fff'),
+      gem: GemDials | undefined = J && {
+        uGema: { value: new THREE.Vector4(J.tam, J.luz, J.ambiente, J.ior) },
+        uGemaCor: { value: new THREE.Vector3(cor.r, cor.g, cor.b) },
+      },
+      jewel = (d: GunDials) =>
+        receive(
+          new THREE.MeshPhysicalMaterial({
+            ...base,
+            clearcoat: J!.capa,
+            clearcoatRoughness: J!.capaAspera,
+            specularIntensity: J!.espelho,
+            ior: J!.ior,
+          }),
+          U,
+          d,
+          gem,
+        ),
+      kinds = file.materiais ?? [{}],
+      shelf = (d: GunDials) =>
+        gem ? [...kinds.map((k) => common(k, d)), jewel(d)] : maps.luz ? [crystal(d), stone(d)] : kinds.map((k) => common(k)),
+      glass = (x: PackPart) => x.tem.some((t) => /cristal|cristais|espinhos|escamas acesas/i.test(t)),
+      which = (x: PackPart) => (gem ? (x.gema ? kinds.length : (x.mat ?? 0)) : maps.luz ? (glass(x) ? 0 : 1) : (x.mat ?? 0));
+    this.shelf = shelf;
+    this.mats = shelf(this.body);
+    const magMats = gem || maps.luz ? shelf(this.mag) : this.mats,
       tex = { map: maps.cor, orm: maps.orm, normal: maps.normal, emissive: maps.luz ?? null };
     for (const q of file.nos) {
       const g = new THREE.Group();
@@ -152,12 +207,11 @@ export class Gun {
       });
       const G = geo.get(q.id);
       if (!G) continue;
-      // um pedaço da malha para cada material; com luz própria, cristal primeiro e pedra depois
-      const mats = q.id === magName ? magMats : this.mats,
-        glass = (x: { tem: string[] }) => x.tem.some((t) => /cristal|cristais|espinhos|escamas acesas/i.test(t));
+      // um pedaço da malha para cada material
+      const mats = q.id === magName ? magMats : this.mats;
       for (const x of q.pecas ?? []) {
         const last = G.groups.at(-1),
-          mi = maps.luz ? (glass(x) ? 0 : 1) : (x.mat ?? 0);
+          mi = which(x);
         if (last && last.materialIndex === mi) last.count += x.n;
         else G.addGroup(x.i, x.n, mi);
         const part = new THREE.BufferGeometry();

@@ -1,7 +1,8 @@
 // node enc.mjs lista.json : [{de, para, tipo: 'cor'|'orm'|'normal', q}]
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { encodeToKTX2 } from 'ktx2-encoder';
 import { inflateSync } from 'node:zlib';
+// o compressor fica fora do projeto: npm i ktx2-encoder numa pasta qualquer e KTX2_ENCODER=<pasta>/node_modules/ktx2-encoder/dist/node/index.js
+const { encodeToKTX2 } = await import(process.env.KTX2_ENCODER ?? 'ktx2-encoder');
 const L = JSON.parse(readFileSync(process.argv[2])),
   k = +(process.argv[3] ?? 0),
   n = +(process.argv[4] ?? 1);

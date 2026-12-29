@@ -218,6 +218,20 @@ put('Energia', [
     },
   ],
   [
+    'tiro_esmeralda',
+    'Tiro de esmeralda',
+    'Carabina 5,56×45 com a pedra estalando por cima',
+    {
+      camadas: [
+        { ...gun(M4), lugar: undefined, variacoes: undefined },
+        { fonte: 'energia', tipo: 'cristal', modo: 'disparar', segundos: 0.6, volume: 0.24, altura: 1.35 },
+        { fonte: 'impacto', material: 'cristal', tipo: 'batida', volume: 0.12, atraso: 0.012 },
+      ],
+      lugar: 'campo',
+      variacoes: 4,
+    },
+  ],
+  [
     'tiro_plasma',
     'Tiro de plasma',
     'Varredura grossa e úmida',

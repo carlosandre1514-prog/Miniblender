@@ -4,7 +4,8 @@ import { type M4, type V3, mmul, norm, xf } from '../kernel/math.ts';
 import { inverse, localOf } from '../doc/copies.ts';
 import type { Obj } from '../doc/types.ts';
 import type { Packed } from '../runtime/pack.ts';
-import { type Effect, Frame, type FxPlace, STRIDE, type Surface, evaluate, frameOf } from './engine.ts';
+import { type AuraOut, type Effect, Frame, type FxPlace, STRIDE, type Surface, evaluate, frameOf } from './engine.ts';
+import { Slices, airTexture, auraField, auraMaterial, fieldTexture, soak, windBase } from './aura.ts';
 import { FXL, type FxLights } from './lights.ts';
 import { NOISE_FRAG, SKIN_FRAG, SKIN_VERT, SPRITE_FRAG, SPRITE_VERT } from './shader.ts';
 import { SOLIDS } from './solids.ts';
@@ -41,6 +42,24 @@ export interface FxStage {
   floorY: number;
   root: THREE.Object3D;
   env: { key: { dir: V3; color: V3 } };
+}
+/** só profundidade: tapa sem aparecer */
+const DEEP = new THREE.MeshBasicMaterial({ colorWrite: false });
+/** aura pronta para desenhar: a grade do vapor e as fatias dela */
+interface Mist {
+  o: THREE.Mesh;
+  m: THREE.ShaderMaterial;
+  s: Slices;
+  field: string;
+}
+/** vapor desenhado à parte, numa folha menor, e posto por cima do quadro */
+interface Veil {
+  rt: THREE.WebGLRenderTarget;
+  scene: THREE.Scene;
+  quad: THREE.Mesh;
+  uT: THREE.Vector2;
+  uPx: THREE.Vector2;
+  /** cópias só de profundidade das malhas que tapam o vapor */ who: Map<THREE.Mesh, THREE.Mesh>;
 }
 interface Cloud {
   area: number;
@@ -132,6 +151,11 @@ export class FxScene {
   private surfaces = new Map<string, Surface | null>();
   private skins = new Map<string, { o: THREE.Mesh; src: THREE.Object3D; m: THREE.ShaderMaterial }>();
   private solid = new Map<string, THREE.InstancedMesh>();
+  private fields = new Map<string, { tex: THREE.Data3DTexture; min: V3; max: V3 } | null>();
+  private mists: Mist[] = [];
+  private air?: THREE.IUniform<THREE.Data3DTexture>;
+  /** em quantas fatias uma aura é cortada */ slices = 26;
+  private veu: Veil | null = null;
   private white: THREE.Texture;
   private U: Record<string, THREE.IUniform>;
   constructor(stage: FxStage, host: FxHost) {
@@ -243,6 +267,7 @@ export class FxScene {
       s.m.dispose();
     }
     this.skins.clear();
+    this.dry();
     this.dirty = true;
   }
   /** a placa perdeu o que tinha: refaz no próximo desenho */
@@ -259,7 +284,10 @@ export class FxScene {
   /** as peças mudaram de forma ou de lugar */
   touch(shape = false) {
     this.dirty = true;
-    if (shape) this.surfaces.clear();
+    if (shape) {
+      this.surfaces.clear();
+      this.dry();
+    }
   }
   get playing() {
     return this.list;
@@ -465,6 +493,7 @@ export class FxScene {
       this.seen = '';
     }
     this.dress();
+    this.mist(cam);
     const e = this.stage.env,
       U = this.U,
       P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements;
@@ -580,6 +609,177 @@ export class FxScene {
     o.castShadow = o.receiveShadow = !K.glass;
     o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     return o;
+  }
+  /** esquece as grades de vapor: as peças mudaram */
+  private dry() {
+    for (const f of this.fields.values()) f?.tex.dispose();
+    this.fields.clear();
+  }
+  /** do repouso para a cena, por uma peça que não se mexe sozinha */
+  private still(id?: string): M4 {
+    const all = [...this.host.nodes.values()],
+      n = (id && this.host.nodes.get(id)) || all.find((q) => !q.o.parent && q.o.mesh) || all.find((q) => !q.o.parent);
+    if (!n) return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    n.g.updateWorldMatrix(true, false);
+    return mmul(n.g.matrixWorld.elements as unknown as M4, inverse(this.rest(n.o.id)));
+  }
+  private field(a: AuraOut) {
+    const key = [a.pecas?.join('\n') ?? '*', a.altura.toFixed(4), a.colada.toFixed(2), ...a.vento.map((x) => x.toFixed(2))].join('|');
+    let f = this.fields.get(key);
+    if (f === undefined) {
+      const src = this.family(a.pecas),
+        all = this.family(undefined),
+        step = Math.max(a.altura / 26, 0.0005),
+        pts = (L: FxNode[]) => {
+          const o: number[] = [];
+          for (const n of L) {
+            const p = this.host.mesh(n.o.mesh!);
+            if (!p) continue;
+            const m = this.rest(n.o.id);
+            if (!n.inst) soak(p, m, step, o);
+            else for (let i = 0; i < Math.min(n.inst.length, 16 * 400); i += 16) soak(p, mmul(m, [...n.inst.subarray(i, i + 16)] as unknown as M4), step, o);
+          }
+          return o;
+        },
+        g = auraField(pts(src), pts(all), a);
+      f = g && { tex: fieldTexture(g), min: g.min, max: g.min.map((x, k) => x + g.n[k] * g.h) as V3 };
+      if (this.fields.size > 12) this.dry();
+      this.fields.set(key, f);
+    }
+    return { key, f };
+  }
+  private mist(cam: THREE.Camera) {
+    const L = this.frame.auras,
+      orto = !!(cam as THREE.OrthographicCamera).isOrthographicCamera;
+    L.forEach((a, i) => {
+      let q = this.mists[i];
+      if (!q) {
+        const m = auraMaterial((this.air ??= { value: airTexture() }), this.U.uJit),
+          s = new Slices(),
+          o = new THREE.Mesh(s.geo, m);
+        o.frustumCulled = false;
+        o.matrixAutoUpdate = false;
+        o.renderOrder = 1e4;
+        o.raycast = () => {};
+        (this.veu?.scene ?? this.group).add(o);
+        this.mists.push((q = { o, m, s, field: '' }));
+      }
+      const { key, f } = this.field(a);
+      q.o.visible = !!f;
+      if (!f) return;
+      const u = q.m.uniforms;
+      if (q.field !== key || u.uF.value !== f.tex) {
+        q.field = key;
+        u.uF.value = f.tex;
+        u.uMin.value.set(...f.min);
+        u.uInv.value.set(...f.max.map((x, k) => 1 / (x - f.min[k])));
+      }
+      const M = this.still(),
+        I = inverse(M),
+        c = cam.matrixWorld.elements,
+        eye = xf(I, [c[12], c[13], c[14]]),
+        to = xf(I, [c[12] - c[8], c[13] - c[9], c[14] - c[10]]),
+        dir = norm([to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]]),
+        [w, x, y] = windBase(a.vento),
+        sh = this.stage.U.uSH.value[0];
+      q.s.cut(f.min, f.max, eye, dir, (cam as THREE.PerspectiveCamera).near, orto, this.slices);
+      q.o.matrix.fromArray(M);
+      q.o.matrixWorldNeedsUpdate = true;
+      u.uEye.value.set(...eye);
+      u.uVista.value.set(...dir);
+      u.uOrto.value = orto ? 1 : 0;
+      u.uCor.value.set(...a.cor);
+      u.uCor2.value.set(...a.cor2);
+      u.uLuz.value.set(sh.x, sh.y, sh.z).multiplyScalar(0.28);
+      u.uK.value = a.forca;
+      // opacidade pedida para um vapor cheio, atravessado por toda a altura: aqui vira densidade por metro
+      u.uOp.value = -Math.log(1 - Math.min(a.opacidade, 0.985)) / a.altura;
+      u.uFreq.value = 0.25 / a.escala;
+      u.uTurb.value = a.turbulencia;
+      u.uFios.value = a.fios;
+      u.uDet.value = a.detalhe;
+      u.uTapa.value = a.tapa;
+      u.uPerto.value = a.altura * 1.6;
+      u.uAnda.value.set(...a.anda);
+      u.uVento.value.fromArray([...w, ...x, ...y]);
+      u.uSem.value.set((a.semente * 0.137) % 1, (a.semente * 0.291) % 1, (a.semente * 0.613) % 1);
+    });
+    for (let i = L.length; i < this.mists.length; i++) this.mists[i].o.visible = false;
+  }
+  /**
+   * Para aparelho fraco: o vapor sai numa folha k vezes o tamanho do quadro e entra por cima dele, borrado o bastante para o granulado sumir.
+   * Chame entre prepare() e o desenho da cena. `who` são as malhas que tapam o vapor: entram na folha só com a profundidade.
+   */
+  veil(cam: THREE.Camera, w: number, h: number, who: Iterable<THREE.Mesh>, k = 0.5) {
+    const r = this.stage.r;
+    if (!this.veu) {
+      const scene = new THREE.Scene(),
+        rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false }),
+        g = new THREE.BufferGeometry(),
+        uT = new THREE.Vector2(),
+        uPx = new THREE.Vector2();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const quad = new THREE.Mesh(
+        g,
+        new THREE.ShaderMaterial({
+          uniforms: { tV: { value: rt.texture }, uT: { value: uT }, uPx: { value: uPx } },
+          vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.0,1.0); }',
+          // quatro leituras entre os pontos: cobre três por três e desfaz o granulado das fatias
+          fragmentShader:
+            'uniform sampler2D tV; uniform vec2 uT; uniform vec2 uPx; void main(){ vec2 u=gl_FragCoord.xy*uPx; vec4 c=(texture2D(tV,u+uT*vec2(-0.5,-0.5))+texture2D(tV,u+uT*vec2(0.5,-0.5))+texture2D(tV,u+uT*vec2(-0.5,0.5))+texture2D(tV,u+uT*vec2(0.5,0.5)))*0.25; if(max(max(c.r,c.g),max(c.b,c.a))<2e-4) discard; gl_FragColor=c; }',
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          toneMapped: false,
+        }),
+      );
+      quad.frustumCulled = false;
+      quad.renderOrder = 1e4;
+      quad.raycast = () => {};
+      this.group.add(quad);
+      scene.matrixWorldAutoUpdate = false;
+      this.veu = { rt, scene, quad, uT, uPx, who: new Map() };
+      for (const q of this.mists) scene.add(q.o);
+    }
+    const v = this.veu;
+    v.quad.visible = this.group.visible && this.mists.some((q) => q.o.visible);
+    if (!v.quad.visible) return;
+    const W = Math.max(2, Math.round(w * k)),
+      H = Math.max(2, Math.round(h * k));
+    v.rt.setSize(W, H);
+    v.uT.set(1 / W, 1 / H);
+    v.uPx.set(1 / w, 1 / h);
+    for (const q of v.who.values()) q.visible = false;
+    for (const m of who) {
+      let q = v.who.get(m);
+      if (!q) {
+        q = new THREE.Mesh(m.geometry, DEEP);
+        q.matrixAutoUpdate = false;
+        q.frustumCulled = false;
+        q.renderOrder = -1;
+        v.scene.add(q);
+        v.who.set(m, q);
+      }
+      q.visible = m.visible;
+      q.matrixWorld.copy(m.matrixWorld);
+    }
+    for (const q of this.mists) q.o.matrixWorld.copy(q.o.matrix);
+    const rt = r.getRenderTarget(),
+      c = r.getClearColor(new THREE.Color()),
+      a = r.getClearAlpha();
+    r.setClearColor(0, 0);
+    r.setRenderTarget(v.rt);
+    r.clear();
+    r.render(v.scene, cam);
+    r.setRenderTarget(rt);
+    r.setClearColor(c, a);
+  }
+  /** a folha do vapor no quadro: esconda no desenho de outra câmera, como a do reflexo */
+  get sheet(): THREE.Object3D | null {
+    return this.veu?.quad ?? null;
   }
   /** brilho por cima das peças: mesma malha, só luz somada */
   private dress() {

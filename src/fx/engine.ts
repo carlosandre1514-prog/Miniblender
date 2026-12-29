@@ -168,6 +168,38 @@ const SKIN: Ctl[] = [
     num('dura', 'Dura', 1, 0.004, 120, 0.001, 's', 'Só nos efeitos que não são contínuos'),
   ),
 ];
+const AURA: Ctl[] = [
+  ...G(
+    'Forma',
+    num('altura', 'Altura', 0.08, 0.002, 50, 0.001, 'm', 'Até onde o vapor vai antes de sumir'),
+    num('escala', 'Tamanho dos fiapos', 0.03, 0.001, 50, 0.001, 'm'),
+    num('fios', 'Fiapos', 0.5, 0, 1, 0.01, undefined, '0 = névoa macia; 1 = só fios'),
+    num('detalhe', 'Detalhe', 0.5, 0, 1, 0.01, undefined, 'Maior = fios mais finos'),
+    num('colada', 'Rente à peça', 0.3, 0, 1, 0.01, undefined, 'Névoa parada em volta da pele'),
+  ),
+  ...G(
+    'Movimento',
+    num('velocidade', 'Velocidade', 0.08, -20, 20, 0.01, 'm/s'),
+    num('turbulencia', 'Turbulência', 0.02, 0, 20, 0.001, 'm'),
+    num('inclina', 'Inclina para trás', 0.3, -3, 3, 0.01, undefined, '0 = sobe reto; use "dir" para outro rumo'),
+  ),
+  ...G(
+    'Cor e luz',
+    hue('cor', 'Cor', '#dff2ff'),
+    hue('cor2', 'Cor perto da peça', '#ffffff'),
+    num('brilho', 'Brilho', 1, 0, 200, 0.05),
+    num('opacidade', 'Opacidade', 0.5, 0, 1, 0.01, undefined, 'De um vapor cheio, visto por toda a altura'),
+    num('tapa', 'Quanto tapa', 0.4, 0, 1, 0.01, undefined, '0 = só luz; 1 = esconde o que está atrás'),
+  ),
+  ...G(
+    'Quando',
+    pick('curva', 'Como varia', { ...CURVES }, 'pulso'),
+    num('ritmo', 'Ritmo', 0.5, 0, 60, 0.05, 'Hz'),
+    num('varia', 'Quanto varia', 0.15, 0, 1, 0.01),
+    num('inicio', 'Começa em', 0, 0, 120, 0.001, 's'),
+    num('dura', 'Dura', 1, 0.004, 120, 0.001, 's', 'Só nos efeitos que não são contínuos'),
+  ),
+];
 const BOLT: Ctl[] = [
   ...G(
     'Forma',
@@ -228,6 +260,7 @@ export const FX_KINDS: Record<string, FxKind> = {
   particulas: { id: 'particulas', name: 'Partículas', note: 'fogo, fumaça, faísca, poeira, brilhos, gotas, cacos', ctl: PARTICLES },
   luz: { id: 'luz', name: 'Luz', note: 'ilumina o modelo e o chão', ctl: LIGHT },
   skin: { id: 'skin', name: 'Brilho de skin', note: 'luz desenhada na pele das peças: veias, energia, contorno, galáxia', ctl: SKIN },
+  aura: { id: 'aura', name: 'Aura de vapor', note: 'névoa em volume que nasce nas peças, contorna o modelo e sobe em fiapos', ctl: AURA },
   raio: { id: 'raio', name: 'Raio e feixe', note: 'descarga elétrica ou laser', ctl: BOLT },
   objeto: { id: 'objeto', name: 'Objeto', note: 'cápsula, bala, pedra, cristal: malha de verdade que voa e quica', ctl: OBJECT },
 };
@@ -394,14 +427,14 @@ export function peakTime(e: Effect): number {
     if (l.oculta) continue;
     const p = fxReader(l),
       add = l.tipo === 'particulas' ? SHAPES[p.s('forma')].add : 0.4,
-      k = (0.2 + add) * Math.min(60, p.n('brilho') + 0.5) * (l.tipo === 'luz' || l.tipo === 'skin' ? 0.2 : 1);
+      k = (0.2 + add) * Math.min(60, p.n('brilho') + 0.5) * (l.tipo === 'luz' || l.tipo === 'skin' || l.tipo === 'aura' ? 0.2 : 1);
     if (k <= v) continue;
     v = k;
     const life = l.tipo === 'particulas' || l.tipo === 'objeto' ? p.n('vida') : p.n('dura');
     best =
       p.n('inicio') +
       p.n(l.tipo === 'particulas' || l.tipo === 'objeto' ? 'emissao' : 'inicio') * 0.5 +
-      life * (l.tipo === 'skin' ? 0.12 : 0.3);
+      life * (l.tipo === 'skin' ? 0.12 : l.tipo === 'aura' ? 0.5 : 0.3);
   }
   return best / e.velocidade;
 }
@@ -427,6 +460,25 @@ export interface GlowOut {
   dir: V3;
   semente: number;
 }
+/** o vapor é mais comprido no sentido do vento: quanto o desenho dele encolhe nesse eixo */
+export const AURA_STRETCH = 0.6;
+export interface AuraOut {
+  pecas?: string[];
+  cor: V3;
+  cor2: V3;
+  forca: number;
+  opacidade: number;
+  tapa: number;
+  altura: number;
+  escala: number;
+  fios: number;
+  detalhe: number;
+  colada: number;
+  turbulencia: number;
+  /** para onde o vapor vai, na cena em repouso */ vento: V3;
+  /** quanto cada tamanho de ruído já andou, em voltas da textura */ anda: [number, number, number, number];
+  semente: number;
+}
 export interface SolidOut {
   modelo: string;
   m: number[];
@@ -439,10 +491,11 @@ export class Frame {
   n = 0;
   lights: { p: V3; c: V3; r: number }[] = [];
   glows: GlowOut[] = [];
+  auras: AuraOut[] = [];
   solids: SolidOut[] = [];
   clear() {
     this.n = 0;
-    this.lights.length = this.glows.length = this.solids.length = 0;
+    this.lights.length = this.glows.length = this.auras.length = this.solids.length = 0;
   }
   /** lugar para mais uma partícula; devolve a posição em que os números dela começam */
   spot(): number {
@@ -680,6 +733,38 @@ function layer(e: Effect, l: FxLayer, li: number, t: number, T: number, rep: num
       borda: p.n('borda'),
       fundura: p.n('fundura') * s,
       dir: D,
+      semente: seed,
+    });
+    return;
+  }
+  if (l.tipo === 'aura') {
+    const a = t - p.n('inicio');
+    if (!T && (a < 0 || a > p.n('dura'))) return;
+    const d = p.n('dura'),
+      vary = p.n('varia'),
+      gate = T ? 1 : smoothstep(0, 0.15, a / d) * (1 - smoothstep(0.6, 1, a / d)),
+      k = (1 - vary + vary * envelope(p.s('curva'), T ? t : a, d, p.n('ritmo'), seed, T)) * gate;
+    if (k <= 1e-4 || e.forca <= 0) return;
+    // quatro ventos de tamanhos diferentes; no ciclo cada um fecha num número inteiro de voltas
+    const esc = p.n('escala') * s,
+      vel = p.n('velocidade') * s,
+      turns = (k: number) => (0.25 / esc) * AURA_STRETCH * vel * k,
+      go = (k: number) => (T ? (Math.round(turns(k) * T) || Math.sign(vel)) * (t / T) : turns(k) * a);
+    out.auras.push({
+      pecas: l.pecas ?? (e.peca ? [e.peca] : undefined),
+      cor: col('cor'),
+      cor2: col('cor2'),
+      forca: p.n('brilho') * k * Math.min(1, e.forca),
+      opacidade: p.n('opacidade') * Math.min(1, e.forca),
+      tapa: p.n('tapa'),
+      altura: p.n('altura') * s,
+      escala: esc,
+      fios: p.n('fios'),
+      detalhe: p.n('detalhe'),
+      colada: p.n('colada'),
+      turbulencia: p.n('turbulencia') * s,
+      vento: l.dir ? D : norm([0, 1, 2].map((i) => Y[i] - X[i] * p.n('inclina')) as V3),
+      anda: [go(0.32), go(1), go(2.6), T ? t / T : a * 0.1],
       semente: seed,
     });
     return;

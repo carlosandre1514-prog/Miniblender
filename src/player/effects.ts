@@ -15,12 +15,26 @@ const slow = (e: Effect, yes: boolean): Effect | null => {
   const camadas = e.camadas.filter((c) => (c.tipo === 'particulas' && (c as any).forma === 'fumaca') === yes);
   return camadas.length ? { ...e, nome: e.nome + (yes ? ' · fumaça' : ''), camadas } : null;
 };
+/** a aura com outra densidade: o vapor muda por metro, sem estourar; o que brilha junto só enfraquece */
+function thin(e: Effect, k: number): Effect[] {
+  const auras = e.camadas.filter((c) => c.tipo === 'aura'),
+    resto = e.camadas.filter((c) => c.tipo !== 'aura');
+  if (!auras.length || k === 1) return [e];
+  if (k <= 0) return [];
+  const mais = auras.map((c) => ({ ...c, opacidade: 1 - (1 - Math.min(0.985, (c as any).opacidade ?? 0.6)) ** k }) as typeof c);
+  return [
+    { ...e, camadas: mais },
+    ...(resto.length ? [{ ...e, nome: e.nome + ' · brilhos', camadas: resto, forca: e.forca * Math.min(1, k) }] : []),
+  ];
+}
 export class FxQueue {
   /** força dos efeitos que nunca param, de 0 a 1 */ steady = 1;
   /** quantos efeitos com fumaça cabem no ar */ heavy = 5;
   /** espera entre duas fumaças na rajada, em segundos */ smoke = 0.24;
   private list: Flying[] = [];
   private always: Effect[];
+  private base: Effect[];
+  private dens = 1;
   private fast: Effect[];
   private late: Effect[];
   private n = 0;
@@ -28,7 +42,7 @@ export class FxQueue {
   private scene: FxScene;
   constructor(scene: FxScene, all: Effect[]) {
     this.scene = scene;
-    this.always = all.filter((e) => e.continuo && !e.oculto);
+    this.always = this.base = all.filter((e) => e.continuo && !e.oculto);
     const once = all.filter((e) => !e.continuo && !e.oculto);
     this.fast = once.map((e) => slow(e, false)).filter((e) => !!e);
     this.late = once.map((e) => slow(e, true)).filter((e) => !!e);
@@ -58,6 +72,14 @@ export class FxQueue {
       ...(k > 0.001 ? this.always.map((e) => ({ e: k < 0.999 ? { ...e, forca: e.forca * k } : e, t: now % duration(e) })) : []),
       ...this.list.filter((f) => f.t >= 0),
     ]);
+  }
+  /** densidade das auras: 0 apaga, 1 é a da receita, 2 é o dobro de vapor */
+  get aura() {
+    return this.dens;
+  }
+  set aura(k: number) {
+    this.dens = Math.max(0, k);
+    this.always = this.base.flatMap((e) => thin(e, this.dens));
   }
   get flying() {
     return this.list.length;

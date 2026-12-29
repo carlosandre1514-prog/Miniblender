@@ -16,6 +16,7 @@ let view: View;
     shadow: o.shadow ?? 1024,
     quality: { ...QUALITY.rapida, budget: o.budget ?? 5e6, max: o.max ?? 1024, ss: o.ss ?? 1, aoDirs: o.ao ?? 48 },
   });
+  (window as any).view = view;
   let r;
   try {
     r = await rt.run({ code, params: o.params ?? {}, check: true }, {});
@@ -29,6 +30,9 @@ let view: View;
   tick('assado');
   const cm = r.cam ?? {},
     vs = (o.views ?? [{ az: cm.az ?? 32, el: cm.el ?? 16, label: 'Câmera', fov: cm.fov, margin: 1.1 * (cm.fit ?? 1) }]) as any[];
+  // efeitos contínuos num instante: um número para todos, ou por vista em v.t
+  const live = (t: number) => (r.fx ?? []).filter((e: any) => e.continuo && !e.oculto).map((e: any) => ({ e, t }));
+  if (o.fx !== undefined) for (const v of vs) v.fx = live(v.t ?? o.fx);
   const im = await view.shots(vs, { w: o.w ?? 640, h: o.h ?? 480, samples: o.n ?? 10, mode: o.mode, cam: cm });
   tick('fotos');
   const c = sheet(

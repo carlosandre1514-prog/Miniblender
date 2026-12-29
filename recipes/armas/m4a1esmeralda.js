@@ -227,7 +227,7 @@ g.part('Garras da coronha', par([
   placa(deB, [[1608, 412], [1550, 495], [1508, 600], [1505, 700], [1512, 890], [1450, 1020], [1365, 1125], [1370, 985], [1412, 1014], [1440, 940], [1455, 860], [1440, 740], [1400, 640], [1360, 563]], [[[1608, 412], [1450, 592], [1360, 563]], [[1450, 592], [1474, 700], [1484, 880], [1430, 1010], [1365, 1125]]], (x, y) => lerp(12, 3.4, clamp((-78 - y) / 25, 0, 1)), { rise: 0.62, wall: 1.4, sink: 3 }),
 ]), prata);
 // dente da ponta: as duas garras descem e se juntam nele, maciço de um lado ao outro, com o fio na frente
-g.part('Dente da coronha', (() => { const K = [[1517, 331, 0], [1519.8, 346, 0], [1518.2, 374.4, 0], [1522.4, 334.6, 12.6], [1524.2, 346, 10.5], [1521, 370.6, 4.7], [1529.6, 341.8, 8.6], [1534, 359, 4.6], [1528, 366, 3.4]], n = K.length, L = K.map(([u, v, h]) => [...deU([[u, v]])[0].slice(0, 2), h]);
+g.part('Dente da coronha', (() => { const K = [[1517, 331, 0], [1519.8, 346, 0], [1518.2, 374.4, 0], [1522.2, 334.4, 13], [1521.7, 346, 10.9], [1520.1, 370, 5.6], [1529.6, 341.8, 8.6], [1534, 359, 4.6], [1528, 366, 3.4]], n = K.length, L = K.map(([u, v, h]) => [...deU([[u, v]])[0].slice(0, 2), h]);
   const lado = [[0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 6], [4, 7, 6], [4, 5, 8, 7], [2, 8, 5]], o = (i) => i + n;
   return mesh([...L, ...L.map(([x, y, h]) => [x, y, -h])], [...lado, ...lado.map((f) => f.map(o).reverse()), [0, 3, o(3), o(0)], [3, 6, o(6), o(3)], [6, 7, o(7), o(6)], [7, 8, o(8), o(7)], [8, 2, o(2), o(8)]]).weld(1e-4).triangulate().fixNormals().shade(10); })(), prata);
 g.part('Esmeraldas da coronha', par([
@@ -416,3 +416,32 @@ g.clips({
   shell: { joint: 'eixo_capsula', at: { x: -81, y: 19.5, z: 14 }, speed: [-0.5, 1.5, 3] },
   rate: 800, auto: true, kick: 0.8, tilt: { rx: 34, rz: 8 },
 });
+
+/* ---------- aura: vapor frio na cor da pedra, como de garrafa gelada ---------- */
+const FRIAS = ['Esmeraldas da boca', 'Esmeraldas do guarda-mão', 'Esmeralda da caixa', 'Riscos de esmeralda', 'Esmeraldas do punho', 'Esmeraldas da coronha', 'Esmeralda do espinho'];
+efeito('Vapor de esmeralda', { continuo: true, segundos: 8, camadas: [
+  { tipo: 'aura', nome: 'Vapor frio', pecas: FRIAS, altura: 0.11, escala: 0.025, fios: 0.9, detalhe: 0.85, colada: 0.3, velocidade: 0.04, turbulencia: 0.042, inclina: 0.35, cor: '#08c81c', cor2: '#8dff72', brilho: 1.6, opacidade: 0.6, tapa: 0.5, varia: 0.12, ritmo: 0.25 },
+  { tipo: 'particulas', nome: 'Pontos de gelo', forma: 'ponto', quantos: 26, origem: 'superficie', pecas: FRIAS, rumo: 'fora', abertura: 50, tamanho: 0.002, vida: 2.6, varia: 0.7, velocidade: 0.025, gravidade: -0.004, turbulencia: 0.03, brilho: 4, cor: '#1dff3a', cor2: '#e8ffe0', surge: 0.2, some: 0.6 },
+  { tipo: 'raio', nome: 'Fios de energia', forma: 'eletrico', origem: 'superficie', pecas: FRIAS, rumo: 'livre', quantos: 2, alcance: 0.06, espessura: 0.0006, desvio: 0.4, ramos: 1, trechos: 16, troca: 0.11, brilho: 2.4, cor: '#12d62a', cor2: '#c8ffb8' },
+  { tipo: 'luz', nome: 'Luz no guarda-mão', cor: '#18e02e', brilho: 0.026, raio: 0.05, curva: 'pulso', ritmo: 0.25, em: [0.12, 0.075, 0] },
+  { tipo: 'luz', nome: 'Luz na coronha', cor: '#18e02e', brilho: 0.02, raio: 0.05, curva: 'pulso', ritmo: 0.375, em: [-0.36, 0.07, 0] },
+], em: [0, 0, 0], dir: [1, 0, 0] });
+
+/* ---------- tiro e sons ---------- */
+const PEDRAS = [...FRIAS, 'Esmeraldas do dorso', 'Esmeraldas da mira', 'Esmeralda do seletor', 'Esmeralda do pino', 'Esmeraldas do carregador'];
+kitArma('m4a1');
+// o mesmo estrondo da carabina, com a pedra estalando por cima; o clarão e a bala levam a cor da esmeralda
+efeito('Clarão do tiro', { modelo: 'tiro_cristal', tinta: '#19e83a' });
+efeito('Bala', { modelo: 'bala_cristal', tinta: '#19e83a' });
+som('Disparo', { modelo: 'tiro_esmeralda', quando: ['tiro'] });
+// a cada tiro a luz corre por dentro das pedras
+efeito('Esmeraldas acendem', { quando: ['tiro'], segundos: 0.3, camadas: [
+  { tipo: 'skin', nome: 'Luz por dentro', padrao: 'dentro', onde: 'tudo', pecas: PEDRAS, cor: '#10d028', cor2: '#c8ffb0', brilho: 1.3, escala: 0.014, largura: 0.55, velocidade: 0.25, fundura: 0.012, curva: 'clarao', varia: 1, dura: 0.22 },
+] });
+// o carregador encaixa: as pedras dele acendem e uma onda corre para a arma
+efeito('Carregador acende a arma', { quando: ['carregador_trava'], segundos: 0.8, camadas: [
+  { tipo: 'skin', nome: 'Onda nas pedras', padrao: 'varredura', onde: 'tudo', pecas: PEDRAS, cor: '#12d82a', cor2: '#d0ffc0', brilho: 1.4, escala: 1.1, largura: 0.12, velocidade: 1.7, curva: 'constante', varia: 0, dura: 0.6 },
+  { tipo: 'luz', nome: 'Clarão', cor: '#19e83a', brilho: 0.12, raio: 0.05, curva: 'clarao', dura: 0.3, em: [0, -0.03, 0] },
+], peca: 'Esmeraldas do carregador' });
+som('Vapor frio', { modelo: 'gelo', volume: 0.07 });
+som('Gatilho sem munição', { modelo: 'seco', quando: ['seco'] });

@@ -18,8 +18,29 @@ setReliefs(JSON.parse(src('assets/relevos.json')));
 /** roda a receita: efeitos, sons e animações já resolvidos */
 export const abre = (id) => execute({ code: readFileSync(new URL(`armas/${id}.js`, R), 'utf8'), params: {} }, () => {});
 
-/** malha e animações do GLB de jogo num arquivo de texto só; imagens: as texturas como saíram do GLB */
-export function empacota(doc, glb) {
+/** o jeito da pedra, para o sombreador dela */
+const pedraDe = (p) => ({
+  cor: p.gemColor,
+  tam: p.gemSize,
+  luz: p.gemGlow ?? 1,
+  ambiente: p.gem,
+  ior: p.ior ?? 1.58,
+  capa: p.clearcoat ?? 0,
+  capaAspera: p.clearcoatRoughness ?? 0,
+  espelho: p.specularIntensity ?? 1,
+});
+/** quanto o vidro tapa, como está na receita */
+const vidroDe = (doc) =>
+  doc.objs
+    .flatMap((o) => Object.values(o.mats ?? {}))
+    .filter((m) => m?.phys?.alpha === 'blend')
+    .map((m) => m.layers.findLast((l) => typeof l.p?.alpha === 'number')?.p.alpha)
+    .find((x) => x !== undefined);
+/**
+ * Malha e animações do GLB de jogo num arquivo de texto só; imagens: as texturas como saíram do GLB.
+ * alfa: falso quando a textura de cor vai ser guardada sem transparência; aí a do vidro fica escrita na ficha.
+ */
+export function empacota(doc, glb, { alfa = true } = {}) {
   /* ---------- a malha ---------- */
   const b = glb,
     n = b.readUInt32LE(12),
@@ -44,7 +65,14 @@ export function empacota(doc, glb) {
   const lists = [
       ...new Map(doc.fx.flatMap((e) => e.camadas.map((c) => c.pecas).filter(Boolean)).map((l) => [JSON.stringify(l), l])).values(),
     ],
-    sign = (p) => lists.map((l) => +l.includes(p)).join(''),
+    /** pedra lapidada: vai num pedaço só dela, porque o sombreador ao vivo é outro */
+    gemas = new Map(
+      doc.objs.flatMap((o) => {
+        const m = Object.values(o.mats ?? {}).find((m) => m?.phys?.gem !== undefined);
+        return m ? [[o.id, m.phys]] : [];
+      }),
+    ),
+    sign = (p) => lists.map((l) => +l.includes(p)).join('') + (gemas.has(p) ? 'g' : ''),
     atoms = new Map(),
     up = new Map(G.nodes.flatMap((q, i) => (q.children ?? []).map((c) => [c, i])));
   let far = 0;
@@ -113,9 +141,12 @@ export function empacota(doc, glb) {
           }
         }
         for (const x of o.pecas) {
-          const luz = /1/.test(x.key.split('@')[0]);
-          x.id = luz ? `luz ${atoms.size + 1}` : `resto ${q.name}${x.mat ? ' ' + x.mat : ''}`;
-          if (luz) atoms.set(x.id, x.key.split('@')[0]);
+          const s = x.key.split('@')[0],
+            luz = /1/.test(s),
+            pedra = s.endsWith('g');
+          x.id = luz ? `luz ${atoms.size + 1}` : `resto ${q.name}${x.mat ? ' ' + x.mat : ''}${pedra ? ' pedra' : ''}`;
+          if (luz) atoms.set(x.id, s);
+          if (pedra) x.gema = true;
           delete x.key;
         }
         const N = order.length,
@@ -199,11 +230,12 @@ export function empacota(doc, glb) {
       ...(G.materials.length > 1
         ? {
             materiais: G.materials.map((m) => ({
-              ...(m.alphaMode === 'BLEND' ? { vidro: true, opacidade: m.pbrMetallicRoughness.baseColorFactor?.[3] ?? 1 } : {}),
+              ...(m.alphaMode === 'BLEND' ? { vidro: true, opacidade: m.pbrMetallicRoughness.baseColorFactor?.[3] ?? (alfa ? 1 : (vidroDe(doc) ?? 1)) } : {}),
               ...(m.alphaMode === 'MASK' ? { recorte: true } : {}),
             })),
           }
         : {}),
+      ...(gemas.size ? { gema: pedraDe([...gemas.values()][0]) } : {}),
       nos: nodes,
       clipes: clips,
       efeitos: fx,

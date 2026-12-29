@@ -9,6 +9,7 @@ export interface PackPart {
   /** pedaço da lista de índices */ i: number;
   n: number;
   /** qual material, quando não é o primeiro */ mat?: number;
+  /** pedra lapidada */ gema?: boolean;
   /** peças da receita que ficaram dentro */ tem: string[];
 }
 export interface PackNode {
@@ -51,11 +52,23 @@ export interface PackMat {
   opacidade?: number;
   recorte?: boolean;
 }
+/** pedra lapidada: o que o sombreador ao vivo precisa saber dela */
+export interface PackGem {
+  cor: string;
+  /** tamanho das facetas do fundo, em metros */ tam: number;
+  /** luz própria */ luz: number;
+  /** quanto da cena ela espelha */ ambiente: number;
+  ior: number;
+  /** verniz por cima, a aspereza dele e a força do reflexo da pele */ capa: number;
+  capaAspera: number;
+  espelho: number;
+}
 export interface PackFile {
   nome: string;
   /** metros por unidade guardada */ escala: number;
   /** força da luz própria */ brilho: number;
   /** só quando a arma tem mais de um */ materiais?: PackMat[];
+  /** só nas armas com pedra lapidada */ gema?: PackGem;
   nos: PackNode[];
   clipes: PackClip[];
   efeitos: Effect[];
