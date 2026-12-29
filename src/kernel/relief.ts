@@ -12,6 +12,8 @@ export interface ReliefMap {
   dy: number;
   /** cobertura 0–1; o contorno passa em 0,5 */ mask: Float32Array;
   /** altura acima da base */ height: Float32Array;
+  /** outros desenhos no mesmo quadro, de 0 a 1: tom da pintura, onde é vermelho… */ extra?: Record<string, Float32Array>;
+  /** pintura que acompanha o relevo, como endereço data:, para usar em decal({image}) */ img?: string;
 }
 interface Stored {
   w: number;
@@ -22,6 +24,10 @@ interface Stored {
   dy: number;
   top: number;
   d: string;
+  /** 2: altura em 16 bits, guardada como diferença para o vizinho da esquerda, byte alto e depois byte baixo */ b?: number;
+  /** 1: só a metade esquerda; a última coluna é o eixo de simetria */ s?: number;
+  /** nomes dos quadros extras, um byte por ponto, depois da altura */ e?: string[];
+  /** pintura, como endereço data: */ img?: string;
 }
 let store: Record<string, Record<string, Stored>> = {};
 export const setReliefs = (d: typeof store) => {
@@ -33,21 +39,56 @@ export function reliefMaps(name: string): Record<string, ReliefMap> {
   if (!S) throw new Error(`Não existe o relevo "${name}". Há: ${Object.keys(store).join(', ') || '(nenhum)'}.`);
   const out: Record<string, ReliefMap> = {};
   for (const k in S) {
-    const { w, h, x, y, dx, dy, top, d } = S[k],
+    const { w: w0, h, x, y, dx, dy, top, d, b: bytes = 1, s: half, e: names = [], img } = S[k],
       b = atob(d),
       u = new Uint8Array(b.length);
     for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i);
     const r = inflateSync(u.subarray(2, -4)),
-      n = w * h,
-      mask = new Float32Array(n),
-      height = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      mask[i] = r[i] / 255;
-      height[i] = (r[n + i] / 255) * top;
+      n = w0 * h,
+      w = half ? 2 * w0 - 1 : w0,
+      mask = new Float32Array(w * h),
+      height = new Float32Array(w * h),
+      extra: Record<string, Float32Array> = {};
+    names.forEach((t, c) => {
+      const L = (extra[t] = new Float32Array(w * h)),
+        at = (1 + bytes + c) * n;
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w0; i++) {
+          L[i + j * w] = r[at + i + j * w0] / 255;
+          if (half) L[w - 1 - i + j * w] = L[i + j * w];
+        }
+    });
+    for (let j = 0; j < h; j++) {
+      let q = 0;
+      for (let i = 0; i < w0; i++) {
+        const k = i + j * w0;
+        if (bytes === 2) q = (q + (r[n + k] << 8) + r[2 * n + k]) & 0xffff;
+        const m = r[k] / 255,
+          z = (bytes === 2 ? q / 65535 : r[n + k] / 255) * top;
+        for (const e of half ? [i, w - 1 - i] : [i]) {
+          mask[e + j * w] = m;
+          height[e + j * w] = z;
+        }
+      }
     }
-    out[k] = { w, h, x, y, dx, dy, mask, height };
+    out[k] = { w, h, x, y, dx, dy, mask, height, ...(names.length ? { extra } : {}), ...(img ? { img } : {}) };
   }
   return out;
+}
+/** lê um quadro do mapa em qualquer ponto: 'mask', 'height' ou um dos extras. Fora do mapa vale o da borda. */
+export function reliefAt(m: ReliefMap, what = 'height'): (x: number, y: number) => number {
+  const L = what === 'mask' ? m.mask : what === 'height' ? m.height : m.extra?.[what];
+  if (!L) throw new Error(`O relevo não tem o quadro "${what}". Há: ${['mask', 'height', ...Object.keys(m.extra ?? {})].join(', ')}.`);
+  return (x, y) => {
+    const a = Math.min(m.w - 1.001, Math.max(0, (x - m.x) / m.dx)),
+      b = Math.min(m.h - 1.001, Math.max(0, (y - m.y) / m.dy)),
+      i = Math.floor(a),
+      j = Math.floor(b),
+      u = a - i,
+      v = b - j,
+      k = i + j * m.w;
+    return (1 - v) * ((1 - u) * L[k] + u * L[k + 1]) + v * ((1 - u) * L[k + m.w] + u * L[k + m.w + 1]);
+  };
 }
 export interface ReliefOpts {
   /**

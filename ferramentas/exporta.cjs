@@ -3,6 +3,7 @@
 // cenário: {"jogo":false,"nos":true} deixa cada cópia como um nó que divide a malha
 // só uma parte: {"so":"^(Manga|Luva)"}
 // personagem: {"refazer":true,"q":1e6} assa pouco para a tela e refaz cada peça na nitidez que a folha permite
+// várias partes de uma vez, cada uma com a sua folha: {"grupos":{"cabeca":{"so":"^(Rosto|Cabelo)","tex":2048,"tris":90000}}}
 const { chromium } = require('playwright'),
   fs = require('fs'),
   path = require('path');
@@ -40,7 +41,7 @@ const { chromium } = require('playwright'),
       [code, O, base],
     ),
   );
-  const get = async (o) => {
+  const get = async (o, nome) => {
       const down = p.waitForEvent('download'),
         info = p.evaluate(async (o) => {
           const { exportModel } = await import('/src/io/export.ts');
@@ -58,17 +59,24 @@ const { chromium } = require('playwright'),
           return f.name;
         }, o),
         n = await info;
-      await (await down).saveAs(`${dir}/${n}`);
-      T(n + ' ' + (fs.statSync(`${dir}/${n}`).size / 1048576).toFixed(1) + ' MB');
+      const para = nome ? nome + path.extname(n) : n;
+      await (await down).saveAs(`${dir}/${para}`);
+      T(para + ' ' + (fs.statSync(`${dir}/${para}`).size / 1048576).toFixed(1) + ' MB');
     },
     { tris, tex, image, refazer, folhas, esconder } = O,
     // só as peças cujo nome casa com a expressão: braços de primeira pessoa, por exemplo
-    only =
-      O.so && (await p.evaluate((q) => window.forja.studio.objs.value.filter((x) => new RegExp(q).test(x.id)).map((x) => x.id), O.so));
-  if (only) T(only.length + ' peças escolhidas');
-  if (only && !only.length) throw new Error('Nenhuma peça casa com ' + O.so);
-  if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder, only });
-  if (O.completo) await get({ format: O.formato ?? 'glb', tex: 2048, image: O.nos ? O.image : 'jpeg', nos: O.nos });
+    escolhe = async (q) => {
+      const L = await p.evaluate((q) => window.forja.studio.objs.value.filter((x) => new RegExp(q).test(x.id)).map((x) => x.id), q);
+      if (!L.length) throw new Error('Nenhuma peça casa com ' + q);
+      T(L.length + ' peças escolhidas');
+      return L;
+    },
+    only = O.so && (await escolhe(O.so));
+  if (O.grupos)
+    for (const [nome, g] of Object.entries(O.grupos))
+      await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder, ...g, only: await escolhe(g.so) }, nome);
+  else if (O.jogo) await get({ format: 'glb', jogo: true, tris, tex, image, refazer, folhas, esconder, only });
+  if (O.completo && !O.grupos) await get({ format: O.formato ?? 'glb', tex: 2048, image: O.nos ? O.image : 'jpeg', nos: O.nos });
   await b.close();
 })().catch((e) => {
   console.error(e.message);

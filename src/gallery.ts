@@ -1,6 +1,7 @@
 import modelos from '../recipes/index.json';
 import armas from '../recipes/armas/index.json';
 import criaturas from '../recipes/criaturas/index.json';
+import personagens from '../recipes/personagens/index.json';
 
 /** Modelos prontos: cada um é uma receita que o próprio Claude escreveu e refinou no estúdio. */
 export interface Sample {
@@ -16,22 +17,36 @@ const code = import.meta.glob(['../recipes/*.js', '../recipes/armas/*.js', '../r
   query: '?raw',
   import: 'default',
 }) as Record<string, () => Promise<string>>;
-const pics = import.meta.glob(['../recipes/*.webp', '../recipes/armas/*.webp', '../recipes/criaturas/*.webp'], {
-  query: '?url',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+/** personagem: receita grande, em várias partes numeradas numa pasta só dele; juntas, na ordem dos nomes, viram uma receita */
+const partes = import.meta.glob('../recipes/personagens/*/*.js', { query: '?raw', import: 'default' }) as Record<
+  string,
+  () => Promise<string>
+>;
+const inteiro = (dir: string) => {
+  const L = Object.keys(partes)
+    .filter((k) => k.startsWith(dir + '/'))
+    .sort();
+  return L.length ? async () => (await Promise.all(L.map((k) => partes[k]()))).join('\n') : undefined;
+};
+const pics = import.meta.glob(
+  ['../recipes/*.webp', '../recipes/armas/*.webp', '../recipes/criaturas/*.webp', '../recipes/personagens/*/*.webp'],
+  {
+    query: '?url',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>;
 const pick = (L: Row[], dir: string, tipo: string): Sample[] =>
-  L.filter((g) => code[`${dir}/${g.id}.js`]).map((g) => ({
-    ...g,
-    tipo: g.tipo ?? tipo,
-    thumb: pics[`${dir}/${g.id}.webp`] ?? '',
-    load: code[`${dir}/${g.id}.js`],
-  }));
+  L.flatMap((g) => {
+    const load: Sample['load'] | undefined = `${dir}/${g.id}.js` in code ? code[`${dir}/${g.id}.js`] : inteiro(`${dir}/${g.id}`),
+      thumb = pics[`${dir}/${g.id}.webp`] ?? pics[`${dir}/${g.id}/${g.id}.webp`] ?? '';
+    return load ? [{ ...g, tipo: g.tipo ?? tipo, thumb, load }] : [];
+  });
 /** só entram os terminados: o índice de cada pasta lista os que já foram conferidos */
 export const GALLERY: Sample[] = [
   ...pick(armas as Row[], '../recipes/armas', 'Armas'),
   ...pick(criaturas as Row[], '../recipes/criaturas', 'Criaturas'),
+  ...pick(personagens as Row[], '../recipes/personagens', 'Personagens'),
   ...pick(modelos as Row[], '../recipes', 'Modelos'),
 ];
 export const TIPOS = [...new Set(GALLERY.map((g) => g.tipo))];

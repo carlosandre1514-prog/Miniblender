@@ -1,5 +1,6 @@
 /** Biblioteca de materiais: cada item é uma camada GLSL. $nome vira uniform (controle deslizante na interface). */
 import { FOLIAGE } from './foliage.ts';
+import { REALISTAS } from './realistas.ts';
 
 export type PV = number | string | [number, number, number] | boolean;
 export interface PDef {
@@ -58,6 +59,9 @@ export const MICRO: Record<string, (p: Record<string, any>) => Micro> = {
   leather: (p) => ({ kind: 3, size: p.size * 0.42, depth: 0.55 }),
   skin: (p) => ({ kind: 4, size: 0.0011 / p.scale, depth: p.pores }),
   hair: (p) => ({ kind: 5, size: 0.00042, depth: 1, a: p.color, b: p.tip }),
+  real_skin: (p) => ({ kind: 4, size: 0.0011 / p.scale, depth: p.pores }),
+  worn_leather: (p) => ({ kind: 3, size: p.size * 0.42, depth: 0.55 }),
+  heavy_cloth: (p) => ({ kind: 0, size: p.size, depth: 0.8, a: p.color, b: p.weft }),
 };
 export const LAYERS: Record<string, LayerDef> = {};
 const n = (v: number, min: number, max: number, l?: string): PDef => ({ v, min, max, l }),
@@ -785,6 +789,9 @@ for (const f of FOLIAGE) {
     'st',
   );
 }
+
+/* ---------- texturas realistas ---------- */
+for (const d of REALISTAS) LAYERS[d.id] = d;
 
 /* ---------- terreno ---------- */
 def(

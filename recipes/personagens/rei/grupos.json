@@ -1,0 +1,17 @@
+{
+  "refazer": true,
+  "esconder": true,
+  "q": 1000000,
+  "completo": false,
+  "ms": 600000,
+  "grupos": {
+    "capa": { "so": "^Capa", "tex": 2048, "tris": 46000 },
+    "cabelo": { "so": "^(Cabelo|Barba)", "tex": 2048, "tris": 130000 },
+    "cabeca": { "so": "^(Rosto|Olhos|Sobrancelhas|Couro cabeludo|Coroa)", "tex": 2048, "tris": 90000 },
+    "corpo": {
+      "so": "^(?!(Capa|Cabelo|Barba|Rosto|Olhos|Sobrancelhas|Couro cabeludo|Coroa))",
+      "tex": 4096,
+      "tris": 330000
+    }
+  }
+}
