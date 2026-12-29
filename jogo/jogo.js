@@ -35,8 +35,9 @@ fundoCristal.camadas = { baixo: 2, medio: 3, alto: 5 }[N.id];
 const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: N.msaa, powerPreference: 'high-performance' }); render.toneMapping = T.ACESFilmicToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.info.autoReset = false;
 const cena = new T.Scene(); cena.fog = new T.Fog('#a9b6c2', 60, 420); const cam = new T.PerspectiveCamera(70, 1, 0.045, 700); cam.layers.enable(0); cena.add(cam);
 const camA = new T.PerspectiveCamera(62, 1, 0.012, 8); camA.layers.set(1); cena.add(camA); // câmera dos braços e da arma em primeira pessoa
-const resol = new Resolucao({ fps: N.fps });
-function mede() { const w = Giro.w, h = Giro.h, p = Math.min(devicePixelRatio || 1, lobby?.aberto ? Math.max(1.6, N.nitidez) : N.nitidez) * Aj.escala * resol.k; render.setPixelRatio(p); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); cais?.mede(w, h, p); tLivre = 0; } addEventListener('resize', () => mede());
+/** quadros por segundo: o do nível, ou o que a pessoa escolheu nos ajustes */
+const fps = () => Aj.quadros ?? N.fps, resol = new Resolucao({ fps: fps(), maior: N.nitidezMax / N.nitidez }), ritmo = () => resol.muda({ fps: fps(), maior: N.nitidezMax / N.nitidez });
+function mede() { resol.lugar(lobby?.aberto ? 'doca' : 'partida'); const w = Giro.w, h = Giro.h, tela = devicePixelRatio || 1, p = Math.min(tela, 2.2, Math.min(tela, lobby?.aberto ? Math.max(1.6, N.nitidez) : N.nitidez) * Aj.escala * resol.k); render.setPixelRatio(p); render.setSize(w, h, false); cam.aspect = camA.aspect = w / h; cam.updateProjectionMatrix(); camA.updateProjectionMatrix(); cais?.mede(w, h, p); tLivre = 0; } addEventListener('resize', () => mede());
 const ktx = new T.KTX2Loader().setTranscoderPath('lib/').setWorkerLimit(fraco ? 2 : 4).detectSupport(render), abreK = (b) => new Promise((f, n) => ktx.parse(b, f, n)), gltf = new T.GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(T.MeshoptDecoder);
 let mundo, fis, op, pronto = false, jogando = false; // pronto: tudo baixado; jogando: fora da tela inicial
 /* ---------- jogador ---------- */
@@ -208,12 +209,13 @@ function desenha(dt) {
   const lt = luzTiro.intensity; luzTiro.intensity *= 0.07; render.clearDepth(); render.render(cena, camA); render.autoClear = true; luzTiro.intensity = lt; u.uSomb.value = so; for (const v of u.uSonda.value) v.multiplyScalar(1 / 1.7);
 }
 /* ---------- tela inicial ---------- */
-let guardado = null, abreOlho = false, tLivre = 0, trocaHora = 0; const ganho = { moedas: 0, alvos: 0, cabecas: 0, tiros: 0, pegou: 0 }, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches; // abreOlho: acerta a exposição de uma vez, sem esperar o olho acostumar
+let guardado = null, abreOlho = false, tLivre = 0, trocaHora = 0; const ganho = { moedas: 0, alvos: 0, cabecas: 0, tiros: 0, pegou: 0, antes: 0 }, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches; // abreOlho: acerta a exposição de uma vez, sem esperar o olho acostumar
 /** botões de nível: a nitidez, a sombra e os quadros por segundo mudam na hora; os arquivos mudam na próxima vez que abrir */
 function niveisNa(alvo) {
-  const l = el('div', { className: 'escolhas' }), t = el('p', { className: 'nada' }), diz = () => { t.textContent = `${Aj.nivel === 'auto' ? `Escolhido pelo aparelho: ${NIVEIS[APARELHO.nivel].nome}. ` : ''}${N.fps} quadros por segundo, até ${memoria.emMB(N.teto.total)} MB de memória.`; };
-  for (const [id, n] of [['auto', 'Automático'], ['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']]) { const b = el('button', { onclick: () => { Aj.nivel = id; guarda(); N = NIVEIS[id] ?? NIVEIS[APARELHO.nivel]; resol.alvo = 1 / N.fps; resol.k = 1; mede(); for (const x of l.children) x.setAttribute('aria-pressed', x === b); diz(); } }, n); b.setAttribute('aria-pressed', (Aj.nivel ?? 'auto') === id); l.append(b); }
-  diz(); alvo.append(el('p', { className: 'faixa' }, 'Desempenho'), l, t);
+  const l = el('div', { className: 'escolhas' }), q = el('div', { className: 'escolhas' }), t = el('p', { className: 'nada' }), diz = () => { for (const b of q.children) b.setAttribute('aria-pressed', +b.dataset.f === fps()); t.textContent = `${Aj.nivel === 'auto' ? `Escolhido pelo aparelho: ${NIVEIS[APARELHO.nivel].nome}. ` : ''}${fps()} quadros por segundo, até ${memoria.emMB(N.teto.total)} MB de memória.`; };
+  for (const [id, n] of [['auto', 'Automático'], ['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']]) { const b = el('button', { onclick: () => { Aj.nivel = id; guarda(); N = NIVEIS[id] ?? NIVEIS[APARELHO.nivel]; ritmo(); mede(); for (const x of l.children) x.setAttribute('aria-pressed', x === b); diz(); } }, n); b.setAttribute('aria-pressed', (Aj.nivel ?? 'auto') === id); l.append(b); }
+  for (const f of [30, 60]) { const b = el('button', { onclick: () => { Aj.quadros = f; guarda(); ritmo(); mede(); diz(); } }, f + ' quadros'); b.dataset.f = f; q.append(b); }
+  diz(); alvo.append(el('p', { className: 'faixa' }, 'Desempenho'), l, t, q, el('p', { className: 'nada' }, 'Com 60 quadros o movimento fica mais solto. Se o aparelho não acompanhar, a imagem perde um pouco de nitidez.'));
 }
 const pintaArma = (id) => { const p = lobby.bolsa.pintura(id); op.pintaArma(id, p.tons, p.p); };
 const lobby = new Lobby({ figura: (u) => deposito.endereco(u),
@@ -262,7 +264,7 @@ async function entraNaPartida() {
   if (!pronto || trocando || !lobby.aberto) return; trocando = true; ligaSom(); som.comporta();
   if (dedo) telaCheia(true); else try { tela.requestPointerLock?.()?.catch?.(() => {}); } catch {}
   await comporta(true); lobby.esconde(); cena.add(op.raiz, op.arma); if (N.soltaLobby) { cais.solta(); lobby.cena3d = false; lobby.raiz.classList.remove('viva'); }
-  Object.assign(ganho, { moedas: 0, alvos: 0, cabecas: 0, tiros: 0, pegou: 0 }); mostraTreino(); seq.t = -9; $('pontos').replaceChildren(); fundo.lugar('partida'); aquece(arma.id); J.derrubados = 0; largaAcao(); op.manejo.poe('pronta'); op.baixo.nome = ''; const { p, v, ...resto } = guardado; J.p.copy(p); J.v.copy(v); Object.assign(J, resto); VM.ok = false; estavel.d = undefined; op.raiz.visible = op.arma.visible = true; mundo.hora(lobby.hora); refaz(); abreOlho = true; $('hud').hidden = false; mostraMunicao();
+  Object.assign(ganho, { moedas: 0, alvos: 0, cabecas: 0, tiros: 0, pegou: 0, antes: Aj.derrubados }); mostraTreino(); seq.t = -9; $('pontos').replaceChildren(); fundo.lugar('partida'); aquece(arma.id); J.derrubados = 0; largaAcao(); op.manejo.poe('pronta'); op.baixo.nome = ''; const { p, v, ...resto } = guardado; J.p.copy(p); J.v.copy(v); Object.assign(J, resto); VM.ok = false; estavel.d = undefined; op.raiz.visible = op.arma.visible = true; mundo.hora(lobby.hora); refaz(); abreOlho = true; $('hud').hidden = false; mostraMunicao();
   render.setRenderTarget(null); mede(); for (let i = 0; i < 3; i++) { passoJogo(0.016); await umQuadro(); } jogando = true; trocando = false; await comporta(false);
 }
 /** guarda onde a pessoa estava e leva o operador de volta para a doca */
@@ -333,7 +335,7 @@ const MEIA = new T.Quaternion(0, 1, 0, 0);
 function camBracos() { const M = op.manejo; camA.position.fromArray(M.olho).applyMatrix4(op.raiz.matrixWorld); camA.quaternion.fromArray(M.olhar).premultiply(op.raiz.quaternion).multiply(MEIA); const f = mis(VM.v[6], 50, VM.k); if (Math.abs(camA.fov - f) > 1e-3) { camA.fov = f; camA.updateProjectionMatrix(); } camA.updateMatrixWorld(); }
 function visiveis(q) { const g = op.glock, p = op.perto; for (const m of op.malhas) m.visible = (q || (!!m.userData.braco && !p)) && !(g && m.userData.pistola); if (p) for (const m of p) m.visible = !q; }
 function quadro(agora) {
-  requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < 1 / N.fps - 0.005) return; /* trava nos quadros do nível, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) mede(); }
+  requestAnimationFrame(quadro); if (trocando || document.hidden) { antes = agora; return; } const real = (agora - antes) / 1000; if (real < resol.alvo - 0.005) return; /* trava nos quadros escolhidos, para o ritmo ficar igual */ antes = agora; const dt = lim(real || 0.016, 0, 0.05); /* o relógio do primeiro quadro pode estar atrás de antes */ passoJogo(dt); if (Aj.auto && resol.anda(real)) mede(); }
 function passoJogo(dt) {
   tempo += dt; quadros++; render.info.reset(); devolve(); if (lobby.aberto) return passoLobby(dt); { anda(dt); if (J.fogo && !J.exibe && !J.correndo) atira(); const puxa = arma.puxa && op.propria > 0.25 && tempo - J.atirou > 0.22; J.mira += ((J.mirando && !J.acao && !puxa ? 1 : 0) - J.mira) * Math.min(1, dt * 13); anima(dt); camera(dt); }
   // luz do lugar no personagem e na arma, e o olho que se acostuma com claro e escuro

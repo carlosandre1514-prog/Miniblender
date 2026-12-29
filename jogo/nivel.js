@@ -7,6 +7,7 @@ export const NIVEIS = {
     nome: 'Baixo',
     fps: 30,
     nitidez: 1.15, // pontos por pixel da página
+    nitidezMax: 1.6, // até onde ela sobe sozinha enquanto os quadros não atrasam
     msaa: true, // as placas de celular alisam as bordas quase de graça
     pacote: 'baixo', // qual lista de arquivos baixa
     normalMeia: false, // os arquivos leves já vêm com o relevo reduzido
@@ -31,6 +32,7 @@ export const NIVEIS = {
     nome: 'Médio',
     fps: 60,
     nitidez: 1.5,
+    nitidezMax: 2,
     msaa: true,
     pacote: 'medio',
     normalMeia: true,
@@ -55,6 +57,7 @@ export const NIVEIS = {
     nome: 'Alto',
     fps: 60,
     nitidez: 2,
+    nitidezMax: 2,
     msaa: true,
     pacote: 'alto',
     normalMeia: false,
@@ -137,36 +140,61 @@ export async function detecta(gl) {
   return { ...dados, nomePlaca: placa, modelo, nivel: /^SM-A(0|1[0-5])/.test(modelo) ? 'baixo' : escolhe(dados) };
 }
 
-/** nitidez que sobe e desce sozinha: cai quando o quadro atrasa e volta quando sobra folga */
+/**
+ * nitidez que sobe e desce sozinha: cai quando o quadro atrasa e volta quando sobra folga. Passa de 1 até `maior` enquanto o
+ * aparelho aguentar; se atrasar logo depois de subir, aquele passa a ser o teto do lugar e ela não tenta de novo
+ */
 export class Resolucao {
-  constructor({ fps = 60, menor = 0.6 } = {}) {
-    this.alvo = 1 / fps;
+  constructor({ fps = 60, menor = 0.6, maior = 1 } = {}) {
     this.menor = menor;
+    this.lugares = {};
+    this.muda({ fps, maior });
+  }
+  /** novo ritmo ou nível: começa a medir do zero */
+  muda({ fps, maior = this.maior }) {
+    this.alvo = 1 / fps;
+    this.maior = maior;
+    this.lugares = {};
+    this.zera();
+  }
+  zera() {
     this.k = 1;
+    this.topo = this.maior;
     this.media = this.alvo;
     this.ruim = 0;
     this.bom = 0;
     this.espera = 5; // segundos de folga antes de tentar subir
     this.subiu = 99; // há quanto tempo subiu
   }
+  /** a tela inicial e a partida pesam diferente: cada uma lembra a nitidez que aguentou */
+  lugar(nome) {
+    if (nome === this.onde) return;
+    const { k, topo, espera } = this;
+    this.lugares[this.onde] = { k, topo, espera };
+    this.onde = nome;
+    this.zera();
+    Object.assign(this, this.lugares[nome]);
+  }
   /** dt real do quadro; devolve true quando a nitidez mudou */
   anda(dt) {
     if (dt > 0.25) return false; // voltou de outra janela
     this.media += (dt - this.media) * 0.06;
     this.subiu += dt;
-    const atraso = this.media / this.alvo;
+    const atraso = this.media / this.alvo,
+      recente = this.subiu < 4;
     this.ruim = atraso > 1.18 ? this.ruim + dt : 0;
     this.bom = atraso < 1.06 ? this.bom + dt : 0;
-    if (this.ruim > 0.9 && this.k > this.menor) {
-      // caiu logo depois de subir: demora mais para tentar de novo
-      if (this.subiu < 4) this.espera = Math.min(60, this.espera * 2);
+    if (this.ruim > (recente ? 0.35 : 0.9) && this.k > this.menor) {
+      if (recente && this.k > 1) this.topo = Math.max(1, this.k / 1.08);
+      else if (recente) this.espera = Math.min(60, this.espera * 2); // caiu logo depois de subir: demora mais para tentar de novo
       this.k = Math.max(this.menor, this.k * (atraso > 1.6 ? 0.8 : 0.9));
       this.ruim = this.bom = 0;
       this.media = this.alvo;
+      this.subiu = 99;
       return true;
     }
-    if (this.bom > this.espera && this.k < 1) {
-      this.k = Math.min(1, this.k * 1.08);
+    if (this.bom > this.espera && this.k < this.topo - 1e-3) {
+      this.k = Math.min(this.topo, this.k * 1.08);
       this.bom = this.subiu = 0;
       return true;
     }

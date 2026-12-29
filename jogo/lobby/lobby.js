@@ -60,6 +60,7 @@ const TITULOS = {
   personagem: 'Personagem',
   perfil: 'Perfil',
   ajustes: 'Ajustes',
+  resultado: 'Resultado',
 };
 const CAMUFLAGEM = ['', 'floresta', 'digital', 'tigre', 'nuvem', 'estilhaço', 'veios'];
 /** famílias de arma, na ordem em que aparecem */
@@ -289,13 +290,10 @@ export class Lobby {
   mostra(ganho) {
     this.aberto = true;
     this.raiz.hidden = false;
-    this.vai('inicio');
-    this.mostraTudo();
     if (this.partida) $('fase').textContent = 'Treino com alvos';
-    if (ganho?.moedas)
-      this.avisa(
-        `Você ganhou ${num(ganho.moedas)} moedas: ${ganho.alvos} ${ganho.alvos === 1 ? 'alvo' : 'alvos'}${ganho.cabecas ? `, ${ganho.cabecas} na cabeça` : ''}.`,
-      );
+    this.ganho = ganho?.tiros ? { ...ganho } : null;
+    this.vai(this.ganho ? 'resultado' : 'inicio');
+    this.mostraTudo();
   }
   esconde() {
     this.aberto = false;
@@ -779,6 +777,75 @@ export class Lobby {
     );
     campo.setAttribute('aria-label', 'Nome do jogo');
     escreveEmPe(campo, 'Nome do jogo');
+  }
+
+  /** o que o treino rendeu: os números sobem, a barra do nível anda e avisa quando a pessoa passa de nível */
+  resultado() {
+    const g = this.ganho,
+      antes = nivelDe(g.antes),
+      agora = nivelDe(this.P.derrubados),
+      subiu = agora.nivel > antes.nivel,
+      falta = agora.de - agora.tem,
+      sobem = [],
+      n = (rotulo, valor, f = num) => {
+        const b = el('b', {}, f(0));
+        sobem.push((k) => (b.textContent = f(valor * k)));
+        return el('div', {}, b, el('small', {}, rotulo));
+      },
+      barra = el('i', { className: 'barra' });
+    this.painel.append(
+      el(
+        'div',
+        { className: 'lista resultado' },
+        el('p', { className: 'nada' }, 'Treino com alvos, ' + $('lMapa').textContent),
+        el(
+          'div',
+          { className: 'numeros' },
+          n(g.alvos === 1 ? 'Alvo' : 'Alvos', g.alvos),
+          n('Na cabeça', g.cabecas),
+          n('Precisão', (100 * g.pegou) / g.tiros, (v) => num(v) + '%'),
+          n('Moedas', g.moedas, (v) => '+' + num(v)),
+        ),
+        el(
+          'div',
+          { className: 'sobe' + (subiu ? ' subiu' : '') },
+          el('em', {}, num(agora.nivel)),
+          el(
+            'div',
+            {},
+            el('b', {}, subiu ? `Você chegou ao nível ${num(agora.nivel)}` : `Nível ${num(agora.nivel)}`),
+            barra,
+            el('small', {}, `${falta === 1 ? 'Falta 1 alvo' : `Faltam ${num(falta)} alvos`} para o próximo nível`),
+          ),
+        ),
+        el('button', { className: 'acao', onclick: () => this.jogo.comeca() }, 'Jogar de novo'),
+        el(
+          'button',
+          {
+            className: 'larga',
+            onclick: () => {
+              this.jogo.clique();
+              this.vai('inicio');
+            },
+          },
+          'Ir para a tela inicial',
+        ),
+      ),
+    );
+    const de = subiu ? 0 : antes.tem / antes.de,
+      ate = agora.tem / agora.de,
+      dura = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 900,
+      t0 = performance.now() + (dura > 1 ? 350 : 0),
+      anda = (t) => {
+        const k = Math.min(1, Math.max(0, (t - t0) / dura)),
+          s = 1 - (1 - k) ** 3;
+        for (const f of sobem) f(s);
+        barra.style.setProperty('--k', de + (ate - de) * s);
+        if (k < 1 && barra.isConnected) requestAnimationFrame(anda);
+        else if (subiu) this.jogo.caixa();
+      };
+    barra.style.setProperty('--k', de);
+    requestAnimationFrame(anda);
   }
 
   /** a cada quadro: troca de arma pedida e contagem das moedas */

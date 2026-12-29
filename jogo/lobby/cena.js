@@ -127,6 +127,7 @@ export const VISTAS = {
   mercado: { alvo: 1.2, cabe: 1.6, az: -0.2, sobe: -0.3, turvo: 0.5 },
   perfil: { alvo: 1.56, cabe: 0.78, az: 0.3, sobe: -0.05, turvo: 0.8 },
   ajustes: { alvo: 1.04, cabe: 2.2, az: 0.5, sobe: -0.3, turvo: 0.6 },
+  resultado: { alvo: 1.22, cabe: 1.72, az: 0.2, sobe: -0.5, turvo: 0.25 },
   arsenal: { arma: true, larg: 0.96, az: 0.62, sobe: 0.08, turvo: 1 },
   lojaArma: { arma: true, larg: 0.86, az: 0.52, sobe: 0.08, turvo: 1 },
 };

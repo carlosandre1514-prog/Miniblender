@@ -79,6 +79,7 @@ const [, , base, saida, cdp, quais = 'retrato,arma,cartaz'] = process.argv,
               cais.mede(w, h, 2);
               cais.livre = () => d.lobby.livre();
               cais.salta = true;
+              cais.chega = false; // sem a aproximação da câmera de quando a tela abre
               cais.t = 0;
               for (let i = 0; i < 3; i++) d.passo(0.001);
               const o = document.createElement('canvas');

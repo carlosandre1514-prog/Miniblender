@@ -1160,6 +1160,71 @@
   font-weight: 600;
   color: var(--suave);
 }
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.numeros div {
+  padding: 13px 10px 9px 12px;
+  background: linear-gradient(180deg, #18212c, #10161ee6);
+  border-top: 3px solid #ffffff40;
+}
+.numeros div:last-child {
+  border-top-color: var(--sinal);
+}
+.numeros b {
+  display: block;
+  font: 900 36px/1 var(--titulo);
+  font-variant-numeric: tabular-nums;
+}
+.numeros div:last-child b {
+  color: var(--sinal);
+}
+.numeros small,
+.sobe small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--suave);
+}
+.sobe {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 14px;
+  padding: 12px 16px 12px 12px;
+  background: linear-gradient(90deg, #18212c, #10161ee6);
+}
+.sobe em {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 52px;
+  background: #ffffff24;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  font: 900 30px/1 var(--titulo);
+}
+.sobe.subiu em {
+  background: var(--sinal);
+  color: #17130a;
+}
+.sobe div {
+  flex: 1;
+  min-width: 0;
+}
+.sobe div b {
+  font: 800 22px/1 var(--titulo);
+}
+.sobe .barra {
+  display: block;
+  height: 6px;
+  margin: 8px 0 5px;
+  background: linear-gradient(var(--sinal), var(--sinal)) 0 0 / calc(var(--k, 0) * 100%) 100% no-repeat #ffffff2b;
+}
+.resultado .larga {
+  margin-top: 8px;
+}
 .fotos {
   display: flex;
   gap: 8px;
