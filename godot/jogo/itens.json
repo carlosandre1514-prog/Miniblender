@@ -1,0 +1,862 @@
+{
+ "fardas": [
+  {
+   "id": "urbano",
+   "nome": "Urbano",
+   "preco": 0
+  },
+  {
+   "id": "areia",
+   "nome": "Areia",
+   "preco": 0,
+   "partes": {
+    "camisa": {
+     "desenho": 4,
+     "tons": [
+      "#4a3520",
+      "#927347",
+      "#b99a69",
+      "#e3d1a8"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 4,
+     "tons": [
+      "#4a3520",
+      "#927347",
+      "#b99a69",
+      "#e3d1a8"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#21180e",
+      "#6b5535",
+      "#a78a5e",
+      "#d8c59b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#21180e",
+      "#6b5535",
+      "#a78a5e",
+      "#d8c59b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 4,
+     "tons": [
+      "#4a3520",
+      "#8a6c44",
+      "#b5976a",
+      "#dccaa0"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#1d150d",
+      "#5a472c",
+      "#8f754d",
+      "#bba67c"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#15100b",
+      "#3d2f1e",
+      "#6b5538",
+      "#9a8259"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#15100b",
+      "#3d2f1e",
+      "#6b5538",
+      "#9a8259"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "mata",
+   "nome": "Mata",
+   "preco": 0,
+   "partes": {
+    "camisa": {
+     "desenho": 1,
+     "tons": [
+      "#12140b",
+      "#34401f",
+      "#5a4a2a",
+      "#8c8f55"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 1,
+     "tons": [
+      "#12140b",
+      "#34401f",
+      "#5a4a2a",
+      "#8c8f55"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#0f120a",
+      "#2e371c",
+      "#535d33",
+      "#868c58"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#0f120a",
+      "#2e371c",
+      "#535d33",
+      "#868c58"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 1,
+     "tons": [
+      "#12140b",
+      "#34401f",
+      "#5a4a2a",
+      "#8c8f55"
+     ],
+     "tamanho": 1.3,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#0e1109",
+      "#28311a",
+      "#465030",
+      "#717a4b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#0d0e09",
+      "#23281a",
+      "#3d4229",
+      "#626644"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#0d0e09",
+      "#23281a",
+      "#3d4229",
+      "#626644"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "naval",
+   "nome": "Naval",
+   "preco": 0,
+   "partes": {
+    "camisa": {
+     "desenho": 2,
+     "tons": [
+      "#0a1222",
+      "#1f3a63",
+      "#4c719f",
+      "#a3b9cf"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 2,
+     "tons": [
+      "#0a1222",
+      "#1f3a63",
+      "#4c719f",
+      "#a3b9cf"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#070c16",
+      "#16243c",
+      "#2f4a70",
+      "#6f8bab"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#070c16",
+      "#16243c",
+      "#2f4a70",
+      "#6f8bab"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 2,
+     "tons": [
+      "#0a1222",
+      "#1b3254",
+      "#3f6390",
+      "#8fa8c2"
+     ],
+     "tamanho": 1.2,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#070b14",
+      "#131f33",
+      "#263a58",
+      "#56708d"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#06080d",
+      "#10151f",
+      "#222b3a",
+      "#465262"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#06080d",
+      "#10151f",
+      "#222b3a",
+      "#465262"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "noturno",
+   "nome": "Noturno",
+   "preco": 0,
+   "partes": {
+    "camisa": {
+     "desenho": 5,
+     "tons": [
+      "#08090b",
+      "#14161a",
+      "#1f2227",
+      "#30343b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 5,
+     "tons": [
+      "#08090b",
+      "#14161a",
+      "#1f2227",
+      "#30343b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#050506",
+      "#0f1013",
+      "#1e2025",
+      "#3d4047"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#050506",
+      "#0f1013",
+      "#1e2025",
+      "#3d4047"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 5,
+     "tons": [
+      "#08090b",
+      "#131518",
+      "#1c1f24",
+      "#2a2e34"
+     ],
+     "tamanho": 1.4,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#040405",
+      "#0d0e10",
+      "#191b1f",
+      "#30333a"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#050506",
+      "#0f1013",
+      "#1e2025",
+      "#3d4047"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#050506",
+      "#0f1013",
+      "#1e2025",
+      "#3d4047"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "carmim",
+   "nome": "Carmim",
+   "preco": 600,
+   "partes": {
+    "camisa": {
+     "desenho": 5,
+     "tons": [
+      "#120405",
+      "#3f0a0d",
+      "#8f1518",
+      "#c62a22"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 5,
+     "tons": [
+      "#120405",
+      "#3f0a0d",
+      "#8f1518",
+      "#c62a22"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#060506",
+      "#131114",
+      "#28242a",
+      "#4d474f"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#060506",
+      "#131114",
+      "#28242a",
+      "#4d474f"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 5,
+     "tons": [
+      "#0c0405",
+      "#5a0c10",
+      "#a5181a",
+      "#d23a2a"
+     ],
+     "tamanho": 1.5,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#1a0405",
+      "#5c0d10",
+      "#a81b1c",
+      "#d8533f"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#060506",
+      "#131114",
+      "#28242a",
+      "#4d474f"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#060506",
+      "#131114",
+      "#28242a",
+      "#4d474f"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "gelo",
+   "nome": "Gelo",
+   "preco": 600,
+   "partes": {
+    "camisa": {
+     "desenho": 1,
+     "tons": [
+      "#5b6b78",
+      "#b5c1c9",
+      "#d6dee2",
+      "#f4f6f5"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 1,
+     "tons": [
+      "#5b6b78",
+      "#b5c1c9",
+      "#d6dee2",
+      "#f4f6f5"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#3a454d",
+      "#8b98a1",
+      "#c2cbd0",
+      "#eef1f1"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#3a454d",
+      "#8b98a1",
+      "#c2cbd0",
+      "#eef1f1"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 1,
+     "tons": [
+      "#64747f",
+      "#bcc7ce",
+      "#dbe2e5",
+      "#f5f7f6"
+     ],
+     "tamanho": 1.3,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#3c4750",
+      "#929ea6",
+      "#cdd5d9",
+      "#f5f6f5"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#20272c",
+      "#55626b",
+      "#8f9ca4",
+      "#c6cfd3"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#20272c",
+      "#55626b",
+      "#8f9ca4",
+      "#c6cfd3"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "estaleiro",
+   "nome": "Estaleiro",
+   "preco": 800,
+   "partes": {
+    "camisa": {
+     "desenho": 3,
+     "tons": [
+      "#0e0d0b",
+      "#2a2722",
+      "#57524a",
+      "#7d776b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 3,
+     "tons": [
+      "#0e0d0b",
+      "#2a2722",
+      "#57524a",
+      "#7d776b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#1f1503",
+      "#8f5a05",
+      "#e8a50a",
+      "#ffd052"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#1f1503",
+      "#8f5a05",
+      "#e8a50a",
+      "#ffd052"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 3,
+     "tons": [
+      "#161005",
+      "#3a2a08",
+      "#f0a80c",
+      "#ffcf4a"
+     ],
+     "tamanho": 1.1,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#0d0c0a",
+      "#24211c",
+      "#443f37",
+      "#6f6a5e"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#1f1503",
+      "#7a4d05",
+      "#d29408",
+      "#f3c045"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#0d0c0a",
+      "#24211c",
+      "#443f37",
+      "#6f6a5e"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  },
+  {
+   "id": "mare",
+   "nome": "Maré alta",
+   "preco": 900,
+   "partes": {
+    "camisa": {
+     "desenho": 6,
+     "tons": [
+      "#03141a",
+      "#0b4650",
+      "#1d8388",
+      "#d5f3ea"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "calca": {
+     "desenho": 6,
+     "tons": [
+      "#03141a",
+      "#0b4650",
+      "#1d8388",
+      "#d5f3ea"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "colete": {
+     "desenho": 0,
+     "tons": [
+      "#020b0f",
+      "#07272f",
+      "#11505a",
+      "#3f9a9b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "mochila": {
+     "desenho": 0,
+     "tons": [
+      "#020b0f",
+      "#07272f",
+      "#11505a",
+      "#3f9a9b"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "capacete": {
+     "desenho": 6,
+     "tons": [
+      "#03141a",
+      "#0a3f49",
+      "#1a767c",
+      "#d5f3ea"
+     ],
+     "tamanho": 1.2,
+     "metal": 0
+    },
+    "rosto": {
+     "desenho": 0,
+     "tons": [
+      "#020b0f",
+      "#08303a",
+      "#156470",
+      "#58b3b0"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "luva": {
+     "desenho": 0,
+     "tons": [
+      "#02070a",
+      "#061a20",
+      "#0d343c",
+      "#2a6469"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    },
+    "bota": {
+     "desenho": 0,
+     "tons": [
+      "#02070a",
+      "#061a20",
+      "#0d343c",
+      "#2a6469"
+     ],
+     "tamanho": 1,
+     "metal": 0
+    }
+   }
+  }
+ ],
+ "pinturas": [
+  {
+   "id": "fabrica",
+   "nome": "De fábrica",
+   "preco": 0
+  },
+  {
+   "id": "zarcao",
+   "nome": "Zarcão",
+   "preco": 400,
+   "tons": [
+    "#1a0604",
+    "#6d140c",
+    "#b3261a",
+    "#e8563c"
+   ],
+   "p": [
+    0.1,
+    0.5,
+    0
+   ]
+  },
+  {
+   "id": "blocos",
+   "nome": "Porto em blocos",
+   "preco": 700,
+   "tons": [
+    "#14181a",
+    "#43504f",
+    "#8b9890",
+    "#e3ddcb"
+   ],
+   "p": [
+    0.1,
+    0.55,
+    2
+   ]
+  },
+  {
+   "id": "tigre",
+   "nome": "Tigre do cais",
+   "preco": 900,
+   "tons": [
+    "#120d06",
+    "#2a1d0c",
+    "#f0a010",
+    "#ffcf4a"
+   ],
+   "p": [
+    0.2,
+    0.42,
+    1
+   ]
+  },
+  {
+   "id": "onda",
+   "nome": "Onda grande",
+   "preco": 900,
+   "tons": [
+    "#04171f",
+    "#0d5560",
+    "#3fb3ac",
+    "#eef6ec"
+   ],
+   "p": [
+    0.2,
+    0.38,
+    3
+   ]
+  },
+  {
+   "id": "ouro",
+   "nome": "Ouro velho",
+   "preco": 1500,
+   "tons": [
+    "#2a1704",
+    "#8a5a14",
+    "#d9a33a",
+    "#ffe3a0"
+   ],
+   "p": [
+    1,
+    0.26,
+    0
+   ]
+  }
+ ],
+ "retratos": [
+  "urbano",
+  "areia",
+  "naval",
+  "carmim"
+ ]
+}

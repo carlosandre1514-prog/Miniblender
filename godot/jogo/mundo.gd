@@ -1,0 +1,323 @@
+class_name Mundo
+extends Node3D
+# O mapa com a sua luz: hora do dia, lâmpadas, neblina, céu, reflexo de cada canto e a exposição do olho.
+const HORAS := {
+	dia = {sol = Vector3(3.3, 2.75, 2.05), amb = Vector3(1, 1, 1), nevoa = Color("#a9b6c2"), perto = 60.0, longe = 420.0, luzes = 0.0, abre = 1.0, ceu = Vector2(0, 0)},
+	tarde = {sol = Vector3(5.2, 2.05, 0.62), amb = Vector3(0.6, 0.44, 0.5), nevoa = Color("#c98a6a"), perto = 25.0, longe = 260.0, luzes = 0.45, abre = 1.08, ceu = Vector2(1, 0)},
+	noite = {sol = Vector3(0.2, 0.28, 0.5), amb = Vector3(0.11, 0.15, 0.26), nevoa = Color("#0e1522"), perto = 12.0, longe = 190.0, luzes = 1.0, abre = 1.5, ceu = Vector2(0, 1)},
+}
+const TIPOS := {arandela = {c = Vector3(15, 8.6, 3.6), a = 9.0}, pendente = {c = Vector3(22, 14, 7), a = 11.0}, fluorescente = {c = Vector3(9, 12, 12.5), a = 8.0}}
+var J: Dictionary
+var sol := Vector3(-0.55986, 0.61985, 0.54986)
+var hora := ""
+var clima: Dictionary = HORAS.dia
+var malhas: Node3D
+var chao: StaticBody3D
+var mats: Array[ShaderMaterial] = []
+var expo := 0.7
+var expo_quer := 0.7
+var dentro := false
+var _sondas: PackedByteArray
+var _lamp: Array = []
+var _halos: Array[MeshInstance3D] = []
+var _domo: MeshInstance3D
+var _ceu: SubViewport
+var _cubos := {}
+var _pontos: Array = []
+var _onde: PackedByteArray
+var _viva: SubViewport
+var _cam_viva: Camera3D
+var cubo_a := -1
+var cubo_b := -1
+var passagem := 1.0
+var brancas: ImageTexture
+
+func g(nome: StringName, v: Variant) -> void:
+	RenderingServer.global_shader_parameter_set(nome, v)
+
+func carrega(nv: Dictionary, avisa := Callable()) -> void:
+	J = Dados.json("mapa.json")
+	sol = Vector3(J.sol[0], J.sol[1], J.sol[2]).normalized()
+	_sondas = FileAccess.get_file_as_bytes(Dados.D + "sondas.bin")
+	malhas = (load(Dados.D + "mapa.scn") as PackedScene).instantiate()
+	chao = (load(Dados.D + "chao.scn") as PackedScene).instantiate()
+	chao.collision_layer = 1
+	var vistos := {}
+	for o: MeshInstance3D in malhas.get_children():
+		var m: ShaderMaterial = o.mesh.surface_get_material(0)
+		if not vistos.has(m):
+			vistos[m] = true
+			mats.append(m)
+	var lista := []
+	for m in mats:
+		var i: int = m.get_meta("i")
+		var tem: Vector3 = m.get_shader_parameter("tem")
+		if tem.x > 0.5: lista.append(["mapa_%d_cor" % i, nv.corta])
+		if tem.y > 0.5: lista.append(["mapa_%d_normal" % i, nv.corta + nv.relevo])
+		if tem.z > 0.5: lista.append(["mapa_%d_orm" % i, nv.corta + nv.relevo])
+	await Dados.texturas(lista, avisa)
+	var luz := ImageTexture.create_from_image(_webp("luz/luz.fig"))
+	var s := Image.new()
+	s.load_png_from_buffer(FileAccess.get_file_as_bytes(Dados.D + "luz/sombra%d.fig" % nv.sombra))
+	s.convert(Image.FORMAT_LA8)
+	var sombra := ImageTexture.create_from_image(s)
+	Dados.tex["luz_mapa"] = luz
+	Dados.tex["sombra"] = sombra
+	for m in mats:
+		var i: int = m.get_meta("i")
+		for k in ["cor", "normal", "orm"]:
+			var n := "mapa_%d_%s" % [i, k]
+			if Dados.tex.has(n):
+				m.set_shader_parameter("t_" + k, Dados.tex[n])
+		m.set_shader_parameter("t_luz", luz)
+		m.set_shader_parameter("t_sombra", sombra)
+	var q: Dictionary = Dados.json("luz/sombra.json")
+	var e: Array = q.m
+	g("g_sol_m", Projection(Vector4(e[0], e[1], e[2], e[3]), Vector4(e[4], e[5], e[6], e[7]), Vector4(e[8], e[9], e[10], e[11]), Vector4(e[12], e[13], e[14], e[15])))
+	var r: Dictionary = Dados.json("luz/reflexos.json")
+	_pontos = r.pontos
+	_onde = FileAccess.get_file_as_bytes(Dados.D + "luz/reflexos_mapa.bin")
+	add_child(malhas)
+	add_child(chao)
+	_lampadas()
+	_faz_ceu()
+	_sombra_viva(nv)
+	muda_nivel(nv)
+
+func _webp(f: String) -> Image:
+	var i := Image.new()
+	i.load_webp_from_buffer(FileAccess.get_file_as_bytes(Dados.D + f))
+	return i
+
+func muda_nivel(nv: Dictionary) -> void:
+	_longe = Vector4(clima.perto, clima.longe, nv.sombra, maxf(1.0, nv.viva))
+	g("g_longe", _longe)
+var _longe := Vector4(60, 420, 2048, 1)
+
+# ---------- hora ----------
+## a hora do dia; muda de uma vez, com a cortina fechada
+func poe_hora(nome: String) -> void:
+	if nome == hora:
+		return
+	hora = nome
+	var h: Dictionary = HORAS[nome]
+	clima = h
+	g("g_sol", Vector4(h.sol.x * PI, h.sol.y * PI, h.sol.z * PI, _tem_viva))
+	g("g_sol_d", Vector4(sol.x, sol.y, sol.z, h.luzes))
+	g("g_nevoa", Vector4(h.nevoa.r, h.nevoa.g, h.nevoa.b, 0))
+	_longe.x = h.perto
+	_longe.y = h.longe
+	g("g_longe", _longe)
+	for o in _halos:
+		o.visible = h.luzes > 0.004
+	(_ceu.get_child(0).material as ShaderMaterial).set_shader_parameter("hora", h.ceu)
+	_ceu.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_cubos.clear()
+	var c := Dados.cubo("reflexo_%s_meio" % nome)
+	for m in mats:
+		m.set_shader_parameter("t_reflexo", c)
+	cubo_a = -1
+	cubo_b = -1
+
+func _faz_ceu() -> void:
+	_ceu = SubViewport.new()
+	_ceu.size = Vector2i(2048, 1024)
+	_ceu.disable_3d = true
+	_ceu.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	_ceu.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c := ColorRect.new()
+	c.size = Vector2(2048, 1024)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://luz/ceu.gdshader")
+	m.set_shader_parameter("sol", sol)
+	c.material = m
+	_ceu.add_child(c)
+	add_child(_ceu)
+	_domo = MeshInstance3D.new()
+	var e := SphereMesh.new()
+	e.radius = 100
+	e.height = 200
+	e.radial_segments = 24
+	e.rings = 16
+	_domo.mesh = e
+	_domo.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4))
+	var d := ShaderMaterial.new()
+	d.shader = load("res://luz/domo.gdshader")
+	d.set_shader_parameter("t_ceu", _ceu.get_texture())
+	d.render_priority = 0
+	_domo.material_override = d
+	_domo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_domo)
+
+# ---------- lâmpadas ----------
+func _lampadas() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 2.6)
+	for k: String in J.nos:
+		if not k.begins_with("LUZ_"):
+			continue
+		var t: Dictionary = TIPOS[k.get_slice("_", 1)]
+		var at: Array = J.nos[k].at
+		var p := Vector3(at[0], at[1], at[2])
+		_lamp.append({p = p, c = t.c, a = t.a, d = 0.0})
+		var o := MeshInstance3D.new()
+		var am := ArrayMesh.new()
+		var A := q.surface_get_arrays(0)
+		var C := PackedColorArray()
+		var c: Vector3 = t.c / 24.0
+		for i in 4:
+			C.append(Color(c.x, c.y, c.z))
+		A[Mesh.ARRAY_COLOR] = C
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+		o.mesh = am
+		if _halos.is_empty():
+			var m := ShaderMaterial.new()
+			m.shader = load("res://luz/halo.gdshader")
+			m.render_priority = 5
+			o.material_override = m
+		else:
+			o.material_override = _halos[0].material_override
+		o.position = p
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(o)
+		_halos.append(o)
+
+## as quatro lâmpadas que mais iluminam em volta de um ponto
+func acende(p: Vector3) -> void:
+	var f: float = clima.luzes
+	if f <= 0:
+		return
+	for l in _lamp:
+		l.d = l.p.distance_to(p)
+	_lamp.sort_custom(func(a, b): return a.d < b.d)
+	var ult: float = _lamp[4].d
+	for i in 4:
+		var l: Dictionary = _lamp[i]
+		var k := clampf((ult - l.d) / 1.5, 0, 1) * f * PI * 0.32
+		g("g_lamp%d" % i, Vector4(l.p.x, l.p.y, l.p.z, 1.0 / (l.a * l.a)))
+		g("g_lampc%d" % i, Vector4(l.c.x * k, l.c.y * k, l.c.z * k, 0))
+
+# ---------- luz do lugar ----------
+## luz ambiente num ponto, dos seis lados, misturando as sondas vizinhas que não estão dentro de parede
+func sonda(p: Vector3) -> PackedVector3Array:
+	var S: Dictionary = J.sondas
+	var nx := int(S.nx)
+	var nz := int(S.nz)
+	var k := 0 if p.y < 2.35 else 1
+	var fx: float = p.x - S.x0
+	var fz: float = p.z - S.z0
+	var x0 := floori(fx)
+	var z0 := floori(fz)
+	var w := 0.0
+	var sai := PackedVector3Array()
+	sai.resize(6)
+	for d in 4:
+		var x := x0 + (d & 1)
+		var z := z0 + (d >> 1)
+		if x < 0 or z < 0 or x >= nx or z >= nz:
+			continue
+		var o := 24 * ((k * nz + z) * nx + x)
+		if not _sondas[o + 3] and not _sondas[o + 11]:
+			continue
+		var q := (fx - x0 if d & 1 else 1 - fx + x0) * (fz - z0 if d >> 1 else 1 - fz + z0) + 1e-3
+		w += q
+		for f in 6:
+			var c := Vector3(_sondas[o + 4 * f], _sondas[o + 4 * f + 1], _sondas[o + 4 * f + 2]) / 255.0
+			c *= c
+			sai[f] += Vector3(c.x / (1.004 - c.x), c.y / (1.004 - c.y), c.z / (1.004 - c.z)) * q
+	if w <= 0:
+		return PackedVector3Array()
+	for f in 6:
+		sai[f] /= w
+	return sai
+
+static func claridade(S: PackedVector3Array) -> float:
+	var l := 0.0
+	for v in S:
+		l += v.x * 0.3 + v.y * 0.55 + v.z * 0.15
+	return l / 6.0
+
+## o olho se acostuma com o claro e o escuro
+func olho(c: Vector3, dt: float, ja := false) -> void:
+	var S := sonda(c)
+	if S.size():
+		var l := claridade(S)
+		dentro = l < 0.17
+		expo_quer = 0.7 * pow(0.4 / (l + 0.04), 0.5)
+	var q: float = clampf(expo_quer, 0.55, 2.1) * clima.abre
+	expo = q if ja else expo + (q - expo) * minf(1, dt * 2.2)
+	g("g_amb", Vector4(clima.amb.x, clima.amb.y, clima.amb.z, expo))
+
+## o reflexo do canto em que se está; passa de um para o outro devagar. Devolve [de, para, quanto]
+func reflexo(p: Vector3, dt: float) -> Array:
+	var S: Dictionary = J.sondas
+	var x := clampi(roundi(p.x - S.x0), 0, int(S.nx) - 1)
+	var z := clampi(roundi(p.z - S.z0), 0, int(S.nz) - 1)
+	var i := _onde[((0 if p.y < 2.35 else 1) * int(S.nz) + z) * int(S.nx) + x]
+	if cubo_a < 0:
+		cubo_a = i
+		cubo_b = i
+		passagem = 0.0
+	elif passagem <= 0 and i != cubo_a:
+		cubo_b = i
+		passagem = 0.001
+	if passagem > 0:
+		passagem += dt * 2.5
+		if passagem >= 1:
+			cubo_a = cubo_b
+			passagem = 0.0
+	return [_cubo(cubo_a), _cubo(cubo_b), passagem]
+
+## o reflexo parado de um lugar
+func cubo_de(p: Vector3) -> Cubemap:
+	var S: Dictionary = J.sondas
+	var x := clampi(roundi(p.x - S.x0), 0, int(S.nx) - 1)
+	var z := clampi(roundi(p.z - S.z0), 0, int(S.nz) - 1)
+	return _cubo(_onde[((0 if p.y < 2.35 else 1) * int(S.nz) + z) * int(S.nx) + x])
+
+func _cubo(i: int) -> Cubemap:
+	if not _cubos.has(i):
+		_cubos[i] = Dados.cubo("reflexo_%s_%d" % [hora, i])
+	return _cubos[i]
+
+func nivel_do_reflexo() -> float:
+	return 2.0 if hora == "dia" else 3.0
+
+# ---------- sombra de quem se mexe ----------
+var _tem_viva := 0.0
+func _sombra_viva(nv: Dictionary) -> void:
+	if nv.viva <= 0:
+		return
+	_tem_viva = 1.0
+	_viva = SubViewport.new()
+	_viva.size = Vector2i(nv.viva, nv.viva)
+	_viva.own_world_3d = false
+	_viva.transparent_bg = false
+	_viva.msaa_3d = Viewport.MSAA_DISABLED
+	_viva.positional_shadow_atlas_size = 0
+	_viva.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_cam_viva = Camera3D.new()
+	_cam_viva.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam_viva.size = 3.4
+	_cam_viva.near = 0.05
+	_cam_viva.far = 12
+	_cam_viva.cull_mask = 1 << 3
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color.WHITE
+	_cam_viva.environment = e
+	_viva.add_child(_cam_viva)
+	add_child(_viva)
+	Dados.tex["viva"] = _viva.get_texture()
+	for m in mats:
+		m.set_shader_parameter("t_viva", _viva.get_texture())
+
+func segue_sombra(p: Vector3) -> void:
+	if not _viva:
+		return
+	var a := p + Vector3(0, 0.95, 0)
+	_cam_viva.look_at_from_position(a + sol * 3.0, a)
+	# do mundo para a imagem: 0 a 1 nos três eixos, com a distância dividida por 6 como o desenho guarda
+	var v := _cam_viva.global_transform.affine_inverse()
+	var P := Projection(Vector4(1 / 3.4, 0, 0, 0), Vector4(0, -1 / 3.4, 0, 0), Vector4(0, 0, -1 / 6.0, 0), Vector4(0.5, 0.5, 0, 1))
+	g("g_viva_m", P * Projection(v))
