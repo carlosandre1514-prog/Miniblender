@@ -37,10 +37,12 @@ await Promise.all(
     }
   }),
 );
-const webp = await pages[0].evaluate(
-  (l) => window.pack(l),
-  all.map((i) => [i, out.get(i)]),
-);
+// folhagem e terreno não têm bolinha: ficam de fora quando só algumas são refeitas
+const tem = all.filter((i) => out.has(i)),
+  webp = await pages[0].evaluate(
+    (l) => window.pack(l),
+    tem.map((i) => [i, out.get(i)]),
+  );
 writeFileSync(new URL('../src/assets/swatches.webp', import.meta.url), Buffer.from(webp.split(',')[1], 'base64'));
-writeFileSync(new URL('../src/assets/swatches.json', import.meta.url), JSON.stringify({ cols: 10, ids: all }));
+writeFileSync(new URL('../src/assets/swatches.json', import.meta.url), JSON.stringify({ cols: 10, ids: tem }));
 await b.close();
