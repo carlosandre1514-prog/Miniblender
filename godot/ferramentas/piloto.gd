@@ -152,6 +152,7 @@ func _faz(x: String) -> void:
 				"alvos": P.alvos.visible = false
 				"viva": J.mundo._viva.render_target_update_mode = SubViewport.UPDATE_DISABLED
 				"ceu": J.mundo._domo.visible = false
+				"tela": J.tela.visible = false
 		"pecas": # quantos triângulos tem cada peça visível
 			var L := []
 			for o in root.find_children("*", "MeshInstance3D", true, false):

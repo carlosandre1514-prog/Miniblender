@@ -18,13 +18,8 @@ func _init(p: Perfil, na_partida: bool) -> void:
 	_faixa("Música", "musica", 0, 1)
 	_titulo("Imagem")
 	_escolha("Qualidade", "nivel", [["", "Auto"], ["baixo", "Baixa"], ["medio", "Média"], ["alto", "Alta"]])
-	var q := [[30, "30"], [60, "60"]]
-	var tela := DisplayServer.screen_get_refresh_rate()
-	if tela >= 89:
-		q.append([90, "90"])
-	if tela >= 119:
-		q.append([120, "120"])
-	_escolha("Quadros por segundo", "quadros", q)
+	var r := Fluidez.tela()
+	_escolha("Quadros por segundo", "quadros", [[0, "Auto"], [1, str(roundi(r / 2.0))], [2, str(r)]])
 	_faixa("Nitidez", "nitidez", 0.5, 1.3)
 	_nota("A qualidade escolhida vale por inteiro na próxima vez que o jogo abrir. Se o aparelho não acompanhar, a nitidez baixa sozinha para não travar.")
 	if na_partida:

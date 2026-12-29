@@ -61,6 +61,7 @@ class Arma:
 	var cabo := Vector3.ZERO
 	var novo: Node3D # o segundo carregador, que entra na recarga
 	var soltas := {}
+	var forma: Array[ShaderMaterial] = [] # o carregador de cristal que se forma na mão
 
 var K: Skeleton3D
 var corpo: Array[MeshInstance3D] = []
@@ -225,6 +226,13 @@ func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
 	for m in a.mats:
 		_veste(m, m.get_meta("tex"))
 		m.set_shader_parameter("claro", info.get("claro", 1.15))
+	if info.get("cristal", false) and a.novo: # o pente novo tem materiais só dele: nasce aos poucos, em lascas
+		var o: MeshInstance3D = a.novo.get_child(0)
+		for i in o.mesh.get_surface_count():
+			var m: ShaderMaterial = o.mesh.surface_get_material(i).duplicate()
+			o.set_surface_override_material(i, m)
+			a.mats.append(m)
+			a.forma.append(m)
 	armas[id] = a
 	return a
 
@@ -541,6 +549,15 @@ func quadro(dt: float) -> void:
 	W = C * W
 	arma.no.transform = W * Transform3D(Basis.IDENTITY, -arma.cabo)
 	_pecas(A)
+	if arma.forma.size():
+		var v := arma.novo.visible
+		if v and not _forma_vista:
+			_forma = 0.0
+		_forma_vista = v
+		if v and _forma < 1:
+			_forma = minf(1, _forma + dt / 0.5)
+			for m in arma.forma:
+				m.set_shader_parameter("forma", Vector2(_forma, 0.35 * (1 - _forma)))
 	var bol := M.f[(_qf[0]) * M.nf] if not A.is_empty() else 0.0
 	K.set_bone_pose_scale(_io.Carregador_3, Vector3.ONE * (1.0 if bol > 0.5 else 1e-4))
 	# de onde a primeira pessoa vê: a câmera vai para onde a arma fica no lugar certo da tela
@@ -549,6 +566,8 @@ func quadro(dt: float) -> void:
 	if acabou.is_valid():
 		acabou.call()
 var _ultima := {}
+var _forma := 1.0
+var _forma_vista := false
 
 func _osso(b: int, nome: String) -> Transform3D:
 	return Transform3D(Basis(_q(_pose[b])), _lug[nome])

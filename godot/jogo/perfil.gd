@@ -5,7 +5,7 @@ const ARQUIVO := "user://perfil.json"
 const INICIO := 1000
 const RARIDADES := {comum = "Comum", raro = "Raro", epico = "Épico", lendario = "Lendário"}
 const COR_DA_RARIDADE := {comum = Color("#8d98a3"), raro = Color("#3f8fd8"), epico = Color("#a65be0"), lendario = Color("#f0a81e")}
-const AJUSTES := {sens = 1.0, nitidez = 1.0, som = 0.9, musica = 0.6, nivel = "", quadros = 60, primeira = false, hora = "dia", vibra = true}
+const AJUSTES := {sens = 1.0, nitidez = 1.0, som = 0.9, musica = 0.6, nivel = "", quadros = 0, primeira = false, hora = "dia", vibra = true}
 static var FARDAS: Array = []
 static var PINTURAS: Array = []
 static var RETRATOS: Array = []
@@ -57,6 +57,8 @@ func abre() -> void:
 	for k in AJUSTES:
 		if A.has(k) and typeof(A[k]) in [typeof(AJUSTES[k]), TYPE_FLOAT, TYPE_INT]:
 			aj[k] = A[k]
+	if not aj.quadros in [0, 1, 2, 0.0, 1.0, 2.0]:
+		aj.quadros = 0
 
 ## grava numa cópia e só depois troca: se o aparelho apagar no meio, o arquivo antigo continua inteiro
 func guarda() -> void:

@@ -88,6 +88,7 @@ func _ready() -> void:
 	for q in ["_radar", "_centro", "_avisos", "_vagas", "_alav", "_fixo"]:
 		var k := Ui.Quadro.new(Callable(self, "_desenha" + q))
 		k.set_anchors_preset(Control.PRESET_FULL_RECT)
+		k.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		raiz.add_child(k)
 		set(q, k)
 	for n in BOTOES:
@@ -109,6 +110,7 @@ func _arruma() -> void:
 	var w := raiz.size
 	if w.x < 10:
 		return
+	Pecas.prepara(raiz.get_viewport().get_screen_transform().get_scale().y)
 	# o recorte da câmera e os cantos redondos não podem comer botão
 	var j := DisplayServer.screen_get_size()
 	var a := DisplayServer.get_display_safe_area()
@@ -346,16 +348,13 @@ func _process(dt: float) -> void:
 
 # ---------- desenho ----------
 func _desenha_fixo(c: Control) -> void:
+	Pecas.em(c, "mini", _mini.get_center())
 	for b: Bt in _bt.values():
 		if b.nome in TOPO:
-			var r := Rect2(b.c - Vector2(27, 23), Vector2(54, 46))
-			Ui.chapa(c, r, 9, Ui.LARANJA if b.baixo else Ui.VIDRO, Ui.FIO)
 			var cor := Ui.ESCURO if b.baixo else Ui.TINTA
-			if b.nome == "vista":
-				Ui.figura_em(c, b.figura, b.c - Vector2(0, 7), 25, cor)
-				Ui.texto(c, "3ª" if _terceira else "1ª", b.c + Vector2(0, 19), 15, cor, "7", 1)
-			else:
-				Ui.figura_em(c, b.figura, b.c, 28, cor)
+			Pecas.em(c, "topo", b.c, Ui.LARANJA if b.baixo else Ui.VIDRO)
+			Pecas.em(c, "topo_fio", b.c)
+			Pecas.em(c, b.figura, b.c - Vector2(0, 7 if b.nome == "vista" else 0), cor)
 			continue
 		var forte := b.nome.begins_with("fogo")
 		var aceso := b.baixo or b.ligado
@@ -363,38 +362,37 @@ func _desenha_fixo(c: Control) -> void:
 		var dentro := Color(1, 0.7, 0.12, 0.92 if b.baixo else 0.62) if aceso else Color(0.04, 0.06, 0.08, 0.5 * a)
 		if forte and not b.baixo:
 			dentro = Color(0.55, 0.16, 0.1, 0.5 * a)
-		c.draw_circle(b.c, b.r, dentro, true, -1, true)
-		c.draw_circle(b.c, b.r - 1.5, Color(1, 0.62, 0.42, 0.85 * a) if forte else Color(1, 1, 1, 0.55 if aceso else 0.34), false, 2.2, true)
+		Pecas.em(c, "disco", b.c, dentro, b.r / 88)
 		if b.nome == "fogo":
-			c.draw_circle(b.c, b.r - 8, Color(1, 0.8, 0.66, 0.22), false, 1.4, true)
-			for i in 4:
-				c.draw_arc(b.c, b.r + 5, i * PI / 2 - 0.2, i * PI / 2 + 0.2, 8, Color(1, 0.72, 0.5, 0.7), 2.4, true)
-		Ui.figura_em(c, b.figura, b.c, b.r * (0.98 if forte else 1.06), Ui.ESCURO if aceso else Color(1, 1, 1, 0.94 * a))
+			Pecas.em(c, "fogo_anel", b.c)
+		else:
+			Pecas.em(c, "anel%d" % int(b.r), b.c, Color(1, 0.62, 0.42, 0.85 * a) if forte else Color(1, 1, 1, 0.55 if aceso else 0.34))
+		Pecas.em(c, b.figura, b.c, Ui.ESCURO if aceso else Color(1, 1, 1, 0.94 * a), 0.61 if b.nome == "fogo2" else 1.0)
+	Ui.texto(c, "3ª" if _terceira else "1ª", _bt.vista.c + Vector2(0, 19), 15, Ui.ESCURO if _bt.vista.baixo else Ui.TINTA, "7", 1)
 
 func _desenha_alav(c: Control) -> void:
-	c.draw_circle(_base, RAIO_ALAVANCA + 14, Color(0.04, 0.06, 0.08, 0.34), true, -1, true)
-	c.draw_circle(_base, RAIO_ALAVANCA + 13, Color(1, 1, 1, 0.26), false, 2, true)
-	for i in 4:
-		var d := Vector2.from_angle(i * PI / 2)
-		var o := _base + d * (RAIO_ALAVANCA + 1)
-		var l := Vector2(-d.y, d.x) * 5
-		c.draw_colored_polygon(PackedVector2Array([o + d * 6, o + l, o - l]), Color(1, 1, 1, 0.4))
+	Pecas.em(c, "disco", _base, Color(0.04, 0.06, 0.08, 0.34))
+	Pecas.em(c, "alav", _base)
 	var n := _base + _no * RAIO_ALAVANCA * 0.72
-	c.draw_circle(n, 37, Color(1, 0.7, 0.12, 0.85) if corre else Color(0.93, 0.95, 0.97, 0.5 if _no != Vector2.ZERO else 0.3), true, -1, true)
-	c.draw_circle(n, 36, Color(1, 1, 1, 0.6), false, 2, true)
+	Pecas.em(c, "disco", n, Color(1, 0.7, 0.12, 0.85) if corre else Color(0.93, 0.95, 0.97, 0.5 if _no != Vector2.ZERO else 0.3), 37 / 88.0)
+	Pecas.em(c, "no", n)
 	if corre:
-		Ui.figura_em(c, "pula", n, 40, Ui.ESCURO)
+		Pecas.em(c, "pula", n, Ui.ESCURO)
 
 func _desenha_centro(c: Control) -> void:
 	var m := c.size / 2
 	if _mostra_mira:
 		var cor := Color("#ff4a3d") if _vermelho else Color(1, 1, 1, 0.92)
 		var g := _abre * 1.42
-		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			c.draw_line(m + d * (g - 1), m + d * (g + 12), Color(0, 0, 0, 0.55), 5, true)
-		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			c.draw_line(m + d * g, m + d * (g + 11), cor, 2.4, true)
-		c.draw_circle(m, 2, cor, true, -1, true)
+		for q in 2: # primeiro a sombra, depois a cor
+			var f := 1.0 if q == 0 else 0.0
+			var h := 2.5 if q == 0 else 1.2
+			var k := Color(0, 0, 0, 0.5) if q == 0 else cor
+			Pecas.cheio(c, Rect2(m.x + g - f, m.y - h, 11 + 2 * f, 2 * h), k)
+			Pecas.cheio(c, Rect2(m.x - g - 11 - f, m.y - h, 11 + 2 * f, 2 * h), k)
+			Pecas.cheio(c, Rect2(m.x - h, m.y + g - f, 2 * h, 11 + 2 * f), k)
+			Pecas.cheio(c, Rect2(m.x - h, m.y - g - 11 - f, 2 * h, 11 + 2 * f), k)
+		Pecas.em(c, "ponto", m, cor)
 	if _acerto > 0:
 		var a := minf(1, _acerto / 0.18)
 		var cor := Color(1, 0.72, 0.12, a) if _cabeca else Color(1, 1, 1, a)
@@ -405,113 +403,104 @@ func _desenha_centro(c: Control) -> void:
 			c.draw_line(m + u * g, m + u * (g + 13), cor, 3.2, true)
 	if _anel >= 0:
 		var p := m + Vector2(0, 72)
-		c.draw_circle(p, 25, Color(0, 0, 0, 0.42), true, -1, true)
+		Pecas.em(c, "disco", p, Color(0, 0, 0, 0.42), 25 / 88.0)
 		c.draw_arc(p, 25, 0, TAU, 40, Color(1, 1, 1, 0.22), 4, true)
 		c.draw_arc(p, 25, -PI / 2, -PI / 2 + TAU * clampf(_anel, 0, 1), 40, Ui.LARANJA, 4, true)
-		Ui.figura_em(c, "recarrega", p, 25)
+		Pecas.em(c, "recarrega", p, Color.WHITE, 0.625)
 	elif _falta:
 		Ui.texto(c, _falta, m + Vector2(0, 74), 22, Color("#ff7a5c") if _falta.begins_with("Sem") else Ui.LARANJA, "7", 1, 5)
 
 func _desenha_radar(c: Control) -> void:
 	var r := _mini
-	var P := Ui.placa(r, 14)
-	P.append(P[0])
-	c.draw_polyline(P, Color(1, 1, 1, 0.3), 1.6, true)
 	var m := r.get_center()
 	var k := r.size.y / 34.0
 	var g := _yaw - PI
-	var onde := func(x: float, z: float) -> Vector2:
-		return Vector2(x - _p.x, z - _p.z).rotated(g) * k
+	var F := Ui.Fila.new()
 	var limite := r.size / 2 - Vector2(12, 12)
-	for a: Alvos.Alvo in _alvos:
-		if a.caido > 0:
-			continue
-		var d: Vector2 = onde.call(a.o.position.x, a.o.position.z)
-		var fora := absf(d.x) > limite.x or absf(d.y) > limite.y
-		if fora:
-			d *= minf(limite.x / maxf(1e-3, absf(d.x)), limite.y / maxf(1e-3, absf(d.y)))
-		c.draw_circle(m + d, 3 if fora else 4.6, Color(0, 0, 0, 0.6), true, -1, true)
-		c.draw_circle(m + d, 2.1 if fora else 3.6, Color("#ff7a2f"), true, -1, true)
-	for q in [["BOMBA_A", "A"], ["BOMBA_B", "B"]]:
-		var a: Array = _nos.get(q[0], {}).get("at", [])
-		if a:
-			var d: Vector2 = onde.call(a[0], a[2])
-			d = d.clamp(-limite, limite)
-			c.draw_circle(m + d, 9, Color(1, 0.7, 0.12, 0.95), true, -1, true)
-			Ui.texto(c, q[1], m + d + Vector2(0, 6), 16, Ui.ESCURO, "t", 1)
-	c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -28), m + Vector2(30, -62), m + Vector2(-30, -62)]), Color(0.5, 0.83, 1, 0.1))
-	c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -11), m + Vector2(8, 8), m + Vector2(0, 4), m + Vector2(-8, 8)]), Color(0, 0, 0, 0.6))
-	c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -9), m + Vector2(6.4, 6.4), m + Vector2(0, 3), m + Vector2(-6.4, 6.4)]), Ui.AZUL)
-	Ui.texto(c, _lugar, Vector2(r.position.x + 4, r.end.y + 23), 19, Ui.TINTA, "6", 0, 5)
 	# bússola
 	var w := 420.0
 	var x0 := c.size.x / 2
 	var rumo := 180 - rad_to_deg(_yaw)
 	var px := w / 116
-	Ui.degrade(c, Rect2(x0 - w / 2, 8, w / 2, 40), Color(0, 0, 0, 0), Color(0, 0, 0, 0.38))
-	Ui.degrade(c, Rect2(x0, 8, w / 2, 40), Color(0, 0, 0, 0.38), Color(0, 0, 0, 0))
+	Pecas.faixa(c, Rect2(x0 - w / 2, 8, w, 40))
+	Pecas.em(c, "cone", m + Vector2(0, -45))
+	for a: Alvos.Alvo in _alvos:
+		if a.caido > 0:
+			continue
+		var p := Vector2(a.o.position.x - _p.x, a.o.position.z - _p.z)
+		var d := p.rotated(g) * k
+		var fora := absf(d.x) > limite.x or absf(d.y) > limite.y
+		if fora:
+			d *= minf(limite.x / maxf(1e-3, absf(d.x)), limite.y / maxf(1e-3, absf(d.y)))
+		Pecas.em(c, "alvo", m + d, Color.WHITE, 0.63 if fora else 1.0)
+		var e := rad_to_deg(angle_difference(atan2(p.x, p.y), _yaw))
+		if absf(e) < 55:
+			Pecas.em(c, "losango", Vector2(x0 + e * px, 40), Color.WHITE, 1 - minf(3, p.length() / 14) / 6.5)
+	for q in [["BOMBA_A", "A"], ["BOMBA_B", "B"]]:
+		var at: Array = _nos.get(q[0], {}).get("at", [])
+		if at:
+			var p := Vector2(at[0] - _p.x, at[2] - _p.z)
+			var d := (p.rotated(g) * k).clamp(-limite, limite)
+			Pecas.em(c, "bola", m + d, Ui.LARANJA)
+			F.poe(q[1], m + d + Vector2(0, 6), 17, Ui.ESCURO, "t", 1)
+			var e := rad_to_deg(angle_difference(atan2(p.x, p.y), _yaw))
+			if absf(e) < 54:
+				var o := Vector2(x0 + e * px, 41)
+				Pecas.cheio(c, Rect2(o - Vector2(9, 9), Vector2(18, 18)), Ui.LARANJA)
+				F.poe(q[1], o + Vector2(0, 6), 17, Ui.ESCURO, "t", 1)
+	Pecas.em(c, "seta", m + Vector2(0, -1))
+	F.poe(_lugar, Vector2(r.position.x + 4, r.end.y + 23), 19, Ui.TINTA, "6", 0, 5)
 	var a := ceili((rumo - 58) / 5) * 5
 	while a <= rumo + 58:
 		var x := x0 + (a - rumo) * px
 		var some := 1 - pow(absf(a - rumo) / 58.0, 3)
 		var q := posmod(a, 360)
 		if RUMOS.has(q):
-			Ui.texto(c, RUMOS[q], Vector2(x, 31), 24, Color(1, 1, 1, some), "t", 1, 4)
+			F.poe(RUMOS[q], Vector2(x, 31), 24, Color(1, 1, 1, some), "t", 1, 4)
 		elif q % 15 == 0:
-			Ui.texto(c, str(q), Vector2(x, 29), 14, Color(1, 1, 1, 0.7 * some), "6", 1, 3)
-		c.draw_line(Vector2(x, 36), Vector2(x, 45 if q % 15 == 0 else 41), Color(1, 1, 1, (0.9 if RUMOS.has(q) else 0.5) * some), 2)
+			F.poe(str(q), Vector2(x, 29), 14, Color(1, 1, 1, 0.7 * some), "6", 1, 3)
+		Pecas.cheio(c, Rect2(x - 1, 36, 2, 9 if q % 15 == 0 else 5), Color(1, 1, 1, (0.9 if RUMOS.has(q) else 0.5) * some))
 		a += 5
-	for t: Alvos.Alvo in _alvos:
-		if t.caido > 0:
-			continue
-		var d := rad_to_deg(angle_difference(atan2(t.o.position.x - _p.x, t.o.position.z - _p.z), _yaw))
-		if absf(d) < 55:
-			var o := Vector2(x0 + d * px, 40)
-			var z := 6.5 - minf(3, Vector2(t.o.position.x - _p.x, t.o.position.z - _p.z).length() / 14)
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -z - 1.5), o + Vector2(z + 1.5, 0), o + Vector2(0, z + 1.5), o + Vector2(-z - 1.5, 0)]), Color(0, 0, 0, 0.6))
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -z), o + Vector2(z, 0), o + Vector2(0, z), o + Vector2(-z, 0)]), Color("#ff7a2f"))
-	for q in [["BOMBA_A", "A"], ["BOMBA_B", "B"]]:
-		var at: Array = _nos.get(q[0], {}).get("at", [])
-		if at:
-			var d := rad_to_deg(angle_difference(atan2(at[0] - _p.x, at[2] - _p.z), _yaw))
-			if absf(d) < 54:
-				var o := Vector2(x0 + d * px, 41)
-				c.draw_rect(Rect2(o - Vector2(9, 9), Vector2(18, 18)), Ui.LARANJA)
-				Ui.texto(c, q[1], o + Vector2(0, 7), 18, Ui.ESCURO, "t", 1)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(x0 - 6, 5), Vector2(x0 + 6, 5), Vector2(x0, 13)]), Ui.LARANJA)
+	Pecas.em(c, "rumo", Vector2(x0, 9))
 	# placar do treino
 	var pr := roundi(100.0 * _ganho.pegou / maxi(1, _ganho.tiros))
 	var L := [["Alvos", str(_ganho.alvos)], ["Precisão", "%d%%" % pr], ["Moedas", "+%d" % _ganho.moedas]]
 	for i in 3:
 		var o := Vector2(x0 + (i - 1) * 116, 54)
-		Ui.chapa(c, Rect2(o.x - 55, o.y, 110, 27), 6, Color(0.035, 0.055, 0.075, 0.5))
+		Pecas.em(c, "placar", o + Vector2(0, 13.5), Color(0.035, 0.055, 0.075, 0.5))
 		var f := Ui.letra("5").get_string_size(L[i][0], 0, -1, 15).x + 7 + Ui.letra("7").get_string_size(L[i][1], 0, -1, 18).x
-		Ui.texto(c, L[i][0], Vector2(o.x - f / 2, o.y + 19), 15, Ui.FRACA)
-		Ui.texto(c, L[i][1], Vector2(o.x + f / 2, o.y + 20), 18, Ui.LARANJA if i == 2 else Ui.TINTA, "7", 2)
+		F.poe(L[i][0], Vector2(o.x - f / 2, o.y + 19), 15, Ui.FRACA)
+		F.poe(L[i][1], Vector2(o.x + f / 2, o.y + 20), 18, Ui.LARANJA if i == 2 else Ui.TINTA, "7", 2)
+	F.solta(c)
 
 func _desenha_vagas(c: Control) -> void:
+	var F := Ui.Fila.new()
 	for i in 2:
 		var a: Dictionary = _mun[0] if i == 0 else _mun[2]
 		if a.is_empty():
 			continue
 		var r: Rect2 = _vaga[i]
-		Ui.chapa(c, r, 11, Color(0.035, 0.055, 0.075, 0.6 if i == 0 else 0.42), Color(1, 1, 1, 0.24 if i == 0 else 0.14))
-		var f := Ui.figura("arma-" + a.id)
+		Pecas.em(c, "vaga%d" % i, r.get_center())
+		if i == 0:
+			var n: int = _mun[1]
+			var pouca := n <= ceili(a.tiros * 0.2)
+			Pecas.cheio(c, Rect2(r.position.x, r.end.y - 3, (r.size.x - 11) * n / maxf(1, a.tiros), 3), Color("#ff6a4d") if pouca else Ui.LARANJA)
+			F.poe(a.nome, Vector2(r.position.x + 12, r.end.y - 11), 17, Ui.FRACA, "6")
+			var x := F.poe("/%d" % int(a.tiros), Vector2(r.end.x - 13, r.position.y + 48), 21, Ui.FRACA, "6", 2)
+			F.poe(str(n), Vector2(r.end.x - 15 - x, r.position.y + 49), 44, Color("#ff6a4d") if pouca else Ui.TINTA, "t", 2)
+			F.poe(a.get("tiro", "Tiro a tiro") if a.get("auto", false) else "Tiro a tiro", Vector2(r.end.x - 13, r.end.y - 11), 15, Ui.FRACA, "5", 2)
+		else:
+			F.poe(a.nome, Vector2(r.get_center().x, r.end.y - 11), 17, Ui.FRACA, "6", 1)
+	for i in 2:
+		var a: Dictionary = _mun[0] if i == 0 else _mun[2]
+		var f := Ui.figura("arma-" + a.id) if a else null
 		if f:
+			var r: Rect2 = _vaga[i]
 			var w := 142.0 if i == 0 else 100.0
 			var s := f.get_size() * minf(w / f.get_width(), 42.0 / f.get_height())
 			var o := Vector2(r.position.x + 78, r.position.y + 28) if i == 0 else Vector2(r.get_center().x, r.position.y + 27)
 			c.draw_texture_rect(f, Rect2(o - s / 2, s), false, Color(1, 1, 1, 1 if i == 0 else 0.7))
-		if i == 0:
-			Ui.texto(c, a.nome, Vector2(r.position.x + 12, r.end.y - 11), 17, Ui.FRACA, "6")
-			var n: int = _mun[1]
-			var pouca := n <= ceili(a.tiros * 0.2)
-			var x := Ui.texto(c, "/%d" % int(a.tiros), Vector2(r.end.x - 13, r.position.y + 48), 21, Ui.FRACA, "6", 2)
-			Ui.texto(c, str(n), Vector2(r.end.x - 15 - x, r.position.y + 49), 44, Color("#ff6a4d") if pouca else Ui.TINTA, "t", 2)
-			Ui.texto(c, a.get("tiro", "Tiro a tiro") if a.get("auto", false) else "Tiro a tiro", Vector2(r.end.x - 13, r.end.y - 11), 15, Ui.FRACA, "5", 2)
-			c.draw_rect(Rect2(r.position.x, r.end.y - 3, (r.size.x - 11) * n / maxf(1, a.tiros), 3), Color("#ff6a4d") if pouca else Ui.LARANJA)
-		else:
-			Ui.texto(c, a.nome, Vector2(r.get_center().x, r.end.y - 11), 16, Ui.FRACA, "6", 1)
+	F.solta(c)
 
 func _desenha_avisos(c: Control) -> void:
 	var m := c.size / 2
@@ -522,7 +511,7 @@ func _desenha_avisos(c: Control) -> void:
 		var q: Array = _linhas[i]
 		var cor: Color = q[1]
 		cor.a = minf(1, q[2] / 0.35)
-		Ui.texto(c, q[0], Vector2(m.x, 112 + i * 27), 22, cor, "7", 1, 5)
+		Ui.texto(c, q[0], Vector2(m.x, 112 + i * 27 + 104 * clampf(_titulo[2] / 0.4, 0, 1)), 22, cor, "7", 1, 5)
 	var t: float = _titulo[2]
 	if t > 0:
 		var a := minf(1, minf(t / 0.6, (3.6 - t) / 0.35))

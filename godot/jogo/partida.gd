@@ -675,6 +675,7 @@ func _camera(dt: float) -> void:
 		fov = lerpf(74.0 if correndo else 68.0, 50, mira)
 		op.visible = _dist > 0.55
 	cam.look_at(cam.position + dir)
+	mundo.ve(cam.position)
 	if absf(cam.fov - fov) > 0.05:
 		cam.fov = lerpf(cam.fov, fov, minf(1, dt * 14))
 	if primeira:

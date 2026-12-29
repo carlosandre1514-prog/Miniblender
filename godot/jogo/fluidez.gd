@@ -1,7 +1,8 @@
 class_name Fluidez
 extends Node
 # Mantém o jogo liso: mede o tempo dos quadros e, se o aparelho não acompanha, baixa a nitidez aos poucos; sobrando folga, sobe de novo.
-# Se nem assim os 60 quadros se sustentam, fica nos 30, firmes, e o aparelho lembra disso na próxima vez.
+# Se nem assim os quadros cheios se sustentam, fica na metade deles, firme, e o aparelho lembra disso na próxima vez.
+# O ritmo é sempre o da tela ou a metade dele (60 e 30, 90 e 45, 120 e 60): fora disso a imagem anda aos trancos.
 var perfil: Perfil
 var nv: Dictionary
 var ligada := false
@@ -16,6 +17,8 @@ var _boas := 0
 var _espera := 1.5
 var _subiu := false
 var _volta := 0.0
+var _antes := 0
+var _alvo := 1.0 / 60
 
 func acerta() -> void:
 	var z: float = perfil.aj.nitidez
@@ -27,11 +30,17 @@ func acerta() -> void:
 	quadros()
 	_zera(1.5)
 
+static func tela() -> int:
+	var r := roundi(DisplayServer.screen_get_refresh_rate())
+	return r if r >= 48 else 60
+
+func cheio() -> bool:
+	return not perfil.lento and (perfil.aj.quadros == 2 or (perfil.aj.quadros == 0 and tela() <= 100))
+
 func quadros() -> void:
-	var q := int(perfil.aj.quadros)
-	if perfil.lento and q <= 60:
-		q = mini(q, 30)
-	Engine.max_fps = q
+	var r := tela()
+	Engine.max_fps = 0 if cheio() else roundi(r / 2.0) # cheio: quem dá o ritmo é a própria tela
+	_alvo = (1.0 if cheio() else 2.0) / r
 
 func _zera(espera: float) -> void:
 	_s = 0.0
@@ -43,7 +52,10 @@ func _zera(espera: float) -> void:
 func _poe() -> void:
 	get_viewport().scaling_3d_scale = snappedf(escala, 0.01)
 
-func _process(dt: float) -> void:
+func _process(_d: float) -> void:
+	var t := Time.get_ticks_usec()
+	var dt := (t - _antes) / 1e6
+	_antes = t
 	if not ligada:
 		return
 	if _espera > 0:
@@ -61,8 +73,7 @@ func _process(dt: float) -> void:
 	var media := _s / _n
 	_s = 0.0
 	_n = 0
-	var alvo := 1.0 / minf(Engine.max_fps, maxf(30, DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate() > 0 else 60.0))
-	if media > alvo * 1.14:
+	if media > _alvo * 1.14:
 		_boas = 0
 		_ruins += 1
 		if _subiu: # a última subida foi demais: não tenta de novo por um minuto e meio
@@ -72,15 +83,15 @@ func _process(dt: float) -> void:
 			_ruins = 2
 		if _ruins >= 2:
 			if escala > _de + 0.005:
-				escala = maxf(_de, escala * clampf(sqrt(alvo / media), 0.8, 0.96))
+				escala = maxf(_de, escala * clampf(sqrt(_alvo / media), 0.8, 0.96))
 				_poe()
 				_ruins = 0
 				_espera = 0.3
-			elif _ruins >= 6 and Engine.max_fps > 30:
+			elif _ruins >= 6 and cheio() and perfil.aj.quadros == 0: # quem pediu os quadros cheios nos ajustes fica com eles
 				perfil.lento = true
 				perfil.guarda()
 				acerta()
-	elif media < alvo * 1.05:
+	elif media < _alvo * 1.05:
 		_ruins = 0
 		_boas += 1
 		if _boas > 4:

@@ -20,8 +20,7 @@ func _prepara() -> void:
 	saida = a[0].trim_suffix("/") + "/"
 	DirAccess.make_dir_recursive_absolute(saida)
 	J.mundo.poe_hora("dia")
-	J.mundo.malhas.visible = false
-	J.mundo._domo.visible = false
+	J.mundo.mostra(false)
 	for h in J.mundo._halos:
 		h.visible = false
 	J.partida.alvos.visible = false
@@ -34,6 +33,8 @@ func _prepara() -> void:
 	cam = Camera3D.new()
 	cam.cull_mask = 1
 	vp.add_child(cam)
+	if "icone" in a: # o rosto do operador, para o ícone do aplicativo
+		fila.append({tipo = "icone", id = "operador", partes = null})
 	if "fardas" in a:
 		for f in Perfil.FARDAS:
 			fila.append({tipo = "farda", id = f.id, partes = f.get("partes")})
@@ -53,7 +54,7 @@ func _process(_d: float) -> bool:
 			RenderingServer.render_loop_enabled = true
 		if passo == 0:
 			RenderingServer.render_loop_enabled = false
-			var n := "farda-%s" % agora.id if agora.tipo == "farda" else "arma-%s-%s" % [agora.id, agora.pintura.id]
+			var n := "%s-%s" % [agora.tipo, agora.id] if agora.tipo != "arma" else "arma-%s-%s" % [agora.id, agora.pintura.id]
 			vp.get_texture().get_image().save_png(saida + n + ".png")
 			agora = {}
 		return false
@@ -68,13 +69,18 @@ func _process(_d: float) -> bool:
 	if agora.tipo == "arma" and J.op.arma.id != agora.id:
 		return false
 	J.doca.mostra_arma(agora.tipo == "arma")
-	if agora.tipo == "farda":
+	if agora.tipo != "arma":
 		J.op.farda(agora.partes)
-		vp.size = Vector2i(640, 768)
+		vp.size = Vector2i(640, 768) if agora.tipo == "farda" else Vector2i(1536, 1536)
 		J.doca.frente = 0.0
 	else:
 		J.op.pinta_arma(agora.id, agora.pintura.get("tons"), agora.pintura.get("p"))
 		vp.size = Vector2i(1024, 400)
+	if agora.tipo == "icone":
+		J.mundo.poe_hora("tarde")
+		J.mundo.mostra(false)
+		for h in J.mundo._halos:
+			h.visible = false
 	J.doca._tempo = 0.0
 	J.doca._vem = 1.0
 	J.doca._giro_arma = 0.0
@@ -87,7 +93,11 @@ func _process(_d: float) -> bool:
 
 func _enquadra() -> void:
 	J.na_doca = true
-	if agora.tipo == "farda":
+	if agora.tipo == "icone":
+		var p: Vector3 = J.doca.ponto
+		cam.fov = 24
+		cam.look_at_from_position(p + Vector3(0.62, 1.66, 1.9), p + Vector3(0.02, 1.56, 0))
+	elif agora.tipo == "farda":
 		var p: Vector3 = J.doca.ponto
 		cam.fov = 26
 		cam.look_at_from_position(p + Vector3(0.42, 1.36, 2.85), p + Vector3(0.03, 1.235, 0))

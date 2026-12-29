@@ -79,6 +79,7 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	_onde = FileAccess.get_file_as_bytes(Dados.D + "luz/reflexos_mapa.bin")
 	add_child(malhas)
 	add_child(chao)
+	_abre_visao()
 	_lampadas()
 	_faz_ceu()
 	_sombra_viva(nv)
@@ -119,6 +120,46 @@ func poe_hora(nome: String) -> void:
 	cubo_a = -1
 	cubo_b = -1
 
+# ---------- só o que dá para ver ----------
+var _blocos: Array[RID] = []
+var _vis := PackedByteArray()
+var _onde_ve := PackedInt32Array()
+var _um := 0
+var _celas := Vector3i.ZERO
+var _cela := -2
+var _ligados := PackedByteArray()
+## para cada canto por onde a câmera passa, a lista (já pronta) dos blocos do mapa que aparecem dali
+func _abre_visao() -> void:
+	var f := FileAccess.open_compressed(Dados.D + "visao.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if not f or f.get_32() != malhas.get_child_count():
+		return
+	_um = f.get_32()
+	_celas = Vector3i(f.get_32(), f.get_32(), f.get_32())
+	var n := f.get_32()
+	_onde_ve = f.get_buffer(4 * _celas.x * _celas.y * _celas.z).to_int32_array()
+	_vis = f.get_buffer(n * _um)
+	for o: MeshInstance3D in malhas.get_children():
+		_blocos.append(o.get_instance())
+	_ligados.resize(_um)
+	_ligados.fill(255)
+
+func ve(p: Vector3) -> void:
+	if _blocos.is_empty() or not malhas.visible:
+		return
+	var c := Vector3i(((p - Vector3(-39, 0, -32)) / Vector3(2, 1.5, 2)).floor()).clamp(Vector3i.ZERO, _celas - Vector3i.ONE)
+	var k := _onde_ve[(c.y * _celas.z + c.z) * _celas.x + c.x]
+	if k == _cela:
+		return
+	_cela = k
+	for j in _um:
+		var b := _vis[k * _um + j] if k >= 0 else 255 # canto que ninguém calculou: mostra tudo
+		var x := b ^ _ligados[j]
+		if x:
+			_ligados[j] = b
+			for q in 8:
+				if x & (1 << q) and 8 * j + q < _blocos.size():
+					RenderingServer.instance_set_visible(_blocos[8 * j + q], (b >> q) & 1 == 1)
+
 ## a vitrine das armas usa luz branca de estúdio, igual em qualquer hora, e esconde o mapa
 func estudio(q: bool) -> void:
 	if q:
@@ -130,7 +171,11 @@ func estudio(q: bool) -> void:
 		g("g_sol_d", Vector4(sol.x, sol.y, sol.z, clima.luzes))
 
 func mostra(q: bool) -> void:
+	if malhas.visible == q:
+		return
 	malhas.visible = q
+	_cela = -2 # os blocos voltaram todos: a próxima olhada esconde de novo
+	_ligados.fill(255)
 	_domo.visible = q
 	for o in _halos:
 		o.visible = q and clima.luzes > 0.004

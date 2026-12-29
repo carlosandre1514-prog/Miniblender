@@ -38,6 +38,8 @@ func _ready() -> void:
 	fluidez.nv = nv
 	add_child(fluidez)
 	_aplica_nivel()
+	if nv.id == "baixo":
+		Nivel.alivia()
 	for id in ARMAS:
 		lista.append(Dados.json("mov/arma_%s.json" % id).info)
 	som = Som.new()
@@ -140,7 +142,7 @@ func info(id: String) -> Dictionary:
 func _aplica_nivel() -> void:
 	var v := get_viewport()
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][nv.msaa]
-	v.mesh_lod_threshold = nv.lod
+	v.mesh_lod_threshold = Nivel.folga(nv, DisplayServer.window_get_size().x)
 	v.positional_shadow_atlas_size = 0
 	fluidez.acerta()
 
@@ -160,7 +162,7 @@ func _ajustou(k: String) -> void:
 		fluidez.nv = Nivel.TODOS.get(perfil.aj.nivel, Nivel.TODOS[Nivel.escolhe()])
 		var v := get_viewport()
 		v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][fluidez.nv.msaa]
-		v.mesh_lod_threshold = fluidez.nv.lod
+		v.mesh_lod_threshold = Nivel.folga(fluidez.nv, DisplayServer.window_get_size().x)
 		fluidez.acerta()
 
 # ---------- da doca para a partida e de volta ----------

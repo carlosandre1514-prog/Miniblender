@@ -1,5 +1,5 @@
 // Roda dentro do jogo aberto no navegador: tira dele o operador, os braços, as armas e o manejo já calculado, quadro a quadro, para o
-// motor Godot (godot/ferramentas/monta.gd). Quem chama é ferramentas/godot/exporta.cjs.
+// motor Godot (godot/ferramentas/monta.gd). Como usar: godot/LEIAME.md.
 window.expo = (async () => {
   const Maos = await import('./acoes.js'),
     { T } = doca,

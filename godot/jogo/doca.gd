@@ -130,6 +130,7 @@ func quadro(dt: float) -> void:
 	var alvo: Vector3 = ponto + lado * _v[3] + Vector3(0, _v[2], 0)
 	cam.look_at_from_position(o, alvo)
 	cam.fov = _v[4]
+	mundo.ve(cam.position)
 	op.rotation.y = frente + _g
 	# olhar
 	_t -= dt

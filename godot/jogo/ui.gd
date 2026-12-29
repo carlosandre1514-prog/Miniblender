@@ -49,6 +49,30 @@ static func texto(c: CanvasItem, t: String, p: Vector2, tam: int, cor := TINTA, 
 	c.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
 	return w
 
+## textos que saem juntos: primeiro todas as bordas, depois todas as letras, cada tamanho de uma vez (um desenho por grupo)
+class Fila:
+	var _b := {}
+	var _l := {}
+	func poe(t: String, p: Vector2, tam: int, cor := TINTA, q := "5", lado := 0, borda := 0.0) -> float:
+		var w: float = Ui.letra(q).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x if lado else 0.0
+		p.x -= w / 2 if lado == 1 else w
+		var k := [q, tam]
+		if borda > 0:
+			_b.get_or_add([q, tam, roundi(borda)], []).append([t, p, Color(0, 0, 0, 0.62 * cor.a)])
+		_l.get_or_add(k, []).append([t, p, cor])
+		return w
+	func solta(c: CanvasItem) -> void:
+		for k in _b:
+			var f: Font = Ui.letra(k[0])
+			for x in _b[k]:
+				c.draw_string_outline(f, x[1], x[0], HORIZONTAL_ALIGNMENT_LEFT, -1, k[1], k[2], x[2])
+		for k in _l:
+			var f: Font = Ui.letra(k[0])
+			for x in _l[k]:
+				c.draw_string(f, x[1], x[0], HORIZONTAL_ALIGNMENT_LEFT, -1, k[1], x[2])
+		_b.clear()
+		_l.clear()
+
 ## placa com os cantos opostos cortados
 static func placa(r: Rect2, corte: float) -> PackedVector2Array:
 	var a := r.position
