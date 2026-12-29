@@ -53,6 +53,9 @@ export function uniformesDoCais() {
     uToque: { value: new T.Vector4(0, 0, 0, -1) },
     uSolda: n(0),
     uSoldaP: v(),
+    uBruma: n(0),
+    uRaioK: n(0),
+    uChuva: n(0),
   };
 }
 
@@ -71,7 +74,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 ${COMUM}
-uniform sampler2D tCeu, tLuz, tEsp, tAco, tAcoN, tPiso, tPisoN, tChao, tCasco; uniform mat4 uEsp; uniform float uTemEsp, uSombraK, uSolda; uniform vec3 uSombraD, uSoldaP; uniform vec4 uCorpo[12]; uniform vec4 uToque;
+uniform sampler2D tCeu, tLuz, tEsp, tAco, tAcoN, tPiso, tPisoN, tChao, tCasco; uniform mat4 uEsp; uniform float uTemEsp, uSombraK, uSolda, uBruma, uChuva; uniform vec3 uSombraD, uSoldaP; uniform vec4 uCorpo[12]; uniform vec4 uToque;
 varying vec3 vP, vN, vE; varying vec2 vUv, vUl; varying vec4 vC; varying vec2 vS;
 vec2 uvCeu(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, asin(clamp(d.y, -1., 1.)) * .31830989 + .5); }
 /** relevo sem tangente guardada: sai das derivadas da tela */
@@ -82,6 +85,8 @@ float ggx(vec3 N, vec3 V, vec3 L, float a) { vec3 H = normalize(V + L); float h 
 float sombraCorpo(vec3 p) { if (dot(p.xz, p.xz) > 30.) return 1.; float s = 1.; for (int i = 0; i < 6; i++) { vec4 A = uCorpo[2 * i], B = uCorpo[2 * i + 1]; vec3 u = B.xyz - A.xyz, w = p - A.xyz; float a = dot(u, u), b = dot(u, uSombraD), d = dot(u, w), e = dot(uSombraD, w), D = max(1e-4, a - b * b), t = clamp((d - b * e) / D, 0., 1.), k = max(0., dot(A.xyz + u * t - p, uSombraD)); float r = length(A.xyz + u * t - p - uSombraD * k), f = .025 + k * .055; s *= smoothstep(A.w - f, A.w + f * 1.6, r); } return s; }
 /** o corpo também tapa o céu perto dos pés */
 float contato(vec3 p) { float o = 1.; for (int i = 0; i < 2; i++) { vec3 q = uCorpo[2 * i + 1].xyz; float d = length((p - q).xz * vec2(1., .8)); o *= 1. - .78 * exp(-d * d * 42.); } float d = length(p.xz - uCorpo[4].xz); return o * (1. - .30 * exp(-d * d * 3.2)); }
+/** anéis da garoa nas poças: uma gota por quadrado, cada uma no seu tempo */
+vec2 anel(vec2 p, float v) { vec2 i = floor(p); float h = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453), t = fract(uTempo * v + h); vec2 d = fract(p) - .5 - (vec2(h, fract(h * 57.31)) - .5) * .5; float r = length(d), w = sin((r - t * .42) * 52.) * smoothstep(.10, 0., abs(r - t * .42)) * (1. - t); return d / (r + .01) * w; }
 #endif
 void main() {
   vec3 N = normalize(gl_FrontFacing ? vN : -vN), Ng = N, V = cameraPosition - vP; float dist = length(V); V /= dist;
@@ -100,7 +105,7 @@ void main() {
   vec2 t = vP.xz * .25; vec3 q = texture2D(tPiso, t).rgb, k = texture2D(tChao, vec2((vP.x + 17.) / 34., (9. - vP.z) / 45.)).rgb, q2 = texture2D(tPiso, t * .27 + .31).rgb;
   alb = vec3(.205, .196, .180) * (.45 + .72 * q.r + .42 * (q2.r - .5)); alb = mix(alb, vec3(.030, .026, .022), k.g * .72); float junta = smoothstep(.30, .02, k.b), tinta = smoothstep(.56, .92, k.b); alb *= 1. - .72 * junta; alb = mix(alb, vec3(.62, .40, .035) * (.55 + .6 * q.r), tinta * .82);
   float nivel = k.r + (q.g - .5) * .16 - .10; molha = smoothstep(.50, .60, nivel); float umida = smoothstep(.22, .50, nivel); alb *= mix(1., .46, umida); asp = mix(.72, .34, umida) + (q.b - .5) * .3; asp = mix(asp, .045, molha);
-  N = relevo(N, t, tPisoN, mix(1.1, .55, umida)); vec2 on = vec2(sin(vP.x * 9. + uTempo * 1.1 + sin(vP.z * 5.3)), cos(vP.z * 8. - uTempo * .9 + sin(vP.x * 6.1))) * .0035; if (uToque.w >= 0.) { vec2 z = vP.xz - uToque.xz; float r = length(z), w = r * 11. - uToque.w * 9.; on += z / (r + .01) * sin(w) * .05 * exp(-r * 1.3 - uToque.w * 1.6) * step(w, .5); } N = normalize(mix(N, vec3(on.x, 1., on.y), molha));
+  N = relevo(N, t, tPisoN, mix(1.1, .55, umida)); vec2 on = vec2(sin(vP.x * 9. + uTempo * 1.1 + sin(vP.z * 5.3)), cos(vP.z * 8. - uTempo * .9 + sin(vP.x * 6.1))) * .0035; if (uToque.w >= 0.) { vec2 z = vP.xz - uToque.xz; float r = length(z), w = r * 11. - uToque.w * 9.; on += z / (r + .01) * sin(w) * .05 * exp(-r * 1.3 - uToque.w * 1.6) * step(w, .5); } if (uChuva > .01 && dist < 16.) on += (anel(vP.xz * 3.1, 1.1) + anel(vP.xz * 4.3 + 7.7, .87)) * .085 * uChuva; N = normalize(mix(N, vec3(on.x, 1., on.y), molha));
   ao = contato(vP); float so = mix(1., sombraCorpo(vP), uSombraK);
   #elif defined(CONCRETO)
   vec2 t = vUv * .25; vec3 q = texture2D(tPiso, t).rgb, q2 = texture2D(tPiso, t * vec2(.21, .13) + .17).rgb; alb = vC.rgb * (.42 + .60 * q.r + .55 * (q2.r - .5)); float y = vP.y + (q2.g - .5) * 7., limo = smoothstep(7.5, .3, y) * step(abs(Ng.y), .5); alb = mix(alb, vec3(.075, .080, .058) * (.6 + .8 * q.r), limo * .66);
@@ -126,6 +131,8 @@ void main() {
   c += refl * F + (sd * ggx(N, V, uDirD, a2) + st * ggx(N, V, uDirT, a2)) * F0 * 3.6;
   if (uSolda > 0.) { vec3 l = uSoldaP - vP; float d2 = dot(l, l); c += vec3(.62, .80, 1.) * uSolda * alb * max(0., dot(N, l) / sqrt(d2) * .7 + .3) * 26. / (d2 + 1.5); }
   #endif
+  // neblina baixa que anda devagar pelo chão do dique
+  if (uBruma > .01) { vec2 b = vP.xz * .013 + vec2(uTempo * .0042, uTempo * .0016); float nb = textureLod(tPiso, b, 4.).r + textureLod(tPiso, b * 2.3 - uTempo * .0051, 4.).g; nb = smoothstep(.72, 1.25, nb); float br = uBruma * exp(-max(vP.y, 0.) * .34) * smoothstep(5., 34., dist) * (.35 + .9 * nb); c = mix(c, ar(-V) * 1.05 + uLam * vec3(.052, .047, .042), clamp(br, 0., .82)); }
   float n = 1. - exp(-pow(dist * uNev, 1.35)); c = mix(c, ar(-V) * (.86 + .14 * smoothstep(-.02, .3, -V.y)) + uLam * vec3(.012, .011, .010), n);
   gl_FragColor = vec4(clamp(c, 0., 40.), 1.);
   #include <tonemapping_fragment>
@@ -187,4 +194,28 @@ export const materialFacho = (U) =>
     vertexShader:
       'varying vec3 vP, vN; varying float vT; void main() { vT = uv.y; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${COMUM}\nvarying vec3 vP, vN; varying float vT; void main() { vec3 V = normalize(cameraPosition - vP); float f = abs(dot(normalize(vN), V)); f = f * f * f; float g = pow(clamp(1. - vT, 0., 1.), 2.6) * smoothstep(0., .02, vT); gl_FragColor = vec4(vec3(1., .94, .84) * uLam * f * g * .34, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+  });
+/** raio de sol no ar: faixa comprida virada para a câmera, com poeira passando */
+export const materialRaio = (U) =>
+  new T.ShaderMaterial({
+    uniforms: U,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    vertexShader: `${COMUM}\nattribute vec4 q; varying vec4 vQ; void main() { vec3 L = normalize(uSolT.r > uSolD.r ? uDirT : uDirD), p = position - L * q.y * 40., s = normalize(cross(L, normalize(cameraPosition - p))); vQ = q; gl_Position = projectionMatrix * viewMatrix * vec4(p + s * q.x * q.w * (1. + q.y * .7), 1.); }`,
+    fragmentShader: `${COMUM}\nuniform float uRaioK; varying vec4 vQ; void main() { float u = 1. - vQ.x * vQ.x, k = u * u * smoothstep(0., .16, vQ.y) * smoothstep(1., .45, vQ.y), t = .62 + .38 * sin(uTempo * .23 * (1. + fract(vQ.z)) + vQ.z * 9.) * sin(vQ.y * 5. + vQ.z * 4. - uTempo * .11); gl_FragColor = vec4((uSolT * .030 + uSolD * .018) * k * t * uRaioK, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+  });
+/** garoa: cada risco cai sozinho e volta para cima */
+export const materialGaroa = (U) =>
+  new T.ShaderMaterial({
+    uniforms: U,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    vertexShader:
+      'attribute float ponta; uniform float uTempo; varying float v; void main() { float h = fract(position.x * 7.31 + position.z * 3.17); vec3 p = position; p.y = mod(p.y - uTempo * (7.5 + 2.5 * h), 6.); p += vec3(.035, .20 + .10 * h, 0.) * ponta; vec4 q = viewMatrix * vec4(p, 1.); v = (1. - ponta * .8) * (.5 + .5 * h) * smoothstep(.6, 1.6, -q.z); gl_Position = projectionMatrix * q; }',
+    fragmentShader:
+      'uniform float uChuva; varying float v; void main() { gl_FragColor = vec4(vec3(.50, .60, .74) * v * .34 * uChuva, 1.); }',
   });

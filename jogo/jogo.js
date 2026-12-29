@@ -239,7 +239,7 @@ async function abreLobby() {
 }
 /** operador e arma na cena da doca, com a hora escolhida */
 async function levaParaDoca() {
-  if (!cais.pronto) await cais.carrega(); for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(0)); camadaFp = null; cais.cena.add(op.raiz, op.arma); op.raiz.visible = op.arma.visible = true; mede(); cais.hora(lobby.hora); cais.ilumina(mundo.uni); cais.salta = true; op.baixo.nome = ''; op.manejo.poe('doca'); passoLobby(0.016); lobby.cenaPronta(); area = null; cais.salta = true; /* agora as placas estão na tela: ele se enquadra entre elas */
+  if (!cais.pronto) await cais.carrega(); for (const g of [op.raiz, op.arma]) g.traverse((o) => o.layers.set(0)); camadaFp = null; cais.cena.add(op.raiz, op.arma); op.raiz.visible = op.arma.visible = true; mede(); cais.hora(lobby.hora); cais.ilumina(mundo.uni); cais.salta = true; op.baixo.nome = ''; op.manejo.poe('doca'); passoLobby(0.016); lobby.cenaPronta(); area = null; cais.salta = cais.chega = true; /* agora as placas estão na tela: ele se enquadra entre elas */
 }
 const paraFx = () => { if (clarao) clarao.visible = false; if (luzTiro) luzTiro.intensity = 0; };
 /* ---------- laço ---------- */

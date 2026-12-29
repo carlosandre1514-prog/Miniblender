@@ -1,6 +1,6 @@
 // O dique seco da tela inicial em 3D: monta a cena, muda a hora, desenha o reflexo no chão molhado e cuida da câmera e do toque.
 import * as T from '../lib/tres.js';
-import { uniformesDoCais, material, passaCeu, passaLuz, materialDomo, materialFacho } from './materiais.js';
+import { uniformesDoCais, material, passaCeu, passaLuz, materialDomo, materialFacho, materialRaio, materialGaroa } from './materiais.js';
 import { Foco } from './foco.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
@@ -10,7 +10,8 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
 
 /**
  * cada hora: céu, sol alto, sol baixo, lâmpadas, horizonte (perto e longe do sol), alto do céu, névoa e abertura do fundo;
- * heroi: as três luzes de quem está na frente [principal, contraluz da direita, contraluz da esquerda], quanto entra da luz do lugar e a abertura;
+ * heroi: as três luzes de quem está na frente [principal, contraluz da direita, contraluz da esquerda], quanto entra da luz do lugar (amb) e a abertura (abreH);
+ * brilho: o clarão em volta das luzes; bruma: a neblina baixa do dique; raio: os raios de sol; chuva: a garoa;
  * sombra: de onde vem a sombra dele no chão; tom: contraste, cor, beirada escura e brilho do fundo; escuro: cor das sombras do fundo
  */
 export const HORAS_CAIS = {
@@ -22,17 +23,21 @@ export const HORAS_CAIS = {
     horA: [0.92, 0.88, 0.8],
     horB: [0.6, 0.69, 0.76],
     zen: [0.17, 0.33, 0.58],
-    nev: 0.0058,
+    nev: 0.0047,
     abre: 0.56,
     heroi: [
-      [3.9, 3.6, 3.2],
-      [3.6, 3.2, 2.6],
-      [1.3, 1.8, 2.5],
+      [2.55, 2.35, 2.1],
+      [5.4, 4.6, 3.5],
+      [1.6, 2.3, 3.4],
     ],
-    amb: 0.62,
-    abreH: 0.84,
+    amb: 0.44,
+    abreH: 0.82,
+    brilho: 0.42,
+    bruma: 0.24,
+    raio: 0.5,
+    chuva: 0,
     sombra: [0.6, 0.72, -0.34],
-    tom: [0.55, 1.14, 0.62, 0.92],
+    tom: [0.62, 1.24, 0.5, 1],
     escuro: [0.82, 0.96, 1.12],
     solda: 0.5,
   },
@@ -44,17 +49,21 @@ export const HORAS_CAIS = {
     horA: [2.1, 0.86, 0.3],
     horB: [0.44, 0.33, 0.38],
     zen: [0.1, 0.13, 0.27],
-    nev: 0.0068,
+    nev: 0.006,
     abre: 0.6,
     heroi: [
-      [3.7, 3.1, 2.7],
-      [8, 3.8, 1.3],
-      [1.4, 1.25, 1.9],
+      [2.1, 1.7, 1.5],
+      [11.5, 5.2, 1.7],
+      [1.8, 1.7, 3],
     ],
-    amb: 0.8,
+    amb: 0.46,
     abreH: 0.86,
+    brilho: 0.7,
+    bruma: 0.46,
+    raio: 1,
+    chuva: 0,
     sombra: [0.74, 0.335, -0.58],
-    tom: [0.6, 1.16, 0.62, 0.92],
+    tom: [0.62, 1.18, 0.5, 1],
     escuro: [0.92, 0.9, 1.14],
     solda: 1,
   },
@@ -69,14 +78,18 @@ export const HORAS_CAIS = {
     nev: 0.0135,
     abre: 0.9,
     heroi: [
-      [2.9, 3.05, 3.3],
-      [3, 3.9, 5.4],
-      [4, 1.9, 0.7],
+      [1.75, 1.9, 2.15],
+      [5, 6.4, 9],
+      [6.8, 3.2, 1.1],
     ],
-    amb: 1,
-    abreH: 0.92,
+    amb: 0.62,
+    abreH: 0.94,
+    brilho: 0.95,
+    bruma: 0.5,
+    raio: 0,
+    chuva: 1,
     sombra: [4.6, 3.4, 6.4],
-    tom: [0.45, 1.12, 0.6, 1],
+    tom: [0.45, 1.16, 0.5, 1.12],
     escuro: [0.78, 0.96, 1.22],
     solda: 1,
   },
@@ -103,16 +116,19 @@ export const ESTUDIO = {
   volta: [0.34, 0.34, 0.55, 0.16, 0.36, 0.3],
   abre: 0.92,
 };
-/** de onde a câmera olha em cada página: altura mirada, metros de altura que cabem no espaço livre, volta em torno dele e altura da câmera */
+/**
+ * de onde a câmera olha em cada página: altura mirada, metros de altura que cabem no espaço livre, volta em torno dele e altura da câmera;
+ * turvo: quanto o fundo desfoca. Na inicial ele fica nítido: o dique e o navio fazem parte da imagem
+ */
 export const VISTAS = {
-  inicio: { alvo: 1.2, cabe: 1.54, az: 0.36, sobe: -0.14 },
-  personagem: { alvo: 1.02, cabe: 1.86, az: 0.3, sobe: 0 },
-  loja: { alvo: 1.2, cabe: 1.5, az: 1, sobe: -0.05 },
-  mercado: { alvo: 1.2, cabe: 1.5, az: 1, sobe: -0.05 },
-  perfil: { alvo: 1.56, cabe: 0.74, az: 0.5, sobe: 0 },
-  ajustes: { alvo: 1.02, cabe: 1.9, az: 0.9, sobe: 0.3 },
-  arsenal: { arma: true, larg: 0.96, az: 0.62, sobe: 0.08 },
-  lojaArma: { arma: true, larg: 0.86, az: 0.52, sobe: 0.08 },
+  inicio: { alvo: 1.1, cabe: 2.26, az: 0.12, sobe: -0.62, turvo: 0 },
+  personagem: { alvo: 1.03, cabe: 2.06, az: -0.14, sobe: -0.4, turvo: 0.35 },
+  loja: { alvo: 1.2, cabe: 1.6, az: -0.2, sobe: -0.3, turvo: 0.5 },
+  mercado: { alvo: 1.2, cabe: 1.6, az: -0.2, sobe: -0.3, turvo: 0.5 },
+  perfil: { alvo: 1.56, cabe: 0.78, az: 0.3, sobe: -0.05, turvo: 0.8 },
+  ajustes: { alvo: 1.04, cabe: 2.2, az: 0.5, sobe: -0.3, turvo: 0.6 },
+  arsenal: { arma: true, larg: 0.96, az: 0.62, sobe: 0.08, turvo: 1 },
+  lojaArma: { arma: true, larg: 0.86, az: 0.52, sobe: 0.08, turvo: 1 },
 };
 
 export class Cais {
@@ -123,13 +139,13 @@ export class Cais {
     this.cam = new T.PerspectiveCamera(44, 1, 0.1, 320);
     this.U = uniformesDoCais();
     this.t = 0;
-    this.v = { ...VISTAS.inicio, x: 0, y: 0, z: 0, d: 4.6, larg: 0.8 };
+    this.v = { ...VISTAS.inicio, x: 0, y: 0, z: 0, d: 4.6 };
     this.giro = POSE;
     this.vGiro = 0;
     this.zoom = 1;
     this.zoomA = 1;
     this.pagina = 'inicio';
-    this.borrao = 0.006; // tamanho do desfoque do fundo, em parte da altura da tela
+    this.borrao = 0.009; // tamanho do desfoque do fundo, em parte da altura da tela
     this.faiscas = [];
     this.livre = () => ({ x: 0, y: 0, w: Giro.w, h: Giro.h });
     this.sonda = Array.from({ length: 6 }, () => V());
@@ -272,6 +288,8 @@ export class Cais {
       magFilter: T.NearestFilter,
     });
     this.motes();
+    this.raios();
+    this.garoa();
     this.pronto = true;
     return this;
   }
@@ -408,10 +426,16 @@ export class Cais {
       H[n] = L(H[n], A[n]);
       this.U[U_DE[n]].value.fromArray(H[n]);
     }
-    for (const n of ['nev', 'abre', 'solda', 'amb', 'abreH']) H[n] = m(H[n], A[n]);
+    for (const n of ['nev', 'abre', 'solda', 'amb', 'abreH', 'brilho', 'bruma', 'raio', 'chuva']) H[n] = m(H[n], A[n]);
     H.heroi = H.heroi.map((l, i) => L(l, A.heroi[i]));
     for (const n of ['sombra', 'tom', 'escuro']) H[n] = L(H[n], A[n]);
     this.U.uNev.value = H.nev;
+    this.U.uBruma.value = H.bruma;
+    this.U.uRaioK.value = H.raio;
+    this.U.uChuva.value = H.chuva;
+    this.foco.U.uBrilho.value = H.brilho;
+    if (this.raio) this.raio.visible = H.raio > 0.02;
+    if (this.pingo) this.pingo.visible = H.chuva > 0.02;
     this.U.uSombraD.value.fromArray(H.sombra).normalize();
     this.foco.U.uTom.value.fromArray(H.tom);
     this.foco.U.uSombra.value.fromArray(H.escuro);
@@ -532,6 +556,54 @@ export class Cais {
     this.poeira.frustumCulled = false;
     this.poeira.renderOrder = 9;
     this.cena.add(this.poeira);
+  }
+
+  /** raios de sol que entram por cima da parede do dique: faixas compridas deitadas na direção da luz, viradas para a câmera */
+  raios() {
+    const P = [],
+      Q = [],
+      I = [],
+      n = this.leve ? 5 : 7;
+    for (let i = 0; i < n; i++) {
+      const o = P.length / 3,
+        a = [17 - (i % 3) * 3.5, 13 + (i % 2) * 5, -7 - i * 4.6];
+      for (const [u, v] of [
+        [-1, 0],
+        [1, 0],
+        [-1, 1],
+        [1, 1],
+      ]) {
+        P.push(...a);
+        Q.push(u, v, i * 1.7 + 0.3, 1.1 + ((i * 7) % 4) * 0.55);
+      }
+      I.push(o, o + 1, o + 3, o, o + 3, o + 2);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    g.setAttribute('q', new T.Float32BufferAttribute(Q, 4));
+    g.setIndex(I);
+    this.raio = new T.Mesh(g, materialRaio(this.U));
+    this.raio.frustumCulled = false;
+    this.raio.renderOrder = 5;
+    this.G.add(this.raio);
+  }
+  /** garoa da noite: riscos que caem em volta dele, movidos na placa de vídeo */
+  garoa() {
+    const n = this.leve ? 220 : 420,
+      P = new Float32Array(n * 6),
+      W = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const p = [(Math.random() - 0.5) * 13, Math.random() * 6, 3.4 - Math.random() * 15];
+      P.set([...p, ...p], 6 * i);
+      W.set([0, 1], 2 * i);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(P, 3));
+    g.setAttribute('ponta', new T.BufferAttribute(W, 1));
+    this.pingo = new T.LineSegments(g, materialGaroa(this.U));
+    this.pingo.frustumCulled = false;
+    this.pingo.renderOrder = 9;
+    this.cena.add(this.pingo);
   }
 
   /** corpo em cápsulas, para a sombra no chão */
@@ -692,9 +764,10 @@ export class Cais {
     }
     this.solda(dt, calmo);
     // câmera
+    this.devagar = max(0, (this.devagar ?? 0) - dt);
     const alvo = VISTAS[this.pagina] ?? VISTAS.inicio,
       v = this.v,
-      k = 1 - exp(-dt * (calmo ? 30 : 4.2)),
+      k = 1 - exp(-dt * (calmo ? 30 : this.devagar > 0 ? 2.1 : 4.2)),
       L = this.livre(),
       deitado = this.w > this.h,
       fov = deitado ? 27 : 40,
@@ -713,8 +786,22 @@ export class Cais {
     }
     d = lim(d, 0.55, 14);
     if (this.salta) {
-      Object.assign(v, { x: c[0], y: c[1], z: c[2], d, az: alvo.az, sobe: alvo.sobe, cx: L.x + L.w / 2, cy: L.y + L.h / 2, fov });
+      Object.assign(v, {
+        x: c[0],
+        y: c[1],
+        z: c[2],
+        d,
+        az: alvo.az,
+        sobe: alvo.sobe,
+        turvo: alvo.turvo,
+        cx: L.x + L.w / 2,
+        cy: L.y + L.h / 2,
+        fov,
+      });
       this.salta = false;
+      // a primeira vista chega de longe: o navio inteiro e depois ele
+      if (this.chega && !calmo) (Object.assign(v, { d: d * 2.5, az: alvo.az - 0.62, sobe: alvo.sobe - 0.1 }), (this.devagar = 2.6));
+      this.chega = false;
     }
     v.x += (c[0] - v.x) * k;
     v.y += (c[1] - v.y) * k;
@@ -722,14 +809,15 @@ export class Cais {
     v.d *= (d / v.d) ** k;
     v.az += (alvo.az - v.az) * k;
     v.sobe += (alvo.sobe - v.sobe) * k;
+    v.turvo += (alvo.turvo - v.turvo) * k;
     v.cx += (L.x + L.w / 2 - v.cx) * k;
     v.cy += (L.y + L.h / 2 - v.cy) * k;
     v.fov = fov;
     const s = calmo ? 0 : 1,
-      az = v.az + s * 0.022 * sin(t * 0.23),
+      az = v.az + s * (alvo.arma ? 0.022 : 0.05) * sin(t * 0.2),
       cam = this.cam;
     cam.fov = fov;
-    cam.position.set(v.x + sin(az) * v.d, max(0.12, v.y + v.sobe + s * 0.012 * sin(t * 0.31)), v.z + cos(az) * v.d);
+    cam.position.set(v.x + sin(az) * v.d, max(0.12, v.y + v.sobe + s * 0.02 * sin(t * 0.27)), v.z + cos(az) * v.d);
     cam.up.set(0, 1, 0);
     cam.lookAt(v.x, v.y + v.sobe * 0.35, v.z);
     cam.setViewOffset(this.w, this.h, this.w / 2 - v.cx, this.h / 2 - v.cy, this.w, this.h);
@@ -806,17 +894,20 @@ export class Cais {
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(e.projectionMatrix)
       .multiply(e.matrixWorldInverse);
-    chao.visible = this.poeira.visible = false;
+    chao.visible = this.poeira.visible = this.pingo.visible = false;
+    const raio = this.raio.visible;
+    this.raio.visible = false;
     r.setRenderTarget(this.rtEsp);
     r.clear();
     r.render(cena, e);
     chao.visible = true;
+    this.raio.visible = raio;
     U.uTemEsp.value = 1;
     for (const o of f) o.visible = false;
     r.setRenderTarget(this.foco.fundo);
     r.clear();
     r.render(cena, c);
-    this.foco.desfoca(c, TA.set(this.v.x, this.v.y, this.v.z).distanceTo(c.position), this.borrao);
+    this.foco.desfoca(c, TA.set(this.v.x, this.v.y, this.v.z).distanceTo(c.position), this.borrao, this.v.turvo);
     for (const o of f) o.visible = true;
     // um clarão suave atrás da arma, para o contorno dela aparecer
     this.foco.U.uHalo.value.set(this.v.cx / this.w, 1 - this.v.cy / this.h, this.w / this.h, 0.2 * (this.kV ?? 0));
@@ -839,7 +930,8 @@ export class Cais {
   sombraPropria() {
     const r = this.r,
       cena = this.cena;
-    this.G.visible = this.poeira.visible = false;
+    const pinga = this.pingo.visible;
+    this.G.visible = this.poeira.visible = this.pingo.visible = false;
     cena.overrideMaterial = this.matS;
     r.setRenderTarget(this.rtSomb);
     r.clear();
@@ -847,6 +939,7 @@ export class Cais {
     r.setRenderTarget(null);
     cena.overrideMaterial = null;
     this.G.visible = this.poeira.visible = true;
+    this.pingo.visible = pinga;
   }
 
   /** devolve a memória da placa de vídeo quando a partida começa */
@@ -862,12 +955,14 @@ export class Cais {
     this.camadas?.dispose();
     this.foco?.solta();
     this.foco = null;
-    if (this.poeira) {
-      this.cena.remove(this.poeira);
-      this.poeira.geometry.dispose();
-      this.poeira.material.dispose();
-      this.poeira = null;
-    }
+    for (const n of ['poeira', 'pingo'])
+      if (this[n]) {
+        this.cena.remove(this[n]);
+        this[n].geometry.dispose();
+        this[n].material.dispose();
+        this[n] = null;
+      }
+    this.raio = null;
     for (const k of ['rtCeu', 'rtLuz', 'rtEsp', 'rtAmb', 'rtSomb']) {
       this[k]?.dispose();
       this[k] = null;

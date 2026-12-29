@@ -186,7 +186,7 @@ export class Lobby {
     $('lArmaNome').textContent = a.curto ?? a.nome;
     $('lArmaCor').textContent = p.id === 'fabrica' ? CLASSES[a.id] : p.nome;
     c.style.backgroundImage = `url(${this.jogo.figura(daArma(a.id))})`;
-    this.poeImagem(c, p, 232, 104);
+    this.poeImagem(c, p, 240, 106);
   }
   /** a primeira oferta de hoje que ainda falta a ele; com tudo comprado, o cartão some */
   ofertaDoDia() {
@@ -196,7 +196,7 @@ export class Lobby {
     if (!o) return;
     $('lOfertaNome').textContent = o.nome;
     $('lOfertaPor').replaceChildren(moeda(o.por), el('em', {}, `-${o.corte}%`));
-    this.poeImagem(c, o, 232, 84);
+    this.poeImagem(c, o, 240, 72);
   }
 
   /* ---------- carregamento ---------- */
