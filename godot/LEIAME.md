@@ -4,6 +4,8 @@ Versão para celular (aplicativo Android) do jogo de `jogo/`, feita no Godot 4.7
 
 Duas regras de quem é dono do jogo: a partida é **só em primeira pessoa** (nada de botão, ajuste ou câmera de fora; o operador inteiro só aparece na tela inicial), e as armas podem ter **nome real quando a lei deixa**: as que têm nome militar usam ele (M4A1, AKM, ParaFAL, MK16, L115A3); as que só têm marca de fábrica ficam com nome nosso. Nenhuma leva marca ou logotipo de fabricante.
 
+O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5 m/s, corre a 6,7 (alavanca até o fim), mira em 0,2 s, e recarga, troca, ferrolho e bomba tocam de 1,35 a 2 vezes mais rápido que a gravação. Correndo, agachar é **escorregão tático** (5,6 m em 0,85 s, atirando e mirando durante; o pulo corta e leva o embalo; segurando a corrida, ele levanta e segue); parado ou andando, só agacha. Todos esses números estão nas constantes do começo de `jogo/partida.gd`. Na Dragão de Cristal, os espinhos entram na arma ao mirar (`recolhe`, em `luz/vivo.gdshaderinc`), para a linha de mira ficar livre.
+
 ## Onde está cada coisa
 
 | Pasta | O que tem |
@@ -35,7 +37,7 @@ O motor é o Godot 4.7.2 normal (sem C#), dos lançamentos de `godotengine/godot
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- nivel=medio pagina=arsenal espera=20 foto=/tmp/a.png
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- partida nivel=baixo arma=akm mira atira=8 foto=/tmp/b.png
 
-Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das doze armas, alvos, pausa, resultado):
+Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das doze armas, velocidades, escorregão, cadência, alvos, pausa, resultado; com `tudo`, ela mostra também o que mediu):
 
     godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
 
@@ -45,7 +47,7 @@ Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de cria
 
 1. `node ferramentas/godot/extrai.mjs <sai>` tira o mapa e as texturas do jogo do navegador.
 2. Com o jogo do navegador aberto e a partida começada, rode nele `ferramentas/godot/pagina.js` e depois `luz.js`: os dois mandam operador, armas, movimentos, sombra e reflexos por POST para `http://127.0.0.1:5601/<nome>`, que deve guardar cada um em `<sai>/<nome>`.
-3. `python3 ferramentas/godot/sons.py <sai>` calcula os sons e `python3 ferramentas/godot/planta.py <sai> godot/efeitos/planta.png` a planta do minimapa.
+3. `python3 ferramentas/godot/sons.py <sai>` calcula os sons (o do escorregão vai para `godot/efeitos/escorrega.wav`) e `python3 ferramentas/godot/planta.py <sai> godot/efeitos/planta.png` a planta do minimapa.
 4. `godot --headless --path godot --script res://ferramentas/monta.gd -- <sai>` monta tudo em `dados/` (dá para pedir só uma parte: `mapa`, `operador`, `armas`, `movimentos`, `luz`, `resto`, `sons`).
 5. `python3 ferramentas/godot/aperta.py` comprime texturas e reflexos. **Não pule:** o jogo só abre os reflexos neste formato.
 6. `ferramentas/visao.gd` e `ferramentas/raios.c` descobrem o que se vê de cada canto, para o jogo não desenhar o que está atrás das paredes (só quando o mapa muda; os quatro comandos estão no começo de `visao.gd`). `ferramentas/ve_visao.gd` confere se nada some.

@@ -77,6 +77,17 @@ p.tom(58, 46, 0.3, 0.4, "sawtooth")
 p.sopro(1300, 3, 0.12, 0.36, "band")
 p.tom(96, 40, 0.8, 0.5, "sine", 0.4)
 p.sopro(700, 0.7, 0.5, 0.16, "low", 0.4, 120)
+# escorregão: o corpo bate, a farda e o joelho raspam no chão perdendo velocidade (o motor lê de godot/efeitos/escorrega.wav)
+p = fora["escorrega"] = Som(0.95)
+n = int(0.9 * T)
+t = np.arange(n) / T
+grao = np.interp(np.arange(n), np.arange(n // 90 + 2) * 90, rng.random(n // 90 + 2)) ** 2 * 1.5 + 0.25
+corpo = np.minimum(1, t / 0.03) * np.clip(1 - t / 0.88, 0, 1) ** 1.25
+ruido = rng.random(n) * 2 - 1
+p.soma(biquad(ruido, rampa(2100, 900, n), 0.7, "band") * grao * corpo * 0.85, 0)
+p.soma(biquad(ruido, rampa(480, 210, n), 0.9, "band") * corpo * 0.8, 0)
+p.sopro(300, 0.8, 0.75, 0.13, "low", 0, 110)
+p.tom(96, 52, 0.4, 0.12, "sine")
 for n, s in fora.items():
     x = s.x / max(1.0, np.abs(s.x).max() / 0.95)
     with wave.open(f"{sys.argv[1]}/{n}.wav", "wb") as w:

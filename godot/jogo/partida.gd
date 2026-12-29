@@ -10,8 +10,16 @@ const POSTURAS := {
 	recarga = [0.1, -0.15, 0.27, 10.0, 14.0, 10.0, 62.0], baixa = [0.12, -0.42, 0.2, 14.0, -42.0, 0.0, 62.0], pistola = [0.055, -0.13, 0.4, 0.0, 0.0, 0.0, 60.0],
 	pistolaPronta = [0.05, -0.17, 0.36, 12.0, 6.0, -6.0, 60.0], pistolaCorre = [0.07, -0.19, 0.33, 22.0, 26.0, -6.0, 60.0], pistolaRecarga = [0.07, -0.075, 0.36, 6.0, 30.0, 32.0, 60.0],
 	recargaDireita = [0.085, -0.15, 0.29, 14.0, 16.0, -26.0, 62.0], visor = [0.05, -0.19, 0.26, 8.0, -8.0, 0.0, 64.0], pistolaVisor = [0.05, -0.16, 0.36, 6.0, 0.0, 0.0, 60.0],
-	pistolaBaixa = [0.14, -0.44, 0.22, 0.0, -46.0, 0.0, 60.0],
+	pistolaBaixa = [0.14, -0.44, 0.22, 0.0, -46.0, 0.0, 60.0], escorrega = [0.085, -0.16, 0.25, 15.0, 5.0, -24.0, 64.0], pistolaEscorrega = [0.06, -0.14, 0.37, 9.0, 7.0, -20.0, 62.0],
 }
+## o ritmo do jogo: velocidades em metros por segundo, na medida dos jogos de tiro de hoje
+const PASSO := {anda = 4.5, corre = 6.7, mira = 2.9, agacha = 2.4}
+const LEVE := {Pistola = 1.06, Submetralhadora = 1.04, "Precisão" = 0.94} # quem leva arma leve anda mais
+const MIRA_T := {Pistola = 0.14, Submetralhadora = 0.16, "Precisão" = 0.28} # segundos até a mira chegar ao olho; as outras, 0,2
+const GESTO := {recarga = 1.35, cartucho = 1.6, troca = 1.55, pistola = 2.0, visor = 1.5, ciclo = 1.4} # quantas vezes mais rápido que a gravação
+const GRAVIDADE := 19.0
+const PULO := 5.55 # sobe os mesmos 80 cm, em menos tempo
+const ESCORREGAO := {dura = 0.85, sai = 8.8, chega = 3.4, espera = 0.25, alto = 1.08}
 const NASCE := Vector3(-1, 0, 27.4)
 var nv: Dictionary
 var mundo: Mundo
@@ -37,6 +45,7 @@ var alto := 1.78
 var agachado := false
 var mirando := false
 var correndo := false
+var escorregando := false
 var fogo := false
 var soltou := true
 var noite := false
@@ -51,6 +60,12 @@ var tempo := 0.0
 var _prox := 0.0
 var _atirou := -9.0
 var _pulo := -9.0
+var _esc := 0.0 # há quanto tempo escorrega
+var _esc_v := 0.0
+var _esc_d := Vector2.ZERO
+var _esc_livre := 0.0
+var _esc_quer := -9.0 # pediu para escorregar no ar: sai assim que tocar o chão
+var _esc_po := 0.0
 var _passos := 0.0
 var _tipo := "concreto"
 var _dentro := false
@@ -78,7 +93,12 @@ var _vy := 0.0
 var _vp := 0.0
 var _queda := 0.0
 var _abre := 60.0
-var _olho_y := 1.66
+var _degrau := 0.0 # quanto a vista ainda falta subir ou descer depois de um degrau
+var _co := 0.0 # quanto da corrida já está nos braços
+var _lado := 0.0
+var _rola := 0.0
+var _treme := 0.0
+var _fov := 74.0
 var _solta_pente := false
 
 func prepara(niv: Dictionary) -> void:
@@ -166,8 +186,12 @@ func pega(a: Dictionary) -> void:
 	mostra_municao()
 
 func troca(a: Dictionary) -> void:
-	if a.is_empty() or a.id == arma.id or acao != "" or abrindo:
+	if a.is_empty() or a.id == arma.id or abrindo or not acao in ["", "Recarregar"]:
 		return
+	if acao == "Recarregar": # trocar de arma larga a recarga no meio
+		larga()
+		op.esconde = ""
+		_fecha = 0.0
 	if not op.armas.has(a.id):
 		abrindo = true
 		tela.avisa("Abrindo " + a.nome)
@@ -179,17 +203,18 @@ func troca(a: Dictionary) -> void:
 	var solta := func():
 		pega(a)
 		som.mao(a.id, "pano")
-		_age("Trocar", "saca" if a.get("pistola", false) else "levanta")
-	_age("Trocar", "guarda" if arma.get("pistola", false) else "abaixa", solta)
+		_age("Trocar", "saca" if a.get("pistola", false) else "levanta", Callable(), GESTO.pistola if a.get("pistola", false) else GESTO.troca)
+	_age("Trocar", "guarda" if arma.get("pistola", false) else "abaixa", solta, GESTO.pistola if arma.get("pistola", false) else GESTO.troca)
 
 ## uma ação das mãos; enquanto ela dura, acao diz qual é
-func _age(nome: String, clipe: String, fim := Callable()) -> void:
+func _age(nome: String, clipe: String, fim := Callable(), vel := 1.0) -> void:
 	acao = nome
-	op.faz(nome, clipe, func():
+	var acaba := func():
 		if acao == nome:
 			acao = ""
 		if fim.is_valid():
-			fim.call())
+			fim.call()
+	op.faz(nome, clipe, acaba, 0.0, vel)
 
 func larga() -> void:
 	acao = ""
@@ -203,7 +228,7 @@ func recarrega() -> void:
 		quer_recarga = true
 		return
 	quer_recarga = false
-	_age("Recarregar", "recarga_vazia" if op.vazia or cofre[arma.id] <= 0 else "recarga")
+	_age("Recarregar", "recarga_vazia" if op.vazia or cofre[arma.id] <= 0 else "recarga", Callable(), GESTO.cartucho if arma.get("cartucho", false) else GESTO.recarga)
 	_solta_pente = false
 
 ## o que as mãos fizeram: barulho, munição e o carregador que cai
@@ -247,7 +272,7 @@ func vira_noite() -> void:
 		return
 	noite = not noite
 	op.noite_quer = noite
-	_age("nvg", "visor_liga" if noite else "visor_desliga")
+	_age("nvg", "visor_liga" if noite else "visor_desliga", Callable(), GESTO.visor)
 	tela.marca("noite", noite)
 
 func mostra_municao() -> void:
@@ -271,7 +296,10 @@ func atira() -> void:
 	if not arma.get("auto", false) and not soltou:
 		return
 	soltou = false
-	_prox = tempo + arma.cad
+	var cicla: bool = arma.has("cicla")
+	var puxa: bool = arma.has("direita")
+	var g: float = GESTO.ciclo if cicla or puxa else 1.0
+	_prox = (_prox if tempo - _prox < 0.05 else tempo) + arma.cad / g # em rajada, a cadência é a da arma em qualquer taxa de quadros
 	_atirou = tempo
 	cofre[id] -= 1
 	ganho.tiros += 1
@@ -279,22 +307,20 @@ func atira() -> void:
 	som.tiro(id, cristal)
 	var frente := Vector3(sin(yaw), 0, cos(yaw))
 	var direita := Vector3(-cos(yaw), 0, sin(yaw))
-	var cicla: bool = arma.has("cicla")
-	var puxa: bool = arma.has("direita")
-	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 if cicla else 0.62 if puxa else 0.02)
-	op.dispara()
+	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 / g if cicla else 0.62 / g if puxa else 0.02)
+	op.dispara(g)
 	op.vazia = cofre[id] <= 0
 	mostra_municao()
 	if cicla:
-		som.mao(id, "abre", 0.55, 0.43)
-		som.mao(id, "fecha", 0.6, 0.64)
+		som.mao(id, "abre", 0.55, 0.43 / g)
+		som.mao(id, "fecha", 0.6, 0.64 / g)
 	if puxa:
-		som.mao(id, "abre", 0.5, 0.56)
-		som.mao(id, "fecha", 0.55, 1.02)
+		som.mao(id, "abre", 0.5, 0.56 / g)
+		som.mao(id, "fecha", 0.55, 1.02 / g)
 	var forte: float = 2.6 if arma.som < 0.7 else 1.0
 	var o := cam.global_position
 	var dir := -cam.global_transform.basis.z
-	var solto: float = (0.0012 if mirando else 0.011) + minf(0.03, veloz * 0.004)
+	var solto: float = (0.0012 if mirando else 0.011) + minf(0.02, veloz * 0.0022) + (0.0 if no_chao else 0.012)
 	_acha_boca()
 	if cristal:
 		_clarao = 1.0
@@ -331,6 +357,7 @@ func atira() -> void:
 	pitch = minf(1.35, pitch + q)
 	sobe = minf(0.14, sobe + q * 0.75)
 	yaw += (randf() - 0.5) * 0.007 * forte
+	_treme = clampf(_treme + (randf() - 0.5) * 0.016 * forte, -0.03, 0.03)
 var _clarao := 0.0
 
 func _acertou(m: Dictionary) -> void:
@@ -424,24 +451,37 @@ func _anda(dt: float) -> void:
 	var k := func(a, b): return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
 	e += Vector2(k.call(KEY_D, KEY_RIGHT) - k.call(KEY_A, KEY_LEFT), k.call(KEY_W, KEY_UP) - k.call(KEY_S, KEY_DOWN))
 	e = e.limit_length(1)
-	correndo = (tela.corre or Input.is_key_pressed(KEY_SHIFT)) and e.y > 0.4 and not mirando and not agachado and not fogo and acao == ""
-	var vm := 1.25 if agachado else 1.5 if mirando else 4.7 if correndo else 2.35
 	var s := sin(yaw)
 	var c := cos(yaw)
-	var a := 1 - exp(-dt * (11.0 if no_chao else 2.0))
-	v.x += ((s * e.y - c * e.x) * vm - v.x) * a
-	v.z += ((c * e.y + s * e.x) * vm - v.z) * a
+	var leve: float = LEVE.get(arma.get("classe", ""), 1.0)
+	var quer_correr: bool = (tela.corre or Input.is_key_pressed(KEY_SHIFT)) and e.y > 0.4
+	var rumo := Vector2(s * e.y - c * e.x, c * e.y + s * e.x)
+	if escorregando:
+		_no_escorregao(dt, rumo, quer_correr)
+	if not escorregando:
+		correndo = quer_correr and not mirando and not agachado and not fogo
+		if tempo - _esc_quer < 0.7 and _da_pra_escorregar(leve):
+			_escorrega(leve)
+		else:
+			var vm: float = (PASSO.agacha if agachado else PASSO.mira if mirando else PASSO.corre if correndo else PASSO.anda) * leve * (1 - 0.14 * maxf(0, -e.y))
+			var a := 1 - exp(-dt * (16.0 if no_chao else 2.6))
+			v.x += (rumo.x * vm - v.x) * a
+			v.z += (rumo.y * vm - v.z) * a
 	veloz = Vector2(v.x, v.z).length()
+	tela.corrida(correndo or escorregando)
 	var h0 := alto
-	alto += ((1.25 if agachado else 1.78) - alto) * minf(1, dt * 10)
-	if not agachado and alto > 1.4 and _teto(p.y + 1) < p.y + 1.7:
+	alto += ((ESCORREGAO.alto if escorregando else 1.25 if agachado else 1.78) - alto) * minf(1, dt * 14)
+	if not agachado and not escorregando and alto > 1.4 and _teto(p.y + 1) < p.y + 1.7:
 		agachado = true
 		tela.marca("agacha", true)
 	if absf(alto - h0) > 1e-4:
 		_acerta_corpo()
 	if veloz > 0.01:
+		var de := Vector2(p.x, p.z)
 		_desliza(Vector3(v.x, 0, v.z) * dt)
-	v.y -= 13.5 * dt
+		if escorregando and Vector2(p.x, p.z).distance_to(de) < veloz * dt * 0.45: # bateu na parede
+			_fim_do_escorregao(true)
+	v.y -= GRAVIDADE * dt
 	var y0 := p.y
 	var y := y0 + v.y * dt
 	if v.y > 0:
@@ -452,9 +492,10 @@ func _anda(dt: float) -> void:
 	var piso := _piso(p.x, p.z, y0 + 0.44)
 	if v.y <= 0 and (y <= piso or (no_chao and y0 - piso < 0.36)):
 		if not no_chao:
-			som.queda(_tipo_piso, minf(2, -v.y / 3))
-			_vp -= minf(0.05, -v.y * 0.007)
+			som.queda(_tipo_piso, minf(2, -v.y / 3.6))
+			_vp -= minf(0.06, -v.y * 0.008)
 		p.y = minf(piso, y0 + dt * 3.2 + (piso - y0) * minf(1, dt * 14)) if piso > y0 else maxf(piso, y0 - dt * 4 - (y0 - piso) * minf(1, dt * 14))
+		_degrau = clampf(_degrau + (y0 - p.y if no_chao else 0.0), -0.5, 0.5)
 		v.y = 0
 		no_chao = true
 		_tipo = _tipo_piso
@@ -464,24 +505,83 @@ func _anda(dt: float) -> void:
 	if p.y < -4:
 		p = NASCE + Vector3(0, 0.1, 0)
 		v = Vector3.ZERO
-	if no_chao and veloz > 0.5:
+		_degrau = 0.0
+	if no_chao and veloz > 0.5 and not escorregando:
 		_passos += veloz * dt
-		if _passos > (1.15 if correndo else 0.72):
+		if _passos > _passada():
 			_passos = 0
 			som.passo(_tipo, (1.3 if correndo else 0.7) * (0.35 if agachado else 1.0))
 
+## metros de um passo ao outro
+func _passada() -> float:
+	return 1.9 if correndo else 1.0 if agachado else 1.15 if mirando else 1.45
+
+# ---------- escorregão ----------
+func _da_pra_escorregar(leve := 1.0) -> bool:
+	return no_chao and not escorregando and tempo > _esc_livre and (veloz > PASSO.corre * 0.8 * leve or (correndo and veloz > PASSO.anda * 0.75 * leve))
+
+## vinha correndo e agachou: joga o corpo para a frente e vai no embalo, com a arma pronta
+func _escorrega(leve := 1.0) -> void:
+	escorregando = true
+	agachado = false
+	correndo = false
+	_esc = 0.0
+	_esc_quer = -9.0
+	_esc_po = 0.0
+	_esc_d = Vector2(v.x, v.z).normalized()
+	_esc_v = maxf(ESCORREGAO.sai * leve, veloz)
+	_passos = 0.0
+	tela.marca("agacha", true)
+	som.escorrega(_tipo)
+
+func _no_escorregao(dt: float, rumo: Vector2, quer_correr: bool) -> void:
+	_esc += dt
+	var k: float = _esc / ESCORREGAO.dura
+	if k >= 1 or not no_chao:
+		_fim_do_escorregao(not quer_correr and no_chao)
+		return
+	if rumo.length() > 0.3: # dá para entortar um pouco o caminho
+		_esc_d = _esc_d.rotated(clampf(_esc_d.angle_to(rumo), -1, 1) * dt * 1.3)
+	var q := lerpf(_esc_v, ESCORREGAO.chega, pow(k, 1.5))
+	v.x = _esc_d.x * q
+	v.z = _esc_d.y * q
+	_esc_po -= dt
+	if _esc_po <= 0 and q > 4.5:
+		_esc_po = 0.07
+		var d := Vector3(_esc_d.x, 0, _esc_d.y)
+		var w := Vector3(-d.z, 0, d.x) * randf_range(-0.55, 0.55)
+		fx.fumaca(p + d * 1.5 + w + Vector3(0, 0.06, 0), d + w * 0.6, 0.12, 0.3, q * 0.55, 0.7, Color("#cfc6b8"))
+
+## acabou o embalo: fica agachado ou, se o dedo continua na corrida, levanta e segue
+func _fim_do_escorregao(baixo: bool) -> void:
+	escorregando = false
+	_esc_livre = tempo + ESCORREGAO.espera
+	agachado = baixo
+	tela.marca("agacha", baixo)
+
 # ---------- gestos de quem joga ----------
 func pula() -> void:
+	if escorregando: # o pulo corta o escorregão e leva o embalo junto
+		_fim_do_escorregao(false)
 	if agachado:
 		agacha()
 	elif no_chao:
-		v.y = 4.6
+		v.y = PULO
 		no_chao = false
 		_pulo = tempo
 
+## parado ou andando, agacha; correndo, escorrega; no meio do escorregão, levanta
 func agacha() -> void:
-	agachado = not agachado
-	tela.marca("agacha", agachado)
+	var leve: float = LEVE.get(arma.get("classe", ""), 1.0)
+	if escorregando:
+		_fim_do_escorregao(false)
+	elif not agachado and _da_pra_escorregar(leve):
+		_escorrega(leve)
+	elif not agachado and veloz > PASSO.anda * 1.1 * leve: # no ar, ou logo depois de outro: sai assim que der
+		_esc_quer = tempo
+	else:
+		agachado = not agachado
+		tela.marca("agacha", agachado)
 
 func quer_mira(q: bool) -> void:
 	mirando = q
@@ -512,7 +612,7 @@ func vai_para(nome: String) -> void:
 		yaw = PI
 	if nome.begins_with("NASCE_D"):
 		yaw = 0.0
-	_olho_y = p.y + 1.65
+	_degrau = 0.0
 
 # ---------- corpo e braços ----------
 ## na tela só aparecem os braços e a arma; o corpo acompanha para a sombra no chão sair certa
@@ -532,18 +632,20 @@ func _anima(dt: float) -> void:
 	if not no_chao and tempo - _pulo < 1.2:
 		b = "Pular"
 		re = 1.0
+	elif escorregando:
+		b = "Agachado mirando"
+		giro = 0.0
+		re = 1.0
+	elif andando:
+		var c: Array = [0.4, "Agachado andando"] if agachado else [0.58, "Andar mirando"] if mirando else [0.34, "Correr com arma"]
+		b = c[1]
+		vb = veloz / _passada() * c[0] # um ciclo da gravação são dois passos
 	elif agachado:
 		b = "Agachado mirando"
-	elif andando and correndo:
-		b = "Correr com arma"
-		vb = veloz / 3.3 * 0.92
-	elif andando:
-		b = "Andar mirando"
-		vb = veloz / 0.79 * 0.72
 	op.anda_com(b, vb * re)
 	op.rotation.y = yaw
-	op.giro_pernas += (giro - op.giro_pernas) * minf(1, dt * 9)
-	op.passo += ((minf(1, veloz / (4.5 if correndo else 2.2)) if andando and no_chao and not agachado else 0.0) - op.passo) * minf(1, dt * 8)
+	op.giro_pernas += (giro - op.giro_pernas) * minf(1, dt * 14)
+	op.passo += ((minf(1, veloz / PASSO.anda) if andando and no_chao and not agachado and not escorregando else 0.0) - op.passo) * minf(1, dt * 12)
 	_poe_vista(dt)
 	op.quadro(dt)
 
@@ -557,6 +659,8 @@ func _postura() -> String:
 		n = "recargaDireita" if arma.has("direita") and arma.get("cartucho", false) else "recarga"
 	elif fogo or mirando or tempo - _atirou < 0.75:
 		n = "aponta"
+	elif escorregando:
+		n = "escorrega"
 	elif correndo:
 		n = "corre"
 	if arma.get("pistola", false):
@@ -570,31 +674,36 @@ static func giro_arma(y: float, q: float, r: float) -> Quaternion:
 func _poe_vista(dt: float) -> void:
 	var nome := _postura()
 	var P: Array = POSTURAS[nome]
-	var u := 1 - exp(-dt * (17.0 if nome == "aponta" or nome == "pistola" else 12.0 if nome.ends_with("aixa") else 8.0)) if _w_ok else 1.0
+	var u := 1 - exp(-dt * (26.0 if nome == "aponta" or nome == "pistola" else 22.0 if nome.ends_with("aixa") else 14.0)) if _w_ok else 1.0
 	for i in 7:
 		_w[i] += (P[i] - _w[i]) * u
 	_w_ok = true
 	var k := mira * mira * (3 - 2 * mira)
 	var l := 1 - k
 	var i := 1 / maxf(dt, 0.004)
-	var a := minf(1, dt * 10)
-	_an += (minf(1, veloz / 4.7) * (1.0 if no_chao else 0.2) - _an) * a
+	var a := minf(1, dt * 14)
+	_an += (minf(1, veloz / PASSO.corre) * (0.15 if escorregando or not no_chao else 1.0) - _an) * a
+	_co += ((1.0 if nome.to_lower().ends_with("corre") else 0.0) - _co) * a
+	_lado += (clampf((v.x * -cos(yaw) + v.z * sin(yaw)) / PASSO.anda, -1, 1) - _lado) * minf(1, dt * 10)
 	_gx += (clampf(angle_difference(_vy, yaw) * i * 0.014, -0.07, 0.07) - _gx) * a
 	_gy += (clampf((pitch - _yp) * i * 0.014, -0.06, 0.06) - _gy) * a
 	_vy = yaw
 	_yp = pitch
 	_queda += ((0.0 if no_chao else clampf(-v.y * 0.012, -0.05, 0.05)) - _queda) * a
-	_vp += (0.0 - _vp) * minf(1, dt * 7) # a chegada do pulo empurra a arma para baixo e ela volta
-	var f := _bal * (0.82 if correndo else 1.0)
+	_vp += (0.0 - _vp) * minf(1, dt * 10) # a chegada do pulo empurra a arma para baixo e ela volta
+	var f := _bal
 	var c := cos(f)
 	var s := absf(sin(f))
+	var ax := 0.02 * _an + 0.022 * _co # na corrida os braços balançam de um lado para o outro
+	var ay := 0.022 * _an + 0.014 * _co
+	var ar := 0.04 * _an + 0.075 * _co
 	var K := op.tranco
 	var lente: bool = arma.has("lente")
 	var o: Array = op.arma.J.olho
 	var ox: float = o[0] - (Luneta.recuo(op.arma) if lente else float(arma.get("atras", 0.15)))
 	var z := 0.25 if lente else 1.0
-	op.lugar = Vector3(lerpf(_w[0] + c * 0.026 * _an, 0, k), lerpf(_w[1] - s * 0.03 * _an + sin(tempo * 1.5) * 0.0022 + _queda + _vp, -o[1], k), lerpf(_w[2] - K[0] * 1.6, -ox - K[0] * z, k))
-	op.giro = giro_arma((_w[3] + (c * 0.03 * _an - _gx) / GR) * l, (_w[4] + (sin(f * 2) * 0.02 * _an - _gy) / GR + K[1] * 1.3) * l, (_w[5] - (c * 0.05 * _an - _gx * 0.8) / GR) * l)
+	op.lugar = Vector3(lerpf(_w[0] + c * ax - _lado * 0.006, 0, k), lerpf(_w[1] - s * ay + sin(tempo * 1.5) * 0.0022 + _queda + _vp, -o[1], k), lerpf(_w[2] - K[0] * 1.6, -ox - K[0] * z, k))
+	op.giro = giro_arma((_w[3] + (c * (0.02 * _an + 0.05 * _co) - _gx) / GR) * l, (_w[4] + (sin(f * 2) * (0.014 * _an + 0.022 * _co) - _gy) / GR + K[1] * 1.3) * l, (_w[5] - (c * ar - _gx * 0.8 + _lado * 0.045) / GR) * l)
 	_abre = lerpf(_w[6], 50, k)
 var _yp := 0.0
 
@@ -602,18 +711,21 @@ var _yp := 0.0
 func _camera(dt: float) -> void:
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var lado := Vector3(-cos(yaw), 0, sin(yaw))
-	_bal += dt * (veloz * 2.1 if no_chao else 0.0)
-	var pe := p.y + alto * 0.925
-	var passo := minf(1, veloz / 3) * (1 - mira * 0.8)
-	_olho_y += (pe - _olho_y) * minf(1, dt * 16)
-	if absf(pe - _olho_y) > 0.6:
-		_olho_y = pe
-	cam.position = Vector3(p.x, _olho_y + sin(_bal * 2) * 0.014 * passo, p.z) + lado * (cos(_bal) * 0.01 * passo)
+	if no_chao and not escorregando:
+		_bal += dt * veloz * PI / _passada() # um balanço por passo
+	_degrau *= exp(-dt * 16)
+	_treme *= exp(-dt * 12)
+	_rola += ((0.03 if mirando else 0.075) * (1.0 if escorregando else 0.0) - _lado * 0.012 * (1 - mira) - _rola) * minf(1, dt * 11)
+	var passo := _an * (1 - mira * 0.85)
+	var pe := p.y + _degrau + alto * 0.925 + _vp * 0.7 # a chegada do pulo também dobra os joelhos
+	cam.position = Vector3(p.x, pe + cos(_bal * 2) * 0.02 * passo, p.z) + lado * (cos(_bal) * 0.014 * passo)
 	cam.look_at(cam.position + dir)
+	cam.rotate_object_local(Vector3.BACK, _rola + _treme + cos(_bal) * 0.006 * _co)
 	mundo.ve(cam.position)
-	var fov := lerpf(80.0 if correndo else 74.0, 50, mira)
-	if absf(cam.fov - fov) > 0.05:
-		cam.fov = lerpf(cam.fov, fov, minf(1, dt * 14))
+	_fov += ((88.0 if escorregando else 82.0 if correndo else 74.0) - _fov) * minf(1, dt * 9)
+	var fov := lerpf(_fov, 50, mira * mira * (3 - 2 * mira))
+	if absf(cam.fov - fov) > 0.02:
+		cam.fov = fov
 	_zoom = arma.luneta * 0.55 if arma.has("luneta") and mira > 0.6 else 1.0
 	# os braços e a arma têm abertura própria: não esticam quando a do mapa muda
 	op.segura.global_transform = cam.global_transform * op.camera_dos_bracos.affine_inverse()
@@ -662,15 +774,17 @@ func _ilumina(dt: float, ja := false) -> void:
 func quadro(dt: float) -> void:
 	tempo += dt
 	_quadros += 1
-	_anda(dt)
-	if fogo and not correndo:
+	var vezes := maxi(1, ceili(dt / 0.035)) # em aparelho lento o passo é dividido: o jogo não perde velocidade
+	for x in vezes:
+		_anda(dt / vezes)
+	if fogo and not correndo and _apontada():
 		atira()
 	if sobe > 0 and tempo - _atirou > 0.13:
-		var x := sobe if sobe < 2e-4 else sobe * (1 - exp(-dt * 7))
+		var x := sobe if sobe < 2e-4 else sobe * (1 - exp(-dt * 9))
 		sobe -= x
 		pitch -= x
 	var puxa: bool = arma.get("puxa", false) and op.acao.get("nome", "") == "ciclo" and op.acao.t > 0.22 and op.acao.dur - op.acao.t > 0.25
-	mira += ((1.0 if mirando and acao == "" and not puxa else 0.0) - mira) * minf(1, dt * 13)
+	mira = move_toward(mira, 1.0 if mirando and acao == "" and not puxa else 0.0, dt / (MIRA_T.get(arma.get("classe", ""), 0.2) * (1.0 if mirando else 0.8)))
 	_anima(dt)
 	_camera(dt)
 	_ilumina(dt)
@@ -688,12 +802,12 @@ func quadro(dt: float) -> void:
 	# energia da arma de cristal: respira devagar e estoura no tiro
 	if arma.get("cristal", false):
 		_clarao *= exp(-dt * 13)
-		RenderingServer.global_shader_parameter_set("g_energia", Vector4(fmod(tempo, 6000), 0.86 + 0.3 * (0.5 - 0.5 * cos(tempo * 2.07)), _clarao, 0))
+		RenderingServer.global_shader_parameter_set("g_energia", Vector4(fmod(tempo, 6000), 0.86 + 0.3 * (0.5 - 0.5 * cos(tempo * 2.07)), _clarao, mira * mira * (3 - 2 * mira))) # e recolhe os espinhos que tapariam a mira
 	var nvg := noite and acao != "nvg"
 	RenderingServer.global_shader_parameter_set("g_noite", Vector4(1 if nvg else 0, clampf(1.05 + (mundo.expo - 0.62) * 2.2, 1, 2.7), 0, 0))
 	tela.tubo(nvg)
 	mundo.segue_sombra(p)
-	tela.mira_abre((5.0 if mirando else 9 + veloz * 3 + op.tranco[0] * 60), mira <= 0.5)
+	tela.mira_abre((5.0 if mirando else 9 + veloz * 1.9 + (0.0 if no_chao else 10.0) + op.tranco[0] * 60), mira <= 0.5)
 	tela.anel(op.acao.t / op.acao.dur if acao == "Recarregar" and not op.acao.is_empty() else -1.0)
 	if tempo - _t_mini > 0.066:
 		_t_mini = tempo
@@ -702,6 +816,10 @@ func quadro(dt: float) -> void:
 		som.abafa(_dentro)
 		var n: int = cofre[arma.id]
 		tela.falta("" if acao != "" or n > ceili(arma.tiros * 0.2) else "Pouca munição" if n else "Sem munição")
+
+## vindo da corrida, o cano leva um instante para virar para a frente; o tiro espera por ele
+func _apontada() -> bool:
+	return absf(_w[3]) < 16 or mira > 0.6 or acao != ""
 
 ## a mira fica vermelha em cima de um alvo; no toque, o olhar segura um pouco perto dele
 func _olha_alvo() -> void:
@@ -742,6 +860,8 @@ func entra(a: Dictionary) -> void:
 	fogo = false
 	v = Vector3.ZERO
 	mira = 0.0
+	escorregando = false
+	_degrau = 0.0
 	alvos.hora(mundo)
 	quadro(0.016)
 	_ilumina(0.016, true)
@@ -751,6 +871,8 @@ func sai() -> void:
 	fogo = false
 	quer_mira(false)
 	correndo = false
+	escorregando = false
+	_esc_quer = -9.0
 	larga()
 	op.esconde = ""
 	op.noite_quer = false

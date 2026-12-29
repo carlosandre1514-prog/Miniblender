@@ -54,6 +54,7 @@ static func _lista() -> Dictionary:
 		mira = _figura("mira", 46),
 		pula = _figura("pula", 40),
 		agacha = _figura("agacha", 40),
+		escorrega = _figura("escorrega", 40),
 		recarrega = _figura("recarrega", 40),
 		noite = _figura("noite", 35),
 		ajustes = _figura("ajustes", 28),

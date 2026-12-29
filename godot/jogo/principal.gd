@@ -232,7 +232,7 @@ func _abre_folha(qual: String) -> void:
 	folha.abre(qual)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = minf(dt, 0.1) # um engasgo não vira salto, e um aparelho lento não vira câmera lenta
 	if jogando:
 		if not folha.aberta:
 			partida.quadro(dt)

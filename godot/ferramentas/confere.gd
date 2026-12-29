@@ -10,6 +10,8 @@ var _antigo := PackedByteArray()
 func ok(q: bool, t: String) -> void:
 	if q:
 		certo += 1
+		if "tudo" in OS.get_cmdline_user_args():
+			print("  certo: ", t)
 	else:
 		errado += 1
 		print("  ERRADO: ", t)
@@ -258,6 +260,115 @@ func _dedos() -> void:
 	P.yaw = PI
 	await quadros(4)
 
+## o ritmo: quanto anda, corre, mira e recarrega em segundos do jogo; agachar parado agacha, agachar correndo escorrega
+func _ritmo() -> void:
+	var P: Partida = J.partida
+	var T: Tela = J.tela
+	var livre := [0.0, PI] # a reta mais comprida a partir da base
+	for i in 48:
+		var g := i * TAU / 48
+		var l := 60.0
+		for y in [0.3, 0.8, 1.6]:
+			for x in [-0.35, 0.35]:
+				var h := P._bate(Partida.NASCE + Vector3(-cos(g) * x, y, sin(g) * x), Vector3(sin(g), 0, cos(g)), 60)
+				l = minf(l, h.t if h else 60.0)
+		if l > livre[0]:
+			livre = [l, g]
+	var volta := func() -> void:
+		T.eixo = Vector2.ZERO
+		T.corre = false
+		P.p = Partida.NASCE
+		P.yaw = livre[1]
+		P.v = Vector3.ZERO
+		await quadros(16)
+	await volta.call()
+	T.eixo = Vector2(0, 1)
+	await quadros(8)
+	var t := P.tempo
+	var de := P.p
+	await quadros(30)
+	var anda := P.p.distance_to(de) / (P.tempo - t)
+	ok(anda > 4.2 and anda < 4.8, "anda a %.1f m/s" % anda)
+	await volta.call()
+	T.eixo = Vector2(0, 1)
+	T.corre = true
+	await quadros(8)
+	t = P.tempo
+	de = P.p
+	await quadros(20)
+	var corre := P.p.distance_to(de) / (P.tempo - t)
+	ok(corre > 6.4 and corre < 7.1 and T._bt.agacha.figura == "escorrega", "corre a %.1f m/s" % corre)
+	# escorregão
+	de = P.p
+	t = P.tempo
+	P.agacha()
+	await quadros(4)
+	ok(P.escorregando and P.veloz > 7.5 and P.alto < 1.5, "correndo e agachando, escorrega a %.1f m/s" % P.veloz)
+	T.corre = false
+	T.eixo = Vector2.ZERO
+	ok(await ate(func(): return not P.escorregando, 3), "o escorregão acaba")
+	ok(P.agachado and P.p.distance_to(de) > 4 and P.p.distance_to(de) < 7, "escorregou %.1f m em %.2f s e ficou agachado" % [P.p.distance_to(de), P.tempo - t])
+	P.agacha()
+	ok(not P.agachado, "outro toque levanta")
+	await volta.call()
+	P.agacha()
+	ok(P.agachado and not P.escorregando, "parado, só agacha")
+	P.agacha()
+	T.eixo = Vector2(0, 1)
+	await quadros(10)
+	P.agacha()
+	ok(P.agachado and not P.escorregando, "andando, só agacha")
+	P.agacha()
+	T.corre = true
+	await quadros(12)
+	P.agacha()
+	await quadros(5)
+	P.gatilho(true)
+	var balas: int = P.cofre[P.arma.id]
+	await quadros(6)
+	ok(P.escorregando and P.cofre[P.arma.id] < balas, "atira durante o escorregão")
+	P.gatilho(false)
+	P.pula()
+	await quadros(3)
+	ok(not P.escorregando and not P.agachado and not P.no_chao and P.veloz > 5, "o pulo corta o escorregão e leva o embalo (%.1f m/s)" % P.veloz)
+	P.agacha()
+	ok(await ate(func(): return P.escorregando, 1.5), "agachar no ar escorrega ao cair")
+	ok(await ate(func(): return P.correndo, 2.0) and not P.agachado, "com o dedo na corrida, levanta e segue correndo")
+	await volta.call()
+	# mãos
+	t = P.tempo
+	P.quer_mira(true)
+	ok(await ate(func(): return P.mira > 0.99, 1) and P.tempo - t < 0.32, "a mira chega em %.2f s" % (P.tempo - t))
+	P.quer_mira(false)
+	await quadros(10)
+	P.cofre[P.arma.id] = 5
+	t = P.tempo
+	P.recarrega()
+	ok(await ate(func(): return P.acao == "", 4) and P.tempo - t < 2.0, "recarrega em %.2f s" % (P.tempo - t))
+	t = P.tempo
+	P.troca(P.outra())
+	ok(await ate(func(): return P.arma.get("pistola", false) and P.acao == "", 4) and P.tempo - t < 0.85, "troca de arma em %.2f s" % (P.tempo - t))
+	P.troca(P.outra())
+	await ate(func(): return P.acao == "", 4)
+	P.cofre[P.arma.id] = 5
+	P.recarrega()
+	await quadros(12)
+	P.troca(P.outra())
+	ok(await ate(func(): return P.arma.get("pistola", false) and P.acao == "", 4) and P.op.esconde == "", "trocar no meio da recarga funciona")
+	P.troca(P.outra())
+	await ate(func(): return P.acao == "", 4)
+	# cadência em rajada: a da arma, sem perder tiro no arredondamento dos quadros
+	P.cofre[P.arma.id] = int(P.arma.tiros)
+	t = P.tempo
+	P.gatilho(true)
+	await quadros(46)
+	P.gatilho(false)
+	var saiu: int = int(P.arma.tiros) - int(P.cofre[P.arma.id])
+	var devia: float = (P.tempo - t) / float(P.arma.cad)
+	ok(absf(saiu - devia) <= 1.6, "%d tiros em %.2f s (a arma dá %.1f)" % [saiu, P.tempo - t, devia])
+	P.cofre[P.arma.id] = int(P.arma.tiros)
+	await volta.call()
+
 func _jogo() -> void:
 	var P: Partida = J.partida
 	var F: Perfil = J.perfil
@@ -265,6 +376,7 @@ func _jogo() -> void:
 	var partidas := F.partidas
 	await _joga()
 	await _dedos()
+	await _ritmo()
 	var livre := P.p
 	J.tela.eixo = Vector2(0, 1)
 	await quadros(40)

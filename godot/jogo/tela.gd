@@ -236,7 +236,7 @@ func _anda(p: Vector2) -> void:
 	var d := (p - _base) / RAIO_ALAVANCA
 	var l := d.length()
 	eixo = Vector2(d.x, -d.y).limit_length(1) if l > 0.14 else Vector2.ZERO
-	corre = l > 1.25 and -d.y / l > 0.55
+	corre = l > (0.95 if corre else 1.08) and -d.y / l > 0.55
 	_no = d.limit_length(1)
 	_alav.queue_redraw()
 
@@ -261,6 +261,12 @@ func _age(n: String) -> void:
 func marca(n: String, q: bool) -> void:
 	if _bt[n].ligado != q:
 		_bt[n].ligado = q
+		_fixo.queue_redraw()
+## correndo, o botão de agachar vira o do escorregão
+func corrida(q: bool) -> void:
+	var f := "escorrega" if q else "agacha"
+	if _bt.agacha.figura != f:
+		_bt.agacha.figura = f
 		_fixo.queue_redraw()
 func municao(a: Dictionary, n: int, o: Dictionary) -> void:
 	_mun = [a, n, o]

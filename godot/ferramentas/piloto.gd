@@ -43,6 +43,7 @@ func _process(_d: float) -> bool:
 			var im := root.get_texture().get_image()
 			im.convert(Image.FORMAT_RGB8)
 			folha.append(im)
+			print(Time.get_ticks_msec() / 1000, " s  imagem ", folha.size())
 			tira = false
 			RenderingServer.render_loop_enabled = false
 		return false
@@ -123,7 +124,7 @@ func _faz(x: String) -> void:
 			RenderingServer.render_loop_enabled = true
 		"tira": # guarda a imagem para a folha
 			tira = true
-			espera = 3
+			espera = 2
 			RenderingServer.render_loop_enabled = true
 		"folha": # junta tudo numa imagem só: arquivo,colunas
 			var c := int(f[1])

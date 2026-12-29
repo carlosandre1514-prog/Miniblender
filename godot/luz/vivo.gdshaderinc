@@ -64,6 +64,11 @@ uniform int folhas = 3;
 varying vec3 v_oc; varying vec3 v_nc;
 vec3 sorte_c(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float lasca(vec3 p) { vec3 c = p * 120., id = floor(c), f = c - id; float m = 9., h = 0.; for (int x = -1; x <= 1; x++) { for (int y = -1; y <= 1; y++) { for (int z = -1; z <= 1; z++) { vec3 g = vec3(float(x), float(y), float(z)), r = g + sorte_c(id + g) - f; float q = dot(r, r); if (q < m) { m = q; h = sorte_c(id + g + 7.7).x; } } } } return h; }
+/* ao mirar, os espinhos de cima e dos lados entram na arma e deixam livre a linha da mira; k: quanto já entraram */
+vec3 recolhe(vec3 v, float k) {
+	k *= smoothstep(-.36, -.31, v.x) * smoothstep(.31, .27, v.x); float f = smoothstep(-.02, .03, v.x);
+	v.y -= max(0., v.y - mix(.030, .033, f)) * .95 * k; v.z -= sign(v.z) * max(0., abs(v.z) - mix(.0165, .021, f)) * .92 * k * smoothstep(-.03, .0, v.y); return v;
+}
 /* energia por dentro: o olhar dobra na superfície e atravessa folhas de luz no fundo do cristal */
 vec3 energia(float luz, vec3 cr, vec2 tela) {
 	vec3 n = normalize(v_nc), e = normalize(v_oc); if (dot(n, e) < 0.) { n = -n; } float tt = g_energia.x; vec3 d = refract(-e, n, .64) * .016, g = .35 * vec3(sin(tt * .43), cos(tt * .37), sin(tt * .29));
@@ -74,6 +79,9 @@ vec3 energia(float luz, vec3 cr, vec2 tela) {
 }
 #endif
 void vertex() {
+#ifdef CRISTAL
+	if (visao.x > .5 && pedra < .5) { VERTEX = recolhe(VERTEX, g_energia.w); }
+#endif
 	v_p = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; v_n = MODEL_NORMAL_MATRIX * NORMAL; v_obj = CUSTOM0;
 #ifdef COR_DA_COPIA
 	v_cor = COLOR.rgb;

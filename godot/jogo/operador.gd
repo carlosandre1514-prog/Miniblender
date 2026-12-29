@@ -5,6 +5,8 @@ extends Node3D
 signal aviso(o: String, a: Variant, b: Variant)
 
 const TRANCO := {m4a1mk2 = [0.42, 42, 13], scarl = [0.46, 46, 15], ump45 = [0.4, 38, 12], mp5a3 = [0.28, 26, 8], ak47dragao = [0.58, 62, 20], akcristal = [0.58, 62, 20], akm = [0.58, 62, 20], parafal = [0.78, 82, 27], awm = [1.5, 150, 62], rem870 = [1.4, 165, 60], puma = [0.75, 95, 28], glock17 = [0.4, 150, 7]}
+const MOLA0 := [30.0, 24.0, 16.0] # as molas em que os números de cima foram medidos
+const MOLA := [38.0, 30.0, 21.0] # as do jogo: mesmo tamanho de tranco, volta mais seca
 const FASE := {"Andar com arma": 0.2, "Andar mirando": 0.19, "Correr com arma": 0.33}
 const PEITO := 53
 const ARMA := 54
@@ -320,10 +322,10 @@ func abertura(v: Vector4) -> void:
 
 # ---------- ações ----------
 ## toca um clipe gravado por cima da postura. fim: o que fazer quando ele acaba
-func faz(nome: String, clipe: String, fim := Callable(), de := 0.0) -> void:
+func faz(nome: String, clipe: String, fim := Callable(), de := 0.0, vel := 1.0) -> void:
 	var c: Dictionary = arma.mov.clipes[clipe]
 	_salto = [0.0, 0.0]
-	acao = {nome = nome, clipe = clipe, c = c, t = de, dur = float(c.get("dur", (c.n - 1) / 60.0)), i = 0, fim = fim, avisos = c.get("avisos", []), solta = 0.1}
+	acao = {nome = nome, clipe = clipe, c = c, t = de, dur = float(c.get("dur", (c.n - 1) / 60.0)), i = 0, vel = vel, fim = fim, avisos = c.get("avisos", []), solta = 0.1}
 	while acao.i < acao.avisos.size() and acao.avisos[acao.i][0] < de:
 		acao.i += 1
 
@@ -357,13 +359,13 @@ func para() -> void:
 		_solta()
 
 ## o tiro: empurrão no ombro e as peças andando; nas armas de ciclar, a mão trabalha junto
-func dispara() -> void:
+func dispara(vel := 1.0) -> void:
 	var t: Array = TRANCO[arma.id]
 	for i in 3:
-		tranco[i + 3] += t[i]
+		tranco[i + 3] += t[i] * MOLA[i] / MOLA0[i]
 	tiro_t = 0.0
 	if ciclo():
-		faz("ciclo", "tiro")
+		faz("ciclo", "tiro", Callable(), 0.0, vel)
 
 func ciclo() -> bool:
 	return arma.info.has("cicla") or arma.info.has("direita")
@@ -443,7 +445,7 @@ func quadro(dt: float) -> void:
 	var M := arma.mov
 	for k in pesos:
 		pesos[k] += ((1.0 if k == estado else 0.0) - pesos[k]) * (1 - exp(-dt * (15.0 if estado == "mira" else 10.0)))
-	var w3 := [30.0, 24.0, 16.0]
+	var w3 := MOLA
 	var n := maxi(1, ceili(dt * 90))
 	var h := dt / n
 	for r in n:
@@ -456,7 +458,7 @@ func quadro(dt: float) -> void:
 	var quer := 0.0
 	var acabou := Callable()
 	if not acao.is_empty():
-		acao.t += dt
+		acao.t += dt * float(acao.vel)
 		quer = 1.0
 		while acao.i < acao.avisos.size() and acao.avisos[acao.i][0] <= acao.t:
 			var a: Array = acao.avisos[acao.i]

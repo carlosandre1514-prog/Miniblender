@@ -23,6 +23,7 @@ var _passo := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_S = (load(Dados.D + "som/sons.res") as Resource).get_meta("sons")
+	_S.escorrega = load("res://efeitos/escorrega.wav")
 	for b in [["Jogo", "Master"], ["Mapa", "Jogo"], ["Tela", "Master"], ["Musica", "Master"], ["Porto", "Master"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus()
@@ -176,6 +177,11 @@ func mao(id: String, oque: String, ganho := 0.5, atraso := 0.0) -> void:
 func passo(tipo: String, forte: float) -> void:
 	_passo = (_passo + 1 + randi() % 4) % 5
 	toca("passo_%s%d" % [PISO.get(tipo, "chao"), 1 + _passo], 0.34 * forte, perto(0.06) * (0.86 if tipo == "metal" else 1.0))
+
+## o corpo raspando no chão no escorregão
+func escorrega(tipo: String) -> void:
+	toca("escorrega", 0.55, perto(0.05) * (1.18 if tipo in ["metal", "grade"] else 1.0))
+	toca("pano", 0.16, perto())
 
 func queda(tipo: String, forte: float) -> void:
 	if forte > 0.9:
