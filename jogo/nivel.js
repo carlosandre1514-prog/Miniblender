@@ -145,10 +145,15 @@ export async function detecta(gl) {
  * aparelho aguentar; se atrasar logo depois de subir, aquele passa a ser o teto do lugar e ela não tenta de novo
  */
 export class Resolucao {
-  constructor({ fps = 60, menor = 0.6, maior = 1 } = {}) {
+  constructor({ fps = 60, menor = 0.6, maior = 1, lugares = {} } = {}) {
     this.menor = menor;
-    this.lugares = {};
     this.muda({ fps, maior });
+    this.lugares = lugares; // o que este aparelho aguentou da última vez
+  }
+  /** o que vale a pena lembrar para a próxima vez */
+  memoria() {
+    const { k, topo, espera } = this;
+    return { ...this.lugares, [this.onde]: { k, topo, espera } };
   }
   /** novo ritmo ou nível: começa a medir do zero */
   muda({ fps, maior = this.maior }) {
@@ -169,8 +174,7 @@ export class Resolucao {
   /** a tela inicial e a partida pesam diferente: cada uma lembra a nitidez que aguentou */
   lugar(nome) {
     if (nome === this.onde) return;
-    const { k, topo, espera } = this;
-    this.lugares[this.onde] = { k, topo, espera };
+    if (this.onde) this.lugares = this.memoria();
     this.onde = nome;
     this.zera();
     Object.assign(this, this.lugares[nome]);
@@ -185,7 +189,7 @@ export class Resolucao {
     this.ruim = atraso > 1.18 ? this.ruim + dt : 0;
     this.bom = atraso < 1.06 ? this.bom + dt : 0;
     if (this.ruim > (recente ? 0.35 : 0.9) && this.k > this.menor) {
-      if (recente && this.k > 1) this.topo = Math.max(1, this.k / 1.08);
+      if (recente && this.k > 1) this.topo = Math.max(1, this.antes);
       else if (recente) this.espera = Math.min(60, this.espera * 2); // caiu logo depois de subir: demora mais para tentar de novo
       this.k = Math.max(this.menor, this.k * (atraso > 1.6 ? 0.8 : 0.9));
       this.ruim = this.bom = 0;
@@ -194,7 +198,9 @@ export class Resolucao {
       return true;
     }
     if (this.bom > this.espera && this.k < this.topo - 1e-3) {
-      this.k = Math.min(this.topo, this.k * 1.08);
+      this.antes = this.k;
+      // acima da nitidez do nível sobe em degraus maiores: cada troca de tamanho custa um tranquinho
+      this.k = Math.min(this.topo, this.k * (this.k < 0.99 ? 1.08 : 1.18));
       this.bom = this.subiu = 0;
       return true;
     }

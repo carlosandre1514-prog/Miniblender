@@ -116,9 +116,38 @@
 }
 
 /* ---------- abertura: baixa o jogo na primeira entrada e abre nas outras ---------- */
-#lobby.abrindo > :not(#lCartaz, #abertura),
-#lobby:not(.abrindo) > #abertura {
+#lobby.abrindo > :not(#lCartaz, #lSelo, #abertura),
+#lobby:not(.abrindo) > :is(#lSelo, #abertura) {
   display: none !important;
+}
+#lSelo {
+  left: var(--e);
+  top: calc(16px + var(--st));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+#lobby #lSelo svg {
+  width: 46px;
+  height: 46px;
+}
+#lSelo b,
+#lSelo small {
+  display: block;
+}
+#lSelo b {
+  font: 900 27px/1 var(--titulo);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#lSelo small {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#lSelo span {
+  text-shadow: 0 1px 4px #000c;
 }
 #abertura {
   left: var(--e);
@@ -1299,6 +1328,11 @@
   margin: 0;
   text-align: right;
   color: var(--suave);
+}
+.direitos {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--linha);
 }
 .escolhas {
   display: flex;

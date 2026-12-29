@@ -775,6 +775,13 @@ export class Lobby {
         (this.jogo.toque ? TOQUE : TECLADO).map(([q, f]) => el('div', {}, el('dt', {}, q), el('dd', {}, f))),
       ),
     );
+    lista.append(
+      el(
+        'p',
+        { className: 'nada direitos' },
+        '© 2026 Ferrabrás. Todos os direitos reservados. Uso, cópia ou venda do jogo e dos modelos só com autorização por escrito.',
+      ),
+    );
     campo.setAttribute('aria-label', 'Nome do jogo');
     escreveEmPe(campo, 'Nome do jogo');
   }
