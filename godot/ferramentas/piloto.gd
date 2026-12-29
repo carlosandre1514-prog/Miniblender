@@ -2,12 +2,15 @@ extends SceneTree
 # Joga sozinho, para conferir a partida sem celular. Uso:
 #   godot --path godot --script res://ferramentas/piloto.gd -- partida nivel=medio [passos]
 # passos: arma=awm hora=noite p=x,y,z yaw=180 pitch=5 vista mira atira=10 solta espera=20 anda=x,y corre recarrega noite troca pula agacha
-#         toca=x,y arrasta=x,y,dx,dy foto=arquivo.png diz
+#         toca=x,y arrasta=x,y,dx,dy foto=arquivo.png tira folha=arquivo.jpg,colunas hud leve diz
 var J: Node
 var fila := []
 var espera := 0
 var foto := ""
 var quadros := 0
+var tira := false
+var quer := "" # arma que ainda está abrindo
+var folha: Array[Image] = []
 const DT := 1.0 / 30.0
 
 func _initialize() -> void:
@@ -21,14 +24,30 @@ func _initialize() -> void:
 func _process(_d: float) -> bool:
 	quadros += 1
 	if not J.pronto or not (J.jogando or J.get("na_doca")):
-		return quadros > 6000
+		if Time.get_ticks_msec() > 45000: # sem desenhar, os quadros voam: o limite é de tempo
+			print("não abriu")
+			quit()
+		return false
 	if foto:
 		espera -= 1
 		if espera <= 0:
 			root.get_texture().get_image().save_png(foto)
-			print("foto ", foto, " chamadas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " triângulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+			print(Time.get_ticks_msec() / 1000, " s  foto ", foto.get_file(), " chamadas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " triângulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			foto = ""
 			RenderingServer.render_loop_enabled = false
+		return false
+	if tira:
+		espera -= 1
+		if espera <= 0:
+			var im := root.get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			folha.append(im)
+			tira = false
+			RenderingServer.render_loop_enabled = false
+		return false
+	if quer:
+		if J.partida.arma.id == quer:
+			quer = ""
 		return false
 	if espera > 0:
 		espera -= 1
@@ -52,7 +71,9 @@ func _faz(x: String) -> void:
 	var f := Array(v.split(",")).map(func(s): return s.to_float())
 	var P: Partida = J.partida
 	match n:
-		"arma": await P.pega(J.info(v))
+		"arma":
+			quer = v
+			P.pega(J.info(v))
 		"hora":
 			J.mundo.poe_hora(v)
 			P._ilumina(0.03, true)
@@ -73,7 +94,9 @@ func _faz(x: String) -> void:
 		"corre": J.tela.corre = not J.tela.corre
 		"recarrega": P.recarrega()
 		"noite": P.vira_noite()
-		"troca": P.troca(P.outra())
+		"troca":
+			quer = P.outra().id
+			P.troca(P.outra())
 		"pula": P.pula()
 		"agacha": P.agacha()
 		"toca":
@@ -95,4 +118,21 @@ func _faz(x: String) -> void:
 			foto = v
 			espera = 4
 			RenderingServer.render_loop_enabled = true
-		"diz": print("p ", P.p, " yaw ", snappedf(rad_to_deg(P.yaw), 0.1), " pitch ", snappedf(rad_to_deg(P.pitch), 0.1), " v ", P.v, " arma ", P.arma.id, " tiros ", P.cofre[P.arma.id], " acao ", P.acao, " mira ", snappedf(P.mira, 0.01), " lugar ", J.tela._lugar, " chão ", P._tipo, " ganho ", P.ganho)
+		"tira": # guarda a imagem para a folha
+			tira = true
+			espera = 3
+			RenderingServer.render_loop_enabled = true
+		"folha": # junta tudo numa imagem só: arquivo,colunas
+			var c := int(f[1])
+			var z := folha[0].get_size()
+			var im := Image.create(z.x * c, z.y * ceili(float(folha.size()) / c), false, Image.FORMAT_RGB8)
+			for i in folha.size():
+				im.blit_rect(folha[i], Rect2i(Vector2i.ZERO, z), Vector2i(i % c, i / c) * z)
+			im.save_jpg(v.get_slice(",", 0), 0.88)
+			print(Time.get_ticks_msec() / 1000, " s  folha ", folha.size())
+			folha.clear()
+		"hud": J.tela.visible = not J.tela.visible
+		"leve": # sem suavização: a placa de mentira demora demais com ela
+			root.msaa_3d = Viewport.MSAA_DISABLED
+			root.scaling_3d_scale = 1.0
+		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])

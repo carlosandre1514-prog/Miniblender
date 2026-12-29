@@ -143,6 +143,8 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 			corpo.append(m)
 			if m.has_meta("pistola"):
 				pistola.append(m)
+	if not Dados.tex.has("ruido"): # o acaso em volume, da camuflagem e da energia dos cristais
+		Dados.tex["ruido"] = Dados.ruido()
 	await Dados.texturas(lista, avisa)
 	for m in feitos:
 		_veste(m, feitos[m])
