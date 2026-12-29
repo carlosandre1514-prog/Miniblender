@@ -54,8 +54,10 @@ interface Mist {
 }
 /** vapor desenhado à parte, numa folha menor, e posto por cima do quadro */
 interface Veil {
-  rt: THREE.WebGLRenderTarget;
+  /** as fatias, com a trama do granulado */ rt: THREE.WebGLRenderTarget;
+  /** a mesma folha, com a trama já somada */ liso: THREE.WebGLRenderTarget;
   scene: THREE.Scene;
+  passa: THREE.Scene;
   quad: THREE.Mesh;
   uT: THREE.Vector2;
   uPx: THREE.Vector2;
@@ -707,41 +709,54 @@ export class FxScene {
     for (let i = L.length; i < this.mists.length; i++) this.mists[i].o.visible = false;
   }
   /**
-   * Para aparelho fraco: o vapor sai numa folha k vezes o tamanho do quadro e entra por cima dele, borrado o bastante para o granulado sumir.
+   * Para aparelho fraco: o vapor sai numa folha k vezes o tamanho do quadro e entra por cima dele, com a trama das fatias já somada.
    * Chame entre prepare() e o desenho da cena. `who` são as malhas que tapam o vapor: entram na folha só com a profundidade.
    */
   veil(cam: THREE.Camera, w: number, h: number, who: Iterable<THREE.Mesh>, k = 0.5) {
     const r = this.stage.r;
     if (!this.veu) {
       const scene = new THREE.Scene(),
+        passa = new THREE.Scene(),
         rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false }),
+        liso = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false }),
         g = new THREE.BufferGeometry(),
         uT = new THREE.Vector2(),
-        uPx = new THREE.Vector2();
+        uPx = new THREE.Vector2(),
+        tela = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, o: THREE.ShaderMaterialParameters) => {
+          const m = new THREE.Mesh(
+            g,
+            new THREE.ShaderMaterial({
+              uniforms,
+              vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.0,1.0); }',
+              fragmentShader,
+              depthTest: false,
+              depthWrite: false,
+              toneMapped: false,
+              ...o,
+            }),
+          );
+          m.frustumCulled = false;
+          m.raycast = () => {};
+          return m;
+        };
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-      const quad = new THREE.Mesh(
-        g,
-        new THREE.ShaderMaterial({
-          uniforms: { tV: { value: rt.texture }, uT: { value: uT }, uPx: { value: uPx } },
-          vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.0,1.0); }',
-          // quatro leituras entre os pontos: cobre três por três e desfaz o granulado das fatias
-          fragmentShader:
-            'uniform sampler2D tV; uniform vec2 uT; uniform vec2 uPx; void main(){ vec2 u=gl_FragCoord.xy*uPx; vec4 c=(texture2D(tV,u+uT*vec2(-0.5,-0.5))+texture2D(tV,u+uT*vec2(0.5,-0.5))+texture2D(tV,u+uT*vec2(-0.5,0.5))+texture2D(tV,u+uT*vec2(0.5,0.5)))*0.25; if(max(max(c.r,c.g),max(c.b,c.a))<2e-4) discard; gl_FragColor=c; }',
-          transparent: true,
-          depthTest: false,
-          depthWrite: false,
-          blending: THREE.CustomBlending,
-          blendSrc: THREE.OneFactor,
-          blendDst: THREE.OneMinusSrcAlphaFactor,
-          toneMapped: false,
-        }),
+      // cinco por cinco com as pontas pela metade: soma por igual as dezesseis alturas da trama, em nove leituras
+      passa.add(
+        tela(
+          'uniform sampler2D tV; uniform vec2 uT; vec4 l(vec2 u,float y){ return (texture2D(tV,u+uT*vec2(-1.33333,y))+texture2D(tV,u+uT*vec2(1.33333,y)))*0.375+texture2D(tV,u+uT*vec2(0.0,y))*0.25; } void main(){ vec2 u=gl_FragCoord.xy*uT; gl_FragColor=(l(u,-1.33333)+l(u,1.33333))*0.375+l(u,0.0)*0.25; }',
+          { tV: { value: rt.texture }, uT: { value: uT } },
+          { blending: THREE.NoBlending },
+        ),
       );
-      quad.frustumCulled = false;
+      const quad = tela(
+        'uniform sampler2D tV; uniform vec2 uPx; void main(){ vec4 c=texture2D(tV,gl_FragCoord.xy*uPx); if(max(max(c.r,c.g),max(c.b,c.a))<2e-4) discard; gl_FragColor=c; }',
+        { tV: { value: liso.texture }, uPx: { value: uPx } },
+        { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor },
+      );
       quad.renderOrder = 1e4;
-      quad.raycast = () => {};
       this.group.add(quad);
-      scene.matrixWorldAutoUpdate = false;
-      this.veu = { rt, scene, quad, uT, uPx, who: new Map() };
+      scene.matrixWorldAutoUpdate = passa.matrixWorldAutoUpdate = false;
+      this.veu = { rt, liso, scene, passa, quad, uT, uPx, who: new Map() };
       for (const q of this.mists) scene.add(q.o);
     }
     const v = this.veu;
@@ -750,6 +765,7 @@ export class FxScene {
     const W = Math.max(2, Math.round(w * k)),
       H = Math.max(2, Math.round(h * k));
     v.rt.setSize(W, H);
+    v.liso.setSize(W, H);
     v.uT.set(1 / W, 1 / H);
     v.uPx.set(1 / w, 1 / h);
     for (const q of v.who.values()) q.visible = false;
@@ -766,7 +782,10 @@ export class FxScene {
       q.visible = m.visible;
       q.matrixWorld.copy(m.matrixWorld);
     }
-    for (const q of this.mists) q.o.matrixWorld.copy(q.o.matrix);
+    for (const q of this.mists) {
+      q.o.matrixWorld.copy(q.o.matrix);
+      q.m.uniforms.uGrade.value = 1;
+    }
     const rt = r.getRenderTarget(),
       c = r.getClearColor(new THREE.Color()),
       a = r.getClearAlpha();
@@ -774,6 +793,8 @@ export class FxScene {
     r.setRenderTarget(v.rt);
     r.clear();
     r.render(v.scene, cam);
+    r.setRenderTarget(v.liso);
+    r.render(v.passa, cam);
     r.setRenderTarget(rt);
     r.setClearColor(c, a);
   }

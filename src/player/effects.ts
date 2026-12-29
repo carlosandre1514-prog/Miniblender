@@ -47,13 +47,14 @@ export class FxQueue {
     this.fast = once.map((e) => slow(e, false)).filter((e) => !!e);
     this.late = once.map((e) => slow(e, true)).filter((e) => !!e);
   }
-  /** acende tudo o que espera por um acontecimento. `where` prende os efeitos num lugar da cena */
-  fire(event: string, at: number, where?: M4) {
+  /** acende tudo o que espera por um acontecimento. `where` prende os efeitos num lugar da cena; `k` enfraquece todos */
+  fire(event: string, at: number, where?: M4, k = 1) {
     const n = this.n++ % 24;
     const put = (e: Effect, heavy: boolean) => {
       // brilho na pele acompanha a arma; o que sai voando fica onde saiu
       const free = e.camadas.some((c) => c.tipo !== 'skin'),
-        q = twin(e, n);
+        w = twin(e, n),
+        q = k === 1 ? w : { ...w, forca: w.forca * k };
       this.list.push({ e: q, t: 0, at, end: at + duration(e), heavy, m: where ?? (free ? this.scene.matrix(e) : undefined) });
     };
     for (const e of sparks(event, this.fast)) put(e, false);
@@ -61,8 +62,8 @@ export class FxQueue {
     if (!L.length || (event === 'tiro' && at - this.puff < this.smoke)) return;
     if (event === 'tiro') this.puff = at;
     for (const e of L) put(e, true);
-    let k = this.list.filter((f) => f.heavy).length;
-    this.list = this.list.filter((f) => !f.heavy || k-- <= this.heavy);
+    let sobra = this.list.filter((f) => f.heavy).length;
+    this.list = this.list.filter((f) => !f.heavy || sobra-- <= this.heavy);
   }
   update(now: number) {
     this.list = this.list.filter((f) => f.end > now);

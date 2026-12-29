@@ -1,21 +1,18 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-arma="{id}">
   <head>
     <meta charset="utf-8" />
-    <title>Dragão de Cristal</title>
-    <meta
-      name="claude:search"
-      content="Página para ver e testar em 3D um fuzil com skin de cristal roxo, osso e pedra negra. Dá para girar a arma, aproximar, atirar com um toque ou segurar para a rajada, ouvir o disparo com o clarão, tirar e pôr o pente, recarregar e ver em câmera lenta. Visual de inspeção de arma de jogo de tiro, dentro de uma caverna de cristal escura."
-    />
+    <title>{nome}</title>
+    <meta name="claude:search" content="{sobre}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#15111a" />
+    <meta name="theme-color" content="{pedra}" />
     <link rel="stylesheet" href="./estilo.css" />
   </head>
   <body data-fase="carrega">
     <canvas id="cena" tabindex="0" aria-label="Arma em 3D. Arraste ou use as setas para girar."></canvas>
     <header>
-      <h1>Dragão de Cristal</h1>
-      <p id="dica" class="solto" role="status">Arraste para girar. Segure Atirar para a rajada.</p>
+      <h1>{nome}</h1>
+      <p id="dica" class="solto" role="status">{dica}</p>
     </header>
     <div id="topo" class="solto">
       <button id="mudo" class="placa icone" type="button" aria-pressed="false" aria-label="Desligar o som">
@@ -26,34 +23,47 @@
         </svg>
       </button>
     </div>
-    <div id="comandos" class="solto">
-      <div id="tiros" role="group" aria-label="Som do disparo">
-        <button id="som-cristal" class="aba" type="button" aria-pressed="true">Tiro de cristal</button>
-        <button id="som-real" class="aba" type="button" aria-pressed="false">Fuzil real</button>
+    <div id="painel" class="solto">
+      <div id="aura" {so-aura}>
+        <label for="densidade">Densidade da aura</label>
+        <output id="quanto" for="densidade">30</output>
+        <input id="densidade" type="range" min="0" max="100" step="1" value="30" />
       </div>
-      <div id="acoes">
-        <button id="recarregar" class="placa" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.300-5.200M19 4v4.200h-4.200" /></svg><span>Recarregar</span>
-        </button>
-        <button id="pente" class="placa" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.500h6.500c.2 6 1.400 10.500 4 14.500l-6 2.500C9.300 16 8 10.500 8 3.500zM8.300 8h6.400M9.200 12.500h6.500" /></svg><span>Tirar o pente</span>
-        </button>
-        <button id="ferrolho" class="placa" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 14.500h17M8 14.500v-5h9v5M12.500 9.500V6.500h3M7 19H3.500m0 0L6 16.800M3.500 19L6 21.200" /></svg><span>Ferrolho</span>
-        </button>
-        <button id="lenta" class="placa" type="button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.500" /><path d="M12 9v4l2.800 1.800M9.500 2.800h5" /></svg><span>Câmera lenta</span>
-        </button>
+      <div id="comandos">
+        <div id="tiros" role="group" aria-label="Som do disparo">
+          <button id="som-cristal" class="aba" type="button" aria-pressed="true">{tiro}</button>
+          <button id="som-real" class="aba" type="button" aria-pressed="false">Fuzil real</button>
+        </div>
+        <div id="acoes">
+          <button id="recarregar" class="placa" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.300-5.200M19 4v4.200h-4.200" /></svg><span>Recarregar</span>
+          </button>
+          <button id="pente" class="placa" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.500h6.500c.2 6 1.400 10.500 4 14.500l-6 2.500C9.300 16 8 10.500 8 3.500zM8.300 8h6.400M9.200 12.500h6.500" /></svg><span>Tirar o pente</span>
+          </button>
+          <button id="ferrolho" class="placa" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 14.500h17M8 14.500v-5h9v5M12.500 9.500V6.500h3M7 19H3.500m0 0L6 16.800M3.500 19L6 21.200" /></svg><span>{puxa}</span>
+          </button>
+          <button id="seletor" class="placa" type="button" data-modo="2" aria-label="Seletor de tiro: Rajada. Toque para trocar." {so-seletor}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="3.400" /><path class="ponteiro" d="M12 9.600V3.500" /><path d="M4.500 13h1.600M17.900 13h1.600" /></svg><span>Rajada</span>
+          </button>
+          <button id="mirar" class="placa" type="button" aria-pressed="false" {so-mira}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5" /></svg><span>Mirar</span>
+          </button>
+          <button id="lenta" class="placa" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.500" /><path d="M12 9v4l2.800 1.800M9.500 2.800h5" /></svg><span>Câmera lenta</span>
+          </button>
+        </div>
       </div>
+      <button id="atirar" type="button" aria-label="Atirar. Segure para a rajada.">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="balas"></g></svg>
+        <strong id="conta">30</strong><span>Atirar</span>
+      </button>
     </div>
-    <button id="atirar" class="solto" type="button" aria-label="Atirar. Segure para a rajada.">
-      <svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="balas"></g></svg>
-      <strong id="conta">30</strong><span>Atirar</span>
-    </button>
     <div id="entrada">
       <div id="barra" role="progressbar" aria-label="Carregando a arma" aria-valuemin="0" aria-valuemax="100"><i></i></div>
       <p id="peso">Carregando a arma</p>
-      <button id="acender" type="button" hidden>Acender os cristais</button>
+      <button id="acender" type="button" hidden>{acender}</button>
     </div>
     <script type="module" src="./app.ts"></script>
   </body>

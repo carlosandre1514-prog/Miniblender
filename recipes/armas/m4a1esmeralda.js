@@ -253,7 +253,9 @@ g.part('Esmeralda do espinho', [meio(deB, [[1303, 70], [1290, 130], [1250, 210],
 /* ---------- carregador ---------- */
 const meiaC = 10.5, cg = g.mag({ ...carr, len: 128, d: 43, w: 2 * meiaC, r: 2.6 });
 const grosso = (G, R, w, o = {}) => corta(deP(G), R.map(deP), { rise: 0.5, back: 'twin', wall: w, ...o, on: () => -w / 2 });
-g.part('Carregador', [cg.body, grosso([[372, 340], [655, 404], [622, 520], [575, 650], [488, 838], [385, 925], [180, 802], [150, 730], [228, 645], [300, 540], [345, 440]], [], 20.6, { step: 6 })], preto);
+// boca de verdade: parede fina, cartuchos deitados no vão e as duas abas que seguram o de cima
+const bocaC = cg.body.subtract(g.box(-61.4, -20.8, -7.4, 12, 18.6, { r: 1.4 })).union(...[1, -1].map((s) => g.bar([[10.5, 0], [10.5, 3], [9.7, 4.9], [7.9, 6.2], [5.3, 6.7], [5.1, 5.9], [7.4, 5.3], [8.8, 4.2], [9.3, 2.6], [9.3, 0]].map(([z, y]) => [z * s, y]), -62, -36, { b: 0.3 })));
+g.part('Carregador', [bocaC, grosso([[372, 340], [655, 404], [622, 520], [575, 650], [488, 838], [385, 925], [180, 802], [150, 730], [228, 645], [300, 540], [345, 440]], [], 20.6, { step: 6 })], preto);
 const nu = (G, R, w, o = {}) => corta(deU(G), R.map(deU), { rise: 0.5, back: 'twin', wall: w, step: 6, ...o, on: () => -w / 2 }), faceta = (G, R, o = {}) => placa(deU, G, R, 10.4, { rise: 0.16, wall: 0.7, sink: 1, ...o });
 g.part('Faixas do carregador', [
   nu([[855, 272], [863, 274], [859, 290], [852, 305], [843.6, 326], [838, 321.6], [846, 304], [852.6, 288]], [[[859, 273], [855.6, 289], [849, 304.6], [841, 323.6]]], 22),
@@ -386,10 +388,11 @@ const tira = (P, Q, fecha) => mesh([...P, ...Q].map(([z, y]) => [-58, YM + y, z]
 const roda2 = (r, n = 64) => Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * TAU), r * Math.sin((i / n) * TAU)]);
 g.part('Retículo', [tira(roda2(7.6), roda2(6.5), true), tira(roda2(1.5, 24), roda2(0.02, 24), true), ...[0, 90, 180, 270].map((a) => { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180), q = (r, h) => [r * c - h * s, r * s + h * c]; return tira([q(5.2, -0.55), q(11.6, -0.55)], [q(5.2, 0.55), q(11.6, 0.55)], false); })], luz);
 /* ---------- munição: aparece na boca do carregador e na ejeção ---------- */
-const cart = { r: 4.75, len: 44.7, bullet: 2.84, tip: 12.4, neck: 3.2 };
-const r1 = g.round(-63.4, 3.4, -2.6, cart), r2 = g.round(-63.2, -3.8, 3.4, cart);
+// o carregador da ficha é estreito: o cartucho tem a medida do vão, para a ponta nunca passar da frente dele
+const cart = { r: 3.9, len: 29.4, bullet: 2.35, tip: 10.8, neck: 2.7 };
+const r1 = g.round(-61.2, 2.2, -2.6, cart), r2 = g.round(-61.2, -2.8, 3.4, cart);
 g.part('Estojos no carregador', [r1.shell, r2.shell], g.brass()); g.part('Balas no carregador', [r1.bullet, r2.bullet], g.copper());
-g.part('Cápsula', g.round(-17.4, 0, 0, cart).shell, g.brass());
+g.part('Cápsula', g.round(-14.7, 0, 0, cart).shell, g.brass());
 
 /* ---------- partes móveis ---------- */
 const DO_PENTE = ['Carregador', 'Faixas do carregador', 'Faixa clara do carregador', 'Moldura do carregador', 'Esmeraldas do carregador', 'Estojos no carregador', 'Balas no carregador'];
@@ -445,3 +448,4 @@ efeito('Carregador acende a arma', { quando: ['carregador_trava'], segundos: 0.8
 ], peca: 'Esmeraldas do carregador' });
 som('Vapor frio', { modelo: 'gelo', volume: 0.07 });
 som('Gatilho sem munição', { modelo: 'seco', quando: ['seco'] });
+som('Pente no chão', { fonte: 'impacto', material: 'metal', tipo: 'batida', tamanho: 18, forca: 0.5, grave: 0.7, variacoes: 3, quando: ['carregador_cai'] });

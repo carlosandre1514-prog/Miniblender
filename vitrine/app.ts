@@ -1,4 +1,4 @@
-/** Estande do fuzil Dragão de Cristal: girar, atirar, recarregar, tirar o pente. Os motores são os mesmos da Forja e do jogo. */
+/** Estande de uma arma: girar, mirar, atirar, recarregar, tirar o pente. Qual arma, e as cores dela, vêm de armas.ts. Os motores são os mesmos da Forja e do jogo. */
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { frameOf } from '../src/fx/engine.ts';
@@ -13,11 +13,14 @@ import { ACTS, Shooter } from '../src/player/shooter.ts';
 import { type Playing, Voices } from '../src/player/voices.ts';
 import { type EnvDef, makeEnv } from '../src/render/env.ts';
 import { skyTexture } from '../src/render/sky.ts';
+import { ARMAS } from './armas.ts';
 import { CHAO, Caverna } from './caverna.ts';
 
 declare const __PESOS__: Record<string, number>;
+declare const __ARMA__: string;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T,
-  ARMA = 'akcristal/',
+  E = ARMAS[__ARMA__],
+  ARMA = E.id + '/',
   TIRO = 'Disparo',
   REAL = 'Fuzil de verdade',
   calmo = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -139,15 +142,14 @@ async function texturas(r: THREE.WebGLRenderer, ktx: KTX2Loader | null): Promise
   return out;
 }
 
-/** luz da caverna: caixa alta na frente, duas faixas de recorte atrás e o roxo dos cristais por baixo */
+/** luz da caverna: caixa alta na frente, duas faixas de recorte atrás e a cor dos cristais por baixo */
 const CEU: EnvDef = {
   l: 'caverna',
-  bg: ['#17131c', '#17131c', '#17131c'],
+  bg: [E.pedra, E.pedra, E.pedra],
   level: 0.8,
   sky: (y) => {
     const t = suave((y + 1) / 1.2),
-      b = [0.052, 0.03, 0.085],
-      a = [0.045, 0.043, 0.052];
+      [b, a] = E.ceu;
     return [0, 1, 2].map((i) => b[i] + (a[i] - b[i]) * t) as [number, number, number];
   },
   lamps: [
@@ -159,6 +161,7 @@ const CEU: EnvDef = {
   ],
 };
 
+const V0 = new THREE.Vector3();
 async function monta() {
   /* ---------- placa de vídeo ---------- */
   const tela = $<HTMLCanvasElement>('cena');
@@ -168,7 +171,7 @@ async function monta() {
   } catch {
     throw new Error('Este aparelho não abriu o 3D (WebGL 2). Atualize o navegador ou tente em outro aparelho.');
   }
-  r.setClearColor(0x15111a, 1);
+  r.setClearColor(new THREE.Color(E.pedra), 1);
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFShadowMap;
   r.shadowMap.autoUpdate = false;
@@ -212,12 +215,17 @@ async function monta() {
   Object.assign(luz.shadow.camera, { left: -0.56, right: 0.56, top: 0.56, bottom: -0.56, near: 0.6, far: 4 });
   cena.add(luz, luz.target);
 
-  const arma = new Gun(ficha, openPack(ficha), mapas, U),
+  const beira = new THREE.Vector3().fromArray(E.beira),
+    arma = new Gun(ficha, openPack(ficha), mapas, U, 'eixo_carregador', beira),
     /** gira e inclina a arma; dentro dele, o tranco do tiro; dentro, a arma centrada */ mesa = new THREE.Group(),
     tranco = new THREE.Group(),
     meio = new THREE.Group();
-  meio.position.set(0.055, 0.012, 0);
   meio.add(arma.root);
+  if (E.meio) meio.position.fromArray(E.meio);
+  else {
+    const c = new THREE.Box3().setFromObject(arma.root).getCenter(V0);
+    meio.position.set(-c.x, -c.y * 0.6, 0);
+  }
   tranco.add(meio);
   mesa.add(tranco);
   cena.add(mesa);
@@ -237,7 +245,7 @@ async function monta() {
       arma.host((c) => receive(new THREE.MeshStandardMaterial({ color: c }), U)),
     ),
     fila = new FxQueue(fx, ficha.efeitos),
-    gruta = new Caverna(U, fx.grain());
+    gruta = new Caverna(U, fx.grain(), E.tom);
   cena.add(gruta.group, fx.group);
 
   /* ---------- cápsulas e pente velho ---------- */
@@ -254,25 +262,24 @@ async function monta() {
   const malhaPente = arma.meshes.get('eixo_carregador')!,
     caixa = malhaPente.geometry.boundingBox!,
     centro = caixa.getCenter(new THREE.Vector3()),
-    velho = {
-      d: dials(-0.047),
-      g: new THREE.Group(),
-      corpo: null as Body | null,
-      forma: boxShape(caixa.getSize(new THREE.Vector3()).multiplyScalar(0.46), 0.1),
-      caiu: 0,
-    };
-  {
-    const novo = (m: THREE.MeshStandardMaterial) => receive(m.clone(), U, velho.d),
-      q = new THREE.Mesh(malhaPente.geometry, arma.mats.map(novo));
-    q.position.copy(centro).negate();
-    q.frustumCulled = false;
-    velho.g.add(q);
-    velho.g.visible = false;
-    cena.add(velho.g);
-  }
+    formaPente = boxShape(caixa.getSize(new THREE.Vector3()).multiplyScalar(0.46), 0.1),
+    /** pentes que saíram: o que quebra na hora só precisa de um; os que ficam no chão, de alguns */
+    velhos = Array.from({ length: E.pente.fim === 'quebra' ? 1 : 3 }, () => {
+      const d = dials(arma.joint('eixo_carregador').position.x, beira),
+        g = new THREE.Group(),
+        q = new THREE.Mesh(malhaPente.geometry, arma.shelf(d));
+      q.position.copy(centro).negate();
+      q.frustumCulled = false;
+      q.castShadow = E.pente.fim === 'fica';
+      g.add(q);
+      g.visible = false;
+      cena.add(g);
+      return { d, g, malha: q, corpo: null as Body | null, caiu: 0 };
+    });
+  let vezPente = 0;
 
   /* ---------- estado ---------- */
-  const atirador = new Shooter(arma.clips),
+  const atirador = new Shooter(arma.clips, 30, E.ritmo),
     look = new Look(r),
     /** olhar: o que a pessoa pediu e onde já está */ olho = {
       giro: -0.85,
@@ -300,6 +307,7 @@ async function monta() {
       alto: 0,
       fov: 40,
     },
+    /** olho atrás da mira: quer, quanto já foi (0 a 1) e para onde aponta */ mira = { quer: false, k: 0, giro: 0, sobe: 0, alvoG: 0, alvoS: 0 },
     /** molas do tranco: recuo, subida do cano, desvio */ mola = { x: 0, vx: 0, s: 0, vs: 0, y: 0, vy: 0, r: 0, vr: 0 },
     agenda: { at: number; faz: () => void }[] = [];
   let tempo = 0,
@@ -316,7 +324,7 @@ async function monta() {
     ultimaCapsula = -1,
     solto = 0;
   let pronto = false,
-    folga = 0.47;
+    folga = E.folga[0];
   const V = new THREE.Vector3(),
     W = new THREE.Vector3(),
     M = new THREE.Matrix4(),
@@ -359,7 +367,8 @@ async function monta() {
   function tiro(at: number) {
     if (marcado) marcado = null;
     else estampido();
-    fila.fire('tiro', at);
+    // atrás da mira o clarão não pode tapar o alvo
+    fila.fire('tiro', at, undefined, 1 - 0.62 * suave(mira.k));
     depoisDe(0.036, ejeta);
     const k = calmo ? 0.4 : 1;
     mola.vx -= 1.75 * k;
@@ -375,9 +384,10 @@ async function monta() {
     V.project(cam);
     look.shock.set(V.x * 0.5 + 0.5, V.y * 0.5 + 0.5, 0, 0);
     vibra(16);
-    $('dica').classList.add('some');
+    if (!calaDica) $('dica').classList.add('some');
   }
   atirador.on = (ev, at) => {
+    if (ev === 'ferrolho_fecha') aberto = false;
     if (ev === 'tiro') tiro(at);
     else if (ev !== 'pronto' && ev !== 'capsula') {
       soa(ev);
@@ -388,8 +398,10 @@ async function monta() {
   };
 
   /* ---------- pente ---------- */
-  const SAIU = { p: new THREE.Vector3(-0.0413, -0.083, 0), a: 0.559 },
-    PAIRA = { p: new THREE.Vector3(-0.022, -0.2, 0), a: 0.36 },
+  const TP = E.pente,
+    lugar = (q: { p: [number, number, number]; a: number }) => ({ p: new THREE.Vector3().fromArray(q.p), a: q.a }),
+    SAIU = lugar(TP.saiu),
+    PAIRA = lugar(TP.paira),
     pente = arma.joint('eixo_carregador'),
     EZ = new THREE.Vector3(0, 0, 1),
     entre = (k: number, balanco: number) => {
@@ -400,7 +412,8 @@ async function monta() {
     so = (id: string) => (x: string) => x === id;
   function largaPente() {
     pente.updateWorldMatrix(true, false);
-    const c = (velho.corpo = new Body(velho.forma, 0.3, 0.4));
+    const velho = velhos[vezPente++ % velhos.length],
+      c = (velho.corpo = new Body(formaPente, 0.3, 0.4));
     pente.matrixWorld.decompose(V, c.q, W);
     c.p.copy(centro).applyMatrix4(pente.matrixWorld);
     c.v.set(acaso(-0.1, 0.1), -1.1, acaso(0, 0.15));
@@ -416,7 +429,7 @@ async function monta() {
     let vida = 1;
     if (a?.id === 'recarga' || a?.id === 'vazia') {
       const t = a.t;
-      if (t < 0.74) arma.pose(ACTS.recarga, t, so('eixo_carregador'));
+      if (t < TP.recarga) arma.pose(ACTS.recarga, t, so('eixo_carregador'));
       else {
         if (!solto) {
           largaPente();
@@ -425,15 +438,15 @@ async function monta() {
         // o novo se forma no ar, lasca por lasca, e sobe para encaixar
         solto = 1;
         d.uForma.value = lim((t - 0.86) / 0.44, 0, 1);
-        if (t < 1.5) entre(1 - suave((t - 1.2) / 0.3), 0.4);
+        if (t < 1.2 + TP.poe) entre(1 - suave((t - 1.2) / TP.poe), 0.4);
         else arma.pose(ACTS.poe, t - 1.2, so('eixo_carregador'));
         vida = t < 1.78 ? 0.75 : 1;
       }
     } else if (a?.id === 'tira') {
-      if (a.t < 0.426) arma.pose(ACTS.tira, a.t, so('eixo_carregador'));
+      if (a.t < TP.tira) arma.pose(ACTS.tira, a.t, so('eixo_carregador'));
       else entre(suave((solto = Math.min(1, solto + dt / 0.55))), solto);
     } else if (a?.id === 'poe') {
-      if (a.t < 0.3) entre(1 - suave(a.t / 0.3), 1 - a.t / 0.3);
+      if (a.t < TP.poe) entre(1 - suave(a.t / TP.poe), 1 - a.t / TP.poe);
       else arma.pose(ACTS.poe, a.t, so('eixo_carregador'));
     } else if (atirador.inside) {
       arma.relax('eixo_carregador');
@@ -446,7 +459,10 @@ async function monta() {
     if (!atirador.inside) vida = Math.min(vida, 0.8);
     d.uVida.value += (vida - d.uVida.value) * (1 - Math.exp(-dt * 9));
     arma.magGlow(d.uVida.value * lim((d.uForma.value - 0.9) * 10, 0, 1));
-    /* o velho cai, bate e se desfaz */
+    for (const velho of velhos) caiPente(velho, dt);
+  }
+  /** o velho cai, bate e se desfaz: na hora ou depois de um tempo no chão */
+  function caiPente(velho: (typeof velhos)[number], dt: number) {
     const c = velho.corpo;
     if (!c) return;
     const v = c.step(dt, CHAO);
@@ -458,30 +474,54 @@ async function monta() {
       soa('carregador_cai', { gain: lim(v / 2.5, 0.5, 1), pan: lim(c.p.x, -0.7, 0.7) });
       gruta.bate(c.p.x, c.p.z, 0.7);
     }
-    if (velho.caiu) {
-      const k = (tempo - velho.caiu) / 0.26;
-      velho.d.uForma.value = 1 - k;
-      if (k >= 1) {
-        velho.g.visible = false;
-        velho.corpo = null;
-      }
+    if (!velho.caiu) return;
+    const s = tempo - velho.caiu;
+    // longe da arma a pedra dele vai se apagando
+    if (TP.fim === 'fica') velho.d.uVida.value = Math.max(0.12, 0.8 * Math.exp(-s * 0.8));
+    velho.d.uForma.value = 1 - (TP.fim === 'quebra' ? s / 0.26 : (s - 7) / 0.7);
+    if (velho.d.uForma.value <= 0) {
+      velho.g.visible = false;
+      velho.corpo = null;
     }
   }
 
   /* ---------- pose da arma ---------- */
-  const raiz = arma.root.name;
+  const raiz = arma.root.name,
+    /** peças de manejo que esta arma tem */ PECAS = [
+      'eixo_ferrolho',
+      'eixo_retem',
+      'eixo_alavanca',
+      'eixo_trava_alavanca',
+      'eixo_retem_ferrolho',
+    ].filter((id) => arma.joints.has(id)),
+    /** giro de uma peça numa animação */ giroEm = (clipe: string, id: string) => {
+      const g = arma.joint(id);
+      arma.relax(id);
+      if (clipe) arma.pose(clipe, 0, so(id));
+      const q = g.quaternion.clone();
+      arma.relax(id);
+      return q;
+    },
+    gatilho = [giroEm('', 'eixo_gatilho'), giroEm('Rajada', 'eixo_gatilho')],
+    /** trava, um tiro, rajada */ SELETOR = [giroEm('', 'eixo_seletor'), giroEm('Atirar', 'eixo_seletor'), giroEm('Rajada', 'eixo_seletor')];
+  let modo = 2,
+    /** o ferrolho ficou preso atrás */ aberto = false;
   function pose(dt: number) {
     const a = atirador.act,
       s = atirador.now - atirador.last;
-    for (const id of ['eixo_ferrolho', 'eixo_retem']) {
-      if (a && id === 'eixo_ferrolho' && a.id !== 'vazia' && a.id !== 'ferrolho') arma.relax(id);
-      else if (a) arma.pose(ACTS[a.id], a.t, so(id));
-      else if (id === 'eixo_ferrolho' && s < 0.1) arma.pose('Rajada', s, so(id));
-      else arma.relax(id);
+    if (E.trava && !atirador.chamber && !a && s > 0.03 && s < 0.2) aberto = true;
+    for (const id of PECAS) {
+      const ferro = id === 'eixo_ferrolho',
+        preso = aberto && (ferro || id === 'eixo_retem_ferrolho');
+      arma.relax(id);
+      if (a?.id === 'vazia') arma.pose(ACTS.vazia, a.t, so(id));
+      else if (preso && !(a?.id === 'ferrolho' && a.t > 0.25)) arma.pose(ACTS.vazia, 0, so(id));
+      else if (a && !(ferro && a.id !== 'ferrolho')) arma.pose(ACTS[a.id], a.t, so(id));
+      else if (!a && ferro && s < 0.6 * atirador.gap + 0.04) arma.pose('Rajada', s, so(id));
     }
-    arma.pose('Rajada', 0, so('eixo_seletor'));
-    dedo += ((atirador.held || s < 0.07 ? 1 : 0) - dedo) * (1 - Math.exp(-dt * 60));
-    arma.joint('eixo_gatilho').quaternion.setFromAxisAngle(EZ, -0.2266 * dedo);
+    arma.joint('eixo_seletor').quaternion.slerp(SELETOR[modo], 1 - Math.exp(-dt * 26));
+    dedo += (((atirador.held && modo) || s < 0.07 ? 1 : 0) - dedo) * (1 - Math.exp(-dt * 60));
+    arma.joint('eixo_gatilho').quaternion.slerpQuaternions(gatilho[0], gatilho[1], dedo);
     if (a?.id === 'recarga' || a?.id === 'vazia') arma.pose(ACTS[a.id], a.t, so(raiz));
     else arma.relax(raiz);
     arma.root.quaternion.slerp(QI, 0.25);
@@ -500,8 +540,10 @@ async function monta() {
       m.vr += (-m.r * 420 - m.vr * 22) * h;
       m.r += m.vr * h;
     }
-    tranco.position.set(m.x, Math.max(0, m.s) * 0.05, 0);
-    tranco.rotation.set(m.r, m.y, m.s);
+    // com o olho na mira a arma quase não sai do lugar: quem sobe é a vista
+    const firme = 1 - 0.72 * suave(mira.k);
+    tranco.position.set(m.x * firme, Math.max(0, m.s) * 0.05 * firme, 0);
+    tranco.rotation.set(m.r * firme, m.y * firme, m.s * firme);
   }
 
   /* ---------- câmera ---------- */
@@ -540,8 +582,8 @@ async function monta() {
     // na frente do cano sobra lugar para o clarão: mais quando está atirando
     for (const y of [-0.045, 0.06])
       L.push(
-        { p: new THREE.Vector3(0.4, y, 0), pente: false },
-        { p: (clarao[clarao.length] = new THREE.Vector3(0.47, y, 0)), pente: false },
+        { p: new THREE.Vector3(E.folga[0] - 0.07, y, 0), pente: false },
+        { p: (clarao[clarao.length] = new THREE.Vector3(E.folga[0], y, 0)), pente: false },
       );
     return L;
   })();
@@ -551,7 +593,7 @@ async function monta() {
       a = w / h,
       pe = a < 0.85,
       cima = pe ? 118 : h * 0.09,
-      baixo = pe ? 206 : h * 0.17;
+      baixo = pe ? h - $('painel').getBoundingClientRect().top + 4 : h * 0.17;
     olho.fov = pe ? 44 : 28;
     olho.topo = (baixo - cima) / h;
     olho.livre = 1 - (baixo + cima) / h;
@@ -559,9 +601,21 @@ async function monta() {
     olho.sobeCano = pe ? 0.52 : 0.16;
     olho.base = pe ? -0.88 : -0.5;
     olho.perto = pe ? 1.1 : 1.45;
-    meio.rotation.z = olho.sobeCano;
     if (!olho.tocou) olho.giro = olho.alvoG = olho.base;
   }
+  const QE = new THREE.Quaternion(),
+    QC = new THREE.Quaternion(),
+    QM = new THREE.Quaternion(),
+    QT = new THREE.Quaternion(),
+    EU = new THREE.Euler(),
+    EY = new THREE.Vector3(0, 1, 0),
+    /** o olho, um palmo atrás do vidro, no eixo da mira */ SOQUETE = (() => {
+      const g = arma.joints.get('soquete_mira');
+      return g ? g.position.clone().add(new THREE.Vector3(-0.155, 0, 0)) : new THREE.Vector3();
+    })(),
+    /** da arma (cano em +x) para a câmera (olha para -z) */ ATRAS = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)),
+    );
   function filma(dt: number) {
     const o = olho,
       k = 1 - Math.exp(-dt * 13);
@@ -587,7 +641,24 @@ async function monta() {
       dir = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)),
       tras = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)),
       cima = new THREE.Vector3().crossVectors(tras, dir);
-    mesa.rotation.set(o.sobe - el, o.giro, 0, 'XYZ');
+    /* a pose de quem gira a arma na mão; a de quem mira entra por cima, aos poucos */
+    const passoMira = dt / 0.3;
+    mira.k = calmo ? +mira.quer : lim(mira.k + (mira.quer ? passoMira : -passoMira), 0, 1);
+    mira.giro += (mira.alvoG - mira.giro) * k;
+    mira.sobe += (mira.alvoS - mira.sobe) * k;
+    const m = suave(mira.k),
+      solta_ = QE.setFromEuler(EU.set(o.sobe - el, o.giro, 0, 'XYZ')),
+      mOrbita = M2.makeRotationFromQuaternion(solta_).clone(),
+      cano = QC.setFromAxisAngle(EZ, o.sobeCano);
+    M.compose(meio.position, cano, UM).premultiply(mOrbita);
+    mesa.quaternion.copy(solta_);
+    meio.quaternion.copy(cano);
+    if (m > 0) {
+      // cano para o fundo da caverna, pelo caminho mais curto
+      QM.setFromAxisAngle(EY, Math.PI / 2 + mira.giro).multiply(QT.setFromAxisAngle(EZ, mira.sobe));
+      mesa.quaternion.slerp(QM, m);
+      meio.quaternion.slerp(QI, m);
+    }
     /* quanto a arma ocupa vista daqui: a distância e o centro saem direto da conta, sem tentativa */
     const tv = Math.tan((o.fov * Math.PI) / 360),
       th = tv * (innerWidth / innerHeight) * o.lado,
@@ -597,10 +668,9 @@ async function monta() {
       C = -9,
       B = -9,
       chao = 9;
-    folga += ((atirador.now - atirador.last < 1.6 && atirador.shots > 1 ? 0.57 : 0.47) - folga) * (1 - Math.exp(-dt * 5));
+    folga += ((atirador.now - atirador.last < 1.6 && atirador.shots > 1 ? E.folga[1] : E.folga[0]) - folga) * (1 - Math.exp(-dt * 5));
     for (const q of clarao) q.x = folga;
     pente.updateMatrix();
-    M.compose(meio.position, meio.quaternion, UM).premultiply(M2.makeRotationFromEuler(mesa.rotation));
     for (const q of pontas) {
       V.copy(q.p);
       if (q.pente) V.applyMatrix4(pente.matrix);
@@ -621,24 +691,36 @@ async function monta() {
     o.dy += ((tl * (C - B)) / 2 - o.dy) * j;
     // nunca encosta no chão: sobe o que faltar
     o.alto += (Math.max(0, CHAO + 0.05 - chao) - o.alto) * j;
-    mesa.position.y = o.alto + Math.sin(tempo * 0.9) * 0.005 * vivo;
-    const mira = V.set(0, o.alto, 0).addScaledVector(dir, o.dx).addScaledVector(cima, o.dy);
-    cam.position.copy(mira).addScaledVector(tras, o.dist / o.zoom ** 0.35);
+    mesa.position.y = o.alto + (0.34 - o.alto) * m + Math.sin(tempo * 0.9) * 0.005 * vivo * (1 - 0.8 * m);
+    const alvo = V.set(0, o.alto, 0).addScaledVector(dir, o.dx).addScaledVector(cima, o.dy);
+    cam.position.copy(alvo).addScaledVector(tras, o.dist / o.zoom ** 0.35);
     cam.position.y = Math.max(cam.position.y, CHAO + 0.09);
     cam.up.set(0, 1, 0);
-    cam.lookAt(mira);
+    cam.lookAt(alvo);
+    if (m > 0) {
+      /* olho atrás do vidro, com a arma no quadril da câmera: gira junto com ela */
+      mesa.updateMatrix();
+      meio.updateMatrix();
+      const vista = M2.multiplyMatrices(mesa.matrix, meio.matrix),
+        olhoEm = V.copy(SOQUETE).applyMatrix4(vista);
+      cam.position.lerp(olhoEm, m);
+      QT.setFromRotationMatrix(vista).multiply(ATRAS);
+      cam.quaternion.slerp(QT, m);
+      cam.rotateX(Math.max(0, mola.s) * 0.22 * m);
+      cam.rotateY(-mola.y * 0.2 * m);
+    }
     cam.rotateX(T * Math.sin(tempo * 97));
     cam.rotateY(T * Math.sin(tempo * 83 + 1.7));
     cam.rotateZ(T * 0.8 * Math.sin(tempo * 71 + 0.6));
-    cam.fov = olho.fov;
+    cam.fov = o.fov + ((innerWidth < innerHeight ? 47 : 40) - o.fov) * m;
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
     const P = cam.projectionMatrix.elements,
-      z = o.zoom ** 0.65;
+      z = 1 + (o.zoom ** 0.65 - 1) * (1 - m);
     P[0] *= z;
     P[5] *= z;
-    P[8] = -o.cx;
-    P[9] = -(o.topo + o.cy);
+    P[8] = -o.cx * (1 - m);
+    P[9] = -(o.topo + o.cy * (1 - m));
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld();
   }
@@ -666,10 +748,10 @@ async function monta() {
     if (desdeAceso >= 0) desdeAceso += real_;
     aceso = calmo ? +(desdeAceso >= 0) : suave(desdeAceso / 2.2);
     const x = desdeAceso < 0 ? -9 : calmo ? 9 : -0.56 + desdeAceso * 0.85;
-    arma.body.uAcorda.value = arma.mag.uAcorda.value = velho.d.uAcorda.value = x > 1.2 ? 9 : x;
+    for (const d of [arma.body, arma.mag, ...velhos.map((v) => v.d)]) d.uAcorda.value = x > 1.2 ? 9 : x;
     fila.steady = lim(aceso * 1.6 - 0.5, 0, 1);
-    cena.environmentIntensity = 0.42 + 0.58 * aceso;
-    luz.intensity = 0.55 + 2.15 * aceso;
+    cena.environmentIntensity = (0.42 + 0.58 * aceso) * E.claro[1];
+    luz.intensity = (0.55 + 2.15 * aceso) * E.claro[0];
     look.exposure = 0.92 + 0.08 * aceso;
     gruta.anda(dt, 0.72 + 0.28 * aceso, 0.05 + 0.33 * aceso);
     fila.update(atirador.now);
@@ -692,11 +774,18 @@ async function monta() {
   const enfeites = () => {
     const l: THREE.Object3D[] = [];
     for (const g of arma.joints.values()) for (const c of g.children) if (c.userData.helper) l.push(c);
+    if (fx.sheet) l.push(fx.sheet);
     return l;
   };
+  /** o que tapa o vapor */
+  const tampas = [...[...arma.meshes].filter(([id]) => id !== 'eixo_capsula').map(([, m]) => m)];
   function desenha() {
     gruta.ponto(alt, 2 * Math.atan(1 / cam.projectionMatrix.elements[5]) * (180 / Math.PI));
     fx.prepare(cam, -1, alt);
+    if (E.aura) {
+      fx.slices = [22, 18, 15, 12, 10][q];
+      fx.veil(cam, larg, alt, tampas, [0.5, 0.5, 0.46, 0.42, 0.38][q]);
+    }
     r.shadowMap.needsUpdate = true;
     const e = q > 2 ? 0.34 : 0.5;
     gruta.reflete(r, cena, cam, Math.round(larg * e), Math.round(alt * e), enfeites());
@@ -714,15 +803,48 @@ async function monta() {
       mudo: $('mudo'),
       rec: $('recarregar'),
       fer: $('ferrolho'),
+      mira: $('mirar'),
+      seletor: $('seletor'),
       cristal: $('som-cristal'),
       real: $('som-real'),
     };
-  // trinta lascas em volta do gatilho: uma para cada bala
-  balas.innerHTML = Array.from({ length: 30 }, (_, i) => {
-    const a = (i / 30) * 2 * Math.PI - Math.PI / 2 + Math.PI / 30,
-      p = (r: number, d: number) => `${(Math.cos(a + d) * r).toFixed(2)} ${(Math.sin(a + d) * r).toFixed(2)}`;
-    return `<path d="M${p(43.5, 0)}L${p(48.5, 0.078)}L${p(57 - (i % 2) * 2.4, 0.012)}L${p(48.5, -0.078)}Z"/>`;
-  }).join('');
+  // trinta marcas em volta do gatilho: uma para cada bala
+  const lasca = (i: number) => {
+      const a = (i / 30) * 2 * Math.PI - Math.PI / 2 + Math.PI / 30,
+        p = (r: number, d: number) => `${(Math.cos(a + d) * r).toFixed(2)} ${(Math.sin(a + d) * r).toFixed(2)}`;
+      return `M${p(43.5, 0)}L${p(48.5, 0.078)}L${p(57 - (i % 2) * 2.4, 0.012)}L${p(48.5, -0.078)}Z`;
+    },
+    /** contorno de oito lados, medido pelo caminho: 0 é o meio de cima, 1 dá a volta */ oito = (() => {
+      const v = [
+          [0, -55],
+          [33, -55],
+          [55, -33],
+          [55, 33],
+          [33, 55],
+          [-33, 55],
+          [-55, 33],
+          [-55, -33],
+          [-33, -55],
+          [0, -55],
+        ],
+        at = [0];
+      for (let i = 1; i < v.length; i++) at.push(at[i - 1] + Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]));
+      const todo = at[at.length - 1],
+        em = (s: number) => {
+          const i = Math.max(1, at.findIndex((q) => q >= s * todo - 1e-6)),
+            f = (s * todo - at[i - 1]) / (at[i] - at[i - 1]);
+          return [v[i - 1][0] + (v[i][0] - v[i - 1][0]) * f, v[i - 1][1] + (v[i][1] - v[i - 1][1]) * f];
+        };
+      return (a: number, b: number) => [em(a), ...v.filter((_, i) => at[i] > a * todo + 0.01 && at[i] < b * todo - 0.01), em(b)];
+    })(),
+    degrau = (i: number) => {
+      const L = oito((i + 0.13) / 30, (i + 0.87) / 30),
+        p = ([x, y]: number[], k: number) => `${(x * k).toFixed(2)} ${(y * k).toFixed(2)}`;
+      return `M${L.map((q) => p(q, 1)).join('L')}L${L.reverse()
+        .map((q) => p(q, 0.86))
+        .join('L')}Z`;
+    };
+  balas.innerHTML = Array.from({ length: 30 }, (_, i) => `<path d="${E.balas === 'lascas' ? lasca(i) : degrau(i)}"/>`).join('');
   let visto = '';
   function conta() {
     const n = atirador.rounds,
@@ -736,11 +858,23 @@ async function monta() {
     bot.pente.querySelector('span')!.textContent = fora && a?.id !== 'recarga' && a?.id !== 'vazia' ? 'Pôr o pente' : 'Tirar o pente';
     for (const b of [bot.pente, bot.rec, bot.fer]) b.setAttribute('aria-disabled', String(!!a));
   }
-  const aperta = () => {
+  const MODOS = ['Travada', 'Um tiro', 'Rajada'],
+    dica = $('dica');
+  let calaDica = 0;
+  const avisa = (t: string) => {
+      dica.textContent = t;
+      dica.classList.remove('some');
+      clearTimeout(calaDica);
+      calaDica = window.setTimeout(() => dica.classList.add('some'), 2600);
+    },
+    aperta = () => {
       if (desdeAceso < 0.4) return;
       voz.unlock();
       bot.atirar.classList.add('aperta');
+      if (!modo) return avisa('Arma travada. Toque em Travada para destravar.');
       atirador.press();
+      // um tiro por aperto: solta o gatilho na hora
+      if (modo === 1) atirador.release();
     },
     solta = () => {
       bot.atirar.classList.remove('aperta');
@@ -772,6 +906,21 @@ async function monta() {
     recarrega: () => atirador.reload(),
     pente: () => atirador.swap(),
     ferrolho: () => atirador.rack(),
+    mira: () => {
+      mira.quer = !mira.quer;
+      if (mira.quer) mira.alvoG = mira.alvoS = 0;
+      bot.mira.setAttribute('aria-pressed', String(mira.quer));
+      document.body.toggleAttribute('data-mira', mira.quer);
+    },
+    seletor: () => {
+      modo = [2, 0, 1][modo];
+      solta();
+      soa('seletor');
+      const t = MODOS[modo];
+      bot.seletor.querySelector('span')!.textContent = t;
+      bot.seletor.setAttribute('aria-label', `Seletor de tiro: ${t}. Toque para trocar.`);
+      bot.seletor.dataset.modo = String(modo);
+    },
     lenta: () => {
       alvoEscala = alvoEscala < 1 ? 1 : 0.09;
       bot.lenta.setAttribute('aria-pressed', String(alvoEscala < 1));
@@ -794,6 +943,23 @@ async function monta() {
   clica(bot.fer, faz.ferrolho);
   clica(bot.lenta, faz.lenta);
   clica(bot.mudo, faz.mudo);
+  clica(bot.mira, faz.mira);
+  clica(bot.seletor, faz.seletor);
+  /* ---------- densidade da aura ---------- */
+  const barra = $<HTMLInputElement>('densidade'),
+    regula = () => {
+      const n = +barra.value;
+      // 30 é a da receita; 100 é a primeira versão, a forte
+      fila.aura = n / 30;
+      zumbido?.gain.setTargetAtTime(lim(n / 30, 0, 1.6), 0, 0.15);
+      $('quanto').textContent = n ? String(n) : 'sem aura';
+      barra.style.setProperty('--ate', n + '%');
+      barra.setAttribute('aria-valuetext', n ? `${n} de 100` : 'sem aura');
+    };
+  if (E.aura) {
+    barra.addEventListener('input', regula);
+    regula();
+  }
   clica(bot.cristal, () => troca(false));
   clica(bot.real, () => troca(true));
 
@@ -831,6 +997,7 @@ async function monta() {
         alvoS: 0.2,
         alvoG: olho.base + Math.round((olho.alvoG - olho.base) / (2 * Math.PI)) * 2 * Math.PI,
       });
+      mira.alvoG = mira.alvoS = 0;
       toque.t = 0;
     } else toque = { t: e.timeStamp, x: e.clientX, y: e.clientY };
   });
@@ -840,7 +1007,11 @@ async function monta() {
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y,
       s = Math.max(0.004, (e.timeStamp - ult) / 1000);
-    if (arrasta.size === 1) {
+    if (mira.quer) {
+      const k = 1.1 / Math.min(innerWidth, 900);
+      mira.alvoG = lim(mira.alvoG - dx * k, -0.5, 0.5);
+      mira.alvoS = lim(mira.alvoS - dy * k, -0.22, 0.4);
+    } else if (arrasta.size === 1) {
       const k = 5.2 / Math.min(innerWidth, 900) / Math.max(1, olho.zoom ** 0.6),
         j = 3.4 / Math.min(innerHeight, 900) / Math.max(1, olho.zoom ** 0.6);
       olho.alvoG += dx * k;
@@ -875,6 +1046,7 @@ async function monta() {
     'wheel',
     (e) => {
       e.preventDefault();
+      if (mira.quer) return;
       olho.tocou = true;
       perto(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0014)), e.clientX, e.clientY);
     },
@@ -893,13 +1065,20 @@ async function monta() {
     const gira = { arrowleft: [-0.14, 0], arrowright: [0.14, 0], arrowup: [0, -0.1], arrowdown: [0, 0.1] }[k];
     if (gira) {
       olho.tocou = true;
-      olho.alvoG += gira[0];
-      olho.alvoS += gira[1];
+      if (mira.quer) {
+        mira.alvoG = lim(mira.alvoG - gira[0] * 0.3, -0.5, 0.5);
+        mira.alvoS = lim(mira.alvoS - gira[1] * 0.3, -0.22, 0.4);
+      } else {
+        olho.alvoG += gira[0];
+        olho.alvoS += gira[1];
+      }
       e.preventDefault();
     } else if (k === 'r') faz.recarrega();
     else if (k === 'p') faz.pente();
     else if (k === 'b') faz.ferrolho();
     else if (k === 'l') faz.lenta();
+    else if (k === 'z' && E.mira) faz.mira();
+    else if (k === 'v' && E.seletor) faz.seletor();
     else if (k === 'm') faz.mudo();
     else return;
     voz.unlock();
@@ -919,7 +1098,7 @@ async function monta() {
   mede();
   passo(0);
   await r.compileAsync(cena, cam);
-  velho.g.visible = true;
+  for (const v of velhos) v.g.visible = true;
   capsulas.throw(new THREE.Vector3(), QI, V.set(0, 0, 0), W.set(0, 0, 0));
   capsulas.step(0, CHAO);
   for (const ev of ['tiro', 'carregador_trava', 'carregador_cai']) fila.fire(ev, -0.02);
@@ -928,7 +1107,7 @@ async function monta() {
   desenha();
   fila.clear();
   capsulas.clear();
-  velho.g.visible = false;
+  for (const v of velhos) v.g.visible = false;
   conta();
 
   /* ---------- começar ---------- */
@@ -942,11 +1121,12 @@ async function monta() {
     bot.atirar.blur();
     // o que falta dos sons chega enquanto a pessoa olha
     void (async () => {
-      for (const f of depois.filter((f) => /zumbido/.test(f)).concat(depois.filter((f) => !/zumbido/.test(f)))) {
+      const fundo = ficha.sons.find((s) => s.nome === E.fundo)?.arquivos ?? [];
+      for (const f of depois.filter((f) => fundo.includes(f)).concat(depois.filter((f) => !fundo.includes(f)))) {
         await voz.open(f, await baixa(f));
-        if (/zumbido/.test(f)) {
-          zumbido = voz.play('Zumbido dos cristais', { loop: true, gain: 0, echo: 0 });
-          zumbido?.gain.setTargetAtTime(1, 0, 1.2);
+        if (fundo.includes(f)) {
+          zumbido = voz.play(E.fundo, { loop: true, gain: 0, echo: 0 });
+          zumbido?.gain.setTargetAtTime(E.aura ? lim(+barra.value / 30, 0, 1.6) : 1, 0, 1.2);
         }
       }
     })().catch(() => {});
@@ -1002,6 +1182,7 @@ async function monta() {
         gruta,
         look,
         olho,
+        mira,
         mola,
         voz,
         capsulas,

@@ -250,15 +250,18 @@ attribute float grosso; varying vec3 vP; varying float vDs;
 void main(){ vP=position; vDs=grosso; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 export const AURA_FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uF; uniform sampler3D uAr; uniform vec3 uMin; uniform vec3 uInv; uniform vec3 uEye; uniform vec3 uVista; uniform float uOrto; uniform float uJit;
+uniform sampler3D uF; uniform sampler3D uAr; uniform vec3 uMin; uniform vec3 uInv; uniform vec3 uEye; uniform vec3 uVista; uniform float uOrto; uniform float uJit; uniform float uGrade;
 uniform vec3 uCor; uniform vec3 uCor2; uniform vec3 uLuz; uniform float uK; uniform float uOp; uniform float uFreq; uniform float uTurb; uniform float uFios; uniform float uDet; uniform float uTapa; uniform float uPerto; uniform vec4 uAnda; uniform mat3 uVento; uniform vec3 uSem;
 varying vec3 vP; varying float vDs;
 float sat(float x){ return clamp(x,0.0,1.0); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
+// dezesseis alturas diferentes em cada quadradinho de quatro por quatro: a folha soma as dezesseis e a trama some
+float dois(vec2 a){ a=mod(a,2.0); return fract(a.x*0.5+a.y*a.y*0.75); }
+float grade(vec2 p){ p=floor(p); return dois(floor(p*0.5))*0.25+dois(p)+0.03125; }
 vec4 ar(vec3 p){ return texture(uAr,p)*2.0-1.0; }
 void main(){
   vec3 rd=uOrto>0.5?uVista:normalize(vP-uEye); float ds=vDs/max(dot(rd,uVista),0.25);
-  float j=uJit<0.0?fract(ign(gl_FragCoord.xy)-uJit):fract(ign(gl_FragCoord.xy)+uJit);
+  float j=uGrade>0.5?grade(gl_FragCoord.xy):uJit<0.0?fract(ign(gl_FragCoord.xy)-uJit):fract(ign(gl_FragCoord.xy)+uJit);
   vec3 p=vP+rd*(j-0.5)*ds, c=(p-uMin)*uInv; vec4 f=texture(uF,c); if(f.r<0.012) discard;
   // no referencial do vento: x corre com ele, mais comprido
   vec3 q=vec3(dot(p,uVento[0])*${AURA_STRETCH},dot(p,uVento[1]),dot(p,uVento[2]))*uFreq+uSem;
@@ -424,6 +427,7 @@ export function auraMaterial(air: THREE.IUniform, jit: THREE.IUniform): THREE.Sh
       uF: v(null),
       uAr: air,
       uJit: jit,
+      uGrade: v(0),
       uMin: v(new THREE.Vector3()),
       uInv: v(new THREE.Vector3(1, 1, 1)),
       uEye: v(new THREE.Vector3()),
