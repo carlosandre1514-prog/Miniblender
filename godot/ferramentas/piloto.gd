@@ -131,6 +131,50 @@ func _faz(x: String) -> void:
 			im.save_jpg(v.get_slice(",", 0), 0.88)
 			print(Time.get_ticks_msec() / 1000, " s  folha ", folha.size())
 			folha.clear()
+		"lugar": # x,z,giro : onde fica o palco da tela inicial
+			J.doca.ponto = Vector3(f[0], P._piso(f[0], f[1], f[3] if f.size() > 3 else 1.1), f[1])
+			J.doca.frente = deg_to_rad(f[2])
+			J.doca.entra()
+		"pagina":
+			J.lobby.vai(v)
+			espera = 14
+		"derruba": # de mentira: tantos alvos no chão, metade na cabeça
+			for i in int(v):
+				P._acertou({alvo = P.alvos.lista[i], cabeca = i % 2 == 0})
+				P.ganho.tiros += 2
+				P.ganho.pegou += 1
+		"some": # tira uma parte do desenho, para medir quanto ela pesa
+			match v:
+				"mapa": J.mundo.malhas.visible = false
+				"corpo": J.op.K.get_parent().visible = false
+				"arma": J.op.arma.no.visible = false
+				"perto": J.op.segura.visible = false
+				"alvos": P.alvos.visible = false
+				"viva": J.mundo._viva.render_target_update_mode = SubViewport.UPDATE_DISABLED
+				"ceu": J.mundo._domo.visible = false
+		"pecas": # quantos triângulos tem cada peça visível
+			var L := []
+			for o in root.find_children("*", "MeshInstance3D", true, false):
+				if o.is_visible_in_tree() and o.mesh:
+					var tri := 0
+					for k in o.mesh.get_surface_count():
+						tri += (o.mesh.surface_get_array_index_len(k) if o.mesh is ArrayMesh else 0) / 3
+					L.append([tri, str(o.get_path()).get_slice("Node/", 1).right(60)])
+			L.sort_custom(func(a, b): return a[0] > b[0])
+			for q in L.slice(0, 22):
+				print(q[0], "  ", q[1])
+			print("peças ", L.size())
+		"capa":
+			J.cortina.capa(v)
+			J.cortina.passo(0.62, "Vestindo o operador")
+			espera = 14
+		"moedas": J.perfil.moedas = int(v)
+		"joga": J.joga()
+		"volta": J.volta()
+		"folha_de": J._abre_folha(v)
+		"aperta": # botão da tela pelo lugar: x,y
+			fila.push_front("toca=" + v)
+		"vitrine": J.doca.mostra_arma(v == "1")
 		"hud": J.tela.visible = not J.tela.visible
 		"leve": # sem suavização: a placa de mentira demora demais com ela
 			root.msaa_3d = Viewport.MSAA_DISABLED

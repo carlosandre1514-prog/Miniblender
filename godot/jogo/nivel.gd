@@ -1,6 +1,6 @@
 class_name Nivel
 # Níveis de imagem. Na primeira vez o jogo olha a placa e a memória e escolhe; a pessoa troca nos ajustes quando quiser.
-const BAIXO := {id = "baixo", nome = "Baixo", fps = 30, escala = 0.72, maior = 0.95, msaa = 1, sombra = 2048, viva = 0, corta = 0, relevo = 1, arma = 0, anis = 1, lod = 2.2, furos = 40, faiscas = 14, fumaca = 5, folhas = 2, longe = 150.0, luneta = 384, corpos = 8}
+const BAIXO := {id = "baixo", nome = "Baixo", fps = 60, escala = 0.72, maior = 0.95, msaa = 1, sombra = 2048, viva = 0, corta = 0, relevo = 1, arma = 0, anis = 1, lod = 2.2, furos = 40, faiscas = 14, fumaca = 5, folhas = 2, longe = 150.0, luneta = 384, corpos = 8}
 const MEDIO := {id = "medio", nome = "Médio", fps = 60, escala = 0.85, maior = 1.0, msaa = 1, sombra = 2048, viva = 512, corta = 0, relevo = 0, arma = 0, anis = 2, lod = 1.4, furos = 90, faiscas = 24, fumaca = 8, folhas = 3, longe = 260.0, luneta = 640, corpos = 16}
 const ALTO := {id = "alto", nome = "Alto", fps = 60, escala = 1.0, maior = 1.0, msaa = 2, sombra = 4096, viva = 1024, corta = 0, relevo = 0, arma = 0, anis = 3, lod = 1.0, furos = 160, faiscas = 32, fumaca = 10, folhas = 5, longe = 420.0, luneta = 960, corpos = 24}
 const TODOS := {baixo = BAIXO, medio = MEDIO, alto = ALTO}

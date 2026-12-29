@@ -20,6 +20,7 @@ var arma_id := "m4a1mk2"
 var derrubados := 0
 var cabecas := 0
 var partidas := 0
+var lento := false # este aparelho fica melhor em 30 quadros firmes
 var _freios := {}
 var _suja := false
 
@@ -51,6 +52,7 @@ func abre() -> void:
 	derrubados = int(J.get("derrubados", 0))
 	cabecas = int(J.get("cabecas", 0))
 	partidas = int(J.get("partidas", 0))
+	lento = bool(J.get("lento", false))
 	var A: Dictionary = J.get("ajustes", {})
 	for k in AJUSTES:
 		if A.has(k) and typeof(A[k]) in [typeof(AJUSTES[k]), TYPE_FLOAT, TYPE_INT]:
@@ -62,7 +64,7 @@ func guarda() -> void:
 	var f := FileAccess.open(ARQUIVO + ".novo", FileAccess.WRITE)
 	if not f:
 		return
-	f.store_string(JSON.stringify({nome = nome, retrato = retrato, moedas = moedas, tem = tem, farda = farda_id, pinta = pinta_id, arma = arma_id, derrubados = derrubados, cabecas = cabecas, partidas = partidas, ajustes = aj}))
+	f.store_string(JSON.stringify({nome = nome, retrato = retrato, moedas = moedas, tem = tem, farda = farda_id, pinta = pinta_id, arma = arma_id, derrubados = derrubados, cabecas = cabecas, partidas = partidas, lento = lento, ajustes = aj}))
 	f.close()
 	DirAccess.rename_absolute(ARQUIVO + ".novo", ARQUIVO)
 
@@ -73,6 +75,8 @@ func guarda_se_mudou() -> void:
 func ajuste(k: String, v: Variant) -> void:
 	if aj[k] != v:
 		aj[k] = v
+		if k in ["quadros", "nivel"]: # a pessoa escolheu: tenta de novo do jeito dela
+			lento = false
 		_suja = true
 
 func derrubou(g: int, cabeca: bool) -> void:

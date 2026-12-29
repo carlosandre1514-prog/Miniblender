@@ -119,6 +119,22 @@ func poe_hora(nome: String) -> void:
 	cubo_a = -1
 	cubo_b = -1
 
+## a vitrine das armas usa luz branca de estúdio, igual em qualquer hora, e esconde o mapa
+func estudio(q: bool) -> void:
+	if q:
+		g("g_sol", Vector4(2.7 * PI, 2.5 * PI, 2.25 * PI, 0))
+		g("g_sol_d", Vector4(sol.x, sol.y, sol.z, 0))
+		g("g_amb", Vector4(1, 1, 1, 0.74))
+	else:
+		g("g_sol", Vector4(clima.sol.x * PI, clima.sol.y * PI, clima.sol.z * PI, _tem_viva))
+		g("g_sol_d", Vector4(sol.x, sol.y, sol.z, clima.luzes))
+
+func mostra(q: bool) -> void:
+	malhas.visible = q
+	_domo.visible = q
+	for o in _halos:
+		o.visible = q and clima.luzes > 0.004
+
 func _faz_ceu() -> void:
 	_ceu = SubViewport.new()
 	_ceu.size = Vector2i(2048, 1024)

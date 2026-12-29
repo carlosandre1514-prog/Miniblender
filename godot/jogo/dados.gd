@@ -19,7 +19,7 @@ static func menor(im: Image, corta: int) -> Image:
 		return im
 	return Image.create_from_data(im.get_width() >> corta, im.get_height() >> corta, true, im.get_format(), im.get_data().slice(im.get_mipmap_offset(corta)))
 
-## abre várias texturas ao mesmo tempo, em linhas próprias. lista: [nome, corta]; avisa(feitas) a cada quadro
+## abre várias texturas ao mesmo tempo, em linhas próprias. lista: [nome, corta]; avisa(parte feita, de 0 a 1) a cada quadro
 static func texturas(lista: Array, avisa := Callable()) -> void:
 	var falta := lista.filter(func(x): return not tex.has(x[0]))
 	if falta.is_empty():
@@ -51,6 +51,7 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 	if linhas.is_empty(): # sem linhas livres: abre aqui mesmo
 		abre.call()
 	var arv: SceneTree = Engine.get_main_loop()
+	var feitas := 0
 	while true:
 		var vivas := linhas.any(func(t): return t.is_alive())
 		trava.lock()
@@ -60,8 +61,9 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 		for n in prontas:
 			if prontas[n]:
 				tex[n] = ImageTexture.create_from_image(prontas[n])
+		feitas += prontas.size()
 		if avisa.is_valid() and prontas.size():
-			avisa.call(prontas.size())
+			avisa.call(float(feitas) / falta.size())
 		if not vivas and prontas.is_empty():
 			break
 		await arv.process_frame

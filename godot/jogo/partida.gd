@@ -119,6 +119,35 @@ func prepara(niv: Dictionary) -> void:
 	add_child(luneta)
 	luneta.prepara(nv, tela.camada_lente)
 
+## mostra de uma vez, atrás da abertura, tudo o que só apareceria no meio do jogo: o primeiro tiro não pode engasgar
+func aquece() -> void:
+	p = NASCE
+	yaw = PI
+	op.visao(true)
+	primeira = true
+	cam.make_current()
+	alvos.hora(mundo)
+	quadro(0.016)
+	_ilumina(0.016, true)
+	for k in 5:
+		var d := -cam.global_transform.basis.z
+		var q := cam.global_position + d * 1.6
+		fx.dispara("Fuzil", k % 2 == 1, 1.0)
+		fx.fumaca(q, d)
+		fx.rastro(q, q + d * 3, k % 2 == 1)
+		fx.faisca(q, -d, 6, k % 2 == 1)
+		fx.lasca(q, d, 6)
+		fx.impacto(q, -d, ["concreto", "metal", "madeira", "saco", "vidro"][k], k == 1, Vector3.ONE)
+		mirando = k > 1
+		mira = 1.0 if k > 1 else 0.0
+		RenderingServer.global_shader_parameter_set("g_noite", Vector4(1 if k == 4 else 0, 1.5, 0, 0))
+		quadro(0.016)
+		await get_tree().process_frame
+	fx.limpa_marcas()
+	primeira = false
+	mira = 0.0
+	sai()
+
 # ---------- armas ----------
 func outra() -> Dictionary:
 	if arma.get("pistola", false):
@@ -324,7 +353,8 @@ func _acertou(m: Dictionary) -> void:
 	_seq[0] = _seq[0] + 1 if tempo - _seq[1] < 4 else 1
 	_seq[1] = tempo
 	tela.pontua(g, m.cabeca, _seq[0])
-	Input.vibrate_handheld(24 if m.cabeca else 10)
+	if perfil.aj.vibra:
+		Input.vibrate_handheld(24 if m.cabeca else 10)
 
 ## um lugar da arma, visto na primeira pessoa, no lugar do mapa em que ele aparece
 func _pra_cena(t: Transform3D) -> Transform3D:
@@ -660,13 +690,14 @@ func _camera(dt: float) -> void:
 	op.segura.visible = primeira or op.visible
 
 # ---------- luz ----------
-func _acende_perto(k: float, lado: float, S: PackedVector3Array) -> Vector4:
+## duas luzes que andam com a câmera, na cor do lugar: quanto e de que lado
+static func acende_perto(m: Mundo, k: float, lado: float, S: PackedVector3Array) -> Vector4:
 	var s := Vector3.ZERO
 	for x in S:
 		s += x
 	var l := s.dot(Vector3(0.3, 0.55, 0.15))
 	var q := k * clampf(l, 0.1, 3) / maxf(1e-4, l)
-	var h: Vector3 = mundo.clima.amb
+	var h: Vector3 = m.clima.amb
 	return Vector4(s.x * q * pow(h.x, 0.35), s.y * q * pow(h.y, 0.35), s.z * q * pow(h.z, 0.35), lado)
 
 func _ilumina(dt: float, ja := false) -> void:
@@ -691,11 +722,11 @@ func _ilumina(dt: float, ja := false) -> void:
 		var g := 1 + 1.2 * f
 		for i in 6:
 			S[i] *= g
-		perto = _acende_perto(1.05 * f * (0.5 if arma.has("claro") else 1.0), 3.0, _sonda)
+		perto = acende_perto(mundo, 1.05 * f * (0.5 if arma.has("claro") else 1.0), 3.0, _sonda)
 	else:
 		for i in 6:
 			S[i] *= 1.8
-		perto = _acende_perto(0.9 * (1 + 1.8 * mundo.clima.luzes), 2.8, _sonda)
+		perto = acende_perto(mundo, 0.9 * (1 + 1.8 * mundo.clima.luzes), 2.8, _sonda)
 	var r := mundo.reflexo(p + Vector3(0, 1, 0), dt)
 	var q := Vector3(r[2], mundo.nivel_do_reflexo(), 1.0)
 	op.ilumina(S, r, q, perto)

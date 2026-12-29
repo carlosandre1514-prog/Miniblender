@@ -7,21 +7,36 @@ var mundo: Mundo
 var op: Operador
 var partida: Partida
 var tela: Tela
+var doca: Doca
+var lobby: Lobby
+var folha: Folha
+var cortina: Cortina
+var fluidez: Fluidez
 var som: Som
 var lista: Array = []
 var jogando := false
+var na_doca := false
 var pronto := false
+var _ocupado := false # o portão está passando
+var _voltou := -9.0
 var _args := OS.get_cmdline_user_args()
-var _ms := 16.0
-var _calma := 0.0
-var _escala := 1.0
 
 func _ready() -> void:
-	get_tree().auto_accept_quit = true
+	get_tree().quit_on_go_back = false
+	Input.use_accumulated_input = true
 	nv = Nivel.TODOS.get(perfil.aj.nivel, Nivel.TODOS[Nivel.escolhe()])
 	for a in _args:
 		if a.begins_with("nivel="):
 			nv = Nivel.TODOS[a.substr(6)]
+	cortina = Cortina.new()
+	add_child(cortina)
+	cortina.capa(perfil.aj.hora)
+	_passo(0.02, "Abrindo o mapa")
+	await _quadro()
+	fluidez = Fluidez.new()
+	fluidez.perfil = perfil
+	fluidez.nv = nv
+	add_child(fluidez)
 	_aplica_nivel()
 	for id in ARMAS:
 		lista.append(Dados.json("mov/arma_%s.json" % id).info)
@@ -31,11 +46,12 @@ func _ready() -> void:
 	_acerta_som()
 	mundo = Mundo.new()
 	add_child(mundo)
-	await mundo.carrega(nv, _avisa.bind(0.0, 0.62))
+	await mundo.carrega(nv, _avisa.bind(0.04, 0.6))
 	mundo.poe_hora(perfil.aj.hora)
+	_passo(0.6, "Vestindo o operador")
 	op = Operador.new()
 	add_child(op)
-	await op.carrega(nv, _avisa.bind(0.62, 0.86))
+	await op.carrega(nv, _avisa.bind(0.6, 0.86))
 	perfil.veste(op)
 	tela = Tela.new()
 	tela.visible = false
@@ -51,14 +67,69 @@ func _ready() -> void:
 		partida.cofre[a.id] = int(a.tiros)
 	tela.partida = partida
 	add_child(partida)
-	op.aviso.connect(func(o, a, b): if jogando: partida.ouve(o, a, b))
+	op.aviso.connect(func(o, a, b):
+		if jogando:
+			partida.ouve(o, a, b)
+		elif na_doca and o == "som":
+			som.mao(op.arma.id, a, (b if b != null else 0.5) * 0.6))
+	_passo(0.88, "Montando os alvos")
 	await partida.prepara(nv)
+	doca = Doca.new()
+	doca.mundo = mundo
+	doca.op = op
+	doca.perfil = perfil
+	doca.som = som
+	doca.alvos = partida.alvos
+	add_child(doca)
+	lobby = Lobby.new()
+	lobby.perfil = perfil
+	lobby.som = som
+	lobby.doca = doca
+	lobby.partida = partida
+	lobby.visible = false
+	add_child(lobby)
+	lobby.joga.connect(joga)
+	lobby.mudou_hora.connect(func(h):
+		mundo.poe_hora(h)
+		partida.alvos.hora(mundo)
+		doca.recomeca_luz())
+	lobby.mudou_ajuste.connect(_ajustou)
+	folha = Folha.new()
+	folha.perfil = perfil
+	folha.partida = partida
+	add_child(folha)
+	folha.fechou.connect(func():
+		perfil.guarda_se_mudou()
+		tela.travada = not jogando)
+	folha.mudou_ajuste.connect(_ajustou)
+	folha.vai_para.connect(partida.vai_para)
+	folha.quer_arma.connect(partida.troca)
+	folha.sair.connect(volta)
+	tela.abre_ajustes.connect(_abre_folha.bind("ajustes"))
+	tela.abre_armas.connect(_abre_folha.bind("armas"))
+	partida.quer_sair.connect(volta)
+	_passo(0.94, "Preparando as armas")
+	await partida.pega(info(perfil.arma_id))
+	await partida.aquece()
+	_passo(1.0, "Pronto")
 	pronto = true
 	if "partida" in _args:
-		joga()
+		await _entra()
+	else:
+		_vai_para_doca("inicio")
+	await _quadro()
+	await _quadro()
+	cortina.some()
+	fluidez.ligada = not Array(_args).any(func(a): return a.begins_with("nivel="))
 
-func _avisa(_p: float, _de: float, _ate: float) -> void:
-	pass
+func _quadro() -> void:
+	await get_tree().process_frame
+
+func _avisa(p: float, de: float, ate: float) -> void:
+	cortina.passo(lerpf(de, ate, p))
+
+func _passo(p: float, t: String) -> void:
+	cortina.passo(p, t)
 
 func info(id: String) -> Dictionary:
 	for a in lista:
@@ -68,19 +139,48 @@ func info(id: String) -> Dictionary:
 
 func _aplica_nivel() -> void:
 	var v := get_viewport()
-	_escala = nv.escala
-	v.scaling_3d_scale = _escala
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][nv.msaa]
 	v.mesh_lod_threshold = nv.lod
 	v.positional_shadow_atlas_size = 0
-	Engine.max_fps = mini(nv.fps, perfil.aj.quadros)
+	fluidez.acerta()
 
 func _acerta_som() -> void:
 	som.volume = perfil.aj.som
 	som.musica = perfil.aj.musica
 	som.acerta()
 
+func _ajustou(k: String) -> void:
+	if k in ["som", "musica"]:
+		_acerta_som()
+	elif k == "nitidez":
+		fluidez.acerta()
+	elif k == "quadros":
+		fluidez.acerta()
+	elif k == "nivel":
+		fluidez.nv = Nivel.TODOS.get(perfil.aj.nivel, Nivel.TODOS[Nivel.escolhe()])
+		var v := get_viewport()
+		v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][fluidez.nv.msaa]
+		v.mesh_lod_threshold = fluidez.nv.lod
+		fluidez.acerta()
+
+# ---------- da doca para a partida e de volta ----------
 func joga() -> void:
+	if _ocupado or jogando:
+		return
+	_ocupado = true
+	perfil.guarda_se_mudou()
+	som.comporta()
+	await cortina.fecha()
+	await _entra()
+	await _quadro()
+	await _quadro()
+	await cortina.abre()
+	_ocupado = false
+
+func _entra() -> void:
+	na_doca = false
+	lobby.fecha()
+	perfil.pinta(op, perfil.arma_id)
 	await partida.entra(info(perfil.arma_id))
 	tela.visible = true
 	tela.travada = false
@@ -88,6 +188,81 @@ func joga() -> void:
 	jogando = true
 	tela.chegada("Doca 7", "Derrube os alvos laranja: 25 moedas, 50 na cabeça")
 
+func volta() -> void:
+	if _ocupado or not jogando:
+		return
+	_ocupado = true
+	tela.solta_tudo()
+	tela.travada = true
+	som.comporta()
+	await cortina.fecha()
+	var g := partida.ganho
+	jogando = false
+	partida.sai()
+	tela.visible = false
+	for a in lista: # volta de pente cheio
+		partida.cofre[a.id] = int(a.tiros)
+	op.vazia = false
+	if g.tiros > 0:
+		perfil.partidas += 1
+	perfil.guarda()
+	if op.arma.id != perfil.arma_id:
+		await partida.pega(info(perfil.arma_id))
+	lobby.ganho = g
+	lobby.antes = perfil.derrubados - int(g.alvos)
+	_vai_para_doca("resultado" if g.tiros > 0 else "inicio")
+	await _quadro()
+	await _quadro()
+	await cortina.abre()
+	_ocupado = false
+
+func _vai_para_doca(p: String) -> void:
+	na_doca = true
+	som.lugar("doca")
+	lobby.abre(p)
+
+func _abre_folha(qual: String) -> void:
+	if not jogando or _ocupado or folha.aberta:
+		return
+	tela.solta_tudo()
+	tela.travada = true
+	partida.gatilho(false)
+	folha.abre(qual)
+
 func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
 	if jogando:
-		partida.quadro(minf(dt, 0.05))
+		if not folha.aberta:
+			partida.quadro(dt)
+	elif na_doca:
+		doca.quadro(dt)
+
+func _notification(q: int) -> void:
+	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_botao_voltar()
+	elif q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if pronto:
+			perfil.guarda()
+			if jogando:
+				_abre_folha("ajustes")
+	elif q == NOTIFICATION_APPLICATION_FOCUS_IN and fluidez:
+		fluidez._zera(1.5)
+
+## o botão voltar do aparelho: fecha a folha, volta uma página ou, na tela inicial, pede dois toques para sair
+func _botao_voltar() -> void:
+	if not pronto or _ocupado:
+		return
+	if folha.aberta:
+		folha.fecha()
+	elif jogando:
+		_abre_folha("ajustes")
+	elif lobby.pagina != "inicio":
+		lobby.vai("inicio")
+	else:
+		var t := Time.get_ticks_msec() / 1000.0
+		if t - _voltou < 2.5:
+			perfil.guarda()
+			get_tree().quit()
+		else:
+			_voltou = t
+			lobby.avisa("Toque de novo em voltar para sair do jogo")
