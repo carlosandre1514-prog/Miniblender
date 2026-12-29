@@ -121,10 +121,10 @@ export class Deposito {
     } catch (e) {
       if (!Object.keys(antes).length || this.falta().length) throw e;
     }
-    // figura que mudou: larga o endereço velho
+    // figura que mudou: larga o endereço velho, mas só depois, porque a tela ainda pode estar abrindo a antiga
     for (const [u, end] of this.enderecos)
       if (this.lista[u]?.[1] !== antes[u]?.[1]) {
-        URL.revokeObjectURL(end);
+        setTimeout(() => URL.revokeObjectURL(end), 60000);
         this.enderecos.delete(u);
       }
     return !Object.keys(antes).length ? 'primeira' : JSON.stringify(antes) === JSON.stringify(this.lista) ? 'igual' : 'atualizou';
