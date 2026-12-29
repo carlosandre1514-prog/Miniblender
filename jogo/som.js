@@ -221,7 +221,14 @@ export const fundo = {
     delete this.no[nome];
   },
 };
-document.addEventListener('visibilitychange', () => fundo.acerta());
+/** saiu do jogo: a música some e o som inteiro dorme, para não gastar bateria nem tocar por cima de outro aplicativo */
+let dorme;
+document.addEventListener('visibilitychange', () => {
+  fundo.acerta();
+  clearTimeout(dorme);
+  if (document.hidden) dorme = setTimeout(() => document.hidden && C?.suspend?.(), 900);
+  else if (C && C.state !== 'running') C.resume?.()?.catch?.(() => {});
+});
 
 /* ---------- o que cada coisa soa ---------- */
 const FAMILIA = {
