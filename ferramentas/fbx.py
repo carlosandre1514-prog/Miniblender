@@ -80,15 +80,16 @@ for pb in arm.pose.bones: pb.matrix_basis = Matrix()
 # texturas: juntas (GLB/Unreal) e separadas
 os.makedirs(texdir, exist_ok=True)
 mat = body.data.materials[0]; nt = mat.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-im = {i.name: i for i in bpy.data.images}; g = J['materials'][0]; P = g['pbrMetallicRoughness']
-imgs = sorted(im)
+g = J['materials'][0]; P = g['pbrMetallicRoughness']; so_fbx = tempfile.mkdtemp()  # mapas separados: só vão dentro do FBX
 def pix(t):
-    i = bpy.data.images[imgs[J['textures'][t]['source']]]; w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(h, w, 4)
-so_fbx = tempfile.mkdtemp()  # mapas separados: só vão dentro do FBX
+    # a figura sai direto do GLB, pelo número: pelo nome, uma acaba no lugar da outra
+    k = J['textures'][t]['source']; v = J['bufferViews'][J['images'][k]['bufferView']]; o = 28 + struct.unpack('<I', d[12:16])[0] + v.get('byteOffset', 0); f = os.path.join(so_fbx, f'figura{k}'); open(f, 'wb').write(d[o:o + v['byteLength']])
+    i = bpy.data.images.load(f); w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); return a.reshape(h, w, 4)
 def save(tag, a, srgb=False, pasta=texdir):
     h, w = a.shape[:2]; i = bpy.data.images.new(f'{name}_{tag}', w, h, alpha=bool((a[..., 3] < 1).any())); i.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'
     i.pixels.foreach_set(a.astype(np.float32).ravel()); i.filepath_raw = os.path.join(pasta, f'{name}_{tag}.png'); i.file_format = 'PNG'; i.save(); return i
 c = pix(P['baseColorTexture']['index']); n = pix(g['normalTexture']['index']); r = pix(P['metallicRoughnessTexture']['index'])
+mn = n[::16, ::16, :3].mean((0, 1)); assert abs(mn[0] - .5) < .1 and abs(mn[1] - .5) < .1 and mn[2] > .85, f'a figura de relevo não parece um relevo: {mn}'
 def gray(ch): q = np.ones_like(r); q[..., :3] = ch[..., None]; return q
 save('cor', c, True); I = {'normal': save('normal', n)}
 save('orm', r); q = n.copy(); q[..., 1] = 1 - q[..., 1]; save('normal_directx', q)
