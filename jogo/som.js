@@ -233,6 +233,8 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- o que cada coisa soa ---------- */
 const FAMILIA = {
   m4a1mk2: 'ar',
+  m4a1dragao: 'ar',
+  m4a1esmeralda: 'ar',
   scarl: 'ar',
   parafal: 'ar',
   ak47dragao: 'ak',
@@ -246,7 +248,7 @@ const FAMILIA = {
   awm: 'ferrolho',
 };
 /** [altura, volume] de quem é mais pesado ou mais leve que o som da família */
-const PORTE = { parafal: [0.9, 1.1], mp5a3: [1.08, 1], ump45: [0.94, 1], puma: [1.12, 0.9], m4a1mk2: [1.04, 1] },
+const PORTE = { parafal: [0.9, 1.1], mp5a3: [1.08, 1], ump45: [0.94, 1], puma: [1.12, 0.9], m4a1mk2: [1.04, 1], m4a1dragao: [1.04, 1], m4a1esmeralda: [1.04, 1] },
   PISO = { concreto: 'chao', metal: 'grade', grade: 'grade', madeira: 'madeira', saco: 'saco', vidro: 'chao', borracha: 'saco' },
   BATE = {
     concreto: 'bala_concreto',

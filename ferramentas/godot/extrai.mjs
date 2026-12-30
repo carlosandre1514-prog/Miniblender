@@ -1,5 +1,6 @@
 // Tira do jogo do navegador (jogo/dados) o mapa e as texturas, num formato simples que o motor Godot lê (godot/ferramentas/monta.gd).
-// uso: node ferramentas/godot/extrai.mjs <pasta de saída>
+// uso: node ferramentas/godot/extrai.mjs <pasta de saída> [so=arma,arma]   (com so=, só as texturas dessas armas; o resto continua como está em
+// godot/dados)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +42,16 @@ export function encolhe(b, vezes) {
     b.copy(s, onde[i], de, de + tam);
   });
   return s;
+}
+
+const so = process.argv
+  .find((a) => a.startsWith('so='))
+  ?.slice(3)
+  .split(',');
+if (so) {
+  const velho = JSON.parse(readFileSync(join(D0, '../../godot/dados/tex/materiais.json'), 'utf8'));
+  writeFileSync(join(sai, 'materiais.json'), JSON.stringify({ ...velho, ...materiais(so.map((n) => [n, 1])).mats }));
+  process.exit();
 }
 
 /* mapa: posições em metros, relevo, desenho, luz assada e colisão */
@@ -120,55 +131,62 @@ for (const [i, s, k, o, n] of L) {
   soma += b.length;
   writeFileSync(join(sai, `tex/mapa_${i}_${s}.ktx2`), b);
 }
-/* texturas de quem tem malha própria: armas, operador e braços */
-const mats = {};
-for (const [nome, menos] of [
+const quem = materiais([
   ...['m4a1mk2', 'ak47dragao', 'akcristal', 'akm', 'scarl', 'parafal', 'mp5a3', 'ump45', 'rem870', 'puma', 'awm', 'glock17'].map((n) => [
     n,
     1,
   ]),
   ['operador', 1],
   ['bracos', 1],
-]) {
-  const b = le(nome + '.glb'),
-    n = b.readUInt32LE(12),
-    G = JSON.parse(b.subarray(20, 20 + n)),
-    base = 28 + n,
-    img = (G.images ?? []).map((im, k) => {
-      const w = G.bufferViews[im.bufferView],
-        normais = new Set(
-          (G.materials ?? [])
-            .map((m) => m.normalTexture?.index)
-            .filter((x) => x != null)
-            .map((t) => G.textures[t].extensions?.KHR_texture_basisu?.source ?? G.textures[t].source),
-        ),
-        x = encolhe(
-          b.subarray(base + (w.byteOffset ?? 0), base + (w.byteOffset ?? 0) + w.byteLength),
-          normais.has(k) && b.readUInt32LE(base + (w.byteOffset ?? 0) + 20) > 1024 ? menos : 0,
-        );
-      soma += x.length;
-      writeFileSync(join(sai, `tex/${nome}_${k}.ktx2`), x);
-      return `${nome}_${k}`;
-    }),
-    t = (x) => (x == null ? null : img[G.textures[x.index].extensions?.KHR_texture_basisu?.source ?? G.textures[x.index].source]);
-  for (const m of G.materials) {
-    const p = m.pbrMetallicRoughness ?? {};
-    mats[`${nome}/${m.name}`] = {
-      cor: t(p.baseColorTexture),
-      orm: t(p.metallicRoughnessTexture),
-      ao: t(m.occlusionTexture),
-      normal: t(m.normalTexture),
-      forcaNormal: m.normalTexture?.scale ?? 1,
-      emite: t(m.emissiveTexture),
-      corEmite: m.emissiveFactor,
-      tinta: p.baseColorFactor,
-      metal: p.metallicFactor ?? 1,
-      aspera: p.roughnessFactor ?? 1,
-      modo: m.alphaMode ?? 'OPAQUE',
-      dupla: !!m.doubleSided,
-      ext: m.extensions,
-    };
-  }
-}
-writeFileSync(join(sai, 'materiais.json'), JSON.stringify(mats));
+]);
+soma += quem.soma;
+writeFileSync(join(sai, 'materiais.json'), JSON.stringify(quem.mats));
 console.log(blocos.length, 'blocos', (onde / 1e6).toFixed(1), 'MB crus; texturas', (soma / 1e6).toFixed(1), 'MB');
+
+/** texturas de quem tem malha própria: armas, operador e braços */
+function materiais(lista) {
+  const mats = {};
+  let soma = 0;
+  for (const [nome, menos] of lista) {
+    const b = le(nome + '.glb'),
+      n = b.readUInt32LE(12),
+      G = JSON.parse(b.subarray(20, 20 + n)),
+      base = 28 + n,
+      img = (G.images ?? []).map((im, k) => {
+        const w = G.bufferViews[im.bufferView],
+          normais = new Set(
+            (G.materials ?? [])
+              .map((m) => m.normalTexture?.index)
+              .filter((x) => x != null)
+              .map((t) => G.textures[t].extensions?.KHR_texture_basisu?.source ?? G.textures[t].source),
+          ),
+          x = encolhe(
+            b.subarray(base + (w.byteOffset ?? 0), base + (w.byteOffset ?? 0) + w.byteLength),
+            normais.has(k) && b.readUInt32LE(base + (w.byteOffset ?? 0) + 20) > 1024 ? menos : 0,
+          );
+        soma += x.length;
+        writeFileSync(join(sai, `tex/${nome}_${k}.ktx2`), x);
+        return `${nome}_${k}`;
+      }),
+      t = (x) => (x == null ? null : img[G.textures[x.index].extensions?.KHR_texture_basisu?.source ?? G.textures[x.index].source]);
+    for (const m of G.materials) {
+      const p = m.pbrMetallicRoughness ?? {};
+      mats[`${nome}/${m.name}`] = {
+        cor: t(p.baseColorTexture),
+        orm: t(p.metallicRoughnessTexture),
+        ao: t(m.occlusionTexture),
+        normal: t(m.normalTexture),
+        forcaNormal: m.normalTexture?.scale ?? 1,
+        emite: t(m.emissiveTexture),
+        corEmite: m.emissiveFactor,
+        tinta: p.baseColorFactor,
+        metal: p.metallicFactor ?? 1,
+        aspera: p.roughnessFactor ?? 1,
+        modo: m.alphaMode ?? 'OPAQUE',
+        dupla: !!m.doubleSided,
+        ext: m.extensions,
+      };
+    }
+  }
+  return { mats, soma };
+}

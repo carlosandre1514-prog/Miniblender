@@ -88,4 +88,11 @@ vec3 aces(vec3 c) {
 	return clamp(mat3(vec3(1.60475, -.10208, -.00327), vec3(-.53108, 1.10813, -.07276), vec3(-.07367, -.00605, 1.07602)) * c, 0., 1.);
 }
 vec3 noturna(vec3 c) { return g_noite.x > .5 ? vec3(.1725, 1., .3843) * min(1., dot(c, vec3(.2126, .7152, .0722)) * g_noite.y * .96 + .02) : c; }
+/* a curva da ferramenta (src/render/tone.ts), que não lava as cores acesas: é a das pedras lapidadas e da luz das miras */
+vec3 dobra(vec3 x) { return (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); }
+vec3 cor_viva(vec3 c) {
+	c = max(c, vec3(0.)) * g_amb.w * 1.03; float l = dot(c, vec3(.2126, .7152, .0722)), m = max(c.r, max(c.g, c.b)); c = mix(c, vec3(m), .35 * smoothstep(1.2, 9., m));
+	return clamp(mix(dobra(c), l > 1e-5 ? c * (dobra(vec3(l)).r / l) : vec3(0.), .42), 0., 1.);
+}
+vec3 saida_viva(vec3 c, float z) { return noturna(mix(tela(cor_viva(c)), g_nevoa.rgb, smoothstep(g_longe.x, g_longe.y, z))); }
 vec3 saida(vec3 c, float z) { return noturna(mix(tela(aces(c)), g_nevoa.rgb, smoothstep(g_longe.x, g_longe.y, z))); }

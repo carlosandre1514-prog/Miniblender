@@ -155,6 +155,10 @@ func _faz(x: String) -> void:
 				P._acertou({alvo = P.alvos.lista[i], cabeca = i % 2 == 0})
 				P.ganho.tiros += 2
 				P.ganho.pegou += 1
+		"par": # muda um número do desenho da arma, para experimentar: nome,x[,y,z,w]
+			f = f.slice(1)
+			for m: ShaderMaterial in J.op.arma.mats:
+				m.set_shader_parameter(v.get_slice(",", 0), f[0] if f.size() == 1 else Vector2(f[0], f[1]) if f.size() == 2 else Vector3(f[0], f[1], f[2]) if f.size() == 3 else Vector4(f[0], f[1], f[2], f[3]))
 		"some": # tira uma parte do desenho, para medir quanto ela pesa
 			match v:
 				"mapa": J.mundo.malhas.visible = false
@@ -193,4 +197,4 @@ func _faz(x: String) -> void:
 			root.msaa_3d = Viewport.MSAA_DISABLED
 			root.scaling_3d_scale = 1.0
 		"memoria": print("memória: texturas %d MB, malhas %d MB, resto %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576])
-		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])
+		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f expo %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])

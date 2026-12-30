@@ -1,8 +1,8 @@
 class_name Som
 extends Node
 # Sons do jogo: tiro em mais de uma gravação, mãos na arma, passos conforme o piso, batidas no lugar do mapa em que a bala pegou, eco de galpão.
-const FAMILIA := {m4a1mk2 = "ar", scarl = "ar", parafal = "ar", ak47dragao = "ak", akcristal = "ak", akm = "ak", mp5a3 = "submetralhadora", ump45 = "submetralhadora", glock17 = "pistola", rem870 = "escopeta", puma = "escopeta", awm = "ferrolho"}
-const PORTE := {parafal = [0.9, 1.1], mp5a3 = [1.08, 1.0], ump45 = [0.94, 1.0], puma = [1.12, 0.9], m4a1mk2 = [1.04, 1.0]}
+const FAMILIA := {m4a1mk2 = "ar", m4a1dragao = "ar", m4a1esmeralda = "ar", scarl = "ar", parafal = "ar", ak47dragao = "ak", akcristal = "ak", akm = "ak", mp5a3 = "submetralhadora", ump45 = "submetralhadora", glock17 = "pistola", rem870 = "escopeta", puma = "escopeta", awm = "ferrolho"}
+const PORTE := {parafal = [0.9, 1.1], mp5a3 = [1.08, 1.0], ump45 = [0.94, 1.0], puma = [1.12, 0.9], m4a1mk2 = [1.04, 1.0], m4a1dragao = [1.04, 1.0], m4a1esmeralda = [1.04, 1.0]}
 const PISO := {concreto = "chao", metal = "grade", grade = "grade", madeira = "madeira", saco = "saco", vidro = "chao", borracha = "saco"}
 const BATE := {concreto = "bala_concreto", metal = "bala_metal", grade = "bala_metal", madeira = "bala_madeira", saco = "bala_terra", vidro = "bala_concreto", borracha = "bala_terra"}
 var volume := 1.0

@@ -78,7 +78,42 @@ vec3 energia(float luz, vec3 cr, vec2 tela) {
 	return mix(vec3(.17, .018, .92), vec3(.62, .22, 1.05), hot) * I + vec3(.17, .018, .92) * fre * .22 * m;
 }
 #endif
+#ifdef GEMA
+/* pedra lapidada, a mesma da ferramenta (src/material/gema.ts e src/render/gema.ts): o olhar entra num poliedro e rebate nas faces por dentro antes de
+   sair na direção de alguma luz. As luzes de joalheria andam com o mundo, para a pedra faiscar quando a arma ou a vista se mexe */
+uniform vec4 gema = vec4(.006, 1., .35, 1.58); // tamanho da faceta em metros; luz própria; quanto do lugar entra; refração
+uniform vec4 gema_cor = vec4(-1., 0., 0., 0.); // cor da pedra. Vermelho negativo: o tom é o da textura, e o verde diz quanto ele enche a pedra
+uniform vec4 gema_capa = vec4(.7, .02, .15, 0.); // verniz, aspereza do verniz, espelho da pedra
+uniform int rebates = 3;
+varying vec3 v_pg; varying vec3 v_ng;
+vec3 sorte_g(vec3 c) { uvec3 v = uvec3(ivec3(floor(c))) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v >> 8u) / 16777215.; }
+float joalheria(vec3 w) {
+	return .13 + .27 * smoothstep(-.9, 1., w.y) + 2.4 * smoothstep(.80, .88, dot(w, vec3(-.497, .746, .443))) + 1.6 * smoothstep(.88, .94, dot(w, vec3(.783, .261, -.564))) + 1.1 * smoothstep(.84, .91, dot(w, vec3(.291, -.388, .874)))
+		+ 1.4 * smoothstep(.86, .93, dot(w, vec3(-.690, .099, -.717))) + .9 * smoothstep(.88, .95, dot(w, vec3(.100, -.350, -.931))) + 1.2 * smoothstep(.90, .95, dot(w, vec3(.612, .688, .390)));
+}
+vec3 tinta_g(vec3 cor, float l) { vec3 c = cor / max(max(cor.r, max(cor.g, cor.b)), 1e-3); return c * exp(-(.50 + .9 * (1. - c)) * l) * 1.65; }
+/* M: da peça para o mundo; olho: para quem olha; fio: arestas polidas */
+vec3 pedraria(mat3 M, vec3 olho, vec3 tom_g, float cheia, float fio) {
+	vec3 n = normalize(v_ng), e = normalize(olho * M), soma = vec3(0.); if (dot(n, e) < 0.) { n = -n; }
+	vec3 p = (v_pg - n * 2e-5) / gema.x, d = refract(-e, n, 1. / gema.w), b = floor(p), o = p - b, c0 = vec3(.5); vec3 c[27]; float m = 1e9, s = 0., acende = gema.y * pow(.7 / g_amb.w, .7), peso = rebates > 2 ? .50 : rebates > 1 ? .63 : 1.05; int k0 = 13;
+	for (int i = 0; i < 27; i++) { vec3 g = vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.; c[i] = g + .5 + .84 * (sorte_g(b + g + .5) - .5); vec3 w = c[i] - o; float q = dot(w, w); if (q < m) { m = q; c0 = c[i]; k0 = i; } }
+	for (int k = 0; k < rebates; k++) {
+		float t = 2.5; vec3 f = d;
+		for (int i = 0; i < 27; i++) { if (i != k0) { vec3 w = c[i] - c0; float v = dot(w, d); if (v > 1e-4) { float u = dot(.5 * (c[i] + c0) - o, w) / v; if (u < t) { t = u; f = w; } } } }
+		t = max(t, 0.); o += d * t; s += t; f = normalize(f); d = normalize(d - 2. * dot(d, f) * f);
+		vec3 w = normalize(M * d); float r = .06 + .05 * float(k), l = acende * joalheria(w) + gema.z * dot(min(textureLod(t_reflexo, w, max(0., 5. * r * (2. - r) - reflete.y)).rgb * reflete.z, vec3(9.)), vec3(.30, .45, .25));
+		soma += peso * mix(tinta_g(tom_g, s), vec3(1.), .035 * smoothstep(1.8, 3.6, l)) * l; peso *= .66;
+	}
+	vec3 q = normalize(M * n); soma *= .62 + .48 * dot(q, vec3(-.10, .92, .38)); if (cheia <= 0.) { return soma; }
+	/* cor cheia: a textura guarda o tom a 0,36 */
+	float z = max(tom_g.r, max(tom_g.g, tom_g.b)); vec3 u = tom_g / max(z, 1e-3);
+	return mix(soma * .6 + u * cheia * acende * (.80 + .30 * q.y), mix(u, vec3(1.), .25) * 1.4 * acende, fio) * max(min(1., z * 2.78), .4 * fio);
+}
+#endif
 void vertex() {
+#ifdef GEMA
+	v_pg = VERTEX; v_ng = NORMAL;
+#endif
 #ifdef CRISTAL
 	if (visao.x > .5 && pedra < .5) { VERTEX = recolhe(VERTEX, g_energia.w); }
 #endif
@@ -127,6 +162,11 @@ void fragment() {
 	luz_propria += vec3(.62, .16, 1.9) * beira;
 #endif
 	vec3 v = normalize(CAMERA_POSITION_WORLD - v_p), q2 = n * n; Sup s = superficie(c.rgb, orm.b, orm.g, n, liso, v);
+#ifdef GEMA
+	bool lida = gema_cor.r < 0.; float fio = lida ? 0. : clamp(1.6 * min(c.r, min(c.g, c.b)), 0., 1.); // o que a cor pintada tem de branco é o fio das arestas
+	s.dif *= .07; s.f0 = mix(vec3(.0505 * gema_capa.z), c.rgb, orm.b); s.comp = 1. + s.f0 * (1. / (s.fab.x + s.fab.y) - 1.);
+	luz_propria = mix(pedraria(mat3(MODEL_MATRIX), v, lida ? c.rgb : gema_cor.rgb, lida ? gema_cor.g : 0., orm.b), c.rgb * 1.15, fio);
+#endif
 	vec3 luz = q2.x * (n.x > 0. ? sonda[0] : sonda[1]) + q2.y * (n.y > 0. ? sonda[2] : sonda[3]) + q2.z * (n.z > 0. ? sonda[4] : sonda[5]); luz *= clareia(luz) * g_amb.rgb;
 	vec3 r = normalize(mix(reflect(-v, n), n, s.rug * s.rug * s.rug * s.rug)); float nivel = max(0., 5. * s.rug * (2. - s.rug) - reflete.y);
 	vec3 rf = textureLod(t_reflexo, r, nivel).rgb; if (reflete.x > .003) { rf = mix(rf, textureLod(t_reflexo2, r, nivel).rgb, reflete.x); }
@@ -137,7 +177,17 @@ void fragment() {
 		o = o * (1. - .45 * f) + .45 * (br * f + (g_sol_d.w > 0. ? vec3(0.) : g_sol.rgb * min(6., .0000041 / (PI * dd * dd)) * .04 * max(0., dot(n, g_sol_d.xyz)) * sombra_mapa(v_p, liso)));
 	}
 #endif
+#ifdef GEMA
+	{ // verniz por cima da pedra
+		float rv = max(gema_capa.y, .0525), a2 = rv * rv * rv * rv, f = .04 + .96 * exp2((-5.55473 * s.nv - 6.98316) * s.nv); vec3 h = normalize(g_sol_d.xyz + v); float d = max(0., dot(n, h)), dd = d * d * (a2 - 1.) + 1.; vec3 br = textureLod(t_reflexo, reflect(-v, n), max(0., 5. * rv * (2. - rv) - reflete.y)).rgb * reflete.z;
+		o = o * (1. - gema_capa.x * f) + gema_capa.x * (br * f + (g_sol_d.w > 0. ? vec3(0.) : g_sol.rgb * min(6., a2 / (PI * dd * dd)) * .04 * max(0., dot(n, g_sol_d.xyz)) * sombra_mapa(v_p, liso)));
+	}
+#endif
+#ifdef GEMA
+	ALBEDO = saida_viva(o + luz_propria, visao.x > .5 ? 0. : -VERTEX.z);
+#else
 	ALBEDO = saida(o + luz_propria, visao.x > .5 ? 0. : -VERTEX.z);
+#endif
 #ifdef VIDRO
 	ALPHA = c.a;
 #endif

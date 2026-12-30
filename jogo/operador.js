@@ -22,6 +22,11 @@ export const ARMAS = [
   { id: 'awm', nome: 'L115A3', classe: 'Precisão', calibre: '.338', cad: 1.75, tiros: 5, som: 0.5, tiro: 'Atirar e ciclar', direita: 'eixo_giro', puxa: true, luneta: 7, lente: [-0.2955, 0.063, 0.0184], ocular: [-0.3005, 0.0184, 0.0238], capa: '#8a6bff', reticulo: 1 },
   { id: 'glock17', nome: 'Mutuca', classe: 'Pistola', calibre: '9 mm', pistola: true, cad: 0.13, tiros: 17, som: 1.4, atras: 0.34 },
 ];
+/** armas que são só pintura de outra no jogo do celular (godot/LEIAME.md): aqui servem para medir a pegada e gravar os movimentos */
+export const SKINS = [
+  { id: 'm4a1dragao', nome: 'M4A1 Dragão', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada' },
+  { id: 'm4a1esmeralda', nome: 'M4A1 Esmeralda', classe: 'Fuzil', calibre: '5,56 mm', cad: 0.085, auto: true, tiros: 30, som: 1, tiro: 'Rajada' },
+];
 /** o modelo sai com os nomes de osso que a Unity reconhece; aqui dentro eles são curtos */
 const OSSO = { Hips: 'hips', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head' }; for (const [l, s] of [['Left', 'L'], ['Right', 'R']]) for (const [a, b] of [['Shoulder', 'clavicle'], ['UpperArm', 'upperarm'], ['LowerArm', 'forearm'], ['Hand', 'hand'], ['UpperLeg', 'thigh'], ['LowerLeg', 'shin'], ['Foot', 'foot'], ['Toes', 'toes']]) OSSO[l + a] = `${b}_${s}`;
 /** uma metade do corpo: toca um clipe por vez, com passagem suave */

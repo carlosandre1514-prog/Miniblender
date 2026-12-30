@@ -11,6 +11,8 @@ import { Braco, gira, vezes } from './braco.js';
 /** o que cada arma tem de seu na mão de quem usa; as medidas saem do modelo (ferramentas/postura.ts) */
 export const MANEJO = {
   m4a1mk2: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
+  m4a1dragao: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
+  m4a1esmeralda: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
   scarl: { tipo: 'pente', retem: 'eixo_retem_ferrolho', solta: 'eixo_retem', apoio: [0.2, 0.3], abre: -0.07 },
   ump45: { tipo: 'pente', retem: 'eixo_retem_ferrolho', apoio: [0.215, 0.26], abre: -0.07 },
   ak47dragao: { tipo: 'pente', tomba: true, ferrolho: 'eixo_ferrolho', apoio: [0.235, 0.3] },
@@ -237,6 +239,8 @@ export const guarda = () => roteiro().em(0, 'L', 'lado', 0.22).em(0.06, 'coldre'
 /** quanto cada arma empurra: soleira para trás (m/s), cano para cima (graus/s) e tronco para trás (graus/s) */
 export const TRANCO = {
   m4a1mk2: [0.42, 42, 13],
+  m4a1dragao: [0.42, 42, 13],
+  m4a1esmeralda: [0.42, 42, 13],
   scarl: [0.46, 46, 15],
   ump45: [0.4, 38, 12],
   mp5a3: [0.28, 26, 8],

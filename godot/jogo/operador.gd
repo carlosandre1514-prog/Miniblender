@@ -4,7 +4,7 @@ extends Node3D
 # Uma pose é a soma de alguns quadros gravados com pesos que somam 1. A mão esquerda termina presa à arma por dois ossos.
 signal aviso(o: String, a: Variant, b: Variant)
 
-const TRANCO := {m4a1mk2 = [0.42, 42, 13], scarl = [0.46, 46, 15], ump45 = [0.4, 38, 12], mp5a3 = [0.28, 26, 8], ak47dragao = [0.58, 62, 20], akcristal = [0.58, 62, 20], akm = [0.58, 62, 20], parafal = [0.78, 82, 27], awm = [1.5, 150, 62], rem870 = [1.4, 165, 60], puma = [0.75, 95, 28], glock17 = [0.4, 150, 7]}
+const TRANCO := {m4a1mk2 = [0.42, 42, 13], m4a1dragao = [0.42, 42, 13], m4a1esmeralda = [0.42, 42, 13], scarl = [0.46, 46, 15], ump45 = [0.4, 38, 12], mp5a3 = [0.28, 26, 8], ak47dragao = [0.58, 62, 20], akcristal = [0.58, 62, 20], akm = [0.58, 62, 20], parafal = [0.78, 82, 27], awm = [1.5, 150, 62], rem870 = [1.4, 165, 60], puma = [0.75, 95, 28], glock17 = [0.4, 150, 7]}
 const MOLA0 := [30.0, 24.0, 16.0] # as molas em que os números de cima foram medidos
 const MOLA := [38.0, 30.0, 21.0] # as do jogo: mesmo tamanho de tranco, volta mais seca
 const FASE := {"Andar com arma": 0.2, "Andar mirando": 0.19, "Correr com arma": 0.33}
@@ -231,6 +231,8 @@ func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
 	for m in a.mats:
 		_veste(m, m.get_meta("tex"))
 		m.set_shader_parameter("claro", info.get("claro", 1.15))
+		m.set_shader_parameter("folhas", nv.folhas) # quanto o cristal e a pedra lapidada gastam da placa
+		m.set_shader_parameter("rebates", nv.rebates)
 	if info.get("cristal", false) and a.novo: # o pente novo tem materiais só dele: nasce aos poucos, em lascas
 		var o: MeshInstance3D = a.novo.get_child(0)
 		for i in o.mesh.get_surface_count():

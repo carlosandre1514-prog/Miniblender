@@ -2,6 +2,7 @@
 // node ferramentas/cristal.mjs arma.json pasta-das-texturas saida.glb NOME --lado 2048 [--tri 1] [--erro 0.004] [--verniz 1]
 //   a pasta tem cor_<lado>.ktx2, orm_<lado>.ktx2, luz_<lado>.ktx2 e normal.ktx2
 // O que é cristal sai num material à parte (NOME_CRISTAL): é nele que o jogo põe a energia por dentro; o resto é NOME_PEDRA.
+// Nas armas com pedra lapidada (arma.json com "gema") os dois são NOME_GEMA, que o jogo acende por dentro, e NOME_METAL.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { unzlibSync } from 'fflate';
 import { dieta } from './dieta.mjs';
@@ -76,6 +77,8 @@ for (const f of [`cor_${o.lado}`, `orm_${o.lado}`, `luz_${o.lado}`, 'normal']) {
   J.images.push({ mimeType: 'image/ktx2', bufferView: vista(new Uint8Array(readFileSync(`${pasta}/${f}.ktx2`))) });
   J.textures.push({ sampler: 0, extensions: { KHR_texture_basisu: { source: J.images.length - 1 } } });
 }
+const lapidada = !!F.gema,
+  vidrada = (p) => (lapidada ? !!p.gema : p.tem.some((t) => VIDRO.test(t)));
 const base = {
   pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 1 } },
   occlusionTexture: { index: 1 },
@@ -86,11 +89,11 @@ const base = {
 const forca = { KHR_materials_emissive_strength: { emissiveStrength: F.brilho } };
 J.materials.push(
   {
-    name: NOME + '_CRISTAL',
+    name: NOME + (lapidada ? '_GEMA' : '_CRISTAL'),
     ...base,
     extensions: { ...forca, ...(o.verniz ? { KHR_materials_clearcoat: { clearcoatFactor: 0.45, clearcoatRoughnessFactor: 0.04 } } : {}) },
   },
-  { name: NOME + '_PEDRA', ...base, extensions: forca },
+  { name: NOME + (lapidada ? '_METAL' : '_PEDRA'), ...base, extensions: forca },
 );
 if (o.verniz) J.extensionsUsed.push('KHR_materials_clearcoat');
 
@@ -140,7 +143,7 @@ for (const q of F.nos) {
   ]) {
     // o que não tem cristal nenhum fica num pedaço só
     const X = [];
-    for (const p of q.pecas) if (p.tem.some((t) => VIDRO.test(t)) === vidro) for (let i = p.i; i < p.i + p.n; i++) X.push(I[i]);
+    for (const p of q.pecas) if (vidrada(p) === vidro) for (let i = p.i; i < p.i + p.n; i++) X.push(I[i]);
     if (X.length)
       primitives.push({ attributes: { ...attributes }, indices: acessor(Uint32Array.from(X), 'SCALAR', X.length, 0), material });
   }

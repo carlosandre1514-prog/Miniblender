@@ -248,6 +248,9 @@ func _armas() -> void:
 		var id := arq.trim_prefix("arma_").trim_suffix(".json")
 		bruto = FileAccess.get_file_as_bytes(S + "arma_%s.bin" % id)
 		var J: Dictionary = json(arq)
+		# a pedra e a mira viva são as que a ferramenta exportou para o estande da arma
+		var pac := ProjectSettings.globalize_path("res://").path_join("../vitrine/dados/%s/arma.json" % id)
+		var pacote: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(pac)) if FileAccess.file_exists(pac) else {}
 		var nos := []
 		var lugar := []
 		var mats := {}
@@ -272,7 +275,7 @@ func _armas() -> void:
 					var info: Dictionary = T["%s/%s" % [id, k]]
 					if not mats.has(k):
 						var sm := ShaderMaterial.new()
-						sm.shader = load("res://luz/%s.gdshader" % ("cristal" if J.info.get("cristal", false) else "arma_brilho" if info.emite else "arma"))
+						sm.shader = load("res://luz/%s.gdshader" % ("cristal" if J.info.get("cristal", false) else "gema" if k.ends_with("_GEMA") else "arma_brilho" if info.emite else "arma"))
 						sm.resource_name = k
 						sm.set_meta("tex", info)
 						if info.emite:
@@ -280,6 +283,12 @@ func _armas() -> void:
 							sm.set_shader_parameter("emite", Vector3(f, f, f))
 						if J.info.get("cristal", false):
 							sm.set_shader_parameter("pedra", 0.0 if k.ends_with("_CRISTAL") else 1.0)
+						if k.ends_with("_GEMA"):
+							var g: Dictionary = pacote.gema
+							var c := Color(g.cor).srgb_to_linear() if g.has("cor") else Color(-1, g.get("cheia", 0.0), 0)
+							sm.set_shader_parameter("gema", Vector4(g.tam * 1.25, g.luz * (0.8 if g.has("cor") else 0.57), g.ambiente * 0.15, g.ior)) # ao ar livre a pedra pede menos luz própria do que na gruta do estande
+							sm.set_shader_parameter("gema_cor", Vector4(c.r, c.g, c.b, 0))
+							sm.set_shader_parameter("gema_capa", Vector4(g.capa, g.capaAspera, g.espelho, 0))
 						mats[k] = sm
 					var S0 := []
 					for m in por[k]:
@@ -299,7 +308,7 @@ func _armas() -> void:
 		empacota(nos[0], "arma_%s.scn" % id)
 		J.info.nome = NOMES.get(id, J.info.nome)
 		var f := FileAccess.open(D + "mov/arma_%s.json" % id, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"info": J.info, "cabo": J.cabo, "vivas": J.vivas, "olho": J.olho, "M": J.M}))
+		f.store_string(JSON.stringify({"info": J.info, "cabo": J.cabo, "vivas": J.vivas, "olho": J.olho, "M": J.M}.merged({"optica": pacote.optica} if pacote.has("optica") else {})))
 		f.close()
 
 # ---------- movimentos ----------

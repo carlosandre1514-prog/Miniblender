@@ -3,7 +3,7 @@
  * alcançou e cotovelo que pulou de um lado para o outro.
  *   node ferramentas/manejo.ts [armas] [ação, ou mira]
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as Maos from '../jogo/acoes.js';
 import { gira, LIMITES, vezes } from '../jogo/braco.js';
 import { contra, euler, OLHAR } from '../jogo/corpo.js';
@@ -40,13 +40,20 @@ const TIRO: Record<string, string> = { rem870: 'Atirar e bombear', puma: 'Atirar
   EIXOS: Record<string, V> = { eixo_dobra_alavanca: [0, 1, 0], eixo_manopla: [1, 0, 0] },
   DT = 1 / 60;
 
+/** a malha de jogo da arma; as skins, que o jogo da web não leva, vêm da pasta do modelo */
+const malha = (id: string) => {
+  const de = (p: string) => new URL(`../${p}`, import.meta.url).pathname,
+    f = de(`jogo/dados/${id}.glb`);
+  return existsSync(f) ? f : de(`modelos/${id}/${id.replace('m4a1', 'm4a1_').toUpperCase()}_jogo.glb`);
+};
+
 /** os clipes de uma arma: lugar e giro de cada peça, na arma, em cada instante */
 class Clipes {
   private g: any;
   private rep = new Map<string, No>();
   static async abre(id: string) {
     const c = new Clipes();
-    c.g = await Glb.open(new URL(`../jogo/dados/${id}.glb`, import.meta.url).pathname);
+    c.g = await Glb.open(malha(id));
     for (const n of c.g.nodes) c.rep.set(n.name, { p: n.translation ?? [0, 0, 0], q: n.rotation ?? [0, 0, 0, 1] });
     return c;
   }

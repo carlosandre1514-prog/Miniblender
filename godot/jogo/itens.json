@@ -789,6 +789,22 @@
    "modelo": "ak47dragao"
   },
   {
+   "id": "esmeralda",
+   "nome": "Esmeralda",
+   "preco": 0,
+   "raro": "lendario",
+   "arma": "m4a1mk2",
+   "modelo": "m4a1esmeralda"
+  },
+  {
+   "id": "dragao",
+   "nome": "Dragão",
+   "preco": 0,
+   "raro": "lendario",
+   "arma": "m4a1mk2",
+   "modelo": "m4a1dragao"
+  },
+  {
    "id": "zarcao",
    "nome": "Zarcão",
    "preco": 400,
