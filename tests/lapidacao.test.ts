@@ -1,0 +1,193 @@
+import { describe, expect, test } from 'vitest';
+import { cdt, gemcut } from '../src/kernel/gemcut.ts';
+import { buildShader } from '../src/material/shader.ts';
+import { mat } from '../src/material/spec.ts';
+import '../src/runtime/chain.ts';
+import { inspect, solid } from './ajuda.ts';
+
+const roda = (n: number, r: number, a0 = 0) =>
+    Array.from({ length: n }, (_, i) => [r * Math.cos(a0 + (i / n) * Math.PI * 2), r * Math.sin(a0 + (i / n) * Math.PI * 2)]),
+  area = (n: number, r: number) => (n / 2) * r * r * Math.sin((2 * Math.PI) / n);
+
+describe('triangulação com arestas obrigatórias', () => {
+  test('cobre o contorno, no sentido certo, e respeita as arestas pedidas', () => {
+    const P = [...roda(9, 10), [1, 2], [-3, 1], [2, -4], [-2, -3], [4, 3]],
+      must: [number, number][] = [
+        [0, 4],
+        [10, 11],
+        [11, 12],
+        [9, 13],
+      ],
+      T = cdt(P, must),
+      lado = new Set(T.flatMap(([a, b, c]) => [a + ',' + b, b + ',' + a, b + ',' + c, c + ',' + b, c + ',' + a, a + ',' + c]));
+    let soma = 0;
+    for (const [a, b, c] of T) {
+      const s = ((P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0])) / 2;
+      expect(s).toBeGreaterThan(0);
+      soma += s;
+    }
+    expect(soma).toBeCloseTo(area(9, 10), 6);
+    for (const [a, b] of must) expect(lado.has(a + ',' + b), `${a}-${b}`).toBe(true);
+  });
+});
+
+describe('pedra lapidada', () => {
+  test('placa com parede e assento tem o volume exato', () => {
+    solid(gemcut(roda(8, 10), [], { wall: 2 }), { vol: area(8, 10) * 2, tol: 1e-6, euler: 2 });
+    solid(gemcut(roda(8, 10), [], { wall: 2, sink: 1 }), { vol: area(8, 10) * 3, tol: 1e-6, euler: 2 });
+  });
+  test('as arestas dadas viram o cume, na altura pedida', () => {
+    const base = [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      cume = base.map((p) => [p, [5, 5, 4]]);
+    const m = gemcut(base, cume);
+    solid(m, { vol: 400 / 3, tol: 1e-6, euler: 2 });
+    expect(m.bounds().max[2]).toBeCloseTo(4, 6);
+    // sem altura, ela sobe conforme a distância até a borda, e o teto segura as peças largas
+    const livre = base.map((p) => [p, [5, 5]]);
+    expect(gemcut(base, livre, { rise: 0.6 }).bounds().max[2]).toBeCloseTo(3, 6);
+    expect(gemcut(base, livre, { rise: 0.6, top: 1 }).bounds().max[2]).toBeCloseTo(1 - Math.exp(-3), 6);
+  });
+  test('lâmina de dois lados é o reflexo dela mesma', () => {
+    const m = gemcut(
+        [
+          [-10, 0],
+          [0, -3],
+          [10, 0],
+          [0, 3],
+        ],
+        [
+          [
+            [-10, 0],
+            [0, 0, 2],
+            [10, 0],
+          ],
+        ],
+        { wall: 0.6, back: 'twin' },
+      ),
+      b = m.bounds();
+    solid(m, { vol: 80, tol: 1e-6, euler: 2 });
+    expect([b.min[2], b.max[2]].map((z) => +z.toFixed(6))).toEqual([-1.4, 2]);
+  });
+  test('buraco atravessa a peça, e sem costas ela fica aberta só na borda', () => {
+    solid(gemcut(roda(8, 10), [], { wall: 2, holes: [roda(8, 4)] }), { vol: (area(8, 10) - area(8, 4)) * 2, tol: 1e-6, euler: 0 });
+    const q = inspect(gemcut(roda(8, 10), [], { wall: 2, back: 'none' }));
+    expect([q.open, q.flipped, q.nonManifold, q.degenerate]).toEqual([8, 0, 0, 0]);
+  });
+  test('contorno curvo com passo vira círculo; quinas vivas continuam vivas', () => {
+    solid(gemcut(roda(12, 10), [], { wall: 2, step: 0.6 }), { vol: Math.PI * 200, tol: 0.004, euler: 2 });
+    const folha = gemcut(
+      [
+        [-12, 0],
+        [-4, -4],
+        [4, -4],
+        [12, 0],
+        [4, 4],
+        [-4, 4],
+      ],
+      [
+        [
+          [-12, 0],
+          [-4, 0, 3],
+          [4, 0, 3],
+          [12, 0],
+        ],
+      ],
+      { wall: 0.8, sink: 0.5, step: 0.7 },
+    );
+    solid(folha, { euler: 2 });
+    expect(folha.bounds().max[0]).toBeCloseTo(12, 6);
+  });
+  test('as máscaras contam a distância até a borda e até a aresta', () => {
+    const m = gemcut(
+        roda(8, 10),
+        [
+          [
+            [-5, 0, 4],
+            [5, 0, 4],
+          ],
+        ],
+        { wall: 1, sink: 0.5 },
+      ),
+      { rim, ridge } = m.attrs;
+    let cume = 0;
+    for (let i = 0; i < m.nV; i++) {
+      const z = m.P[3 * i + 2],
+        [x, y] = [m.P[3 * i], m.P[3 * i + 1]];
+      if (z > 3.999) {
+        cume++;
+        expect(ridge.data[i]).toBeLessThan(1e-6);
+        expect(rim.data[i]).toBeGreaterThan(4);
+      } else if (z > 0.99) {
+        const d = Math.hypot(Math.max(0, Math.abs(x) - 5), y);
+        expect(ridge.data[i]).toBeCloseTo(d, 4);
+      } else expect(rim.data[i]).toBeLessThan(0);
+    }
+    expect(cume).toBeGreaterThanOrEqual(2);
+  });
+  test('assenta num chão torto', () => {
+    const chao = (x: number, y: number) => 0.1 * x + 0.05 * y,
+      m = gemcut(roda(8, 10), [], { wall: 2, sink: 0.5, on: chao });
+    solid(m, { vol: area(8, 10) * 2.5, tol: 1e-6, euler: 2 });
+    for (let i = 0; i < m.nV; i++) {
+      const h = m.P[3 * i + 2] - chao(m.P[3 * i], m.P[3 * i + 1]);
+      expect(Math.min(Math.abs(h - 2), Math.abs(h + 0.5))).toBeLessThan(1e-5);
+    }
+  });
+  test('erro diz o que está errado', () => {
+    expect(() =>
+      gemcut([
+        [0, 0],
+        [1, 1],
+      ]),
+    ).toThrow(/3 pontos/);
+    expect(() =>
+      gemcut(roda(8, 10), [
+        [
+          [0, 0, 2],
+          [14, 0, 2],
+        ],
+      ]),
+    ).toThrow(/sai do contorno/);
+    const cruz = [
+      [
+        [-5, 0, 2],
+        [5, 0, 2],
+      ],
+      [
+        [1, -5, 2],
+        [1, 5, 2],
+      ],
+    ];
+    expect(() => gemcut(roda(8, 10), cruz)).toThrow(/se cruzam em \(1\.0, 0\.0\)/);
+    // com o ponto em comum, as duas convivem
+    const junta = [
+      [
+        [-5, 0, 2],
+        [1, 0, 3],
+        [5, 0, 2],
+      ],
+      [
+        [1, -5, 2],
+        [1, 0, 3],
+        [1, 5, 2],
+      ],
+    ];
+    solid(gemcut(roda(8, 10), junta, { wall: 1 }), { euler: 2 });
+  });
+});
+
+describe('material da pedra', () => {
+  test('usa o desenho da lapidação e avisa o motor de que brilha por dentro', () => {
+    const j = mat('jewel', { color: '#0fc92a' }),
+      b = buildShader(j.spec, ['rim', 'ridge']);
+    expect(JSON.stringify(b)).toMatch(/gmTraca/);
+    expect((j.spec as any).phys?.gem ?? JSON.stringify(b).match(/"gem":0?\.35/)).toBeTruthy();
+    // a mesma pedra sem as máscaras também compila
+    expect(() => buildShader(j.spec, [])).not.toThrow();
+  });
+});

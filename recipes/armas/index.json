@@ -54,6 +54,12 @@
     "note": "Edição especial preta e ouro · dragão em relevo 3D dos dois lados · 880 mm · 30 tiros"
   },
   {
+    "id": "m4a1esmeralda",
+    "name": "M4A1 Esmeralda",
+    "tipo": "Fuzis",
+    "note": "Edição especial preta e prata · esmeraldas lapidadas, mira holográfica e vapor frio · 869 mm · 30 tiros"
+  },
+  {
     "id": "puma",
     "name": "Boiadeira",
     "tipo": "Fuzis",

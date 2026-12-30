@@ -184,56 +184,56 @@
       "nome": "Marimbondo",
       "receita": "recipes/armas/marimbondo.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "095ff6bbb0df2340d02aee2b0505301a429b4e3a27a293754978b6afce5fd2f3"
+      "mudou": "2026-12-30",
+      "receita_sha256": "49aaea47b821086f07aa363bd484894ccc6c70731842178d7a9263a76a23a71b"
     },
     {
       "serie": "FB-26-024",
       "nome": "Queixada",
       "receita": "recipes/armas/queixada.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "68425347ff4b0fd3f6ff6306982b776c47a1fbd67089b57b107d836aadf1d040"
+      "mudou": "2026-12-30",
+      "receita_sha256": "96ba6f41873648043bf134927b8285a213cc21b9baf45e367ddae8e28ca97731"
     },
     {
       "serie": "FB-26-025",
       "nome": "Lacraia",
       "receita": "recipes/armas/lacraia.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "b18b2e607cd05be019be49c02245f4d28bc3cdb12c7a8c746d744254d26db539"
+      "mudou": "2026-12-30",
+      "receita_sha256": "78a57642f7f10ee9ecb00e9ca3809f67111a713b79a0b8c323744dd09788dce0"
     },
     {
       "serie": "FB-26-026",
       "nome": "Agreste",
       "receita": "recipes/armas/agreste.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "f73869343ef334f522faf3c1efdcdc4df931c0e5467b74b88eec272fdc821d6b"
+      "mudou": "2026-12-30",
+      "receita_sha256": "e4f05b94b3974d8365eac826e97684006a6e286818adeea6ebffda90f781cdec"
     },
     {
       "serie": "FB-26-027",
       "nome": "Motosserra",
       "receita": "recipes/armas/motosserra.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "ebb377700f5d108a78e5a878b4c4571b7b7078378fea4a765b1106edc6faa122"
+      "mudou": "2026-12-30",
+      "receita_sha256": "c2bdd1ee359f2968ee25a78426f7568a01cab16d2167ddee1fe1bb12ae475050"
     },
     {
       "serie": "FB-26-028",
       "nome": "Caatinga",
       "receita": "recipes/armas/caatinga.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "dd12c1d748c1369272d7ebd9d1b1ca465d2d1a0743b7aeaa3e51a728792eba23"
+      "mudou": "2026-12-30",
+      "receita_sha256": "1b841eb8ee616e43e517536e064fa571d215a4b3daef62f76d2e3413046e1d03"
     },
     {
       "serie": "FB-26-029",
       "nome": "Tatu",
       "receita": "recipes/armas/tatu.js",
       "registrada": "2026-12-28",
-      "mudou": "2026-12-28",
-      "receita_sha256": "cf53e864c35efacddaa07e6b09300530abaa70f74d87c700ccfae3c121c4593c"
+      "mudou": "2026-12-30",
+      "receita_sha256": "bbacaa4de12476c4444725eed01cac3a1815f3a94430abc491003e7c9fe11509"
     },
     {
       "serie": "FB-26-030",
@@ -242,6 +242,14 @@
       "registrada": "2026-12-28",
       "mudou": "2026-12-28",
       "receita_sha256": "ea1d779d78e4bad444175a02be1bc03f863d3e4f625ef3da9a2254e0ce7a0a85"
+    },
+    {
+      "serie": "FB-26-031",
+      "nome": "M4A1 Esmeralda",
+      "receita": "recipes/armas/m4a1esmeralda.js",
+      "registrada": "2026-12-30",
+      "mudou": "2026-12-30",
+      "receita_sha256": "3b7ebe45f7b8d8175dd61d96286e1439aa2ada9c7a3ca8d499b021138c1e2ebc"
     }
   ]
 }

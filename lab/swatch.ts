@@ -79,7 +79,8 @@ w.make = async (ids: string[]) => {
     const d = LAYERS[id],
       fx = d.cat === 'Efeito',
       clear = !!m0(id).spec.phys.transmission,
-      m = fx ? mat('paint', { color: '#8fa39c' }).layer(id) : mat(id),
+      // na bolinha, a faceta de uma pedra de anel viraria chuvisco
+      m = fx ? mat('paint', { color: '#8fa39c' }).layer(id) : mat(id, id === 'jewel' ? { size: 0.022 } : {}),
       g = fx ? geo.cube : geo.ball,
       a = as.ensure({ key: id, geo: g, mats: g.groups.map(() => m.spec), scale: 1 }),
       me = new THREE.Mesh(a.geometry, a.materials);

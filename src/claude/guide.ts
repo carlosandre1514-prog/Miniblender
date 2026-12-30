@@ -1,6 +1,8 @@
 /** Manual que o Claude lê para modelar na Forja. Todo bloco de código daqui é executado nos testes. */
 import { LAYERS } from '../material/library.ts';
 import { LIB_DOC } from '../material/glsl.ts';
+import { FX_KINDS, FX_MASTER } from '../fx/engine.ts';
+import { FX_PRESETS } from '../fx/presets.ts';
 
 const GERAL = `# Forja Game 3D: como modelar
 
@@ -124,7 +126,20 @@ add('Casco', casco, mat('wornpaint', { color: '#2f6b7a', amount: 0.3 }));
 \`\`\`
 
 Superfície livre: gridSurface(nu, nv, (i,j)=>[x,y,z], {wrapU,wrapV}) · hull(...malhas ou pontos) casca convexa · superLoop(rx,ry,exp,n) contorno
-Relevo ornamental: relief({w,h,x,y,dx,dy,mask,height},{at:(x,y,h,borda)=>[x,y,z], back}) faz malha de contorno liso a partir de um mapa de altura com máscara (0–1). Assente-o na peça com bvhOf(malha).raycast(origem,direção): o ponto de borda fica 0,06 mm abaixo da superfície, o resto em superfície+h. Depois .shade(75) e decimate. reliefMaps('dragao') traz o dragão pronto; exemplo completo em ak47dragao.`;
+Relevo ornamental: relief({w,h,x,y,dx,dy,mask,height},{at:(x,y,h,borda)=>[x,y,z], back}) faz malha de contorno liso a partir de um mapa de altura com máscara (0–1). Assente-o na peça com bvhOf(malha).raycast(origem,direção): o ponto de borda fica 0,06 mm abaixo da superfície, o resto em superfície+h. Depois .shade(75) e decimate. reliefMaps('dragao') traz o dragão pronto; exemplo completo em ak47dragao.
+
+Joia, lâmina, garra e placa facetada: gemcut(contorno, [arestas], {wall, sink, rise, top, step, back, holes, on}) em milímetros, deitada no plano xy e virada para +z; depois .scale(0.001). contorno = [[x,y],…]; cada aresta é uma linha [[x,y,altura],…] que vira quina viva e pode nascer num canto ou no meio de um lado. Sem a altura, sobe rise por milímetro até a borda, com o teto top. Arestas que se cruzam precisam de um ponto em comum.
+wall = parede reta na borda (afina nas pontas agudas) · sink = quanto entra na peça de baixo · step = contorno e arestas curvos, um ponto a cada tantos milímetros · back:'twin' repete as facetas atrás, como lâmina de dois gumes · on:(x,y)=>z assenta num chão torto.
+
+\`\`\`js
+// esmeralda em gota no engaste de metal, e um espinho de dois gumes
+const gota = [[0, -14], [9, 1], [6, 9], [-6, 9], [-9, 1]], alto = [0, 1, 6];
+const pedra = gemcut(gota, gota.map((p) => [p, alto]), { wall: 0.8, sink: 1 }).scale(0.001);
+const engaste = gemcut(gota.map(([x, y]) => [x * 1.3, y * 1.25]), [], { wall: 1.6, holes: [gota.map(([x, y]) => [x * 0.96, y * 0.96])] }).scale(0.001);
+add('Engaste', engaste, mat('steel'), { at: [0, 0.0175, 0] });
+add('Esmeralda', pedra, mat('jewel', { color: '#0fc92a', size: 0.005 }), { at: [0, 0.0175, 0.0008] });
+add('Espinho', gemcut([[-4, 0], [-3, 14], [6, 34], [4, 12], [3, 0]], [[[0, 0, 2.4], [1, 14, 2], [6, 34]]], { wall: 0.5, back: 'twin', step: 1.5 }).scale(0.001), mat('steel', { color: '#c9ced6' }), { at: [0.03, 0, 0] });
+\`\`\``;
 
 const MALHA = `# Modificar malhas
 
@@ -261,6 +276,7 @@ add('Caixote', box(0.4, 0.4, 0.4).bevel(0.006), madeiraVelha, { at: [0.45, 0.2, 
 add('Sino', lathe(smooth2([[0.13, 0], [0.12, 0.01], [0.095, 0.06], [0.08, 0.13], [0.05, 0.17], [0, 0.18]], 8), { thickness: 0.006, segments: 96 }), bronzeAntigo, { at: [-0.42, 0, 0] });
 add('Vidro', sphere(0.08, { seg: 20 }), rotulo, { at: [-0.42, 0.08, 0.28] });
 \`\`\`
+Pedra preciosa: jewel com color no tom da pedra (esmeralda '#0fc92a', rubi '#d0102a', safira '#1238d8', ametista '#7a22d0') e size = tamanho das facetas de dentro. Ela já traz os rebates espelhados; modele-a com gemcut ou chisel, que as arestas ganham o fio claro.
 Dicas: rugosidade varia mais o realismo que a cor. Vidro fica melhor com parede (thickness no lathe) e com algo atrás. Metal precisa de forma e de contraste no ambiente. Pele, cera, folha, leite e mármore pedem subsurface. Cores reais quase nunca são puras: baixe a saturação.`;
 
 const bases = () => { const by: Record<string, string[]> = {}; for (const l of Object.values(LAYERS)) if (l.cat !== 'Efeito') (by[l.cat] ??= []).push(l.id); return Object.entries(by).map(([k, v]) => `${k}: ${v.join(' ')}`).join(' · '); };
@@ -343,6 +359,28 @@ Olhe as quatro vistas e responda, uma a uma. O que falhar, corrija e renderize d
 9. O que um especialista nesse objeto diria que está errado ou faltando?
 Use ver com foco nas áreas suspeitas (foco:['Peça']) e modo 'argila' para julgar só a forma, 'normais' para o relevo.`;
 
+const EFEITOS = () => `# Efeitos e sons
+
+efeito(nome, 'modelo pronto') · efeito(nome, { modelo, ...mudanças }) · efeito(nome, { camadas: [{ tipo, … }], … }) cria do zero. som(nome, 'modelo' | {modelo, …}) e kitArma('ak47' | 'm4a1' | …) põem tiro, cápsula, sons e recarga de uma arma de uma vez.
+Onde: peca:'Nome' acompanha a peça · em:[x,y,z] ou '+y' · dir:[x,y,z]. Quando: continuo:true não para nunca (segundos = ciclo sem emenda) · quando:['tiro'] espera um sinal das animações (tiro, capsula, carregador_trava, carregador_cai…) ou o nome de outro efeito.
+No efeito inteiro: ${FX_MASTER.map((c) => c.k).join(', ')}.
+
+Modelos: ${FX_PRESETS.map((p) => p.id).join(' ')}
+
+Camadas (tipo: controles):
+${Object.values(FX_KINDS).map((k) => `- ${k.id} (${k.note}): ${k.ctl.map((c) => c.k).join(', ')}`).join('\n')}
+
+Aura é vapor em volume: pecas = de onde sai; altura = até onde vai; fios 0 névoa, 1 só fiapos; velocidade baixa (0,03 a 0,06) parece ar frio; opacidade é a densidade, comece em 0,4. Uma aura por modelo basta: é a camada mais cara.
+
+\`\`\`js
+add('Gema', gemcut([[0, -20], [14, 0], [0, 26], [-14, 0]], [[[0, -20], [0, 0, 9], [0, 26]], [[-14, 0], [0, 0, 9], [14, 0]]], { wall: 1, back: 'twin' }).scale(0.001), mat('jewel', { color: '#0fc92a' }), { at: [0, 0.02, 0] });
+efeito('Vapor frio', { continuo: true, segundos: 8, camadas: [
+  { tipo: 'aura', pecas: ['Gema'], altura: 0.06, escala: 0.02, fios: 0.85, detalhe: 0.8, velocidade: 0.04, inclina: 0, cor: '#08c81c', cor2: '#8dff72', opacidade: 0.4 },
+  { tipo: 'luz', cor: '#18e02e', brilho: 0.02, raio: 0.05, curva: 'pulso' },
+] });
+efeito('Estalo', { modelo: 'impacto_cristal', tinta: '#19e83a', quando: ['tiro'] });
+\`\`\``;
+
 const EDITAR = `# Mexer no que já existe
 
 A receita é a fonte. Para mudar o modelo, troque trechos com receita_trocar (texto exato, uma ocorrência) ou reescreva com receita_escrever.
@@ -377,6 +415,7 @@ const T: Record<string, [string, () => string]> = {
   pessoas: ['corpo humano, rosto, poses, cabelo, roupa', () => PESSOAS],
   criaturas: ['monstros humanoides: espécies, corpo, peças, pele, esqueleto e movimentos', () => CRIATURAS],
   cena: ['luz, câmera, acabamento', () => CENA],
+  efeitos: ['fogo, fumaça, brilho, aura de vapor, sons e o sinal que dispara cada um', EFEITOS],
   editar: ['mudar modelos prontos e usar executar', () => EDITAR],
   critica: ['lista para revisar o render', () => CRITICA],
 };

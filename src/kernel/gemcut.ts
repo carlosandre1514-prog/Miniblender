@@ -83,7 +83,12 @@ export function cdt(P: ArrayLike<number>[], must: [number, number][]): number[][
   }
   const has = (a: number, b: number) => T.some((t) => t.includes(a) && t.includes(b)),
     cut = (a: number, b: number, c: number, d: number) =>
-      a !== c && a !== d && b !== c && b !== d && cross(Q[a], Q[b], Q[c]) * cross(Q[a], Q[b], Q[d]) < 0 && cross(Q[c], Q[d], Q[a]) * cross(Q[c], Q[d], Q[b]) < 0,
+      a !== c &&
+      a !== d &&
+      b !== c &&
+      b !== d &&
+      cross(Q[a], Q[b], Q[c]) * cross(Q[a], Q[b], Q[d]) < 0 &&
+      cross(Q[c], Q[d], Q[a]) * cross(Q[c], Q[d], Q[b]) < 0,
     fixed = new Set(must.flatMap(([a, b]) => [a + ',' + b, b + ',' + a])),
     /** troca a diagonal comum a dois triângulos vizinhos, se o quadrilátero for convexo */
     flip = (a: number, b: number) => {
@@ -270,7 +275,13 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
       const k = near(p[0], p[1]);
       return k >= 0 && !kind[k] ? ([P[k][0], P[k][1], lift[k] + wall] as P3) : p;
     });
-    if (step && G.length > 2) G = bend(G, G.map((p, i) => i > 0 && i < G.length - 1 && Math.abs(turn(G[i - 1], p, G[i + 1])) > 0.58), step, false).G;
+    if (step && G.length > 2)
+      G = bend(
+        G,
+        G.map((p, i) => i > 0 && i < G.length - 1 && Math.abs(turn(G[i - 1], p, G[i + 1])) > 0.58),
+        step,
+        false,
+      ).G;
     const ids = G.map((p) => {
       const k = near(p[0], p[1]);
       if (k >= 0) return k;
@@ -291,15 +302,44 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
     for (let j = 1; j < 12; j++) {
       const x = lerp(P[a][0], P[b][0], j / 12),
         y = lerp(P[a][1], P[b][1], j / 12);
-      if (!loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i))
+      if (
+        !loops.every(
+          (L, i) =>
+            inside(
+              L.map((v) => P[v]),
+              x,
+              y,
+            ) === !i,
+        )
+      )
         throw new Error(
           `gemcut: a aresta de (${P[a][0].toFixed(1)}, ${P[a][1].toFixed(1)}) a (${P[b][0].toFixed(1)}, ${P[b][1].toFixed(1)}) sai do contorno perto de (${x.toFixed(1)}, ${y.toFixed(1)}).`,
         );
     }
+  // duas arestas que se cruzam sem um ponto em comum não podem existir juntas: uma sumiria sem aviso
+  crests.forEach(([a, b], i) => {
+    for (const [c, d] of crests.slice(i + 1)) {
+      if (a === c || a === d || b === c || b === d) continue;
+      const s = cross(P[c], P[d], P[a]),
+        t = cross(P[c], P[d], P[b]);
+      if (s * t >= 0 || cross(P[a], P[b], P[c]) * cross(P[a], P[b], P[d]) >= 0) continue;
+      const k = s / (s - t);
+      throw new Error(
+        `gemcut: duas arestas se cruzam em (${lerp(P[a][0], P[b][0], k).toFixed(1)}, ${lerp(P[a][1], P[b][1], k).toFixed(1)}). Ponha esse ponto nas duas.`,
+      );
+    }
+  });
   const T = cdt(P, must).filter((t) => {
       const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
         y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
-      return loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i);
+      return loops.every(
+        (L, i) =>
+          inside(
+            L.map((v) => P[v]),
+            x,
+            y,
+          ) === !i,
+      );
     }),
     X: number[] = [],
     F: number[][] = [],
@@ -383,11 +423,24 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
   } else if (o.back !== 'none') {
     // o fundo só usa os pontos da borda, para não furar o chão
     const E: number[][] = [],
-      rimOnly = cdt(P.filter((_, i) => !kind[i]), rims.map(([a, b]) => [a, b] as [number, number]));
+      rimOnly = cdt(
+        P.filter((_, i) => !kind[i]),
+        rims.map(([a, b]) => [a, b] as [number, number]),
+      );
     for (const t of rimOnly) {
       const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
         y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
-      if (loops.every((L, i) => inside(L.map((v) => P[v]), x, y) === !i)) E.push(t);
+      if (
+        loops.every(
+          (L, i) =>
+            inside(
+              L.map((v) => P[v]),
+              x,
+              y,
+            ) === !i,
+        )
+      )
+        E.push(t);
     }
     for (const [a, b, c] of E) F.push([down[a], down[c], down[b]]);
   }
