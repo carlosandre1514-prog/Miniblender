@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { LAYERS, MICRO, type Micro, type Phys } from '../material/library.ts';
-import type { MatSpec } from '../material/spec.ts';
+import { gemOf, type GemLook, type MatSpec } from '../material/spec.ts';
 import type { TexSet } from '../material/baker.ts';
 import { FX_LIGHTS, type FxLights, fxLights } from '../fx/lights.ts';
-import { GEMA_APPLY, GEMA_PARS, GEMA_VERT } from './gema.ts';
+import { GEMA_APPLY, GEMA_PARS, GEMA_VERT, gemTone } from './gema.ts';
 
 /** Uniforms compartilhados por todos os materiais da cena. */
 export interface Shared extends FxLights {
@@ -314,13 +314,10 @@ function microUniforms(q: MicroOn, density: number): Record<string, THREE.IUnifo
   };
 }
 
-const gemUniforms = (p: Phys, diag: number): Record<string, THREE.IUniform> => {
-  const c = new THREE.Color(p.gemColor ?? '#0fc92a');
-  return {
-    uGema: { value: new THREE.Vector4(p.gemSize ?? diag * 0.03, p.gemGlow ?? 1, p.gem, p.ior ?? 1.58) },
-    uGemaCor: { value: new THREE.Vector3(c.r, c.g, c.b) },
-  };
-};
+const gemUniforms = (g: GemLook, p: Phys): Record<string, THREE.IUniform> => ({
+  uGema: { value: new THREE.Vector4(g.size, g.glow, p.gem, p.ior ?? 1.58) },
+  uGemaCor: { value: gemTone(g.color) },
+});
 /** Material final de um grupo: propriedades físicas + texturas assadas. */
 export function surface(spec: MatSpec, U: Shared, diag: number, density: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {
   const p: Phys = spec.phys;
@@ -367,14 +364,15 @@ export function surface(spec: MatSpec, U: Shared, diag: number, density: number,
     mx = Math.max(c.r, c.g, c.b, 1e-3),
     ss = p.subsurface ?? 0;
   if (ss > 0) (m.defines as any).ARGILA_SSS = '';
-  if (p.gem !== undefined) (m.defines as any).ARGILA_GEMA = '';
+  const gem = gemOf(spec);
+  if (gem) (m.defines as any).ARGILA_GEMA = '';
   const mi = microOf(spec);
   if (mi) (m.defines as any).ARGILA_MICRO = '';
   return upgrade(m, U, {
     uSss: { value: ss },
     uSssTint: { value: new THREE.Vector3((c.r / mx) ** 0.5, Math.max(0.06, c.g / mx) ** 0.5, Math.max(0.06, c.b / mx) ** 0.5) },
     uSssDepth: { value: p.subsurfaceRadius ?? diag * 0.004 },
-    ...(p.gem !== undefined ? gemUniforms(p, diag) : {}),
+    ...(gem ? gemUniforms(gem, p) : {}),
     ...(mi ? microUniforms(mi, density) : {}),
   });
 }

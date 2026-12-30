@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FX_LIGHTS, type FxLights } from '../fx/lights.ts';
 import type { FxHost, FxNode } from '../fx/render.ts';
-import { GEMA_APPLY, GEMA_PARS, GEMA_VERT } from '../render/gema.ts';
+import { GEMA_APPLY, GEMA_PARS, GEMA_VERT, gemTone } from '../render/gema.ts';
 import type { PackClip, PackFile, PackMat, PackPart, PackTrack } from './pack.ts';
 
 export interface GunMaps {
@@ -43,8 +43,8 @@ export function receive<M extends THREE.MeshStandardMaterial>(m: M, U: FxLights,
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
 	for ( int i = 0; i < uFxN; i ++ ) { vec3 fl = ( viewMatrix * vec4( uFxP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float fd = dot( fl, fl ); directLight.direction = fl / sqrt( max( fd, 1e-12 ) ); directLight.color = uFxC[ i ] / ( fd + uFxP[ i ].w ); directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }${
-        gem ? sub(GEMA_APPLY, 'uClay < 0.5', 'true') : ''
-      }${gem && d ? '\n	totalEmissiveRadiance = totalEmissiveRadiance * ( 0.25 + 0.75 * brasa ) + uBeira * beira;' : ''}`,
+    gem ? sub(GEMA_APPLY, 'uClay < 0.5', 'true') : ''
+  }${gem && d ? '\n	totalEmissiveRadiance = totalEmissiveRadiance * ( 0.25 + 0.75 * brasa ) + uBeira * beira;' : ''}`,
     );
     if (gem) {
       s.fragmentShader = sub(s.fragmentShader, 'void main() {', `${GEMA_PARS}\nvoid main() {`);
@@ -164,10 +164,9 @@ export class Gun {
           d,
         ),
       J = file.gema,
-      cor = new THREE.Color(J?.cor ?? '#fff'),
       gem: GemDials | undefined = J && {
         uGema: { value: new THREE.Vector4(J.tam, J.luz, J.ambiente, J.ior) },
-        uGemaCor: { value: new THREE.Vector3(cor.r, cor.g, cor.b) },
+        uGemaCor: { value: gemTone(J.cor) },
       },
       jewel = (d: GunDials) =>
         receive(

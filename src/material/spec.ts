@@ -48,6 +48,18 @@ export interface MatSpec {
   seed?: number;
   /** quadro que se repete pela superfície, em vez de textura única da peça */ tile?: TileSpec;
 }
+/** como a pedra lapidada se mostra ao vivo. O que a receita pôs em phys vale primeiro; depois, os números da camada da pedra. Cor nula: o tom vem da textura, ponto a ponto */
+export interface GemLook {
+  color: string | null;
+  /** tamanho da faceta, em metros */ size: number;
+  glow: number;
+}
+export function gemOf(m: MatSpec): GemLook | null {
+  if (m.phys.gem === undefined) return null;
+  const l = m.layers.find((l) => l.id === 'jewel' && l.on !== false),
+    n = (k: string) => (l?.p?.[k] ?? LAYERS.jewel.p[k].v) as number;
+  return { color: m.phys.gemColor ?? null, size: m.phys.gemSize ?? n('size'), glow: m.phys.gemGlow ?? n('glow') };
+}
 export interface LayerOpts {
   opacity?: number;
   mask?: string;

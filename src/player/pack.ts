@@ -54,7 +54,7 @@ export interface PackMat {
 }
 /** pedra lapidada: o que o sombreador ao vivo precisa saber dela */
 export interface PackGem {
-  cor: string;
+  /** sem cor, o tom vem da textura, ponto a ponto */ cor?: string;
   /** tamanho das facetas do fundo, em metros */ tam: number;
   /** luz própria */ luz: number;
   /** quanto da cena ela espelha */ ambiente: number;

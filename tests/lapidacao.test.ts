@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { cdt, gemcut } from '../src/kernel/gemcut.ts';
 import { buildShader } from '../src/material/shader.ts';
-import { mat } from '../src/material/spec.ts';
+import { gemOf, mat } from '../src/material/spec.ts';
+import { gemTone } from '../src/render/gema.ts';
 import '../src/runtime/chain.ts';
 import { inspect, solid } from './ajuda.ts';
 
@@ -189,5 +190,22 @@ describe('material da pedra', () => {
     expect((j.spec as any).phys?.gem ?? JSON.stringify(b).match(/"gem":0?\.35/)).toBeTruthy();
     // a mesma pedra sem as máscaras também compila
     expect(() => buildShader(j.spec, [])).not.toThrow();
+  });
+  test('ao vivo, a pedra segue a receita: cor, tamanho da faceta e luz', () => {
+    // sem nada em phys, valem os números da camada, e o tom vem da textura
+    expect(gemOf(mat('jewel', { color: '#d0102a', size: 0.004, glow: 1.4 }).spec)).toEqual({ color: null, size: 0.004, glow: 1.4 });
+    expect(gemOf(mat('jewel').spec)).toEqual({ color: null, size: 0.006, glow: 1 });
+    // o que está em phys passa na frente
+    expect(gemOf(mat('jewel').phys({ gemColor: '#0fc92a', gemSize: 0.01, gemGlow: 0.5 }).spec)).toEqual({ color: '#0fc92a', size: 0.01, glow: 0.5 });
+    expect(gemOf(mat('paint', { color: '#fff' }).spec)).toBeNull();
+    // cor negativa é o aviso para o sombreador ler a textura
+    expect(gemTone(null).x).toBeLessThan(0);
+    expect(gemTone('#0fc92a').y).toBeGreaterThan(0.5);
+  });
+  test('com a cor da malha, uma pedra só vai de uma cor a outra', () => {
+    const j = mat('jewel', { mesh: 1 }),
+      m = gemcut(roda(6, 20), [], { wall: 1 }).color((v: any) => (v.x < 0 ? '#a01cff' : '#18b4ff'));
+    expect(m.attrs.color.data.length).toBe(m.nV * 3);
+    expect(JSON.stringify(buildShader(j.spec, ['rim', 'ridge']))).toMatch(/mix\([^)]*VC/);
   });
 });

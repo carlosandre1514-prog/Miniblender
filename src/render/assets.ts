@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Baker, WRAP, type BakeGeo, type Paint, type TexSet } from '../material/baker.ts';
 import { LAYERS } from '../material/library.ts';
-import type { MatSpec } from '../material/spec.ts';
+import { gemOf, type MatSpec } from '../material/spec.ts';
 import { digest } from '../runtime/pack.ts';
 import { applyTextures, microOf, surface, type Shared } from './surface.ts';
 
@@ -106,7 +106,7 @@ export class Assets {
       a = new Asset(s.key, s, this.baker.geometry(s.geo));
       this.map.set(s.key, a);
     }
-    const pk = JSON.stringify(s.mats.map((m) => [m.phys, microOf(m), a!.tex ? 0 : flatColor(m)]));
+    const pk = JSON.stringify(s.mats.map((m) => [m.phys, gemOf(m), microOf(m), a!.tex ? 0 : flatColor(m)]));
     const old = a.src;
     a.src = s;
     if (a.materials.length !== s.geo.groups.length || pk !== a.geometry.userData.pk) {

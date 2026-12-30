@@ -276,7 +276,7 @@ add('Caixote', box(0.4, 0.4, 0.4).bevel(0.006), madeiraVelha, { at: [0.45, 0.2, 
 add('Sino', lathe(smooth2([[0.13, 0], [0.12, 0.01], [0.095, 0.06], [0.08, 0.13], [0.05, 0.17], [0, 0.18]], 8), { thickness: 0.006, segments: 96 }), bronzeAntigo, { at: [-0.42, 0, 0] });
 add('Vidro', sphere(0.08, { seg: 20 }), rotulo, { at: [-0.42, 0.08, 0.28] });
 \`\`\`
-Pedra preciosa: jewel com color no tom da pedra (esmeralda '#0fc92a', rubi '#d0102a', safira '#1238d8', ametista '#7a22d0') e size = tamanho das facetas de dentro. Ela já traz os rebates espelhados; modele-a com gemcut ou chisel, que as arestas ganham o fio claro.
+Pedra preciosa: jewel com color no tom da pedra (esmeralda '#0fc92a', rubi '#d0102a', safira '#1238d8', ametista '#7a22d0') e size = tamanho das facetas de dentro. Ela já traz os rebates espelhados; modele-a com gemcut ou chisel, que as arestas ganham o fio claro. Pedra que vai de uma cor a outra: mat('jewel', { mesh: 1 }) e pinte a malha com .color(v => mixColor('#a01cff', '#18b4ff', smoothstep(a, b, v.x))).
 Dicas: rugosidade varia mais o realismo que a cor. Vidro fica melhor com parede (thickness no lathe) e com algo atrás. Metal precisa de forma e de contraste no ambiente. Pele, cera, folha, leite e mármore pedem subsurface. Cores reais quase nunca são puras: baixe a saturação.`;
 
 const bases = () => { const by: Record<string, string[]> = {}; for (const l of Object.values(LAYERS)) if (l.cat !== 'Efeito') (by[l.cat] ??= []).push(l.id); return Object.entries(by).map(([k, v]) => `${k}: ${v.join(' ')}`).join(' · '); };

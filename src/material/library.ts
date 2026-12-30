@@ -34,7 +34,7 @@ export interface Phys {
   alpha?: 'opaque' | 'cutout' | 'blend';
   dispersion?: number;
   /** pedra lapidada: quanto da luz do ambiente rebate nas facetas do fundo e volta (0,5 = joia) */ gem?: number;
-  /** cor que a pedra deixa passar */ gemColor?: string;
+  /** cor que a pedra deixa passar; sem ela, o tom vem da textura, ponto a ponto */ gemColor?: string;
   /** tamanho das facetas do fundo, em metros */ gemSize?: number;
   /** luz própria da pedra, para faiscar também no escuro */ gemGlow?: number;
 }
@@ -273,7 +273,7 @@ def('gem', 'Gema', 'Vidro', { color: c('#1f9d6b') }, `s.color=$color; s.rough=0.
 });
 
 // esmeralda, rubi, safira... A textura já traz os rebates de dentro como numa foto de estúdio; ao vivo, o `gem` faz os cacos de luz andarem.
-// Com as máscaras rim e ridge (gemcut, chisel), as arestas ganham o fio claro da lapidação
+// Com as máscaras rim e ridge (gemcut, chisel), as arestas ganham o fio claro da lapidação. Com mesh em 1, o tom vem das cores da malha: uma pedra só pode ir do roxo ao azul
 def(
   'jewel',
   'Pedra lapidada',
@@ -283,12 +283,13 @@ def(
     size: n(0.006, 0.0005, 0.2, 'Tamanho da faceta'),
     glow: n(1, 0, 3, 'Luz própria'),
     edge: n(0.7, 0, 1, 'Fio das arestas'),
+    mesh: n(0, 0, 1, 'Cor da malha'),
   },
   `
-  float le=attr('rim'), lr=abs(attr('ridge')), tem=step(1e-5,abs(le)+lr), lado=0.5+0.5*dot(N,normalize(vec3(-0.34,0.80,(N.z<0.0?-1.0:1.0)*0.50))), pe=0.50, L[3]; vec3 D[3], g=vec3(0.0); gmTraca((P-N*2e-5)/$size,-N,D,L);
-  for(int i=0;i<3;i++){ g+=pe*gmTinta($color,L[i])*gmEstudio(vec3(D[i].xy,N.z<0.0?-D[i].z:D[i].z)); pe*=0.66; }
-  float fio=tem*max(line(lr*0.001,0.00020),0.85*line(le*0.001,0.00016))*step(-0.05,le)*(0.35+0.65*lado); vec3 pura=$color/max($color.r,max($color.g,$color.b)), clara=mix(pura,vec3(1.0),0.42); g*=0.40+0.85*lado;
-  s.color=mix($color*(0.25+0.95*lado),clara,fio*$edge); s.emit=mix(g,clara,fio*$edge)*$glow; s.rough=0.04; s.metal=0.0;`,
+  vec3 tom=mix($color,VC,$mesh); float le=attr('rim'), lr=abs(attr('ridge')), tem=step(1e-5,abs(le)+lr), lado=0.5+0.5*dot(N,normalize(vec3(-0.34,0.80,(N.z<0.0?-1.0:1.0)*0.50))), pe=0.50, L[3]; vec3 D[3], g=vec3(0.0); gmTraca((P-N*2e-5)/$size,-N,D,L);
+  for(int i=0;i<3;i++){ g+=pe*gmTinta(tom,L[i])*gmEstudio(vec3(D[i].xy,N.z<0.0?-D[i].z:D[i].z)); pe*=0.66; }
+  float fio=tem*max(line(lr*0.001,0.00020),0.85*line(le*0.001,0.00016))*step(-0.05,le)*(0.35+0.65*lado); vec3 pura=tom/max(max(tom.r,max(tom.g,tom.b)),1e-3), clara=mix(pura,vec3(1.0),0.42); g*=0.40+0.85*lado;
+  s.color=mix(tom*(0.25+0.95*lado),clara,fio*$edge); s.emit=mix(g,clara,fio*$edge)*$glow; s.rough=0.04; s.metal=0.0;`,
   { gem: 0.35, ior: 1.58, clearcoat: 0.7, clearcoatRoughness: 0.02, specularIntensity: 0.15 },
 );
 

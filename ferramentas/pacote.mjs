@@ -9,6 +9,7 @@ const { initManifold } = await import(S + 'kernel/wasm.ts'),
   { execute } = await import(S + 'runtime/api.ts'),
   { setFonts } = await import(S + 'kernel/text.ts'),
   { setReliefs } = await import(S + 'kernel/relief.ts'),
+  { gemOf } = await import(S + 'material/spec.ts'),
   { initSimplifier } = await import(S + 'kernel/detail.ts'),
   { render } = await import(S + 'sound/engine.ts');
 await initManifold();
@@ -19,16 +20,20 @@ setReliefs(JSON.parse(src('assets/relevos.json')));
 export const abre = (id) => execute({ code: readFileSync(new URL(`armas/${id}.js`, R), 'utf8'), params: {} }, () => {});
 
 /** o jeito da pedra, para o sombreador dela */
-const pedraDe = (p) => ({
-  cor: p.gemColor,
-  tam: p.gemSize,
-  luz: p.gemGlow ?? 1,
-  ambiente: p.gem,
-  ior: p.ior ?? 1.58,
-  capa: p.clearcoat ?? 0,
-  capaAspera: p.clearcoatRoughness ?? 0,
-  espelho: p.specularIntensity ?? 1,
-});
+const pedraDe = (m) => {
+  const p = m.phys,
+    g = gemOf(m);
+  return {
+    ...(g.color ? { cor: g.color } : {}),
+    tam: g.size,
+    luz: g.glow,
+    ambiente: p.gem,
+    ior: p.ior ?? 1.58,
+    capa: p.clearcoat ?? 0,
+    capaAspera: p.clearcoatRoughness ?? 0,
+    espelho: p.specularIntensity ?? 1,
+  };
+};
 /** quanto o vidro tapa, como está na receita */
 const vidroDe = (doc) =>
   doc.objs
@@ -69,7 +74,7 @@ export function empacota(doc, glb, { alfa = true } = {}) {
     gemas = new Map(
       doc.objs.flatMap((o) => {
         const m = Object.values(o.mats ?? {}).find((m) => m?.phys?.gem !== undefined);
-        return m ? [[o.id, m.phys]] : [];
+        return m ? [[o.id, m]] : [];
       }),
     ),
     sign = (p) => lists.map((l) => +l.includes(p)).join('') + (gemas.has(p) ? 'g' : ''),
