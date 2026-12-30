@@ -16,6 +16,13 @@
   font-weight: 200 800;
   font-display: swap;
 }
+@font-face {
+  font-family: Saira;
+  src: url(./fontes/saira.woff2) format('woff2');
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
 /* cristal roxo, osso e pedra negra: placas lascadas em dois cantos */
 :root {
   color-scheme: dark;
@@ -63,6 +70,22 @@
     0 calc(100% - var(--canto)),
     0 var(--canto)
   );
+}
+/* dragão de prata e ouro com cristal do roxo ao azul: lâminas inclinadas, como as faixas do letreiro da ficha */
+:root[data-arma='m4a1dragao'] {
+  --pedra: #0a0a12;
+  --osso: #efedf7;
+  --osso2: #b3b0c4;
+  --luz: #ffb52e;
+  --beira: rgb(226 222 240 / 0.27);
+  --placa: rgb(15 14 24 / 0.92);
+  --placa2: #40300e;
+  --aperto: #3a2370;
+  --sombra: rgb(4 4 10 / 0.85);
+  --vazio: rgb(226 222 240 / 0.16);
+  --titulo: italic 800 clamp(26px, 7.2vw, 42px) / 1 Saira, 'Hanken', sans-serif;
+  --canto: 13px;
+  --corte: polygon(var(--canto) 0, 100% 0, calc(100% - var(--canto)) 100%, 0 100%);
 }
 * {
   box-sizing: border-box;
@@ -354,6 +377,34 @@ svg {
   outline: none;
   background: var(--placa2);
 }
+/* as garras das balas ficam soltas em volta do disco, com um fio de ouro, e vão do roxo ao azul como a juba */
+:root[data-arma='m4a1dragao'] #atirar {
+  background: radial-gradient(circle closest-side, var(--placa) 0 69.5%, var(--luz) 70.5% 71.5%, transparent 72.5%);
+}
+:root[data-arma='m4a1dragao'] #atirar.aperta {
+  background: radial-gradient(circle closest-side, var(--aperto) 0 69.5%, var(--luz) 70.5% 71.5%, transparent 72.5%);
+}
+:root[data-arma='m4a1dragao'] #balas path.tem {
+  fill: #8d6bff;
+  fill: color-mix(in oklab, #dd3cff calc((1 - var(--i)) * 100%), #16c6ff);
+}
+:root[data-arma='m4a1dragao'] #balas path.cano {
+  fill: var(--luz);
+}
+:root[data-arma='m4a1dragao'] h1 b {
+  color: var(--luz);
+}
+:root[data-arma='m4a1dragao'] h1::after {
+  content: '';
+  display: block;
+  width: 132px;
+  height: 7px;
+  margin-top: 9px;
+  background: repeating-linear-gradient(112deg, var(--luz) 0 21px, transparent 21.6px 27px);
+}
+:root[data-arma='m4a1dragao'] .icone {
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
 /* três ponteiros do seletor: trava, um tiro, rajada */
 .ponteiro {
   transform-origin: 12px 13px;
@@ -412,11 +463,14 @@ svg {
 #acender:focus-visible {
   background: #fff6e8;
 }
-:root[data-arma='m4a1esmeralda'] #acender {
+:root:is([data-arma='m4a1esmeralda'], [data-arma='m4a1dragao']) #acender {
   background: var(--luz);
 }
 :root[data-arma='m4a1esmeralda'] :is(#acender:active, #acender:focus-visible) {
   background: #7df58f;
+}
+:root[data-arma='m4a1dragao'] :is(#acender:active, #acender:focus-visible) {
+  background: #ffd98a;
 }
 .solto {
   transition:

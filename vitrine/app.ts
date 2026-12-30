@@ -844,7 +844,16 @@ async function monta() {
         .map((q) => p(q, 0.86))
         .join('L')}Z`;
     };
-  balas.innerHTML = Array.from({ length: 30 }, (_, i) => `<path d="${E.balas === 'lascas' ? lasca(i) : degrau(i)}"/>`).join('');
+  /** garra curva, varrida para o lado em que a arma recarrega */
+  const garra = (i: number) => {
+      const p = (r: number, g: number) => {
+        const a = ((i * 12 + g - 90) * Math.PI) / 180;
+        return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+      };
+      return `M${p(45, 0.8)}Q${p(55.5, 2.6)} ${p(58, 13.6)}Q${p(50.5, 9.6)} ${p(45, 9.8)}Q${p(46.4, 5.4)} ${p(45, 0.8)}Z`;
+    },
+    bala = { lascas: lasca, degraus: degrau, garras: garra }[E.balas];
+  balas.innerHTML = Array.from({ length: 30 }, (_, i) => `<path style="--i:${(i / 29).toFixed(3)}" d="${bala(i)}"/>`).join('');
   let visto = '';
   function conta() {
     const n = atirador.rounds,
@@ -1115,6 +1124,7 @@ async function monta() {
     voz.unlock();
     desdeAceso = 0;
     soa('carregador_trava');
+    soa('acorda');
     gruta.bate(-0.4, 0, 1.1);
     fase('pronta');
     bot.atirar.focus({ preventScroll: true });

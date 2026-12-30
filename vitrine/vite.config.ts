@@ -47,7 +47,7 @@ const letreiro = (): Plugin => ({
   transformIndexHtml: {
     order: 'pre',
     handler: (h) => {
-      const t: Record<string, string> = { ...(E as any), puxa: E.trava ? 'Alavanca' : 'Ferrolho' };
+      const t: Record<string, string> = { letreiro: E.nome, ...(E as any), puxa: E.trava ? 'Alavanca' : 'Ferrolho' };
       for (const k of ['aura', 'mira', 'seletor'] as const) t['so-' + k] = E[k] ? '' : 'hidden';
       return h.replace(/\{([a-z-]+)\}/g, (_, k: string) => {
         if (typeof t[k] !== 'string') throw new Error('A página pede {' + k + '}, que a arma não tem');

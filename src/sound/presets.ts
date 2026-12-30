@@ -232,6 +232,20 @@ put('Energia', [
     },
   ],
   [
+    'tiro_dragao',
+    'Sopro de dragão',
+    'Carabina 5,56×45 com um rosnado curto na cauda',
+    {
+      camadas: [
+        { ...gun(M4), lugar: undefined, variacoes: undefined },
+        { fonte: 'criatura', tipo: 'dragao', tamanho: 0.8, furia: 1.2, ar: 1.6, segundos: 0.7, volume: 0.12, atraso: 0.02 },
+        { fonte: 'energia', tipo: 'cristal', modo: 'disparar', segundos: 0.55, volume: 0.17, altura: 0.8 },
+      ],
+      lugar: 'campo',
+      variacoes: 4,
+    },
+  ],
+  [
     'tiro_plasma',
     'Tiro de plasma',
     'Varredura grossa e úmida',

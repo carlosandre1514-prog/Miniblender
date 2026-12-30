@@ -3,11 +3,12 @@ type V3 = [number, number, number];
 export interface Estande {
   id: string;
   nome: string;
+  /** letreiro com a segunda palavra em outra cor; sem ele, é o nome */ letreiro?: string;
   /** descrição da página */ sobre: string;
   /** nome do disparo próprio, no botão */ tiro: string;
   /** botão da entrada */ acender: string;
   dica: string;
-  /** as trinta balas em volta do gatilho: lascas soltas ou degraus de pedra lapidada */ balas: 'lascas' | 'degraus';
+  /** as trinta balas em volta do gatilho: lascas soltas, degraus de pedra lapidada ou garras */ balas: 'lascas' | 'degraus' | 'garras';
   /** cor do fundo antes de a caverna aparecer */ pedra: string;
   /** tiros por minuto */ ritmo: number;
   /** leva as cores da caverna, feita para o cristal roxo, para a pedra desta arma */ tom: (c: V3) => V3;
@@ -112,6 +113,40 @@ export const ARMAS: Record<string, Estande> = {
       poe: 0.304,
       saiu: { p: [-0.0451, -0.13, 0], a: 0 },
       paira: { p: [-0.049, -0.18, 0], a: -0.05 },
+    },
+  },
+  m4a1dragao: {
+    id: 'm4a1dragao',
+    nome: 'M4A1 Dragão',
+    letreiro: 'M4A1 <b>Dragão</b>',
+    sobre:
+      'Página para ver e testar em 3D uma carabina M4A1 preta com um dragão de prata, ouro e cristal que vai do roxo ao azul, e mira holográfica de retículo dourado. Dá para girar e aproximar, mirar pelo vidro, atirar com um toque ou na rajada, trocar o seletor, tirar e pôr o carregador, recarregar e ver em câmera lenta.',
+    tiro: 'Sopro do dragão',
+    acender: 'Acordar o dragão',
+    dica: 'Arraste para girar. Toque em Mirar para olhar pelo vidro.',
+    balas: 'garras',
+    pedra: '#0a0a12',
+    ritmo: 800,
+    tom: gira(-30, 0.2, 0.62),
+    beira: [0.95, 0.8, 3.6],
+    ceu: [
+      [0.042, 0.036, 0.085],
+      [0.046, 0.046, 0.053],
+    ],
+    claro: [0.48, 0.84],
+    folga: [0.34, 0.6],
+    fundo: 'Respiração do dragão',
+    trava: true,
+    aura: false,
+    mira: true,
+    seletor: true,
+    pente: {
+      fim: 'fica',
+      recarga: 0.725,
+      tira: 0.426,
+      poe: 0.304,
+      saiu: { p: [-0.023, -0.0873, 0], a: 0.349 },
+      paira: { p: [-0.034, -0.185, 0], a: 0.08 },
     },
   },
 };
