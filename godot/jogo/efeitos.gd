@@ -239,6 +239,21 @@ static func _octaedro() -> ArrayMesh:
 	return st.commit()
 
 # ---------- fogo ----------
+## granada: clarão, terra que sobe, fumaça escura e faíscas para todo lado
+func explode(p: Vector3, n: Vector3) -> void:
+	_forca = 0.0
+	_estouro = 1.0
+	_onde = p + n * 0.5
+	RenderingServer.global_shader_parameter_set("g_tiroc", FOGO.quente.luz)
+	for i in 5:
+		var d := (n + Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 0.9).normalized()
+		_bola(p + d * 0.3, d * randf_range(3, 7), 0.9, 1.5, randf_range(0.8, 1.5), Color("#5a5148") if i % 2 else Color("#8d8375"), 0.7, 3.4, 1.9)
+	_bola(p + n * 0.3, n * 1.5, 1.0, 1.7, 0.22, Color("#ffb45a"), 0.5, 4.0, 1.6)
+	faisca(p + n * 0.1, n * 2.2, 26)
+	lasca(p + n * 0.1, n, 0)
+var _estouro := 0.0
+var _onde := Vector3.ZERO
+
 ## um tiro: sorteia o desenho e acende
 func dispara(classe: String, cristal: bool, escala: float) -> void:
 	var c: Dictionary = FOGO.cristal if cristal else FOGO.quente
@@ -418,6 +433,9 @@ func quadro(dt: float, boca: Vector3, eixo: Vector3) -> void:
 		_forca = _forca * exp(-dt * 45) if _forca > 0.05 else 0.0
 		if _forca == 0:
 			RenderingServer.global_shader_parameter_set("g_tiro", Vector4.ZERO)
+	if _estouro > 0:
+		_estouro = _estouro * exp(-dt * 9) if _estouro > 0.02 else 0.0
+		RenderingServer.global_shader_parameter_set("g_tiro", Vector4(_onde.x, _onde.y, _onde.z, _estouro * 260))
 	if _nf.visible:
 		_anda_fumo(dt)
 	if _nr.visible:
@@ -516,6 +534,7 @@ func ilumina(S: PackedVector3Array, r: Array, reflete: Vector3, luz: Vector3) ->
 func apaga() -> void:
 	_boca.visible = false
 	_forca = 0.0
+	_estouro = 0.0
 	RenderingServer.global_shader_parameter_set("g_tiro", Vector4.ZERO)
 	for L in [_bolas, _faiscas, _ll]:
 		for q in L:

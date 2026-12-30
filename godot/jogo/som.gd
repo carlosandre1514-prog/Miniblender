@@ -11,6 +11,7 @@ var dentro := false
 var _S := {}
 var _voz: AudioStreamPlaybackPolyphonic
 var _tela: AudioStreamPlaybackPolyphonic
+var _calada: AudioStreamPlaybackPolyphonic
 var _no_mapa: Array[AudioStreamPlayer3D] = []
 var _im := 0
 var _fila := []
@@ -24,7 +25,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_S = (load(Dados.D + "som/sons.res") as Resource).get_meta("sons")
 	_S.escorrega = load("res://efeitos/escorrega.wav")
-	for b in [["Jogo", "Master"], ["Mapa", "Jogo"], ["Tela", "Master"], ["Musica", "Master"], ["Porto", "Master"]]:
+	for b in [["Jogo", "Master"], ["Mapa", "Jogo"], ["Calado", "Jogo"], ["Tela", "Master"], ["Musica", "Master"], ["Porto", "Master"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(i, b[0])
@@ -49,7 +50,11 @@ func _ready() -> void:
 	var f := AudioEffectLowPassFilter.new()
 	f.cutoff_hz = 9000
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Porto"), f)
+	var y := AudioEffectLowPassFilter.new() # tiro com supressor: só o corpo do som, sem o estalo
+	y.cutoff_hz = 1500
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Calado"), y)
 	_voz = _boca("Jogo", 28)
+	_calada = _boca("Calado", 10)
 	_tela = _boca("Tela", 8)
 	for i in 8:
 		var p := AudioStreamPlayer3D.new()
@@ -145,8 +150,14 @@ func onde(n: String, p: Vector3, ganho := 1.0, vel := 1.0, atraso := 0.0) -> voi
 	o.play()
 
 # ---------- o que cada coisa soa ----------
-func tiro(id: String, cristal: bool) -> void:
+func tiro(id: String, cristal: bool, calado := 0.0) -> void:
 	var v := -1
+	if calado > 0:
+		var n := "tiro_%s_dentro" % id
+		if volume > 0 and _S.has(n):
+			_calada.play_stream(_S[n], 0, linear_to_db(calado * 1.5), perto(0.03) * 1.22)
+			toca("cristal_tiro%d" % (1 + randi() % 4) if cristal else "seco", 0.22, perto(0.05) * 1.3)
+		return
 	if cristal:
 		_vez = (_vez + 1 + randi() % 2) % 4
 		v = toca("cristal_tiro%d" % (1 + _vez), 0.95, perto(0.02))
@@ -200,6 +211,15 @@ func bate(tipo: String, p: Vector3, d: float) -> void:
 
 func capsula(p: Vector3, cartucho: bool, forte: float) -> void:
 	onde("cartucho%d" % (1 + randi() % 2) if cartucho else "capsula%d" % (1 + randi() % 3), p, 0.3 * forte, perto(0.08))
+
+## o lança-granadas: a saída é um baque oco, e a explosão é grave e longa
+func granada() -> void:
+	toca("tiro_rem870_dentro", 0.6, 0.62)
+	toca("escopeta_bomba_tras", 0.4, 0.8, 0.75)
+	toca("escopeta_bomba_frente", 0.45, 0.78, 1.25)
+func explode(p: Vector3, d: float) -> void:
+	onde("tiro_awm_fora1", p, 2.2, 0.42, d / 340.0)
+	onde("tiro_rem870_fora2", p, 1.6, 0.36, d / 340.0 + 0.03)
 
 func seco() -> void:
 	toca("seco", 0.5)

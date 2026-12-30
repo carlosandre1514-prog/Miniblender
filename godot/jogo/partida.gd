@@ -28,6 +28,7 @@ var cam: Camera3D
 var fx: Efeitos
 var alvos: Alvos
 var luneta: Luneta
+var equipa: Equipa
 var som: Som
 var tela: Tela
 var perfil: Perfil
@@ -135,6 +136,9 @@ func prepara(niv: Dictionary) -> void:
 	luneta = Luneta.new()
 	add_child(luneta)
 	luneta.prepara(nv, tela.camada_lente)
+	equipa = Equipa.new()
+	add_child(equipa)
+	equipa.prepara(self)
 
 ## mostra de uma vez, atrás da abertura, tudo o que só apareceria no meio do jogo: o primeiro tiro não pode engasgar
 func aquece() -> void:
@@ -173,12 +177,17 @@ func outra() -> Dictionary:
 
 ## a arma com a skin que está nela: munição, nome e pontaria são da arma; malha, som e brilho são do modelo da skin
 func vestida(a: Dictionary, q := perfil.pintura(a.id)) -> Dictionary:
+	for x in lista: # sempre a partir da arma de fábrica: os acessórios somam uma vez só
+		if x.id == a.id:
+			a = x
 	var m := Perfil.modelo(a.id, q)
 	var v: Dictionary = (modelos.get(m, a) as Dictionary).duplicate()
 	v.id = a.id
 	v.nome = a.nome
 	v.modelo = m
+	Acessorios.veste(v, v.base, perfil.acessorios(a.id), _vez.get(a.id, 0))
 	return v
+var _vez := {} # em que aumento está a mira de cada arma
 
 ## se é esta a arma, já com a malha da skin dela
 func na_mao(id: String) -> bool:
@@ -199,11 +208,14 @@ func pega(a: Dictionary, q := perfil.pintura(a.id)) -> void:
 	if not a.get("pistola", false):
 		ultima = a
 	op.poe_arma(a.modelo)
+	Acessorios.monta(op.arma, a)
+	cofre[a.id] = mini(cofre[a.id], int(a.tiros))
 	op.vazia = cofre[a.id] <= 0
 	luneta.poe(op.arma)
 	perfil.pinta(op, a.id, q)
 	_w_ok = false
 	mostra_municao()
+	_botoes()
 
 func troca(a: Dictionary) -> void:
 	if a.is_empty() or a.id == arma.id or abrindo or not acao in ["", "Recarregar"]:
@@ -249,7 +261,7 @@ func recarrega() -> void:
 		quer_recarga = true
 		return
 	quer_recarga = false
-	_age("Recarregar", "recarga_vazia" if op.vazia or cofre[arma.id] <= 0 else "recarga", Callable(), GESTO.cartucho if arma.get("cartucho", false) else GESTO.recarga)
+	_age("Recarregar", "recarga_vazia" if op.vazia or cofre[arma.id] <= 0 else "recarga", Callable(), (GESTO.cartucho if arma.get("cartucho", false) else GESTO.recarga) * float(arma.ef.recarga))
 	_solta_pente = false
 
 ## o que as mãos fizeram: barulho, munição e o carregador que cai
@@ -296,6 +308,68 @@ func vira_noite() -> void:
 	_age("nvg", "visor_liga" if noite else "visor_desliga", Callable(), GESTO.visor)
 	tela.marca("noite", noite)
 
+# ---------- acessórios ----------
+var luz := false # lanterna acesa
+var granadas := 4
+var _lancou := -9.0
+
+## os botões que só existem com o acessório na arma
+func _botoes() -> void:
+	tela.tem("zoom", arma.has("zooms"))
+	tela.tem("luz", arma.ef.get("lanterna", false))
+	tela.tem("granada", arma.ef.get("granada", false))
+	tela.marca("luz", luz)
+	tela.conta("granada", granadas)
+	tela.conta("zoom", int(arma.luneta) if arma.has("luneta") else 1)
+
+## o próximo aumento da mira
+func zoom() -> void:
+	if not arma.has("zooms") or abrindo:
+		return
+	_vez[arma.id] = (int(arma.vez) + 1) % arma.zooms.size()
+	arma = vestida(arma)
+	Acessorios.monta(op.arma, arma)
+	luneta.poe(op.arma)
+	perfil.pinta(op, arma.id, perfil.pintura(arma.id))
+	som.toca("seco", 0.3, 1.5)
+	_botoes()
+
+func acende() -> void:
+	if arma.ef.get("lanterna", false):
+		luz = not luz
+		som.toca("seco", 0.35, 1.7)
+		tela.marca("luz", luz)
+
+## agachado e parado com o bipé: ele abre e segura a arma
+func apoiada() -> bool:
+	return arma.ef.get("bipe", false) and agachado and veloz < 0.6 and no_chao
+
+func lanca() -> void:
+	if not arma.ef.get("granada", false) or acao != "" or abrindo or not op.acao.is_empty():
+		return
+	if granadas <= 0:
+		som.seco()
+		tela.avisa("Sem granadas")
+		return
+	granadas -= 1
+	_lancou = tempo
+	acao = "Granada"
+	som.granada()
+	op.dispara(1.0, 2.2)
+	pitch = minf(1.35, pitch + 0.02)
+	sobe = minf(0.14, sobe + 0.018)
+	equipa.lanca()
+	tela.conta("granada", granadas)
+
+func _acende_acessorios(dt: float) -> void:
+	if acao == "Granada":
+		var g := op.arma.granada
+		if g:
+			g.visible = granadas > 0 and tempo - _lancou > 1.0
+		if tempo - _lancou > 1.5:
+			acao = ""
+	equipa.quadro(dt)
+
 func mostra_municao() -> void:
 	tela.municao(arma, cofre[arma.id], outra())
 
@@ -326,11 +400,13 @@ func atira() -> void:
 	ganho.tiros += 1
 	var cristal: bool = arma.get("cristal", false)
 	var malha: String = arma.modelo
-	som.tiro(malha, cristal)
+	var calado: float = arma.ef.calado
+	var firme: float = arma.ef.coice * (0.5 if apoiada() else 1.0) # com o bipé no chão a arma quase não sobe
+	som.tiro(malha, cristal, calado)
 	var frente := Vector3(sin(yaw), 0, cos(yaw))
 	var direita := Vector3(-cos(yaw), 0, sin(yaw))
 	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 / g if cicla else 0.62 / g if puxa else 0.02)
-	op.dispara(g)
+	op.dispara(g, firme)
 	op.vazia = cofre[id] <= 0
 	mostra_municao()
 	if cicla:
@@ -339,10 +415,10 @@ func atira() -> void:
 	if puxa:
 		som.mao(malha, "abre", 0.5, 0.56 / g)
 		som.mao(malha, "fecha", 0.55, 1.02 / g)
-	var forte: float = 2.6 if arma.som < 0.7 else 1.0
+	var forte: float = (2.6 if arma.som < 0.7 else 1.0) * firme
 	var o := cam.global_position
 	var dir := -cam.global_transform.basis.z
-	var solto: float = (0.0012 if mirando else 0.011) + minf(0.02, veloz * 0.0022) + (0.0 if no_chao else 0.012)
+	var solto: float = (0.0012 if mirando else 0.011 * float(arma.ef.abre)) + minf(0.02, veloz * 0.0022) + (0.0 if no_chao else 0.012)
 	_acha_boca()
 	if cristal:
 		_clarao = 1.0
@@ -351,7 +427,7 @@ func atira() -> void:
 	var pegou := false
 	var chumbos := int(arma.get("chumbos", 1))
 	for k in chumbos:
-		var s: float = 0.028 if chumbos > 1 else solto
+		var s: float = 0.028 * float(arma.ef.chumbo) if chumbos > 1 else solto
 		var d := (dir + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))).normalized()
 		var h := _bate(o, d, 160)
 		var al := alvos.no_caminho(o, d, h.t if h else 160.0)
@@ -372,8 +448,9 @@ func atira() -> void:
 	if pegou:
 		ganho.pegou += 1
 	tela.treino(ganho)
-	fx.dispara(arma.classe, cristal, 0.8)
-	fx.fumaca(_boca, dir, 0.17, 0.4 if chumbos > 1 else 0.25, 1.7, 0.75, Color("#c9b4ff") if cristal else Color.WHITE)
+	if calado == 0: # o supressor engole o clarão; sobra um fio de fumaça
+		fx.dispara(arma.classe, cristal, 0.8 * float(arma.ef.alto))
+	fx.fumaca(_boca, dir, 0.17 if calado == 0 else 0.09, 0.4 if chumbos > 1 else 0.25, 1.7, 0.75, Color("#c9b4ff") if cristal else Color.WHITE)
 	# o cano sobe; parte volta quando o dedo solta
 	var q := (0.0055 + randf() * 0.004) * forte * (0.7 if mirando else 1.0)
 	pitch = minf(1.35, pitch + q)
@@ -475,7 +552,7 @@ func _anda(dt: float) -> void:
 	e = e.limit_length(1)
 	var s := sin(yaw)
 	var c := cos(yaw)
-	var leve: float = LEVE.get(arma.get("classe", ""), 1.0)
+	var leve: float = LEVE.get(arma.get("classe", ""), 1.0) * float(arma.ef.anda)
 	var quer_correr: bool = (tela.corre or Input.is_key_pressed(KEY_SHIFT)) and e.y > 0.4
 	var rumo := Vector2(s * e.y - c * e.x, c * e.y + s * e.x)
 	if escorregando:
@@ -677,6 +754,8 @@ func _postura() -> String:
 		n = "baixa" if op.acao.get("clipe", "") in ["abaixa", "guarda"] or op.acao.get("t", 1.0) < 0.06 else "aponta"
 	elif acao == "nvg":
 		n = "visor"
+	elif acao == "Granada":
+		n = "recarga" if tempo - _lancou > 0.4 else "aponta"
 	elif acao == "Recarregar":
 		n = "recargaDireita" if arma.has("direita") and arma.get("cartucho", false) else "recarga"
 	elif fogo or mirando or tempo - _atirou < 0.75:
@@ -721,7 +800,7 @@ func _poe_vista(dt: float) -> void:
 	var ar := 0.04 * _an + 0.075 * _co
 	var K := op.tranco
 	var lente: bool = arma.has("lente")
-	var o: Array = op.arma.J.olho
+	var o: Array = arma.get("olho", op.arma.J.olho)
 	var ox: float = o[0] - (Luneta.recuo(op.arma) if lente else float(arma.get("atras", 0.15)))
 	var z := 0.25 if lente else 1.0
 	op.lugar = Vector3(lerpf(_w[0] + c * ax - _lado * 0.006, 0, k), lerpf(_w[1] - s * ay + sin(tempo * 1.5) * 0.0022 + _queda + _vp, -o[1], k), lerpf(_w[2] - K[0] * 1.6, -ox - K[0] * z, k))
@@ -806,7 +885,7 @@ func quadro(dt: float) -> void:
 		sobe -= x
 		pitch -= x
 	var puxa: bool = arma.get("puxa", false) and op.acao.get("nome", "") == "ciclo" and op.acao.t > 0.22 and op.acao.dur - op.acao.t > 0.25
-	mira = move_toward(mira, 1.0 if mirando and acao == "" and not puxa else 0.0, dt / (MIRA_T.get(arma.get("classe", ""), 0.2) * (1.0 if mirando else 0.8)))
+	mira = move_toward(mira, 1.0 if mirando and acao == "" and not puxa else 0.0, dt / (MIRA_T.get(arma.get("classe", ""), 0.2) * float(arma.ef.mirar) * (1.0 if mirando else 0.8)))
 	_anima(dt)
 	_camera(dt)
 	_ilumina(dt)
@@ -814,6 +893,7 @@ func quadro(dt: float) -> void:
 		_acha_boca()
 	fx.quadro(dt, _boca, op.arma.no.global_transform.basis.x.normalized())
 	alvos.quadro(dt, p)
+	_acende_acessorios(dt)
 	var m := clampf((mira - 0.3) / 0.45, 0, 1)
 	m = m * m * (3 - 2 * m)
 	var i := 1 / maxf(dt, 0.004)
@@ -872,8 +952,9 @@ func entra(a: Dictionary) -> void:
 	noite = false
 	op.noite_quer = false
 	op.noite = 0.0
-	for k in cofre: # quem volta para a doca volta de pente cheio
-		cofre[k] = maxi(cofre[k], 0)
+	for x in lista: # quem volta para a doca volta de pente cheio
+		cofre[x.id] = int(vestida(x).tiros)
+	granadas = 4
 	await pega(a)
 	larga()
 	_chega()
@@ -902,6 +983,7 @@ func sai() -> void:
 	op.visao(false)
 	op.abertura(Vector4.ZERO)
 	fx.apaga()
+	equipa.apaga()
 	luneta.quadro(cam, null, 0, 60, false)
 	RenderingServer.global_shader_parameter_set("g_noite", Vector4(0, 1, 0, 0))
 	som.abafa(false)

@@ -22,6 +22,24 @@ void fragment() {
 		tinta = max(traco(q.y, .0022 * largo) * step(.035, s.x), traco(q.x, .0022 * largo) * step(.035, s.y) * step(q.y, .30)); tinta = max(tinta, max(traco(q.y, .011) * step(.52, s.x), traco(q.x, .011) * step(q.y, -.62)));
 		for (int i = 1; i < 6; i++) { float k = float(i); tinta = max(tinta, traco(q.y + .085 * k + .006 * k * k, .0022 * largo) * step(s.x, .070 - .008 * k)); tinta = max(tinta, traco(s.x - .085 * k, .0022 * largo) * step(s.y, .022)); }
 		aceso = 1. - smoothstep(.011, .011 + fwidth(q.x) * 1.5, length(q));
+	} else if (tipo > 5.5 && tipo < 6.5) { // térmica: o que tem calor fica claro
+		vec2 e = floor(u * 420.) / 420.; vec3 c = le(e); float l = dot(c, vec3(.3, .59, .11)), quente = smoothstep(.55, .8, min(c.r, c.b) - c.g); l = .07 + .30 * pow(l, .8) + (fract(sin(dot(e, vec2(127.1, 311.7))) * 43758.5) - .5) * .025; z = mix(vec3(l * .92, l, l * 1.06), vec3(1., .97, .88), quente);
+		tinta = 0.; aceso = max(max(traco(q.y, .0032 * largo) * step(.05, s.x) * step(s.x, .22), traco(q.x, .0032 * largo) * step(.05, s.y) * step(s.y, .22)), 1. - smoothstep(.009, .009 + fwidth(q.x) * 1.5, r * 0. + length(q)));
+	} else if (tipo > 6.5) { // ampliador: a mesma roda e ponto da holográfica, três vezes maiores
+		aceso = max(1. - smoothstep(.012, .012 + fwidth(q.x) * 1.5, length(q)), traco(length(q) - .144, .0052)); aceso = max(aceso, traco(min(s.x, s.y), .0058) * step(.126, max(s.x, s.y)) * step(max(s.x, s.y), .18));
+	} else if (tipo > 4.5) { // variável 1-6x: ferradura acesa que cresce com o aumento
+		float k = clamp(mil * 7., .04, .26); tinta = max(traco(q.y, .0019 * largo) * step(k * 1.5, s.x), traco(q.x, .0019 * largo) * step(k * 1.5, s.y) * step(q.y, 0.)); tinta = max(tinta, max(traco(q.y, .012) * step(.62, s.x), traco(q.x, .012) * step(q.y, -.62)));
+		for (int i = 1; i < 5; i++) { float g = float(i) * 2. * mil; if (g > k * 1.3 && g < .6) { tinta = max(tinta, traco(q.y + g, .0019 * largo) * step(s.x, .045 - .006 * float(i))); } }
+		aceso = max(1. - smoothstep(.010, .010 + fwidth(q.x) * 1.5, length(q)), traco(length(q) - k, .0065) * step(-k * .55, q.y));
+	} else if (tipo > 3.5) { // PSO: três setas, escala de lado e régua de distância
+		for (int i = 0; i < 4; i++) { float g = float(i) * .095, f = q.y + g + s.x * 1.25; tinta = max(tinta, traco(f, .0062) * step(s.x, i == 0 ? .034 : .024)); }
+		tinta = max(tinta, traco(q.y, .0022 * largo) * step(.06, s.x) * step(s.x, .40)); for (int i = 1; i < 10; i++) { float g = .06 + float(i) * .034; tinta = max(tinta, traco(s.x - g, .0020 * largo) * step(abs(q.y - .013), i == 5 ? .030 : .015)); }
+		vec2 t = q - vec2(-.44, -.36); tinta = max(tinta, traco(t.y, .0022 * largo) * step(0., t.x) * step(t.x, .30)); tinta = max(tinta, traco(t.y - .035 - .036 / (t.x * 3.2 + .22), .0026 * largo) * step(0., t.x) * step(t.x, .30));
+	} else if (tipo > 2.5) { // 2x: roda larga e ponto
+		tinta = max(traco(q.y, .0030 * largo) * step(.20, s.x), traco(q.x, .0030 * largo) * step(.20, s.y)); aceso = max(1. - smoothstep(.013, .013 + fwidth(q.x) * 1.5, length(q)), traco(length(q) - .15, .0055));
+	} else if (tipo > 1.5) { // 4x: seta acesa com as quedas embaixo
+		float f = q.y + s.x * 1.35; aceso = traco(f + .012, .012) * step(s.x, .042); tinta = traco(q.x, .0026 * largo) * step(q.y, -.085) * step(-.52, q.y); tinta = max(tinta, traco(q.y, .0024 * largo) * step(.10, s.x) * step(s.x, .5));
+		for (int i = 1; i < 5; i++) { float k = float(i); tinta = max(tinta, traco(q.y + .085 + .085 * k + .006 * k * k, .0026 * largo) * step(s.x, .070 - .011 * k)); } tinta = max(tinta, traco(q.x, .011) * step(q.y, -.62));
 	} else {
 		tinta = max(traco(q.y, .0016 * largo) * step(.02, s.x), traco(q.x, .0016 * largo) * step(.02, s.y)); tinta = max(tinta, max(traco(q.y, .013) * step(.60, s.x), traco(q.x, .013) * step(q.y, -.60)));
 		float mx = abs(fract(m.x + .5) - .5) * mil, my = abs(fract(m.y + .5) - .5) * mil, cx = mod(floor(abs(m.x) + .5), 5.) < .5 ? .034 : .017, cy = mod(floor(abs(m.y) + .5), 5.) < .5 ? .034 : .017;

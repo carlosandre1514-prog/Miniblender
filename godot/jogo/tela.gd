@@ -9,6 +9,7 @@ const RUMOS := {0: "N", 45: "NE", 90: "L", 135: "SE", 180: "S", 225: "SO", 270: 
 const BOTOES := {
 	fogo = [126, 150, 62, "fogo"], fogo2 = [-74, 288, 38, "fogo"], mira = [262, 116, 43, "mira"], pula = [62, 48, 38, "pula"], agacha = [156, 44, 38, "agacha"],
 	recarrega = [236, 214, 38, "recarrega"], noite = [122, 268, 33, "noite"],
+	zoom = [352, 112, 33, "zoom"], luz = [204, 292, 33, "luz"], granada = [324, 200, 33, "granada"],
 }
 const TOPO := ["ajustes", "sair"]
 const RAIO_ALAVANCA := 74.0
@@ -20,6 +21,8 @@ class Bt:
 	var baixo := false
 	var ligado := false
 	var some := 0.0
+	var falta := false # o acessório dele não está na arma
+	var conta := -1
 var partida: Partida
 var eixo := Vector2.ZERO
 var corre := false
@@ -154,6 +157,9 @@ func _input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_R: partida.recarrega()
 			KEY_N: partida.vira_noite()
+			KEY_Z: partida.zoom()
+			KEY_F: partida.acende()
+			KEY_G: partida.lanca()
 			KEY_C, KEY_CTRL: partida.agacha()
 			KEY_SPACE: partida.pula()
 			KEY_Q: partida.troca(partida.outra())
@@ -176,6 +182,8 @@ func _poe(i: int, p: Vector2) -> void:
 	var melhor: Bt = null
 	var d := 1.18
 	for b: Bt in _bt.values():
+		if b.falta:
+			continue
 		var q := p.distance_to(b.c) / b.r
 		if q < d:
 			d = q
@@ -254,10 +262,21 @@ func _age(n: String) -> void:
 		"agacha": partida.agacha()
 		"recarrega": partida.recarrega()
 		"noite": partida.vira_noite()
+		"zoom": partida.zoom()
+		"luz": partida.acende()
+		"granada": partida.lanca()
 		"ajustes": abre_ajustes.emit()
 		"sair": partida.quer_sair.emit()
 
 # ---------- o que a partida conta ----------
+func tem(n: String, q: bool) -> void:
+	if _bt[n].falta == q:
+		_bt[n].falta = not q
+		_fixo.queue_redraw()
+func conta(n: String, q: int) -> void:
+	if _bt[n].conta != q:
+		_bt[n].conta = q
+		_fixo.queue_redraw()
 func marca(n: String, q: bool) -> void:
 	if _bt[n].ligado != q:
 		_bt[n].ligado = q
@@ -350,6 +369,8 @@ func _process(dt: float) -> void:
 func _desenha_fixo(c: Control) -> void:
 	Pecas.em(c, "mini", _mini.get_center())
 	for b: Bt in _bt.values():
+		if b.falta:
+			continue
 		if b.nome in TOPO:
 			var cor := Ui.ESCURO if b.baixo else Ui.TINTA
 			Pecas.em(c, "topo", b.c, Ui.LARANJA if b.baixo else Ui.VIDRO)
@@ -368,6 +389,9 @@ func _desenha_fixo(c: Control) -> void:
 		else:
 			Pecas.em(c, "anel%d" % int(b.r), b.c, Color(1, 0.62, 0.42, 0.85 * a) if forte else Color(1, 1, 1, 0.55 if aceso else 0.34))
 		Pecas.em(c, b.figura, b.c, Ui.ESCURO if aceso else Color(1, 1, 1, 0.94 * a), 0.61 if b.nome == "fogo2" else 1.0)
+		if b.conta >= 0:
+			Pecas.em(c, "disco", b.c + Vector2(24, -24), Ui.LARANJA, 13 / 88.0)
+			Ui.texto(c, "%d%s" % [b.conta, "x" if b.nome == "zoom" else ""], b.c + Vector2(24, -18), 16, Ui.ESCURO, "7", 1)
 
 func _desenha_alav(c: Control) -> void:
 	Pecas.em(c, "disco", _base, Color(0.04, 0.06, 0.08, 0.34))

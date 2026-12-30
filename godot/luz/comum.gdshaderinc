@@ -11,6 +11,7 @@ global uniform vec4 g_lampc0; global uniform vec4 g_lampc1; global uniform vec4 
 
 global uniform vec4 g_tiro; // clarão do disparo: lugar; w: força
 global uniform vec4 g_tiroc; // cor do clarão
+global uniform vec4 g_lanterna; global uniform vec4 g_lanterna_d; // lanterna da arma: lugar e força; para onde aponta
 global uniform vec4 g_noite; // visão noturna: ligada, ganho
 
 uniform sampler2D t_sombra : filter_nearest, repeat_disable; // distância do sol em dois bytes
@@ -76,6 +77,7 @@ vec3 ilumina(Sup s, vec3 p, vec3 luz, vec3 liso, vec3 reflexo, float oclui, vec4
 	if (perto.w > 0.) { direta(s, olhar * vec3(-.42, .80, .43), perto.rgb, dif, esp); direta(s, olhar * vec3(-.82, .20, -.536), perto.rgb * perto.w, dif, esp); }
 	if (g_sol_d.w > 0.) { lampada(s, p, g_lamp0, g_lampc0.rgb, dif, esp); lampada(s, p, g_lamp1, g_lampc1.rgb, dif, esp); lampada(s, p, g_lamp2, g_lampc2.rgb, dif, esp); lampada(s, p, g_lamp3, g_lampc3.rgb, dif, esp); }
 	if (g_tiro.w * tiro > .01) { vec3 d = g_tiro.xyz - p; float d2 = dot(d, d), j = 1. - d2 * .0123; if (j > 0.) { direta(s, d * inversesqrt(d2), g_tiroc.rgb * (g_tiro.w * tiro * j * j / (d2 + .03)), dif, esp); } }
+	if (g_lanterna.w * step(.5, tiro) > .01) { vec3 d = g_lanterna.xyz - p; float d2 = dot(d, d), i = inversesqrt(d2), c = -dot(d, g_lanterna_d.xyz) * i; if (c > .90) { float k = smoothstep(.90, .955, c) * .22 + smoothstep(.962, .992, c); direta(s, d * i, vec3(1., .965, .88) * (g_lanterna.w * k / (d2 * .55 + 1.6)), dif, esp); } }
 	float relevo = clamp(1. + .85 * dot(s.n - liso, vec3(-.33676, .84191, .42095)), .3, 1.8);
 	vec3 amb = luz * (relevo * 1.15) * s.dif * (1. - espalha(s.fab, vec3(.04))) * tampa(oclui, s.dif);
 	float oe = clamp(pow(s.nv + oclui, exp2(-16. * s.rug - 1.)) - 1. + oclui, 0., 1.);

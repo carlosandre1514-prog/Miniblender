@@ -42,10 +42,10 @@ func _ready() -> void:
 	if nv.id == "baixo":
 		Nivel.alivia()
 	for id in ARMAS:
-		lista.append(Dados.json("mov/arma_%s.json" % id).info)
+		lista.append(_ficha(id))
 	for q in Perfil.PINTURAS:
 		if q.has("modelo"):
-			modelos[q.modelo] = Dados.json("mov/arma_%s.json" % q.modelo).info
+			modelos[q.modelo] = _ficha(q.modelo)
 	som = Som.new()
 	add_child(som)
 	Ui.Botao.ao_tocar = som.botao
@@ -128,6 +128,12 @@ func _ready() -> void:
 	await _quadro()
 	cortina.some()
 	fluidez.ligada = not Array(_args).any(func(a): return a.begins_with("nivel="))
+
+## os dados da arma e onde ficam o cabo e o olho nela: os acessórios partem daí
+func _ficha(id: String) -> Dictionary:
+	var J: Dictionary = Dados.json("mov/arma_%s.json" % id)
+	J.info.base = {olho = J.olho, cabo = J.cabo}
+	return J.info
 
 func _quadro() -> void:
 	await get_tree().process_frame

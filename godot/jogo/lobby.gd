@@ -680,20 +680,7 @@ func _pg_arsenal() -> void:
 		_arma_de = ""
 	var w := raiz.size
 	var a := _info(_arma)
-	# dados
-	var rapida := 0.0
-	for q in partida.lista:
-		if q.get("auto", false):
-			rapida = maxf(rapida, 1 / q.cad)
-	var L := []
-	if a.get("auto", false):
-		L.append(["Cadência", "%d/min" % (roundi(60 / a.cad / 10) * 10), 1 / a.cad / rapida])
-	else:
-		L.append(["Disparo", "Semiautomático" if a.get("pistola", false) else "Um por vez", -1.0])
-	L.append(["Pente", "%d tiros" % int(a.tiros), a.tiros / 30.0])
-	L.append(["Calibre", a.calibre.replace("calibre ", ""), -1.0])
-	if a.has("luneta"):
-		L.append(["Luneta", "%dx" % int(a.luneta), -1.0])
+	var L := _dados(a)
 	var d := Ui.Quadro.new(func(c: Control):
 		Ui.texto(c, CLASSES[a.id], Vector2(1, 22), 19, Ui.LARANJA, "7", 0, 4)
 		Ui.texto(c, a.nome, Vector2(-1, 72), 56, Color.WHITE, "t", 0, 6)
@@ -707,26 +694,23 @@ func _pg_arsenal() -> void:
 	d.position = Vector2(_m.x, 84)
 	d.size = Vector2(280, 300)
 	corpo.add_child(d)
-	# pinturas
+	# pinturas ou acessórios
 	var x := w.x - _m.y - 372
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 8)
-	g.add_theme_constant_override("v_separation", 8)
-	var P := Perfil.pinturas(_arma)
-	var alto := 89 if P.size() <= 6 else 81 # com mais de três filas, a quarta aparece um pouco: dá para ver que rola
-	var janela := Ui.rola(g)
-	janela.position = Vector2(x, 80)
-	janela.size = Vector2(372, 285)
-	corpo.add_child(janela)
-	_sel = Perfil.chave(perfil.pintura(_arma))
-	_refaz = func():
-		_limpa(g)
-		for q in P:
-			_carta(g, Vector2(182, alto), {item = q}, _escolhe.bind(q))
-	_refaz.call()
-	var usa := P.find(perfil.pintura(_arma)) / 2
-	(func(): if is_instance_valid(janela): janela.scroll_vertical = maxi(0, (usa - 2) * (alto + 8))).call_deferred()
+	var tem: bool = Catalogo.ARMAS.has(_arma)
+	if tem:
+		for k in 2:
+			_bt(Rect2(x + k * 190, 80, 182, 40), func(c, b):
+				var l: bool = _pecas_na_tela == (k == 1)
+				_chapa2(c, Rect2(Vector2.ZERO, c.size), 9, Color(CARVAO, 1) if b else CARVAO, Color(0.36, 0.24, 0.05, 0.92) if l else CARVAO, Ui.LARANJA if l else Ui.FIO, 2.5 if l else 1.5)
+				Ui.texto(c, ["Pinturas", "Acessórios"][k], Vector2(91, 27), 20, Ui.TINTA if l else Ui.FRACA, "7", 1), func():
+				if _pecas_na_tela != (k == 1):
+					_pecas_na_tela = k == 1
+					_desprova()
+					_monta())
+	if tem and _pecas_na_tela:
+		_acessorios(Rect2(x, 128, 372, w.y - 128 - 136), d, L)
+	else:
+		_pinturas(x, 126.0 if tem else 80.0)
 	# as dez, em fila
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -755,7 +739,8 @@ func _pg_arsenal() -> void:
 		if partida.lista[k].id == _arma:
 			i0 = k
 	(func(): if is_instance_valid(s): s.scroll_horizontal = maxi(0, i0 * 172 - int(s.size.x / 2) + 82)).call_deferred()
-	_mostra_item(perfil.pintura(_arma))
+	if not (tem and _pecas_na_tela):
+		_mostra_item(perfil.pintura(_arma))
 	if not partida.na_mao(_arma):
 		var quer := _arma
 		await partida.pega(a)
@@ -764,6 +749,116 @@ func _pg_arsenal() -> void:
 	if not a.get("pistola", false) and perfil.arma_id != a.id and _arma == a.id:
 		perfil.arma_id = a.id
 		perfil.guarda()
+
+## o que a arma faz, já com os acessórios: [nome, valor, quanto da barra]
+func _dados(a: Dictionary) -> Array:
+	a = partida.vestida(a)
+	var rapida := 0.0
+	for q in partida.lista:
+		if q.get("auto", false):
+			rapida = maxf(rapida, 1 / q.cad)
+	var L := []
+	if a.get("auto", false):
+		L.append(["Cadência", "%d/min" % (roundi(60 / a.cad / 10) * 10), 1 / a.cad / rapida])
+	else:
+		L.append(["Disparo", "Semiautomático" if a.get("pistola", false) else "Um por vez", -1.0])
+	L.append(["Pente", "%d tiros" % int(a.tiros), a.tiros / 30.0])
+	L.append(["Calibre", a.calibre.replace("calibre ", ""), -1.0])
+	if a.has("luneta") or a.has("zooms"):
+		L.append(["Luneta", "%dx" % int(a.luneta) if not a.has("zooms") else " / ".join(a.zooms.map(func(z): return "%dx" % int(z))), -1.0])
+	if Catalogo.ARMAS.has(a.id):
+		for k in [["Coice", "coice"], ["Tempo de mirar", "mirar"]]:
+			L.append([k[0], "%d%%" % roundi(a.ef[k[1]] * 100), a.ef[k[1]] / 1.6])
+	return L
+
+func _pinturas(x: float, y: float) -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	var P := Perfil.pinturas(_arma)
+	var alto := 89 if P.size() <= 6 else 81 # com mais de três filas, a quarta aparece um pouco: dá para ver que rola
+	var janela := Ui.rola(g)
+	janela.position = Vector2(x, y)
+	janela.size = Vector2(372, 365 - y)
+	corpo.add_child(janela)
+	_sel = Perfil.chave(perfil.pintura(_arma))
+	_refaz = func():
+		_limpa(g)
+		for q in P:
+			_carta(g, Vector2(182, alto), {item = q}, _escolhe.bind(q))
+	_refaz.call()
+	var usa := P.find(perfil.pintura(_arma)) / 2
+	(func(): if is_instance_valid(janela): janela.scroll_vertical = maxi(0, (usa - 2) * (alto + 8))).call_deferred()
+var _pecas_na_tela := false
+var _encaixe := "mira"
+
+## os encaixes da arma em cima e, embaixo, o que cabe no que está escolhido; tocou, já aparece na arma
+func _acessorios(r: Rect2, ficha_da_arma: Control, L: Array) -> void:
+	var E := Catalogo.encaixes(_arma)
+	var pode := Acessorios.encaixes_da_skin(partida.modelos[Perfil.modelo(_arma, perfil.pintura(_arma))]) if Perfil.modelo(_arma, perfil.pintura(_arma)) != _arma else []
+	if not E.any(func(e): return e[0] == _encaixe):
+		_encaixe = "mira"
+	var filas := ceili(E.size() / 4.0)
+	for i in E.size():
+		var e: Array = E[i]
+		_bt(Rect2(r.position + Vector2(i % 4 * 94, i / 4 * 48), Vector2(90, 42)), func(c, b):
+			var l: bool = _encaixe == e[0]
+			_chapa2(c, Rect2(Vector2.ZERO, c.size), 8, Color(CARVAO, 1) if b else CARVAO, Color(0.36, 0.24, 0.05, 0.92) if l else CARVAO, Ui.LARANJA if l else Ui.FIO, 2.5 if l else 1.5)
+			var n: String = {pente = "Pente"}.get(e[0], e[1])
+			Ui.texto(c, n, Vector2(45, 27), Ui.ajeita(n, "7", 18, 78), Ui.TINTA if l else Ui.FRACA, "7", 1)
+			if perfil.acessorios(_arma).get(e[0], ""):
+				c.draw_circle(Vector2(80, 10), 4, Ui.LARANJA, true, -1, true), func():
+			_encaixe = e[0]
+			for c in corpo.get_children():
+				(c as CanvasItem).queue_redraw()
+			_refaz.call())
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	var s := Ui.rola(v)
+	s.position = r.position + Vector2(0, filas * 48 + 4)
+	s.size = r.size - Vector2(0, filas * 48 + 4)
+	corpo.add_child(s)
+	_refaz = func():
+		_limpa(v)
+		if pode and not _encaixe in pode:
+			var q := _rotulo("Esta skin tem o corpo inteiriço: ela aceita mira, boca, inferior, lateral e carregador. Para trocar as outras peças, escolha uma pintura comum.", 17, Ui.FRACA, "5")
+			q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			q.custom_minimum_size = Vector2(360, 0)
+			v.add_child(q)
+			return
+		for k: String in Catalogo.ARMAS[_arma][_encaixe]:
+			var d := Catalogo.item(_arma, _encaixe, k)
+			var diz := Catalogo.diz(d)
+			_bt(Rect2(0, 0, 372, 56), func(c, b):
+				var meu: bool = perfil.acessorios(_arma).get(_encaixe, "") == k
+				_chapa2(c, Rect2(Vector2.ZERO, c.size), 9, Color(CARVAO, 1) if b else CARVAO, Color(0.36, 0.24, 0.05, 0.92) if meu else CARVAO, Ui.LARANJA if meu else Ui.FIO, 2.5 if meu else 1.5)
+				Ui.texto(c, d.nome, Vector2(14, 24), 20, Ui.TINTA, "7")
+				if meu:
+					Ui.chapa(c, Rect2(306, 6, 58, 21), 6, Color("#3fb56b"))
+					Ui.texto(c, "Em uso", Vector2(335, 22), 14, Color("#04180b"), "7", 1)
+				var x := 14.0
+				if diz.is_empty():
+					Ui.texto(c, "De fábrica" if k == "" else "Sem mudança no tiro", Vector2(x, 45), 15, Ui.FRACA, "5")
+				var t := "   ".join(diz.map(func(q): return q[0]))
+				var tam := Ui.ajeita(t, "5", 15, 344)
+				for q in diz:
+					x += Ui.texto(c, q[0] + "   ", Vector2(x, 45), tam, Color("#8fdc9f") if q[1] else Color("#ff9a7a"), "5"), func():
+				_poe_acessorio(k)
+				L.assign(_dados(_info(_arma)))
+				ficha_da_arma.queue_redraw(), v)
+	_refaz.call()
+
+func _poe_acessorio(k: String) -> void:
+	if partida.abrindo or partida.arma.id != _arma:
+		return
+	perfil.poe_acessorio(_arma, _encaixe, k)
+	som.mao(partida.arma.modelo, "fecha", 0.4)
+	await partida.pega(_info(_arma))
+	partida.cofre[_arma] = int(partida.arma.tiros)
+	doca._meio.erase(doca.op.arma.id)
+	for c in corpo.find_children("*", "Control", true, false):
+		(c as Control).queue_redraw()
 
 func _pg_perfil() -> void:
 	var v := _abre_painel(_direita(538), true)

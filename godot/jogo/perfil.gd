@@ -16,6 +16,7 @@ var moedas := INICIO
 var tem: Array = []
 var farda_id := "urbano"
 var pinta_id := {} # arma -> pintura
+var acess := {} # arma -> {encaixe: acessório}
 var arma_id := "m4a1mk2"
 var derrubados := 0
 var cabecas := 0
@@ -48,6 +49,7 @@ func abre() -> void:
 	tem = J.get("tem", [])
 	farda_id = J.get("farda", farda_id)
 	pinta_id = J.get("pinta", {})
+	acess = J.get("acessorios", {})
 	arma_id = J.get("arma", arma_id)
 	_vira_skin()
 	derrubados = int(J.get("derrubados", 0))
@@ -76,9 +78,20 @@ func guarda() -> void:
 	var f := FileAccess.open(ARQUIVO + ".novo", FileAccess.WRITE)
 	if not f:
 		return
-	f.store_string(JSON.stringify({nome = nome, retrato = retrato, moedas = moedas, tem = tem, farda = farda_id, pinta = pinta_id, arma = arma_id, derrubados = derrubados, cabecas = cabecas, partidas = partidas, lento = lento, ajustes = aj}))
+	f.store_string(JSON.stringify({nome = nome, retrato = retrato, moedas = moedas, tem = tem, farda = farda_id, pinta = pinta_id, acessorios = acess, arma = arma_id, derrubados = derrubados, cabecas = cabecas, partidas = partidas, lento = lento, ajustes = aj}))
 	f.close()
 	DirAccess.rename_absolute(ARQUIVO + ".novo", ARQUIVO)
+
+## os acessórios de uma arma: encaixe -> item, só o que ela aceita
+func acessorios(id: String) -> Dictionary:
+	var q: Variant = acess.get(id, {})
+	return Catalogo.arruma(id, q if q is Dictionary else {})
+
+func poe_acessorio(id: String, encaixe: String, item: String) -> void:
+	var q := acessorios(id)
+	q[encaixe] = item
+	acess[id] = Catalogo.arruma(id, q, encaixe)
+	guarda()
 
 func guarda_se_mudou() -> void:
 	if _suja:

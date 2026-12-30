@@ -18,6 +18,9 @@ uniform vec4 tem = vec4(1.); // tem cor, relevo e metal nas texturas; w: asperez
 #ifdef COR_DA_COPIA
 varying vec3 v_cor;
 #endif
+#ifdef ACESSORIO
+varying vec4 v_tom; varying vec4 v_mat; // cor e sombra dos cantos; aspereza, metal, aceita pintura, grão
+#endif
 varying vec3 v_p; varying vec3 v_n; varying vec4 v_obj; // v_obj: lugar na arma ou no corpo em descanso; w: parte da roupa
 #if defined(TOM) || defined(ROUPA) || defined(CRISTAL)
 uniform sampler3D t_ruido : filter_linear, repeat_enable;
@@ -83,6 +86,9 @@ void vertex() {
 	if (visao.x > .5 && pedra < .5) { VERTEX = recolhe(VERTEX, g_energia.w); }
 #endif
 	v_p = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; v_n = MODEL_NORMAL_MATRIX * NORMAL; v_obj = CUSTOM0;
+#ifdef ACESSORIO
+	v_tom = COLOR; v_mat = vec4(UV, UV2); v_obj = vec4(VERTEX, 0.);
+#endif
 #ifdef COR_DA_COPIA
 	v_cor = COLOR.rgb;
 #endif
@@ -109,7 +115,21 @@ void fragment() {
 		vec3 q = vec3(m, sqrt(max(.09, 1. - dot(m, m)))); n = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z));
 	}
 	if (tem.z > .5) { orm = texture(t_orm, UV).rgb; }
-#ifdef TOM
+#ifdef ACESSORIO
+	{
+		vec4 a = ru(v_obj.xyz * 900.), b = ru(v_obj.xyz * 62.); c = vec4(linear(v_tom.rgb), 1.); orm = vec3(v_tom.a, v_mat.x, v_mat.y); float g = v_mat.w;
+		if (g > 2.5) { c.rgb *= .8 + .4 * a.x; orm.g += (a.y - .5) * .1; }
+		else if (g > 1.5) { float w = v_obj.y * 210. + (ru(v_obj.xyz * vec3(16., 60., 60.)).x - .5) * 7., f = ru(v_obj.xyz * vec3(90., 1100., 1100.)).y; w = .5 + .5 * sin(w + sin(v_obj.x * 21.)); c.rgb *= mix(vec3(.46, .38, .30), vec3(1.25, 1.12, 1.), w * .75 + b.x * .25) * (.78 + .44 * f); orm.g += (f - .5) * .16; }
+		else if (g > .5) {
+			c.rgb *= .84 + .32 * a.x; orm.g = clamp(orm.g + (a.y - .5) * .12 + (b.y - .5) * .05, .08, 1.);
+			// quina: onde a normal vira depressa o banho gasta e aparece o metal
+			float q = length(fwidth(v_n)) / max(length(fwidth(v_p)), 1e-6), u = smoothstep(500., 1500., q) * smoothstep(.45, .75, b.z * .65 + a.z * .35) * smoothstep(.55, .9, v_tom.a) * step(length(fwidth(v_n)), .6);
+			c.rgb = mix(c.rgb, mix(c.rgb * 2.1, vec3(.30, .30, .31), v_mat.y), u * .55); orm.g = mix(orm.g, .36, u * .5);
+			n = normalize(n + (MODEL_NORMAL_MATRIX * (a.xyz - .5)) * .03);
+		}
+	}
+	if (tom.x > 0. && v_mat.z > 0.) { float m = orm.b, r = orm.g; c.rgb = pintado(c.rgb * 1.6, v_obj.xy); if (tom.y >= 0.) { orm.b = mix(m, tom.y, .85 * tom.x); orm.g = mix(r, tom.z, .65 * tom.x); } }
+#elif defined(TOM)
 	if (tom.x > 0.) { c.rgb = pintado(c.rgb, v_obj.xy); if (tom.y >= 0.) { orm.b = mix(orm.b, tom.y, .85 * tom.x); orm.g = mix(orm.g, tom.z, .65 * tom.x); } }
 #endif
 #ifdef ROUPA

@@ -52,7 +52,11 @@ func prepara(nv: Dictionary, camada: CanvasLayer) -> void:
 
 ## a lente, a parede de dentro da ocular e a borracha entram na arma, do lado do olho
 func poe(a: Operador.Arma) -> void:
-	if not a.info.has("lente") or _discos.has(a.id):
+	var nome := qual(a)
+	for k in _discos: # a mira que saiu da arma leva o vidro dela
+		if _discos[k].get_parent() == a.no:
+			_discos[k].visible = k == nome
+	if not a.info.has("lente") or _discos.has(nome):
 		return
 	var x: float = a.info.lente[0]
 	var y: float = a.info.lente[1]
@@ -111,7 +115,10 @@ func poe(a: Operador.Arma) -> void:
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		o.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
 	a.mats.append(_borracha)
-	_discos[a.id] = d
+	_discos[nome] = d
+
+static func qual(a: Operador.Arma) -> String:
+	return a.id + " " + str(a.info.get("ac", {}).get("mira", ""))
 
 ## quanto o olho fica atrás do ponto de mira para a lente encher a tela na medida certa
 static func recuo(a: Operador.Arma) -> float:
@@ -128,7 +135,7 @@ func anda(dt: float, gx: float, gy: float, mirando: bool, tranco: float) -> void
 
 ## olho: câmera do jogo. bracos: onde a câmera vê a arma (com a abertura da arma, em graus). mira: 0 a 1
 func quadro(olho: Camera3D, a: Operador.Arma, mira: float, abre: float, primeira: bool) -> void:
-	var d: MeshInstance3D = _discos.get(a.id) if a else null
+	var d: MeshInstance3D = _discos.get(qual(a)) if a and a.info.has("lente") else null
 	for k in _discos:
 		_discos[k].visible = _discos[k] == d and primeira
 	var fora := mira if d and primeira else 0.0
@@ -153,6 +160,7 @@ func quadro(olho: Camera3D, a: Operador.Arma, mira: float, abre: float, primeira
 		var Z := M.basis.z.normalized()
 		var g := Basis(Z, Y, -X).orthonormalized().get_rotation_quaternion()
 		cam.global_transform = Transform3D(Basis(g.slerp(olho.global_transform.basis.get_rotation_quaternion(), mira)), olho.global_position)
+		cam.cull_mask = 17 if a.info.get("termica", false) else 1
 		cam.fov = rad_to_deg(2 * atan(ABRE * FOLGA / t))
 		_vps[q].render_target_update_mode = SubViewport.UPDATE_ONCE
 	var I := M.affine_inverse()

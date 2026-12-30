@@ -1,6 +1,6 @@
 extends SceneTree
 # Joga e mexe na tela inicial sozinho, sem desenhar, e confere as contas: compra, venda, uso, ajustes, tiro, recarga, alvos, folhas, botão
-# voltar e o que fica guardado. Uso: godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
+# voltar e o que fica guardado. Uso: godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo] [acess [arma…]]
 # (mexe em user://perfil.json: guarda uma cópia antes e devolve no fim)
 var J: Node
 var certo := 0
@@ -78,6 +78,8 @@ func _initialize() -> void:
 		await _armas()
 	if a.is_empty() or "jogo" in a:
 		await _jogo()
+	if a.is_empty() or "acess" in a:
+		await _acessorios()
 	if _antigo.is_empty():
 		DirAccess.remove_absolute(Perfil.ARQUIVO)
 	else:
@@ -217,6 +219,91 @@ func _skins() -> void:
 	P.arma_id = "m4a1mk2"
 	P.guarda()
 	await abre.call("m4a1mk2")
+
+## todo acessório de toda arma: monta sozinho, atira, recarrega e mira; depois os que têm botão, a mistura e o que fica guardado
+func _acessorios() -> void:
+	await _joga()
+	var P: Partida = J.partida
+	var F: Perfil = J.perfil
+	var so := OS.get_cmdline_user_args()
+	var peles := Perfil.PINTURAS.filter(func(q): return q.has("modelo"))
+	for id: String in Catalogo.ARMAS:
+		if so.size() > 1 and not id in so and not "acess" == so[-1]:
+			continue
+		var a: Dictionary = J.info(id)
+		var L := []
+		for e in Catalogo.encaixes(id):
+			for x in Catalogo.ARMAS[id][e[0]]:
+				if x:
+					L.append({e[0]: x})
+		var todos := {} # um de cada encaixe
+		for e in Catalogo.encaixes(id):
+			todos[e[0]] = Catalogo.ARMAS[id][e[0]].keys()[-1]
+		L.append(todos)
+		var vem := {} # arma de fábrica, para conferir se volta igual
+		F.acess[id] = {}
+		P.pega(a)
+		ok(await chega(func(): return P.na_mao(id)), "pega " + a.nome)
+		var M: Operador.Arma = J.op.arma
+		vem = {corpo = M.no.mesh, boca = M.nos.soquete_boca.position, filhos = M.nos.size()}
+		for q: Dictionary in L:
+			F.acess[id] = q.duplicate()
+			P.pega(a)
+			await chega(func(): return P.na_mao(id))
+			var t := "%s com %s" % [a.nome, q.values()]
+			var r := Catalogo.arruma(id, q)
+			var ef := Catalogo.efeitos(id, r)
+			ok(P.arma.ac == r and M.nos.keys().any(func(n): return String(n).begins_with("ac_")) or r.values().any(func(v): return v == "nada" or v.begins_with("sem")) or not M.trocadas.is_empty(), t + ": monta")
+			var cheio := int(P.arma.tiros)
+			ok(cheio == int(ef.tiros if ef.tiros else a.tiros), "%s: %d tiros" % [t, cheio])
+			P.cofre[id] = cheio
+			P.quer_mira(true)
+			await quadros(24)
+			ok(P.mira > 0.9, t + ": mira")
+			await ate(func(): return P.acao == "" and P.tempo > P._prox, 4) # o ferrolho da arma de precisão
+			P.gatilho(true)
+			await quadros(8)
+			P.gatilho(false)
+			ok(P.cofre[id] < cheio, t + ": atira")
+			P.quer_mira(false)
+			if P.arma.has("zooms"):
+				var z: float = P.arma.get("luneta", 1.0)
+				P.zoom()
+				ok(P.arma.get("luneta", 1.0) != z, t + ": muda o aumento")
+			if q.has("pente") or q.has("cano") or q == todos:
+				await ate(func(): return P.acao == "", 4)
+				P.recarrega()
+				ok(await ate(func(): return P.cofre[id] == cheio and P.acao == "", 20), "%s: recarrega (%d de %d)" % [t, P.cofre[id], cheio])
+			if M.granada:
+				await ate(func(): return P.acao == "", 4)
+				var g := P.granadas
+				P.lanca()
+				await quadros(40)
+				ok(P.granadas == g - 1, t + ": lança a granada")
+				P.granadas = 4
+			if ef.get("laser") or ef.get("lanterna"):
+				ok(not (M.raio.is_empty() and M.foco.is_empty()) or not r.get("lado", "") or Catalogo.item(id, "lado", r.get("lado", "")).get("fabrica", false), t + ": tem de onde sair a luz")
+				P.acende()
+				await quadros(2)
+				P.acende()
+		for q in peles.filter(func(x): return x.arma == id): # nas skins só vale o que cabe na malha delas
+			F.pinta_id[id] = q.id
+			for e in Catalogo.encaixes(id):
+				for x in Catalogo.ARMAS[id][e[0]]:
+					if x and "tudo" in so:
+						print("    ", q.id, " ", x)
+			F.acess[id] = todos.duplicate()
+			P.pega(a)
+			ok(await chega(func(): return P.na_mao(id) and J.op.arma.id == q.modelo), "%s com acessórios" % q.nome)
+			F.pinta_id.erase(id)
+		F.acess[id] = {}
+		P.pega(a)
+		await chega(func(): return P.na_mao(id) and J.op.arma == M)
+		ok(M.no.mesh == vem.corpo and M.nos.soquete_boca.position.is_equal_approx(vem.boca) and M.nos.size() == vem.filhos and P.arma.tiros == a.tiros, a.nome + ": sem acessórios volta a ser a de fábrica")
+	F.poe_acessorio("akm", "boca", "c_pbs")
+	F.guarda()
+	ok(Perfil.new().acessorios("akm") == {"boca": "c_pbs"}, "o acessório fica guardado")
+	F.acess = {}
 
 func _joga() -> void:
 	J.joga()

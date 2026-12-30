@@ -64,6 +64,20 @@ class Arma:
 	var novo: Node3D # o segundo carregador, que entra na recarga
 	var soltas := {}
 	var forma: Array[ShaderMaterial] = [] # o carregador de cristal que se forma na mão
+	# acessórios (acessorios.gd)
+	var ac := ""
+	var mat_ac: ShaderMaterial
+	var mat_vidro: ShaderMaterial
+	var guardadas := {} # malhas de fábrica
+	var trocadas := []
+	var cortes := {}
+	var rep_boca := Vector3.ZERO
+	var mao := {} # onde a mão esquerda segura, quando não é no lugar de fábrica
+	var granada: MeshInstance3D # o cartucho na boca do lança-granadas
+	var boca_granada := Vector3.ZERO
+	var pernas: MeshInstance3D # as do bipé
+	var foco := [] # [peça, ponto] de onde sai a luz da lanterna
+	var raio := [] # e o do laser
 
 var K: Skeleton3D
 var corpo: Array[MeshInstance3D] = []
@@ -365,10 +379,10 @@ func para() -> void:
 		_solta()
 
 ## o tiro: empurrão no ombro e as peças andando; nas armas de ciclar, a mão trabalha junto
-func dispara(vel := 1.0) -> void:
+func dispara(vel := 1.0, coice := 1.0) -> void:
 	var t: Array = TRANCO[arma.id]
 	for i in 3:
-		tranco[i + 3] += t[i] * MOLA[i] / MOLA0[i]
+		tranco[i + 3] += t[i] * coice * MOLA[i] / MOLA0[i]
 	tiro_t = 0.0
 	if ciclo():
 		faz("ciclo", "tiro", Callable(), 0.0, vel)
@@ -534,6 +548,13 @@ func quadro(dt: float) -> void:
 		var o: int = (c.de + c.n - 1) * nq
 		for b in range(50, 53):
 			_pose[b] = M.q[o + b]
+	var mao_nova := 0.0
+	if arma.mao:
+		mao_nova = 1.0 if A.is_empty() or A.nome == "ciclo" or (A.nome == "Trocar" and not arma.info.get("pistola", false)) else base
+		var D: PackedVector4Array = arma.mao.dedos
+		for b in D.size():
+			var x := _pose[6 + b].normalized()
+			_pose[6 + b] = x.lerp(D[b] if D[b].dot(x) > 0 else -D[b], mao_nova)
 	var peito := _q(_pose[PEITO])
 	var sq := hq0.slerp(peito, 0.5)
 	K.set_bone_pose_rotation(_io.spine, hq.inverse() * sq)
@@ -553,7 +574,13 @@ func quadro(dt: float) -> void:
 	var C := Transform3D(Basis(peito), sp + sq * _lug.chest)
 	var R := _osso(26, "clavicle_R") * _osso(27, "upperarm_R") * _osso(28, "forearm_R") * _osso(29, "hand_R")
 	W = R * Transform3D(Basis(_q(_pose[ARMA])), P[3])
-	_mao_esquerda(W * Transform3D(Basis(_q(_pose[MAO])), P[4]))
+	var alvo := Transform3D(Basis(_q(_pose[MAO])), P[4])
+	if mao_nova > 0.001: # segurando o acessório: a mão vai para ele e os dedos fecham do jeito dele
+		var g: Transform3D = arma.mao.t
+		if arma.mao.pai:
+			g.origin += arma.nos[arma.mao.pai].position - arma.rep[arma.mao.pai].origin
+		alvo = Transform3D(Basis(alvo.basis.get_rotation_quaternion().slerp(g.basis.get_rotation_quaternion(), mao_nova)), alvo.origin.lerp(g.origin, mao_nova))
+	_mao_esquerda(W * alvo)
 	W = C * W
 	arma.no.transform = W * Transform3D(Basis.IDENTITY, -arma.cabo)
 	_pecas(A)

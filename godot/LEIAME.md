@@ -6,6 +6,8 @@ Duas regras de quem é dono do jogo: a partida é **só em primeira pessoa** (na
 
 São **dez armas**. O Dragão de Cristal e o Dragão Supremo são **skins da AK-47**, não armas à parte: no `itens.json`, uma pintura com `arma` só serve naquela arma, e com `modelo` troca a malha inteira (`arma_<modelo>`). Munição, nome e pontaria continuam os da arma; malha, pegada e som vêm do modelo.
 
+Nove das dez armas aceitam **acessórios** (todas menos a M1892): miras, bocas, canos, punhos, bipé, lança-granadas, pentes, coronhas, laser e lanterna. São 108 peças, escolhidas em Arsenal → Acessórios, de graça, e guardadas por arma no perfil. Cada uma muda a arma de verdade (coice, dispersão, tempo de mirar, recarga, tiros, som) e vem com nome genérico ou militar. Nas skins da AK-47 só aparecem as que cabem na malha delas.
+
 O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5 m/s, corre a 6,7 (alavanca até o fim), mira em 0,2 s, e recarga, troca, ferrolho e bomba tocam de 1,35 a 2 vezes mais rápido que a gravação. Correndo, agachar é **escorregão tático** (5,6 m em 0,85 s, atirando e mirando durante; o pulo corta e leva o embalo; segurando a corrida, ele levanta e segue); parado ou andando, só agacha. Todos esses números estão nas constantes do começo de `jogo/partida.gd`. Na Dragão de Cristal, os espinhos entram na arma ao mirar (`recolhe`, em `luz/vivo.gdshaderinc`), para a linha de mira ficar livre.
 
 ## Onde está cada coisa
@@ -20,6 +22,9 @@ O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5
 | `jogo/efeitos.gd`, `luneta.gd`, `alvos.gd`, `som.gd` | tiro, fumaça, cápsulas, luneta, alvos de aço e sons |
 | `jogo/perfil.gd`, `itens.json` | moedas, itens, ofertas do dia e ajustes, guardados em `user://perfil.json` |
 | `jogo/nivel.gd`, `fluidez.gd` | níveis baixo, médio e alto; nitidez e quadros que se ajustam sozinhos |
+| `jogo/catalogo.gd` | que acessórios cada arma aceita, onde encaixam e o que mudam |
+| `jogo/acessorios.gd`, `equipa.gd` | montar as peças na arma; laser, lanterna, bipé e granada |
+| `acessorios/` | as peças prontas (geradas, mas ficam no git) |
 | `luz/` | os desenhos de luz (shaders) |
 | `dados/` | o que é gerado: malhas, texturas, movimentos, luz, sons e figuras (fica fora do git, veja abaixo) |
 | `ferramentas/` | scripts que montam `dados/` e que jogam sozinhos para conferir |
@@ -41,7 +46,7 @@ O motor é o Godot 4.7.2 normal (sem C#), dos lançamentos de `godotengine/godot
 
 Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das dez armas e das duas skins de AK-47, troca de skin, velocidades, escorregão, cadência, alvos, pausa, resultado; com `tudo`, ela mostra também o que mediu):
 
-    godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
+    godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo] [acess [arma…]]
 
 Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de criar um arquivo com `class_name`, rode `godot --headless --path godot --import` uma vez.
 
@@ -55,6 +60,10 @@ Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de cria
 6. `node ferramentas/godot/gravacao.mjs <pasta>` troca o nome gravado no metal das armas: as receitas ainda gravam os nomes antigos. Rode uma vez, depois do passo 5; o que instalar antes está no começo do arquivo.
 7. `ferramentas/visao.gd` e `ferramentas/raios.c` descobrem o que se vê de cada canto, para o jogo não desenhar o que está atrás das paredes (só quando o mapa muda; os quatro comandos estão no começo de `visao.gd`). `ferramentas/ve_visao.gd` confere se nada some.
 8. `ferramentas/fotos.gd` e `ferramentas/godot/fotos.py` fazem as fotos dos cartões; `ferramentas/godot/icone.py`, o ícone.
+
+## Refazer os acessórios
+
+As receitas estão em `ferramentas/acessorios/pecas.js`, feitas com o `gun()` da Forja, em milímetros, com o eixo do cano em y=0. `node ferramentas/acessorios/monta.mjs` refaz `godot/acessorios/pecas.*`. `cortes.*` diz que pedaço da arma de fábrica some quando a peça entra: só muda se a malha da arma mudar (`ferramentas/malhas_armas.gd` e depois `ferramentas/acessorios/cortes.py`). Numa luneta, o raio da lente tem que passar de 15,6 mm ou perto disso: menor, o olho fica perto demais e a imagem some.
 
 ## Gerar o aplicativo
 

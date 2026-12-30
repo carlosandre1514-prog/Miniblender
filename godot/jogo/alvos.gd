@@ -12,6 +12,8 @@ class Alvo:
 var lista: Array[Alvo] = []
 
 ## piso: chamada (x, z, limite) que devolve a altura do chão
+var _quente: ShaderMaterial
+
 func prepara(piso: Callable, mundo: Mundo) -> void:
 	var placa := _placa()
 	var base := BoxMesh.new()
@@ -41,6 +43,16 @@ func prepara(piso: Callable, mundo: Mundo) -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			k[4].add_child(m)
 			t.mats.append(s)
+			if k[0] == placa: # a cópia que só a luneta térmica vê
+				if not _quente:
+					_quente = ShaderMaterial.new()
+					_quente.shader = load("res://luz/quente.gdshader")
+				var h := MeshInstance3D.new()
+				h.mesh = placa
+				h.material_override = _quente
+				h.layers = 16
+				h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				t.q.add_child(h)
 		t.o.position = Vector3(w[0], y, w[1])
 		add_child(t.o)
 		lista.append(t)

@@ -79,6 +79,26 @@ func _faz(x: String) -> void:
 			P.pega(J.info(v))
 		"pele": # arma,pintura ou skin
 			J.perfil.pinta_id[v.get_slice(",", 0)] = v.get_slice(",", 1)
+		"acess": # acess=mira:m_holo,boca:c_sup — na arma da mão; vazio tira tudo
+			var id: String = P.arma.id
+			J.perfil.acess[id] = {}
+			for q in v.split(",", false):
+				J.perfil.acess[id][q.get_slice(":", 0)] = q.get_slice(":", 1)
+			quer = id
+			P.pega(J.info(id))
+			J.doca._meio.clear()
+		"encaixe": # mostra a página dos acessórios num encaixe
+			J.lobby._pecas_na_tela = true
+			J.lobby._encaixe = v
+			J.lobby._monta()
+			espera = 14
+		"abre": J.doca.cam.fov = f[0] # aproxima a vista do arsenal
+		"desloca": J.doca.cam.h_offset = f[0]; J.doca.cam.v_offset = f[1]
+		"zoom": P.zoom()
+		"luz": P.acende()
+		"lanca": P.lanca()
+		"gira": # olha a arma da doca de outro lado, em graus
+			J.doca._giro_arma = deg_to_rad(f[0])
 		"mostra": # escolhe um cartão do arsenal ou da loja
 			for q in Perfil.PINTURAS:
 				if q.id == v:
@@ -132,7 +152,7 @@ func _faz(x: String) -> void:
 			RenderingServer.render_loop_enabled = true
 		"tira": # guarda a imagem para a folha
 			tira = true
-			espera = 2
+			espera = int(f[0]) if f[0] > 1 else 2
 			RenderingServer.render_loop_enabled = true
 		"folha": # junta tudo numa imagem só: arquivo,colunas
 			var c := int(f[1])
