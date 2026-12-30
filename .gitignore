@@ -5,3 +5,4 @@ dist-*/
 *.log
 .wrangler/
 .argila/
+__pycache__/

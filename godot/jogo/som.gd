@@ -3,6 +3,8 @@ extends Node
 # Sons do jogo: tiro em mais de uma gravação, mãos na arma, passos conforme o piso, batidas no lugar do mapa em que a bala pegou, eco de galpão.
 const FAMILIA := {m4a1mk2 = "ar", m4a1dragao = "ar", m4a1esmeralda = "ar", scarl = "ar", parafal = "ar", akcristal = "ak", akm = "ak", mp5a3 = "submetralhadora", ump45 = "submetralhadora", glock17 = "pistola", rem870 = "escopeta", puma = "escopeta", awm = "ferrolho"}
 const PORTE := {parafal = [0.9, 1.1], mp5a3 = [1.08, 1.0], ump45 = [0.94, 1.0], puma = [1.12, 0.9], m4a1mk2 = [1.04, 1.0], m4a1dragao = [1.04, 1.0], m4a1esmeralda = [1.04, 1.0]}
+## skin sem gravação própria fala com a voz da arma dela
+const VOZ := {m4a1dragao = "m4a1mk2", m4a1esmeralda = "m4a1mk2"}
 const PISO := {concreto = "chao", metal = "grade", grade = "grade", madeira = "madeira", saco = "saco", vidro = "chao", borracha = "saco"}
 const BATE := {concreto = "bala_concreto", metal = "bala_metal", grade = "bala_metal", madeira = "bala_madeira", saco = "bala_terra", vidro = "bala_concreto", borracha = "bala_terra"}
 var volume := 1.0
@@ -160,7 +162,9 @@ func _de_gente(n: String, p: Vector3, ganho: float, vel: float) -> void:
 	o.play()
 
 func tiro_em(id: String, p: Vector3, longe: float) -> void:
-	_de_gente("tiro_%s_fora%d" % [id, 1 + randi() % 2], p, 0.85, perto(0.03) * (1.0 if longe < 25 else 0.94))
+	var n := "tiro_%s_" % VOZ.get(id, id)
+	n += "longe" if longe > 24 else "fora%d" % (1 + randi() % 3) # do outro lado do mapa chega outra gravação: estalo e depois o eco
+	_de_gente(n, p, 0.9, perto(0.02))
 
 func passo_em(tipo: String, p: Vector3, forte: float) -> void:
 	_de_gente("passo_%s%d" % [PISO.get(tipo, "chao"), 1 + randi() % 5], p, 0.55 * forte, perto(0.07))
@@ -173,18 +177,26 @@ func zune(p: Vector3) -> void:
 func levei(forte: float) -> void:
 	toca("queda", clampf(0.35 + forte * 0.01, 0.35, 0.9), 1.5 + randf() * 0.2)
 
+## todas as gravações de tiro que uma arma ou skin pode pedir
+static func tiros_de(id: String, cristal: bool) -> Array:
+	if cristal:
+		return range(1, 5).map(func(i): return "cristal_tiro%d" % i)
+	return ["fora1", "fora2", "fora3", "dentro", "longe"].map(func(q): return "tiro_%s_%s" % [VOZ.get(id, id), q])
+
 # ---------- o que cada coisa soa ----------
 func tiro(id: String, cristal: bool) -> void:
+	id = VOZ.get(id, id)
 	var v := -1
 	if cristal:
 		_vez = (_vez + 1 + randi() % 2) % 4
-		v = toca("cristal_tiro%d" % (1 + _vez), 0.95, perto(0.02))
+		v = toca("cristal_tiro%d" % (1 + _vez), 0.88, perto(0.02))
 	else:
-		v = toca("tiro_%s_dentro" % id if dentro else "tiro_%s_fora%d" % [id, 1 + randi() % 2], 0.95, perto(0.025))
+		_vez += 1 + randi() % 2 # nunca a mesma gravação duas vezes seguidas
+		v = toca("tiro_%s_dentro" % id if dentro else "tiro_%s_fora%d" % [id, 1 + _vez % 3], 0.88, perto(0.015))
 	if v < 0:
 		return
 	_caudas.append(v) # em rajada só as últimas caudas continuam soando
-	while _caudas.size() > 5:
+	while _caudas.size() > 9:
 		_voz.stop_stream(_caudas.pop_front())
 
 func mao(id: String, oque: String, ganho := 0.5, atraso := 0.0) -> void:

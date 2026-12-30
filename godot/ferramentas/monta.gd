@@ -1,6 +1,7 @@
 extends SceneTree
 # Monta os dados do jogo a partir do que saiu do jogo do navegador (ferramentas/godot). Uso:
 #   godot --headless --path godot --script res://ferramentas/monta.gd -- <pasta> [mapa] [operador] [armas] [movimentos] [luz] [resto] [sons]
+#   só os sons gravados: … -- . gravados
 ## o nome de cada arma no jogo, sempre de arma, nunca de bicho: o militar, quando existe, ou o tipo e o calibre. Glock, MP5, UMP, Remington e
 ## Rossi são marca de fabricante. L131A1, L74A1 e L115A3 são os nomes do exército britânico para a Glock 17, a Remington 870 e a AWM; M1892 é
 ## o modelo de 1892 da carabina de alavanca. Os mesmos nomes estão gravados no metal (ferramentas/godot/gravacao)
@@ -22,6 +23,8 @@ func _init() -> void:
 			call("_" + f)
 			print(f, " ", Time.get_ticks_msec() - t, " ms")
 			t = Time.get_ticks_msec()
+	if "gravados" in q:
+		_gravados()
 	quit()
 
 func json(f: String) -> Variant:
@@ -538,6 +541,20 @@ func _sons() -> void:
 		a.loop_begin = 0
 		a.loop_end = v
 		L[q[0]] = a
+	_guarda_sons(L)
+
+## só troca o que vem de gravação real (ferramentas/godot/gravados), sem refazer o resto
+func _gravados() -> void:
+	_guarda_sons((load(D + "som/sons.res") as Resource).get_meta("sons"))
+
+func _guarda_sons(L: Dictionary) -> void:
+	var g := ProjectSettings.globalize_path("res://").path_join("../ferramentas/godot/gravados/")
+	for f in DirAccess.get_files_at(g):
+		if f.ends_with(".wav"):
+			L[f.get_basename()] = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(g + f), {"compress/mode": 2})
+	for k in L.keys():
+		if "ak47dragao" in k: # arma que saiu do jogo
+			L.erase(k)
 	var r := Resource.new()
 	r.set_meta("sons", L)
 	guarda(r, "som/sons.res")

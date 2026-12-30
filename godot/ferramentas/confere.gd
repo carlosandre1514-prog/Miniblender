@@ -369,6 +369,8 @@ func _armas() -> void:
 		ok(await chega(func(): return P.na_mao(a.id)), "pega %s (%s)" % [a.nome, J.op.arma.id])
 		if not x[1]:
 			continue
+		var mudos := Som.tiros_de(P.arma.modelo, P.arma.get("cristal", false)).filter(func(n): return not J.som._S.has(n))
+		ok(mudos.is_empty(), "%s (%s) tem som de tiro %s" % [a.nome, P.arma.modelo, mudos])
 		P.cofre[a.id] = int(a.tiros)
 		P.gatilho(true)
 		await quadros(50)
