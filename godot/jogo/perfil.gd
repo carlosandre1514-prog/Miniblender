@@ -9,6 +9,8 @@ const AJUSTES := {sens = 1.0, nitidez = 1.0, som = 0.9, musica = 0.6, nivel = ""
 static var FARDAS: Array = []
 static var PINTURAS: Array = []
 static var RETRATOS: Array = []
+static var PACOTES: Array = [] # roupa e pintura vendidas juntas na loja
+static var VITRINE := {} # em que arma cada pintura aparece nas fotos da loja
 var aj := AJUSTES.duplicate()
 var nome := "Operador"
 var retrato := "urbano"
@@ -31,6 +33,10 @@ func _init() -> void:
 		FARDAS = J.fardas
 		PINTURAS = J.pinturas
 		RETRATOS = J.retratos
+		PACOTES = J.pacotes
+		VITRINE = J.vitrine
+		for x in PACOTES:
+			x.tipo = "pacote"
 		for x in FARDAS:
 			x.tipo = "farda"
 		for x in PINTURAS:
@@ -115,6 +121,9 @@ func derrubou(g: int, cabeca: bool) -> void:
 static func chave(i: Dictionary) -> String:
 	return "%s:%s" % [i.tipo, i.id]
 static func raridade(i: Dictionary) -> String:
+	if i.tipo == "pacote":
+		var R := do_pacote(i).map(func(x): return RARIDADES.keys().find(raridade(x)))
+		return RARIDADES.keys()[R.max()]
 	return i.raro if i.has("raro") else "comum" if i.preco == 0 else "raro" if i.preco < 700 else "epico" if i.preco < 1000 else "lendario"
 ## quanto o mercado paga por um item usado
 static func usado(i: Dictionary) -> int:
@@ -128,9 +137,16 @@ static func a_venda() -> Array:
 	return (FARDAS + PINTURAS).filter(func(i): return i.preco > 0)
 
 ## as ofertas mudam à meia-noite do aparelho; no mesmo dia são sempre as mesmas
-static func ofertas() -> Array:
+static func hoje() -> int:
 	var d := Time.get_date_dict_from_system()
-	var s := [int(d.year) * 372 + (int(d.month) - 1) * 31 + int(d.day)]
+	return int(d.year) * 372 + (int(d.month) - 1) * 31 + int(d.day)
+static var _do_dia := []
+static func ofertas() -> Array:
+	if _do_dia.is_empty() or _do_dia[0] != hoje():
+		_do_dia = [hoje(), _sorteia()]
+	return _do_dia[1].duplicate()
+static func _sorteia() -> Array:
+	var s := [hoje()]
 	var r := func() -> float:
 		s[0] = (s[0] * 1103515245 + 12345) & 0x7fffffff
 		return s[0] / 2147483647.0
@@ -143,7 +159,49 @@ static func ofertas() -> Array:
 		S.append({item = i, corte = corte, por = roundi(i.preco * (100 - corte) / 1000.0) * 10})
 	return S
 
+## quanto custa hoje: {por, corte}, já com a oferta do dia
+static func custa(i: Dictionary) -> Dictionary:
+	for o in ofertas():
+		if chave(o.item) == chave(i):
+			return o
+	return {item = i, por = int(i.preco), corte = 0}
+
+# ---------- pacotes ----------
+const NO_PACOTE := 0.85 # levar junto custa 15% menos que a soma de hoje
+static func do_pacote(p: Dictionary) -> Array:
+	return p.itens.map(func(k: String): return acha(FARDAS if k.begins_with("farda:") else PINTURAS, k.get_slice(":", 1)))
+## só cobra o que falta, e nunca menos do que o mercado paga de volta: {por, cheio, corte, falta}
+func custa_pacote(p: Dictionary) -> Dictionary:
+	var falta := do_pacote(p).filter(func(i): return not possui(i))
+	var cheio := 0
+	var soma := 0
+	var volta := 0
+	for i in falta:
+		cheio += int(i.preco)
+		soma += int(custa(i).por)
+		volta += usado(i)
+	var por := maxi(ceili(soma * NO_PACOTE / 10.0) * 10, volta + 10) if falta else 0
+	return {por = por, cheio = cheio, corte = roundi(100.0 - 100.0 * por / cheio) if cheio else 0, falta = falta}
+func compra_pacote(p: Dictionary) -> bool:
+	var c := custa_pacote(p)
+	if c.falta.is_empty() or moedas < c.por:
+		return false
+	moedas -= c.por
+	for i in c.falta:
+		tem.append(chave(i))
+	guarda()
+	return true
+## o pacote em destaque muda todo dia, passando pelos que a pessoa ainda não tem
+func pacote_do_dia() -> Dictionary:
+	for k in PACOTES.size():
+		var p: Dictionary = PACOTES[(hoje() + k) % PACOTES.size()]
+		if custa_pacote(p).falta:
+			return p
+	return PACOTES[hoje() % PACOTES.size()]
+
 func possui(i: Dictionary) -> bool:
+	if i.tipo == "pacote":
+		return do_pacote(i).all(possui)
 	return i.preco == 0 or chave(i) in tem
 
 func compra(i: Dictionary, por := -1) -> bool:

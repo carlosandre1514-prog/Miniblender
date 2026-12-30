@@ -874,5 +874,12 @@
   "areia",
   "naval",
   "carmim"
- ]
+ ],
+	"pacotes": [
+		{"id": "fogo", "nome": "Fogo no cais", "frase": "Vermelho de zarcão, da cabeça ao cano.", "itens": ["farda:carmim", "pintura:zarcao"], "arma": "mp5a3", "giro": -14},
+		{"id": "mare", "nome": "Maré cheia", "frase": "Azul de água funda e a onda que vem atrás.", "itens": ["farda:mare", "pintura:onda"], "arma": "scarl", "giro": 16},
+		{"id": "turno", "nome": "Turno da noite", "frase": "Roupa de graxa e faixa de aviso amarela.", "itens": ["farda:estaleiro", "pintura:tigre"], "arma": "rem870", "giro": -10},
+		{"id": "fria", "nome": "Frente fria", "frase": "Branco de geada com o cinza do porto.", "itens": ["farda:gelo", "pintura:blocos"], "arma": "m4a1mk2", "giro": 14}
+	],
+	"vitrine": {"zarcao": "mp5a3", "blocos": "scarl", "tigre": "rem870", "onda": "awm", "ouro": "akm"}
 }

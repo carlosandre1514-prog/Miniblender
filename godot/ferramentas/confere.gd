@@ -97,40 +97,95 @@ func _lobby() -> void:
 		L.vai(p)
 		await quadros(12)
 		ok(L.pagina == p, "abre a página " + p)
-	# cartões e abas pela tela, com toque de verdade
-	L.vai("loja")
-	await quadros(12)
-	var n := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree()).size()
-	ok(n > 8, "a loja mostra os cartões (%d botões)" % n)
+	# a loja: as quatro prateleiras, os preços do dia e a compra com toque de verdade
+	var botoes := func(f: Callable) -> Array: return L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and not c.is_queued_for_deletion() and f.call(c))
+	var acao := func(t: String) -> Array: return botoes.call(func(c): return c.dado is Dictionary and c.dado.get("t", "") == t)
+	for x in [["destaque", 7], ["pacote", 4], ["farda", 4], ["pintura", 5]]:
+		L._aba = x[0]
+		L.vai("inicio")
+		await quadros(8)
+		L.vai("loja")
+		await quadros(12)
+		var n: int = botoes.call(func(c): return c.dado is Dictionary and c.dado.has("tipo")).size()
+		ok(n == x[1], "a loja mostra os cartazes de %s (%d)" % [x[0], n])
+	for i in Perfil.a_venda(): # comprar e vender nunca dá lucro
+		ok(Perfil.custa(i).por > Perfil.usado(i), "%s custa %d e volta %d" % [i.nome, Perfil.custa(i).por, Perfil.usado(i)])
+	for p in Perfil.PACOTES:
+		var soma := 0
+		var volta := 0
+		for i in Perfil.do_pacote(p):
+			soma += int(Perfil.custa(i).por)
+			volta += Perfil.usado(i)
+		var c := P.custa_pacote(p)
+		ok(c.por < soma and c.por > volta, "pacote %s: %d, separado %d, venda %d" % [p.nome, c.por, soma, volta])
+		ok(Ui.figura("foto-cartaz-" + p.id) != null, "cartaz do pacote " + p.nome)
 	var cara: Dictionary = Perfil.a_venda().filter(func(i): return i.preco > 1200)[0]
 	P.moedas = 100
 	L._compra(cara, cara.preco)
-	ok(P.moedas == 100 and not P.possui(cara), "sem moedas não compra")
+	ok(P.moedas == 100 and not P.possui(cara) and not P.compra_pacote(Perfil.PACOTES[0]), "sem moedas não compra")
+	L.vai("inicio")
+	await quadros(4)
+	L.vai("loja", cara)
+	await quadros(8)
+	ok(acao.call("Comprar").is_empty() and L.aberto == cara, "sem moedas não aparece o botão de comprar")
+	J._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await quadros(8)
+	ok(L.pagina == "loja" and L.aberto.is_empty(), "voltar vai do item para as prateleiras")
 	for tipo in ["farda", "pintura"]:
 		var i: Dictionary = Perfil.a_venda().filter(func(x): return x.tipo == tipo)[1]
+		var custo: int = Perfil.custa(i).por
 		P.moedas = 5000
 		L._aba = tipo
 		L.vai("inicio")
 		await quadros(8)
 		L.vai("loja")
 		await quadros(12)
-		L._escolhe(i)
-		await quadros(6)
-		var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and c.dado is Dictionary and c.dado.get("t", "") == "Comprar")
+		var cartaz: Array = botoes.call(func(c): return c.dado is Dictionary and c.dado.get("id", "") == i.id)
+		await aperta(cartaz[0])
+		await quadros(12)
+		ok(L.aberto == i, "tocar no cartaz abre " + i.nome)
+		var b: Array = acao.call("Comprar")
 		ok(b.size() == 1, "aparece o botão de comprar " + tipo)
 		if b.size():
 			await aperta(b[0])
 			ok(not P.possui(i), "o primeiro toque só pede para confirmar")
 			await aperta(b[0])
-			await quadros(4)
-		ok(P.possui(i) and P.moedas == 5000 - int(i.preco), "compra %s: %d moedas" % [i.nome, P.moedas])
-		L._usa(i)
-		await quadros(6)
+			await quadros(8)
+		ok(P.possui(i) and P.moedas == 5000 - custo, "compra %s: %d moedas" % [i.nome, P.moedas])
 		ok((P.farda_id == i.id) if tipo == "farda" else (P.pintura(L._da_vez()).id == i.id), "usa " + i.nome)
 		var antes := P.moedas
 		L._vende(i)
 		await quadros(6)
 		ok(not P.possui(i) and P.moedas == antes + Perfil.usado(i) and P.farda_id == "urbano" and P.pinta_id.is_empty(), "vende " + i.nome)
+	# pacote: ver em outra arma, comprar inteiro, e completar quando já tem metade
+	var p: Dictionary = Perfil.PACOTES[1]
+	var I := Perfil.do_pacote(p)
+	P.moedas = 5000
+	L.vai("inicio")
+	await quadros(8)
+	L.vai("loja", p)
+	await quadros(8)
+	(L.corpo.get_child(-1) as Loja)._outra_arma(1)
+	ok(await chega(func(): return J.partida.arma.id == J.lista[1].id), "mostra o pacote em outra arma")
+	L.vai("inicio")
+	ok(await chega(func(): return J.partida.arma.id == P.arma_id) and P.farda_id == "urbano", "sair da loja devolve a arma e a roupa")
+	L.vai("loja", p)
+	await quadros(8)
+	var custo: int = P.custa_pacote(p).por
+	var b: Array = acao.call("Comprar pacote")
+	ok(b.size() == 1, "aparece o botão de comprar pacote")
+	if b.size():
+		await aperta(b[0])
+		ok(P.moedas == 5000, "o pacote também pede para confirmar")
+		await aperta(b[0])
+		await quadros(8)
+	ok(I.all(P.possui) and P.moedas == 5000 - custo and P.farda_id == I[0].id and P.pintura(P.arma_id).id == I[1].id, "compra o pacote e já usa tudo (%d)" % custo)
+	ok(acao.call("Em uso").size() == 1 and not P.compra_pacote(p), "o pacote comprado fica em uso e não se compra de novo")
+	P.vende(I[0])
+	ok(P.custa_pacote(p).falta == [I[0]] and P.custa_pacote(p).por < I[0].preco, "com metade, só cobra o que falta")
+	P.vende(I[1])
+	L._veste_tudo()
+	L._aba = "destaque"
 	# arma da mão pelo arsenal
 	L.vai("arsenal")
 	await quadros(20)

@@ -104,6 +104,14 @@ func _faz(x: String) -> void:
 				if q.id == v:
 					J.lobby._escolhe(q)
 			espera = 40
+		"aba": # aba da loja
+			J.lobby._aba = v
+			J.lobby._monta()
+		"abre_item": # página da loja: farda:gelo, pintura:ouro, pacote:mare
+			for q in Perfil.PACOTES + Perfil.a_venda():
+				if Perfil.chave(q) == v:
+					J.lobby.vai("loja", q)
+			espera = 40
 		"hora":
 			J.mundo.poe_hora(v)
 			P._ilumina(0.03, true)

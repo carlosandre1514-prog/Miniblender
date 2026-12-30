@@ -4,7 +4,7 @@ extends Node3D
 const GR := PI / 180.0
 ## distância, altura do olho, altura do alvo, quanto a pessoa sai do meio da tela (metros), abertura
 const VISTAS := {
-	inicio = [3.9, 1.18, 1.0, 0.0, 31.0], personagem = [3.5, 1.16, 0.99, 0.62, 31.0], loja = [3.5, 1.16, 0.99, 0.62, 31.0], mercado = [3.5, 1.16, 0.99, 0.62, 31.0],
+	inicio = [3.9, 1.18, 1.0, 0.0, 31.0], personagem = [3.5, 1.16, 0.99, 0.62, 31.0], loja = [3.6, 1.16, 0.99, 0.03, 31.0], mercado = [3.5, 1.16, 0.99, 0.62, 31.0],
 	perfil = [2.3, 1.42, 1.36, 0.52, 31.0], ajustes = [3.9, 1.18, 1.0, 0.75, 31.0], resultado = [3.1, 1.2, 1.06, 0.66, 31.0], arsenal = [3.9, 1.18, 1.0, 0.0, 31.0],
 }
 ## sem ninguém tocando, ele vigia o cais: olha para um lado, para o outro, confere a arma e volta. [giro, altura, segundos]
@@ -169,7 +169,12 @@ func _mostra(dt: float) -> void:
 	_vem = minf(1, _vem + dt * 2.6)
 	var e := 1 - pow(1 - _vem, 3)
 	var d := maxf(0.75, c.size.x * 1.28) / (2 * tan(cam.fov * GR / 2)) * 1.02
-	var centro := cam.global_transform * Vector3(-0.03 * d, 0.075 * d - 0.05 * (1 - e), -d)
+	var fora := Vector2(-0.03, 0.075)
+	if pagina in ["loja", "mercado"]: # a coluna da direita e a ficha de baixo ocupam a tela: a arma fica no que sobra
+		var janela := cam.get_viewport().get_visible_rect().size
+		d *= 1.0 * maxf(1, 2.2 / janela.aspect())
+		fora = Vector2(-0.34 * janela.aspect(), 0.24) * tan(cam.fov * GR / 2)
+	var centro := cam.global_transform * Vector3(fora.x * d, fora.y * d - 0.05 * (1 - e), -d)
 	var b := cam.global_transform.basis
 	var g := sin(_tempo * 0.5) * 0.16 + _giro_arma - (1 - e) * 0.7
 	var X := (b.x * cos(g) - b.z * -sin(g)).normalized()

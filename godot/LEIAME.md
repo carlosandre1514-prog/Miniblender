@@ -8,6 +8,8 @@ São **dez armas**. O Dragão de Cristal e o Dragão Supremo são **skins da AK-
 
 Nove das dez armas aceitam **acessórios** (todas menos a M1892): miras, bocas, canos, punhos, bipé, lança-granadas, pentes, coronhas, laser e lanterna. São 108 peças, escolhidas em Arsenal → Acessórios, de graça, e guardadas por arma no perfil. Cada uma muda a arma de verdade (coice, dispersão, tempo de mirar, recarga, tiros, som) e vem com nome genérico ou militar. Nas skins da AK-47 só aparecem as que cabem na malha delas.
 
+A **loja** vende roupas, pinturas e **pacotes** (`pacotes` em `jogo/itens.json`: uma roupa e uma pintura por 15% menos que a soma do dia; quem já tem metade paga só o que falta). As ofertas do dia valem em todas as telas, e comprar para revender nunca dá lucro. O desenho é próprio (chapas de contêiner nas cores de cada item): nada de nome, ícone, moeda ou arte de outros jogos.
+
 O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5 m/s, corre a 6,7 (alavanca até o fim), mira em 0,2 s, e recarga, troca, ferrolho e bomba tocam de 1,35 a 2 vezes mais rápido que a gravação. Correndo, agachar é **escorregão tático** (5,6 m em 0,85 s, atirando e mirando durante; o pulo corta e leva o embalo; segurando a corrida, ele levanta e segue); parado ou andando, só agacha. Todos esses números estão nas constantes do começo de `jogo/partida.gd`. Na Dragão de Cristal, os espinhos entram na arma ao mirar (`recolhe`, em `luz/vivo.gdshaderinc`), para a linha de mira ficar livre.
 
 ## Onde está cada coisa
@@ -16,6 +18,7 @@ O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5
 | --- | --- |
 | `jogo/principal.gd` | começo de tudo: nível de imagem, carregamento, troca entre tela inicial e partida, botão voltar |
 | `jogo/lobby.gd`, `doca.gd` | páginas da tela inicial e o palco com o operador, câmera e vitrine das armas |
+| `jogo/loja.gd` | a loja: prateleiras que correm de lado (destaques, pacotes, operador, armas) e a página do item, com a prova ao vivo |
 | `jogo/partida.gd`, `tela.gd` | andar, mirar, atirar, recarregar, alvos; comandos de toque, minimapa e avisos |
 | `jogo/operador.gd` | esqueleto, pernas, mãos e peças da arma quadro a quadro; pinturas e fardas |
 | `jogo/mundo.gd` | mapa com luz assada, hora do dia, reflexos, sombra e a lista do que se vê de cada canto |
@@ -59,7 +62,7 @@ Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de cria
 5. `python3 ferramentas/godot/aperta.py` comprime texturas e reflexos. **Não pule:** o jogo só abre os reflexos neste formato.
 6. `node ferramentas/godot/gravacao.mjs <pasta>` troca o nome gravado no metal das armas: as receitas ainda gravam os nomes antigos. Rode uma vez, depois do passo 5; o que instalar antes está no começo do arquivo.
 7. `ferramentas/visao.gd` e `ferramentas/raios.c` descobrem o que se vê de cada canto, para o jogo não desenhar o que está atrás das paredes (só quando o mapa muda; os quatro comandos estão no começo de `visao.gd`). `ferramentas/ve_visao.gd` confere se nada some.
-8. `ferramentas/fotos.gd` e `ferramentas/godot/fotos.py` fazem as fotos dos cartões; `ferramentas/godot/icone.py`, o ícone.
+8. `ferramentas/fotos.gd` e `ferramentas/godot/fotos.py` fazem as fotos dos cartões (com `cartazes`, as grandes da loja: rode de novo se mudar roupa, pintura ou pacote); `ferramentas/godot/icone.py`, o ícone.
 
 ## Refazer os acessórios
 

@@ -269,7 +269,7 @@ func _botao_voltar() -> void:
 	elif jogando:
 		_abre_folha("ajustes")
 	elif lobby.pagina != "inicio":
-		lobby.vai("inicio")
+		lobby.volta()
 	else:
 		var t := Time.get_ticks_msec() / 1000.0
 		if t - _voltou < 2.5:

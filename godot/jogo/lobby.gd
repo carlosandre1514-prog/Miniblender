@@ -25,7 +25,9 @@ var prova := {} # item que está sendo provado, sem ser dele
 var _m := Vector2(24, 24) # beiradas livres
 var _sel := ""
 var _refaz := Callable()
-var _aba := "farda"
+var _aba := "destaque" # aba da loja
+var aberto := {} # pacote ou item aberto na loja
+var _rolou := {} # onde cada aba da loja parou
 var _oferta := 0
 var _t_oferta := 0.0
 var _arma := "" # arma aberta no arsenal
@@ -93,15 +95,22 @@ func fecha() -> void:
 	_desprova()
 	doca.sai()
 
-func vai(p: String) -> void:
-	if p == pagina:
+func vai(p: String, abrindo := {}) -> void:
+	if p == pagina and aberto == abrindo:
 		return
 	_desprova()
+	if pagina == "loja" and partida.arma.id != perfil.arma_id: # na loja dá para ver a pintura em qualquer arma
+		_poe_na_mao(_info(perfil.arma_id))
+	aberto = abrindo
 	pagina = p
 	_sel = ""
 	_arma = ""
 	doca.vai(p)
 	_monta()
+
+## um passo para trás: do item para as prateleiras, das páginas para o começo
+func volta() -> void:
+	vai("loja" if aberto else "inicio")
 
 func avisa(t: String) -> void:
 	_aviso.text = t
@@ -214,7 +223,7 @@ func _monta() -> void:
 	ficha = null
 	_conta = null
 	_refaz = Callable()
-	doca.mostra_arma(pagina == "arsenal" or (pagina == "loja" and _aba == "pintura"))
+	doca.mostra_arma(pagina == "arsenal" or (pagina == "loja" and aberto.get("tipo", "") in ["", "pintura"])) # atrás das prateleiras não se vê nada: o estúdio é o que menos pesa
 	_sombra.queue_redraw()
 	_monta_topo()
 	call("_pg_" + pagina)
@@ -231,7 +240,7 @@ func _monta_topo() -> void:
 	else:
 		_bt(Rect2(_m.x, 18, 58, 50), func(c, b):
 			Ui.chapa(c, Rect2(Vector2.ZERO, c.size), 10, Ui.LARANJA if b else CARVAO, Ui.FIO)
-			Ui.figura_em(c, "volta", c.size / 2, 30, Ui.ESCURO if b else Ui.TINTA), vai.bind("inicio"), topo)
+			Ui.figura_em(c, "volta", c.size / 2, 30, Ui.ESCURO if b else Ui.TINTA), volta, topo)
 		var t := _rotulo(TITULOS[pagina], 44, Ui.TINTA, "t")
 		t.position = Vector2(_m.x + 74, 14)
 		topo.add_child(t)
@@ -281,7 +290,9 @@ func _pg_inicio() -> void:
 					for q in corpo.get_children():
 						(q as CanvasItem).queue_redraw())
 	# oferta do dia
-	var of := _bt(Rect2(x, 310, 330, 112), _desenha_oferta, vai.bind("mercado"))
+	var of := _bt(Rect2(x, 310, 330, 112), _desenha_oferta, func():
+		var L := Perfil.ofertas().filter(func(o): return not perfil.possui(o.item))
+		vai("loja", L[_oferta % L.size()].item if L else {}))
 	of.dado = "oferta"
 	# jogar
 	var g := _bt(Rect2(x, w.y - 24 - 104, 330, 104), func(c, b):
@@ -442,7 +453,7 @@ func _desenha_carta(c: Ui.Botao, b: bool) -> void:
 	if d.get("vende", false):
 		_preco(c, Perfil.usado(i), Vector2(r.size.x - 10, r.size.y - 14), 17, Ui.TINTA, 2)
 	elif not tem:
-		_preco(c, int(d.get("por", i.preco)), Vector2(r.size.x - 10, r.size.y - 14), 16 if r.size.x < 200 else 17, Ui.TINTA, 2)
+		_preco(c, int(d.get("por", Perfil.custa(i).por)), Vector2(r.size.x - 10, r.size.y - 14), 16 if r.size.x < 200 else 17, Ui.TINTA, 2)
 	if d.get("corte", 0) and not tem:
 		Ui.chapa(c, Rect2(8, 8, 54, 25), 6, Ui.LARANJA)
 		Ui.texto(c, "-%d%%" % d.corte, Vector2(35, 27), 17, Ui.ESCURO, "7", 1)
@@ -464,7 +475,7 @@ func _mostra_item(i: Dictionary, por := -1, vende := false) -> void:
 	var na_arma: bool = pagina == "arsenal"
 	var x := raiz.size.x - _m.y - 372 if na_arma else _m.x
 	var y := raiz.size.y - 24 - (104 + 12 + 62 if na_arma else 176)
-	var v := int(i.preco) if por < 0 else por
+	var v := int(Perfil.custa(i).por) if por < 0 else por
 	var cor: Color = Perfil.COR_DA_RARIDADE[Perfil.raridade(i)]
 	var tem := perfil.possui(i)
 	if not na_arma:
@@ -548,6 +559,9 @@ func _usa(i: Dictionary, por := -1) -> void:
 	prova = {}
 	_veste_tudo()
 	doca.pisca()
+	if pagina == "loja":
+		_monta()
+		return
 	_atualiza()
 	_mostra_item(i, por)
 
@@ -614,33 +628,12 @@ func _pg_personagem() -> void:
 	_mostra_item(perfil.farda())
 
 func _pg_loja() -> void:
-	var r := _direita(530)
-	var A := [["farda", "Skins"], ["pintura", "Pinturas de arma"]]
-	for i in 2:
-		var q: Array = A[i]
-		_bt(Rect2(r.position.x + i * 270, r.position.y, 260, 48), func(c, b):
-			var l: bool = _aba == q[0]
-			Ui.chapa(c, Rect2(Vector2.ZERO, c.size), 10, Ui.LARANJA if l else Color(CARVAO, 1) if b else CARVAO, Ui.FIO)
-			Ui.texto(c, q[1], Vector2(c.size.x / 2, 32), 21, Ui.ESCURO if l else Ui.TINTA, "7", 1), func():
-				if _aba != q[0]:
-					_aba = q[0]
-					_monta())
-	r.position.y += 58
-	r.size.y -= 58
-	var g := _grade(_abre_painel(r), 3 if _aba == "farda" else 2)
-	var L := Perfil.a_venda().filter(func(i): return i.tipo == _aba)
-	var i: Dictionary = L[0]
-	for q in L:
-		if not perfil.possui(q):
-			i = q
-			break
-	_sel = Perfil.chave(i)
-	_refaz = func():
-		_limpa(g)
-		for q in L:
-			_carta(g, Vector2(170, 206) if _aba == "farda" else Vector2(260, 138), {item = q}, _escolhe.bind(q))
-	_refaz.call()
-	_escolhe(i)
+	var j := Loja.new()
+	j.L = self
+	j.set_anchors_preset(Control.PRESET_FULL_RECT)
+	j.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corpo.add_child(j)
+	j.monta()
 
 func _pg_mercado() -> void:
 	var v := _abre_painel(_direita(538), true)
