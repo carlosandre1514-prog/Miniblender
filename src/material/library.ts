@@ -37,6 +37,7 @@ export interface Phys {
   /** cor que a pedra deixa passar; sem ela, o tom vem da textura, ponto a ponto */ gemColor?: string;
   /** tamanho das facetas do fundo, em metros */ gemSize?: number;
   /** luz própria da pedra, para faiscar também no escuro */ gemGlow?: number;
+  /** cor cheia: quanto o tom da textura enche a pedra inteira, por baixo dos cacos de luz */ gemFill?: number;
 }
 export interface LayerDef {
   id: string;
@@ -274,6 +275,7 @@ def('gem', 'Gema', 'Vidro', { color: c('#1f9d6b') }, `s.color=$color; s.rough=0.
 
 // esmeralda, rubi, safira... A textura já traz os rebates de dentro como numa foto de estúdio; ao vivo, o `gem` faz os cacos de luz andarem.
 // Com as máscaras rim e ridge (gemcut, chisel), as arestas ganham o fio claro da lapidação. Com mesh em 1, o tom vem das cores da malha: uma pedra só pode ir do roxo ao azul
+// Com fill acima de zero a cor enche a faceta inteira, como cristal aceso por dentro, e os cacos de luz só passam por cima. A curva de cinema puxa o azul para o verde e o roxo para o rosa: a raiz desfaz parte disso, para a cor da tela ser a pedida. A textura guarda o tom a 0,36 e o fio das arestas no canal de metal: assim o fio não suja a cor quando a imagem encolhe. O sombreador ao vivo conta com isso
 def(
   'jewel',
   'Pedra lapidada',
@@ -284,12 +286,15 @@ def(
     glow: n(1, 0, 3, 'Luz própria'),
     edge: n(0.7, 0, 1, 'Fio das arestas'),
     mesh: n(0, 0, 1, 'Cor da malha'),
+    fill: n(0, 0, 2, 'Cor cheia'),
   },
   `
   vec3 tom=mix($color,VC,$mesh); float le=attr('rim'), lr=abs(attr('ridge')), tem=step(1e-5,abs(le)+lr), lado=0.5+0.5*dot(N,normalize(vec3(-0.34,0.80,(N.z<0.0?-1.0:1.0)*0.50))), pe=0.50, L[3]; vec3 D[3], g=vec3(0.0); gmTraca((P-N*2e-5)/$size,-N,D,L);
   for(int i=0;i<3;i++){ g+=pe*gmTinta(tom,L[i])*gmEstudio(vec3(D[i].xy,N.z<0.0?-D[i].z:D[i].z)); pe*=0.66; }
   float fio=tem*max(line(lr*0.001,0.00020),0.85*line(le*0.001,0.00016))*step(-0.05,le)*(0.35+0.65*lado); vec3 pura=tom/max(max(tom.r,max(tom.g,tom.b)),1e-3), clara=mix(pura,vec3(1.0),0.42); g*=0.40+0.85*lado;
-  s.color=mix(tom*(0.25+0.95*lado),clara,fio*$edge); s.emit=mix(g,clara,fio*$edge)*$glow; s.rough=0.04; s.metal=0.0;`,
+  s.color=mix(tom*(0.25+0.95*lado),clara,fio*$edge); s.emit=mix(g,clara,fio*$edge)*$glow; s.rough=0.04; s.metal=0.0;
+  if($fill>0.0){ vec3 y=min(tom,vec3(0.90)), A=2.51-2.43*y, B=0.03-0.59*y, luz=(sqrt(B*B+0.56*A*y)-B)/(2.0*A); float m=max(luz.r,max(luz.g,luz.b)), v=min(1.0,m/0.9);
+    vec3 q=mix(pura,luz/max(m,1e-3),0.45); s.metal=fio*$edge; s.color=q*0.36*v; s.emit=mix(q*($fill*(0.80+0.30*N.y)+0.5*min(dot(g,vec3(0.30,0.45,0.25)),1.2)),mix(q,vec3(1.0),0.25)*1.4,s.metal)*max(v,0.4*s.metal)*$glow; }`,
   { gem: 0.35, ior: 1.58, clearcoat: 0.7, clearcoatRoughness: 0.02, specularIntensity: 0.15 },
 );
 

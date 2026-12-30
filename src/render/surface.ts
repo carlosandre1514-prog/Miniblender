@@ -316,7 +316,7 @@ function microUniforms(q: MicroOn, density: number): Record<string, THREE.IUnifo
 
 const gemUniforms = (g: GemLook, p: Phys): Record<string, THREE.IUniform> => ({
   uGema: { value: new THREE.Vector4(g.size, g.glow, p.gem, p.ior ?? 1.58) },
-  uGemaCor: { value: gemTone(g.color) },
+  uGemaCor: { value: gemTone(g.color, g.fill) },
 });
 /** Material final de um grupo: propriedades físicas + texturas assadas. */
 export function surface(spec: MatSpec, U: Shared, diag: number, density: number, color = '#b8b5ae'): THREE.MeshPhysicalMaterial {

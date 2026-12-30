@@ -53,12 +53,19 @@ export interface GemLook {
   color: string | null;
   /** tamanho da faceta, em metros */ size: number;
   glow: number;
+  /** cor cheia; sem ela, só os cacos de luz */ fill?: number;
 }
 export function gemOf(m: MatSpec): GemLook | null {
   if (m.phys.gem === undefined) return null;
   const l = m.layers.find((l) => l.id === 'jewel' && l.on !== false),
     n = (k: string) => (l?.p?.[k] ?? LAYERS.jewel.p[k].v) as number;
-  return { color: m.phys.gemColor ?? null, size: m.phys.gemSize ?? n('size'), glow: m.phys.gemGlow ?? n('glow') };
+  const fill = m.phys.gemFill ?? n('fill');
+  return {
+    color: m.phys.gemColor ?? null,
+    size: m.phys.gemSize ?? n('size'),
+    glow: m.phys.gemGlow ?? n('glow'),
+    ...(fill > 0 ? { fill } : {}),
+  };
 }
 export interface LayerOpts {
   opacity?: number;
@@ -325,4 +332,5 @@ const PHYS = [
   'gemColor',
   'gemSize',
   'gemGlow',
+  'gemFill',
 ];

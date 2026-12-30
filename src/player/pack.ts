@@ -57,6 +57,7 @@ export interface PackGem {
   /** sem cor, o tom vem da textura, ponto a ponto */ cor?: string;
   /** tamanho das facetas do fundo, em metros */ tam: number;
   /** luz própria */ luz: number;
+  /** cor cheia: quanto o tom da textura enche a pedra, por baixo dos cacos de luz */ cheia?: number;
   /** quanto da cena ela espelha */ ambiente: number;
   ior: number;
   /** verniz por cima, a aspereza dele e a força do reflexo da pele */ capa: number;

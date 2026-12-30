@@ -166,7 +166,7 @@ export class Gun {
       J = file.gema,
       gem: GemDials | undefined = J && {
         uGema: { value: new THREE.Vector4(J.tam, J.luz, J.ambiente, J.ior) },
-        uGemaCor: { value: gemTone(J.cor) },
+        uGemaCor: { value: gemTone(J.cor, J.cheia) },
       },
       jewel = (d: GunDials) =>
         receive(

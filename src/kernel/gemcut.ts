@@ -270,6 +270,8 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
     lines = ridges.map((R) =>
       Array.from(R, (p, k) => {
         if (k && k < R.length - 1) return p;
+        // a ponta que passou um pouco da borda volta para ela
+        const far = edges.every((L, i) => inside(L, p[0], p[1]) === !i) ? 0.06 : 0.4;
         for (const L of edges)
           for (let i = 0; i < L.length; i++) {
             const a = L[i],
@@ -279,7 +281,7 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
               l = Math.hypot(ex, ey) || 1,
               t = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l;
             if (Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(p[0] - b[0], p[1] - b[1])) < 1e-3) return p;
-            if (t <= 0.02 || t >= l - 0.02 || Math.abs((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / l > 0.06) continue;
+            if (t <= 0.02 || t >= l - 0.02 || Math.abs((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / l > far) continue;
             const q = [a[0] + (ex * t) / l, a[1] + (ey * t) / l, lerp(a[2] ?? 0, b[2] ?? 0, t / l)];
             L.splice(i + 1, 0, q);
             return [q[0], q[1]];
@@ -365,18 +367,35 @@ export function gemcut(outline: ArrayLike<number>[], ridges: ArrayLike<number>[]
     }
   });
   const T = cdt(P, must).filter((t) => {
-      const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
-        y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
-      return loops.every(
-        (L, i) =>
-          inside(
-            L.map((v) => P[v]),
-            x,
-            y,
-          ) === !i,
+    const x = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3,
+      y = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
+    return loops.every(
+      (L, i) =>
+        inside(
+          L.map((v) => P[v]),
+          x,
+          y,
+        ) === !i,
+    );
+  });
+  // cada lado da borda tem um triângulo e todos os outros têm dois; onde a conta não bate, uma aresta encosta na borda e abriria a malha
+  const sides = new Map<string, [number, number, number]>();
+  for (const [a, b] of rims) sides.set(Math.min(a, b) + ',' + Math.max(a, b), [a, b, 1]);
+  for (const t of T)
+    for (let j = 0; j < 3; j++) {
+      const a = t[j],
+        b = t[(j + 1) % 3],
+        k = Math.min(a, b) + ',' + Math.max(a, b),
+        e = sides.get(k) ?? [a, b, 2];
+      e[2]--;
+      sides.set(k, e);
+    }
+  for (const [a, b, left] of sides.values())
+    if (left)
+      throw new Error(
+        `gemcut: uma aresta encosta na borda perto de (${lerp(P[a][0], P[b][0], 0.5).toFixed(1)}, ${lerp(P[a][1], P[b][1], 0.5).toFixed(1)}) e a malha não fecha ali. Afaste a aresta ou ponha nela o ponto da borda.`,
       );
-    }),
-    X: number[] = [],
+  const X: number[] = [],
     F: number[][] = [],
     rim: number[] = [],
     ridge: number[] = [],

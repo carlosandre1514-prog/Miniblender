@@ -197,6 +197,30 @@ describe('pedra lapidada', () => {
     ];
     solid(gemcut(roda(8, 10), junta, { wall: 1 }), { euler: 2 });
   });
+  test('a ponta da aresta que passou um pouco da borda volta para ela; a que passou muito é recusada', () => {
+    const caixa = [
+        [-10, -10],
+        [10, -10],
+        [10, 6],
+        [-10, 6],
+      ],
+      corta = (de: number, ate: number) =>
+        gemcut(
+          caixa,
+          [
+            [
+              [de, -5],
+              [0, -5, 3],
+              [ate, -5],
+            ],
+          ],
+          { wall: 1 },
+        );
+    const certa = solid(corta(-10, 10), { euler: 2 });
+    solid(corta(-10.3, 10.25), { euler: 2, vol: certa.volume(), tol: 1e-6 });
+    // antes a malha saía aberta em silêncio
+    expect(() => corta(-10.6, 10)).toThrow(/encosta na borda perto de \(-10\.0/);
+  });
 });
 
 describe('material da pedra', () => {
@@ -228,5 +252,18 @@ describe('material da pedra', () => {
       m = gemcut(roda(6, 20), [], { wall: 1 }).color((v: any) => (v.x < 0 ? '#a01cff' : '#18b4ff'));
     expect(m.attrs.color.data.length).toBe(m.nV * 3);
     expect(JSON.stringify(buildShader(j.spec, ['rim', 'ridge']))).toMatch(/mix\([^)]*VC/);
+  });
+  test('cor cheia: o motor ao vivo fica sabendo quanto o tom enche a pedra', () => {
+    expect(gemOf(mat('jewel', { fill: 1.2 }).spec)).toEqual({ color: null, size: 0.006, glow: 1, fill: 1.2 });
+    expect(gemOf(mat('jewel', { fill: 1.2 }).phys({ gemFill: 0.7 }).spec)?.fill).toBe(0.7);
+    // com o tom na textura, o vermelho negativo avisa e o verde leva a força; com cor fixa, a cor cheia não entra
+    expect(gemTone(null, 1.2).toArray()).toEqual([-1, 1.2, 0]);
+    expect(gemTone('#0fc92a', 1.2).toArray()).toEqual(gemTone('#0fc92a').toArray());
+  });
+  test('uma camada antes da pedra pode achar o tom ponto a ponto', () => {
+    const b = buildShader(mat({ color: '#ffffff' }).glsl('VC=vec3(1.0,0.0,0.5);').layer('jewel', { mesh: 1, fill: 1 }).spec, []);
+    const antes = b.frag.indexOf('VC=vec3(1.0,0.0,0.5)');
+    expect(antes).toBeGreaterThan(0);
+    expect(b.frag.indexOf('vec3 tom=mix(')).toBeGreaterThan(antes);
   });
 });

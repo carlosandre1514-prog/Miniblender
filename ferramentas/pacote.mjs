@@ -27,6 +27,7 @@ const pedraDe = (m) => {
     ...(g.color ? { cor: g.color } : {}),
     tam: g.size,
     luz: g.glow,
+    ...(g.fill ? { cheia: g.fill } : {}),
     ambiente: p.gem,
     ior: p.ior ?? 1.58,
     capa: p.clearcoat ?? 0,
