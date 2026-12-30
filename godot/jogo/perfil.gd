@@ -69,6 +69,11 @@ func _vira_skin() -> void:
 			if arma_id == q.modelo:
 				arma_id = q.arma
 				pinta_id[q.arma] = q.id
+	if arma_id == "ak47dragao": # a Dragão Supremo saiu do jogo: fica a AK-47 de fábrica
+		arma_id = "akm"
+	for a in pinta_id.keys():
+		if a == "ak47dragao" or not PINTURAS.any(func(q): return q.id == pinta_id[a]):
+			pinta_id.erase(a)
 
 ## grava numa cópia e só depois troca: se o aparelho apagar no meio, o arquivo antigo continua inteiro
 func guarda() -> void:

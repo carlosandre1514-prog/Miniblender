@@ -781,14 +781,6 @@
    "modelo": "akcristal"
   },
   {
-   "id": "supremo",
-   "nome": "Dragão Supremo",
-   "preco": 0,
-   "raro": "lendario",
-   "arma": "akm",
-   "modelo": "ak47dragao"
-  },
-  {
    "id": "esmeralda",
    "nome": "Esmeralda",
    "preco": 0,

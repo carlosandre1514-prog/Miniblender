@@ -175,12 +175,12 @@ func _skins() -> void:
 		await quadros(12)
 	var cartao := func(id: String) -> Control: return cartoes.call().filter(func(c): return c.dado.item.id == id)[0]
 	# as armas que têm desenho especial: id, nome, os dois desenhos com o modelo de cada um
-	for w in [["m4a1mk2", "M4A1", "esmeralda", "m4a1esmeralda", "dragao", "m4a1dragao"], ["akm", "AK-47", "cristal", "akcristal", "supremo", "ak47dragao"]]:
+	for w in [["m4a1mk2", "M4A1", "esmeralda", "m4a1esmeralda", "dragao", "m4a1dragao"], ["akm", "AK-47", "cristal", "akcristal", "cristal", "akcristal"]]:
 		var id: String = w[0]
 		var nome: String = J.info(id).nome
 		await abre.call(id)
 		var ids: Array = cartoes.call().map(func(c): return c.dado.item.id)
-		ok(ids.size() == 8 and w[2] in ids and w[4] in ids and J.op.arma.id == id, "a %s tem as pinturas e os dois desenhos dela: %s" % [w[1], ids])
+		ok(ids.size() == (8 if w[2] != w[4] else 7) and w[2] in ids and w[4] in ids and J.op.arma.id == id, "a %s tem as pinturas e os dois desenhos dela: %s" % [w[1], ids])
 		ok(nome.begins_with(w[1]), "%s chama-se %s" % [id, nome])
 		for q in Perfil.pinturas(id):
 			ok(Ui.figura(Perfil.foto(id, q)) != null, "foto da %s com %s" % [w[1], q.nome])
@@ -194,6 +194,8 @@ func _skins() -> void:
 		await quadros(30)
 		ok(J.op.arma.id == w[5] and J.partida.arma.id == id and J.partida.arma.nome == nome, "a %s é uma %s" % [w[5], w[1]])
 		for x in [[w[2], w[3]], [w[4], w[5]], ["ouro", id], [w[2], w[3]]]:
+			if P.pintura(id).id == x[0]:
+				continue
 			if x[0] == "ouro":
 				P.tem.append("pintura:ouro")
 			L._escolhe(cartao.call(x[0]).dado.item)
@@ -208,7 +210,7 @@ func _skins() -> void:
 		ok(Perfil.new().pintura(id).id == w[2], "a skin fica guardada")
 	# quem vem da versão em que os dragões eram armas à parte
 	var guardado := FileAccess.get_file_as_string(Perfil.ARQUIVO)
-	for x in [["akcristal", "cristal"], ["ak47dragao", "supremo"]]:
+	for x in [["akcristal", "cristal"], ["ak47dragao", ""]]: # a segunda saiu do jogo
 		var V: Dictionary = JSON.parse_string(guardado)
 		V.arma = x[0]
 		V.pinta = {x[0]: "ouro", "awm": "ouro"}
@@ -216,7 +218,7 @@ func _skins() -> void:
 		f.store_string(JSON.stringify(V))
 		f.close()
 		var Q := Perfil.new()
-		ok(Q.arma_id == "akm" and Q.pinta_id == {"akm": x[1], "awm": "ouro"}, "perfil antigo com %s: %s %s" % [x[0], Q.arma_id, Q.pinta_id])
+		ok(Q.arma_id == "akm" and Q.pinta_id == ({"akm": x[1], "awm": "ouro"} if x[1] else {"awm": "ouro"}), "perfil antigo com %s: %s %s" % [x[0], Q.arma_id, Q.pinta_id])
 	P.pinta_id = {}
 	P.arma_id = "m4a1mk2"
 	P.guarda()
