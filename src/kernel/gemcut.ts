@@ -61,60 +61,101 @@ export function cdt(P: ArrayLike<number>[], must: [number, number][]): number[][
     s = Math.max(x1 - x0, y1 - y0, 1e-6) * 60,
     mx = (x0 + x1) / 2,
     my = (y0 + y1) / 2,
-    Q: ArrayLike<number>[] = [...P, [mx - 2 * s, my - s], [mx + 2 * s, my - s], [mx, my + 2 * s]];
-  let T: number[][] = [[n, n + 1, n + 2]];
+    Q: ArrayLike<number>[] = [...P, [mx - 2 * s, my - s], [mx + 2 * s, my - s], [mx, my + 2 * s]],
+    /** todos os triângulos, e o triângulo que fica à esquerda de cada lado (a, b) */ T = new Set<number[]>(),
+    E = new Map<number, number[]>(),
+    key = (a: number, b: number) => a * (n + 3) + b,
+    put = (t: number[]) => {
+      T.add(t);
+      for (let j = 0; j < 3; j++) E.set(key(t[j], t[(j + 1) % 3]), t);
+    },
+    drop = (t: number[]) => {
+      T.delete(t);
+      for (let j = 0; j < 3; j++) E.delete(key(t[j], t[(j + 1) % 3]));
+    },
+    /** quanto p está para dentro do lado (a, b) */ side = (a: number, b: number, p: ArrayLike<number>) =>
+      cross(Q[a], Q[b], p) / (Math.hypot(Q[b][0] - Q[a][0], Q[b][1] - Q[a][1]) || 1),
+    round = (t: number[], p: ArrayLike<number>) => inCircle(Q[t[0]], Q[t[1]], Q[t[2]], p);
+  put([n, n + 1, n + 2]);
   for (let i = 0; i < n; i++) {
-    const bad: number[][] = [],
-      ok: number[][] = [];
-    for (const t of T) (inCircle(Q[t[0]], Q[t[1]], Q[t[2]], Q[i]) ? bad : ok).push(t);
-    if (!bad.length) {
-      // ponto em cima de um círculo: entra no triângulo que o contém
-      const k = ok.findIndex((t) => t.every((_, j) => cross(Q[t[j]], Q[t[(j + 1) % 3]], Q[i]) >= -1e-9));
-      if (k >= 0) bad.push(...ok.splice(k, 1));
+    const p = Q[i];
+    let home = [0, 0, 0],
+      best = -Infinity;
+    for (const t of T) {
+      const m = Math.min(side(t[0], t[1], p), side(t[1], t[2], p), side(t[2], t[0], p));
+      if (m > best) [best, home] = [m, t];
     }
-    const E = new Set(bad.flatMap((t) => [0, 1, 2].map((j) => t[j] + ',' + t[(j + 1) % 3])));
-    for (const t of bad)
-      for (let j = 0; j < 3; j++) {
-        const a = t[j],
-          b = t[(j + 1) % 3];
-        if (!E.has(b + ',' + a)) ok.push([a, b, i]);
+    // o buraco cresce do triângulo que contém o ponto; a conta do círculo erra nos muito finos, e um buraco solto dele embaralharia a malha
+    const shut = new Set<number[]>(),
+      extra = new Set<number[]>();
+    let hole = new Set<number[]>(),
+      rim: [number, number][] = [];
+    for (let again = true, guard = 0; again && guard < 300; guard++) {
+      again = false;
+      hole = new Set([home]);
+      rim = [];
+      const L = [home];
+      while (L.length) {
+        const t = L.pop()!;
+        for (let j = 0; j < 3; j++) {
+          const q = E.get(key(t[(j + 1) % 3], t[j]));
+          if (q && !hole.has(q) && !shut.has(q) && (extra.has(q) || round(q, p))) {
+            hole.add(q);
+            L.push(q);
+          }
+        }
       }
-    T = ok;
+      // e tem de ser visto inteiro do ponto novo
+      for (const t of hole)
+        for (let j = 0; j < 3 && !again; j++) {
+          const a = t[j],
+            b = t[(j + 1) % 3],
+            q = E.get(key(b, a));
+          if (q && hole.has(q)) continue;
+          rim.push([a, b]);
+          if (side(a, b, p) > 1e-9) continue;
+          if (t !== home) shut.add(t);
+          else if (q) extra.add(q);
+          else continue;
+          again = true;
+        }
+    }
+    for (const t of hole) drop(t);
+    for (const [a, b] of rim) put([a, b, i]);
   }
-  const has = (a: number, b: number) => T.some((t) => t.includes(a) && t.includes(b)),
-    cut = (a: number, b: number, c: number, d: number) =>
+  const cut = (a: number, b: number, c: number, d: number) =>
       a !== c &&
       a !== d &&
       b !== c &&
       b !== d &&
       cross(Q[a], Q[b], Q[c]) * cross(Q[a], Q[b], Q[d]) < 0 &&
       cross(Q[c], Q[d], Q[a]) * cross(Q[c], Q[d], Q[b]) < 0,
-    fixed = new Set(must.flatMap(([a, b]) => [a + ',' + b, b + ',' + a])),
+    fixed = new Set(must.flatMap(([a, b]) => [key(a, b), key(b, a)])),
+    third = (t: number[], a: number, b: number) => t.find((v) => v !== a && v !== b)!,
     /** troca a diagonal comum a dois triângulos vizinhos, se o quadrilátero for convexo */
     flip = (a: number, b: number) => {
-      const L = T.filter((t) => t.includes(a) && t.includes(b));
-      if (L.length !== 2) return undefined;
-      const s0 = L.find((t) => t[(t.indexOf(a) + 1) % 3] === b)!,
-        s1 = L.find((t) => t !== s0)!,
-        c = s0.find((v) => v !== a && v !== b)!,
-        d = s1.find((v) => v !== a && v !== b)!;
+      const s0 = E.get(key(a, b)),
+        s1 = E.get(key(b, a));
+      if (!s0 || !s1) return undefined;
+      const c = third(s0, a, b),
+        d = third(s1, a, b);
       if (cross(Q[d], Q[b], Q[c]) <= 1e-12 || cross(Q[c], Q[a], Q[d]) <= 1e-12) return undefined;
-      s0.splice(0, 3, c, a, d);
-      s1.splice(0, 3, d, b, c);
+      drop(s0);
+      drop(s1);
+      put([c, a, d]);
+      put([d, b, c]);
       return [c, d] as [number, number];
     };
   for (const [a, b] of must) {
-    if (a === b || has(a, b)) continue;
-    const L: [number, number][] = [],
-      seen = new Set<string>();
+    if (a === b || E.has(key(a, b)) || E.has(key(b, a))) continue;
+    const L: [number, number][] = [];
     for (const t of T)
       for (let j = 0; j < 3; j++) {
-        const c = Math.min(t[j], t[(j + 1) % 3]),
-          d = Math.max(t[j], t[(j + 1) % 3]);
-        if (!seen.has(c + ',' + d) && cut(a, b, c, d)) L.push([c, d]);
-        seen.add(c + ',' + d);
+        const c = t[j],
+          d = t[(j + 1) % 3];
+        if ((c < d || !E.has(key(d, c))) && cut(a, b, c, d)) L.push([c, d]);
       }
-    for (let guard = 400; L.length && guard > 0; guard--) {
+    for (let guard = 400 + L.length * 40; L.length && guard > 0; guard--) {
       const [c, d] = L.shift()!,
         e = flip(c, d);
       if (!e) L.push([c, d]);
@@ -124,21 +165,15 @@ export function cdt(P: ArrayLike<number>[], must: [number, number][]): number[][
   // de volta a Delaunay onde não há aresta obrigatória
   for (let it = 0, moved = true; moved && it < 30; it++) {
     moved = false;
-    const seen = new Set<string>();
-    for (const t of T.slice())
-      for (let j = 0; j < 3; j++) {
+    for (const t of [...T])
+      for (let j = 0; j < 3 && T.has(t); j++) {
         const a = t[j],
           b = t[(j + 1) % 3],
-          k = Math.min(a, b) + ',' + Math.max(a, b);
-        if (seen.has(k) || fixed.has(a + ',' + b)) continue;
-        seen.add(k);
-        const L = T.filter((q) => q.includes(a) && q.includes(b));
-        if (L.length !== 2) continue;
-        const o = L.find((q) => q !== t)!.find((v) => v !== a && v !== b)!;
-        if (inCircle(Q[t[0]], Q[t[1]], Q[t[2]], Q[o]) && flip(a, b)) moved = true;
+          o = fixed.has(key(a, b)) ? undefined : E.get(key(b, a));
+        if (o && round(t, Q[third(o, a, b)]) && flip(a, b)) moved = true;
       }
   }
-  return T.filter((t) => t.every((v) => v < n));
+  return [...T].filter((t) => t.every((v) => v < n));
 }
 
 const turn = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>) => {

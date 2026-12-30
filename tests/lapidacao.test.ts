@@ -30,6 +30,23 @@ describe('triangulação com arestas obrigatórias', () => {
     expect(soma).toBeCloseTo(area(9, 10), 6);
     for (const [a, b] of must) expect(lado.has(a + ',' + b), `${a}-${b}`).toBe(true);
   });
+  test('uma curva muito fina, com pontos quase em linha, não embaralha os triângulos', () => {
+    // lâmina comprida em arco: as duas bordas e a aresta se encontram na ponta
+    const arco = (k: number, passo: number) =>
+      Array.from({ length: Math.round(120 / passo) + 1 }, (_, i) => [
+        i * passo,
+        k * Math.sin((i * passo * Math.PI) / 120) + (i * passo) / 3,
+      ]);
+    for (const passo of [4, 1.3, 0.5]) {
+      const cima = arco(16, passo),
+        baixo = arco(5, passo),
+        fio = arco(12, passo);
+      cima[cima.length - 1] = baixo[baixo.length - 1] = fio[fio.length - 1];
+      const m = gemcut([...baixo, ...cima.slice(1, -1).reverse()], [fio], { rise: 0.6, wall: 0.7, back: 'twin' }),
+        q = inspect(m);
+      expect([q.open, q.nonManifold, q.flipped], `passo ${passo}`).toEqual([0, 0, 0]);
+    }
+  });
 });
 
 describe('pedra lapidada', () => {
@@ -196,7 +213,11 @@ describe('material da pedra', () => {
     expect(gemOf(mat('jewel', { color: '#d0102a', size: 0.004, glow: 1.4 }).spec)).toEqual({ color: null, size: 0.004, glow: 1.4 });
     expect(gemOf(mat('jewel').spec)).toEqual({ color: null, size: 0.006, glow: 1 });
     // o que está em phys passa na frente
-    expect(gemOf(mat('jewel').phys({ gemColor: '#0fc92a', gemSize: 0.01, gemGlow: 0.5 }).spec)).toEqual({ color: '#0fc92a', size: 0.01, glow: 0.5 });
+    expect(gemOf(mat('jewel').phys({ gemColor: '#0fc92a', gemSize: 0.01, gemGlow: 0.5 }).spec)).toEqual({
+      color: '#0fc92a',
+      size: 0.01,
+      glow: 0.5,
+    });
     expect(gemOf(mat('paint', { color: '#fff' }).spec)).toBeNull();
     // cor negativa é o aviso para o sombreador ler a textura
     expect(gemTone(null).x).toBeLessThan(0);
