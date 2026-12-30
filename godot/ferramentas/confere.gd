@@ -133,6 +133,7 @@ func _bots() -> void:
 	P.pitch = 0.0
 	var antes: Array = C.placar.duplicate()
 	var meus: int = C.eu.mata
+	alvo.vida = 100.0 # podia vir ferido da briga
 	var m := {g = alvo, t = 5.0, parte = 1}
 	C.meu_tiro(m, P.arma, Vector3(0, 0, 1), alvo.peito())
 	ok(is_equal_approx(alvo.vida, 72.0) and alvo.vivo, "um tiro no peito com a M4A1 tira 28: %.0f" % alvo.vida)
@@ -345,7 +346,10 @@ func _skins() -> void:
 
 func _joga() -> void:
 	J.joga()
-	ok(await ate(func(): return J.jogando and not J._ocupado, 20), "entra na partida")
+	var t := Time.get_ticks_msec() # as armas dos bots abrem em outras linhas: limite de relógio, não de quadros
+	while not (J.jogando and not J._ocupado) and Time.get_ticks_msec() - t < 25000:
+		await process_frame
+	ok(J.jogando and not J._ocupado, "entra na partida")
 	await quadros(10)
 
 func _armas() -> void:

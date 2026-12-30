@@ -599,16 +599,16 @@ func _desenha_luta(c: Control) -> void:
 	var m := c.size / 2
 	var eu := _C.eu
 	# a beirada da tela fica vermelha conforme a vida cai
-	var f := clampf(1 - eu.vida / 100.0, 0, 1) * 0.55
+	var f := pow(clampf(1 - eu.vida / 100.0, 0, 1), 1.6) * 0.5 # ferido de leve quase não aparece: a tela é para ver o adversário
 	for q in _golpes:
-		f = maxf(f, 0.2 + 0.3 * q[2] * minf(1, q[1]))
+		f = maxf(f, (0.12 + 0.2 * q[2]) * minf(1, q[1]))
 	if f > 0.02 and not _fim:
 		var s := Color(0.62, 0.02, 0.0, f)
 		var z := Color(0.62, 0.02, 0.0, 0)
-		Ui.degrade(c, Rect2(0, 0, w * 0.2, h), s, z)
-		Ui.degrade(c, Rect2(w * 0.8, 0, w * 0.2, h), z, s)
-		Ui.degrade(c, Rect2(0, 0, w, h * 0.22), s, z, false)
-		Ui.degrade(c, Rect2(0, h * 0.78, w, h * 0.22), z, s, false)
+		Ui.degrade(c, Rect2(0, 0, w * 0.14, h), s, z)
+		Ui.degrade(c, Rect2(w * 0.86, 0, w * 0.14, h), z, s)
+		Ui.degrade(c, Rect2(0, 0, w, h * 0.15), s, z, false)
+		Ui.degrade(c, Rect2(0, h * 0.85, w, h * 0.15), z, s, false)
 	for q in _golpes: # de que lado veio
 		var d: Vector3 = q[0] - _p
 		var a := angle_difference(atan2(d.x, d.z), partida.yaw) - PI / 2

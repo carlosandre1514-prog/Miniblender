@@ -841,7 +841,7 @@ func _pg_modo() -> void:
 				vai("modo")).dado = m
 		i += 1
 	if perfil.aj.modo != "treino":
-		var l := _rotulo("Adversários", 19, Ui.FRACA, "6")
+		var l := _rotulo("Adversários", 19, Ui.TINTA, "7")
 		l.position = Vector2(r.position.x, r.position.y + 283)
 		corpo.add_child(l)
 		var e := Ui.Escolha.new(Combate.DIFICULDADES.keys().map(func(k): return [k, Combate.DIFICULDADES[k]]), perfil.aj.dif)

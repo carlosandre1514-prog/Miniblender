@@ -69,6 +69,9 @@ var _anima := 0.0
 var _visto_t := -9.0
 var _raio_t := 0.0
 var _curva := 0.0
+var _quieto := 0.0 # há quanto tempo está no mesmo lugar
+var _luta_t := 0.0
+var _muda := 0.0 # até quando troca de posição no meio da briga
 
 func _init(c: Combate, n: String, t: int) -> void:
 	C = c
@@ -243,6 +246,7 @@ func pensa() -> void:
 	var ruim := vida < 40 or (_recarga > C.agora) or (pente <= 0)
 	var s := _suspeito()
 	var fresco: float = C.agora - s.t if s else 99.0
+	var cansou := _quieto > 2.6 + 1.6 * calma
 	if alvo:
 		var quantos := mem.values().filter(func(m): return m.visto).size()
 		var d := p.distance_to(alvo.p)
@@ -254,10 +258,19 @@ func pensa() -> void:
 			return
 		if plano != "luta":
 			_plano("luta", 9.0)
+			_luta_t = C.agora
 			_lado = 1.0 if randf() < 0.5 else -1.0
 			_lado_ate = C.agora + randf_range(0.3, 0.8)
 			if correndo and d < 16 and randf() < 0.45 * nv.tino: # chega escorregando
 				_escorrega()
+		# parado há muito tempo, ou mirando sem conseguir atirar: troca de posição, que gente não vira poste
+		if C.agora > _muda + 1.5 and (cansou or C.agora - maxf(atirou, _recarga) > 2.2 and mem[alvo].visto and C.agora - _luta_t > 2.2):
+			_muda = C.agora + randf_range(0.9, 1.6)
+			_quieto = 0.0
+			_baixo_ate = 0.0
+			_lado = 1.0 if randf() < 0.5 else -1.0
+			_lado_ate = _muda
+			_vai(R.perto(alvo.p))
 		# longe demais para a arma: vai chegando, por onde der
 		if d > _ideal() * 1.9 and C.agora > _curva:
 			_curva = C.agora + 1.2
@@ -275,6 +288,12 @@ func pensa() -> void:
 			return
 	if fresco > 1.2 and pente < arma.tiros * 0.45 or pente <= 0:
 		recarrega()
+	if cansou and _recarga < C.agora:
+		_quieto = 0.0
+		_plano("anda", 25.0)
+		_foco = null
+		_vai(C.lugar_quente(self))
+		return
 	if C.agora < _ate and not (plano == "anda" and fresco < 5):
 		return
 	if fresco < 8:
@@ -299,7 +318,7 @@ func pensa() -> void:
 	# ninguém por perto: vai atrás de jogo
 	if pente < arma.tiros * 0.75:
 		recarrega()
-	if plano == "caca" or plano == "segura": # chegou e não achou: olha em volta
+	if plano == "caca": # chegou e não achou: olha em volta
 		if randf() < 0.4:
 			_plano("segura", randf_range(0.5, 1.3))
 			_foco = null
@@ -431,7 +450,9 @@ func _na_luta(anda: Vector2) -> void:
 		frente_ = 0.0
 	if _recarga > C.agora: # sem arma pronta: recua
 		frente_ = -0.8
-	if frente_ > 0.4 and anda != Vector2.ZERO and l > ideal * 1.6:
+	if C.agora < _muda:
+		_rumo = (anda + Vector2(-f.y, f.x) * _lado * 0.6).normalized() if anda != Vector2.ZERO else Vector2(-f.y, f.x) * _lado
+	elif frente_ > 0.4 and anda != Vector2.ZERO and l > ideal * 1.6:
 		_rumo = (anda + Vector2(-f.y, f.x) * _lado * 0.45).normalized()
 	else:
 		_rumo = (Vector2(-f.y, f.x) * _lado + f * frente_).limit_length(1)
@@ -803,6 +824,7 @@ func quadro(dt: float) -> void:
 		_dirige(dt)
 		_olha(dt)
 		_anda(dt)
+		_quieto = _quieto + dt if veloz < 0.35 else maxf(0, _quieto - dt * 3)
 		mira = move_toward(mira, 1.0 if mirando else 0.0, dt / 0.22)
 		_atira(dt)
 	_mostra(dt)

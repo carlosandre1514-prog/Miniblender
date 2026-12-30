@@ -12,6 +12,8 @@ var tira := false
 var quer := "" # arma que ainda está abrindo
 var folha: Array[Image] = []
 var _mede := 0
+var _quadro_a_quadro := PackedFloat32Array()
+var _antes := 0
 var _tomba: Bot
 const DT := 1.0 / 30.0
 
@@ -25,6 +27,9 @@ func _initialize() -> void:
 
 func _process(_d: float) -> bool:
 	quadros += 1
+	var agora := Time.get_ticks_usec()
+	_quadro_a_quadro.append((agora - _antes) / 1000.0)
+	_antes = agora
 	if _tomba and not foto and not tira:
 		_tomba.op.tomba(DT)
 	if not J.pronto or not (J.jogando or J.get("na_doca")):
@@ -104,6 +109,15 @@ func _faz(x: String) -> void:
 			espera = int(f[0])
 			_mede = Time.get_ticks_usec()
 			fila.push_front("mediu=%d" % int(f[0]))
+		"trecho": # quadro a quadro: média, os piores e quando foram. trecho=quadros
+			_quadro_a_quadro = PackedFloat32Array()
+			espera = int(f[0])
+			fila.push_front("contou")
+		"contou":
+			var L := Array(_quadro_a_quadro)
+			var S := L.duplicate()
+			S.sort()
+			print("média %.2f  meio %.2f  95%% %.2f  piores %s nos quadros %s" % [L.reduce(func(a, b): return a + b, 0.0) / L.size(), S[S.size() / 2], S[int(S.size() * 0.95)], S.slice(-6).map(func(q): return snappedf(q, 0.1)), S.slice(-6).map(func(q): return L.find(q))])
 		"mediu": print("%.2f ms por quadro (%d peças para a placa)" % [(Time.get_ticks_usec() - _mede) / 1000.0 / f[0], Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		"anda": J.tela.eixo = Vector2(f[0], f[1])
 		"modo": # equipe, todos ou treino, antes de entrar
@@ -142,6 +156,16 @@ func _faz(x: String) -> void:
 			P.combate.ativo = false
 			_tomba = P.combate.bots[int(f[0])]
 			_tomba.op.cai(-P.cam.global_transform.basis.z, 2.1, Vector3.ZERO, int(f[1]) if f.size() > 1 else 1, P._bate)
+		"leva": # quem joga leva um tiro do bot n: leva=n,dano
+			P.combate.eu.nasceu = -9.0
+			var b: Bot = P.combate.bots[int(f[0])]
+			P.combate.acerta(b, P.combate.eu, f[1] * 2, 1, (P.p - b.p).normalized(), P.p)
+		"acaba": # põe o placar a um abate do fim e derruba o bot n
+			P.combate.placar = [29, 24]
+			var b: Bot = P.combate.bots[int(f[0])]
+			b.vida = 1.0
+			b.nasceu = -9.0
+			P.combate.meu_tiro({g = b, t = 5.0, parte = 0}, P.arma, Vector3(0, 0, 1), b.olho())
 		"congela": P.combate.ativo = not P.combate.ativo
 		"placar":
 			print(int(P.combate.agora), " s  ", P.combate.placar, "  ", P.combate.tabela().map(func(g): return "%s %d/%d" % [g.nome, g.mata, g.morre]))

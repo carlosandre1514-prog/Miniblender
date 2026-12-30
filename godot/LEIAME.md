@@ -8,6 +8,14 @@ São **dez armas**. O Dragão de Cristal é uma **skin da AK-47**, e a Esmeralda
 
 O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5 m/s, corre a 6,7 (alavanca até o fim), mira em 0,2 s, e recarga, troca, ferrolho e bomba tocam de 1,35 a 2 vezes mais rápido que a gravação. Correndo, agachar é **escorregão tático** (5,6 m em 0,85 s, atirando e mirando durante; o pulo corta e leva o embalo; segurando a corrida, ele levanta e segue); parado ou andando, só agacha. Todos esses números estão nas constantes do começo de `jogo/partida.gd`. Na Dragão de Cristal, os espinhos entram na arma ao mirar (`recolhe`, em `luz/vivo.gdshaderinc`), para a linha de mira ficar livre.
 
+## Os bots
+
+A partida tem três modos (`Combate.MODOS`): **Equipes** (4 contra 4, até 30 abates), **Todos contra todos** (até 15) e **Treino de tiro**, com os alvos de aço. O modo e a dificuldade (fácil, normal, difícil) se escolhem em "Trocar", no cartão do mapa. Nos dois primeiros os bots também se enfrentam entre si.
+
+O bot joga com as regras de gente: só enxerga o que está na frente e sem parede no meio, demora um instante para reagir, ouve tiro e passo, esquece com o tempo, erra a mira e corrige, dá rajada curta de longe, recarrega e cai com os mesmos tiros. Ele procura abrigo quando se machuca, dá a volta para chegar por outro lado, avisa os parceiros, não atira com um deles na frente e não fica parado no mesmo canto. Tudo o que muda com a dificuldade está em `Bot.NIVEIS`; o dano de cada arma, em `Combate.DANO`.
+
+Os caminhos vêm de `dados/rota.bin`. Se o mapa mudar, refaça: `godot --headless --path godot --script res://ferramentas/rota.gd -- /tmp/rota.png` (a figura mostra por onde dá para andar). Para ver uma partida só de bots em números, sem tela: `godot --headless --path godot --fixed-fps 30 --script res://ferramentas/ensaio.gd -- equipe normal 60`.
+
 ## Onde está cada coisa
 
 | Pasta | O que tem |
@@ -15,6 +23,8 @@ O ritmo é o dos jogos de tiro rápidos, também por escolha do dono: anda a 4,5
 | `jogo/principal.gd` | começo de tudo: nível de imagem, carregamento, troca entre tela inicial e partida, botão voltar |
 | `jogo/lobby.gd`, `doca.gd` | páginas da tela inicial e o palco com o operador, câmera e vitrine das armas |
 | `jogo/partida.gd`, `tela.gd` | andar, mirar, atirar, recarregar, alvos; comandos de toque, minimapa e avisos |
+| `jogo/combate.gd`, `bot.gd`, `gente.gd` | a partida contra os bots: modos, placar, dano e volta; a cabeça de cada bot; o que é igual para bot e para quem joga |
+| `jogo/rota.gd`, `boneco.gd` | por onde dá para andar e onde há abrigo; o corpo dos bots e a queda |
 | `jogo/operador.gd` | esqueleto, pernas, mãos e peças da arma quadro a quadro; pinturas e fardas |
 | `jogo/mundo.gd` | mapa com luz assada, hora do dia, reflexos, sombra e a lista do que se vê de cada canto |
 | `jogo/efeitos.gd`, `luneta.gd`, `alvos.gd`, `som.gd` | tiro, fumaça, cápsulas, luneta, alvos de aço e sons |
@@ -39,9 +49,9 @@ O motor é o Godot 4.7.2 normal (sem C#), dos lançamentos de `godotengine/godot
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- nivel=medio pagina=arsenal espera=20 foto=/tmp/a.png
     godot --path godot --fixed-fps 30 --script res://ferramentas/piloto.gd -- partida nivel=baixo arma=akm mira atira=8 foto=/tmp/b.png
 
-Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das dez armas e das duas skins de AK-47, troca de skin, velocidades, escorregão, cadência, alvos, pausa, resultado; com `tudo`, ela mostra também o que mediu):
+Antes de entregar qualquer versão, a conferência automática joga sozinha, sem tela, e tem que terminar com 0 errados (compra, venda, uso, ajustes, toque com três dedos, cada botão, tiro, mira e recarga das dez armas e das skins, troca de skin, velocidades, escorregão, cadência, alvos, pausa, resultado; com `tudo`, ela mostra também o que mediu):
 
-    godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
+    godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [bots] [lobby] [armas] [jogo]
 
 Os passos do piloto estão no começo de `ferramentas/piloto.gd`. Depois de criar um arquivo com `class_name`, rode `godot --headless --path godot --import` uma vez.
 

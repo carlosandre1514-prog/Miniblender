@@ -278,6 +278,8 @@ var _g0 := {} # osso -> como ele estava, visto da parte do corpo que o leva
 var _d0 := {}
 var _tq := 0.0
 var _rumo := Vector3.ZERO
+var _falta_pose := false
+var _vez := 0
 var _resto := 0.0
 var _mapa: Callable
 
@@ -377,14 +379,19 @@ func _solta_arma(d: Vector3, vel: Vector3) -> void:
 	arma.no.reparent(_larga)
 
 func tomba(dt: float) -> void:
-	if _tq > 3.2: # assentou
+	if _tq > 2.4: # assentou
+		if _falta_pose and visible:
+			_poe_ossos()
+			_falta_pose = false
 		return
 	_tq += dt
 	_resto = minf(_resto + dt, 0.05)
 	while _resto > 1 / 60.0:
 		_resto -= 1 / 60.0
 		_passo_da_queda()
-	_poe_ossos()
+	_falta_pose = not visible
+	if visible: # fora da vista, só a conta: os ossos esperam alguém olhar
+		_poe_ossos()
 
 func _passo_da_queda() -> void:
 	var solta := 0.985
@@ -401,7 +408,9 @@ func _passo_da_queda() -> void:
 		_xa[i] = x
 		_x[i] = n
 	var reta := smoothstep(0.2, 0.9, _tq)
-	for r in 5:
+	var L := LONGE + ESTICA
+	_vez += 1
+	for r in 5 if _tq < 1.0 and visible else 3:
 		for k in VARAS.size():
 			var a: int = VARAS[k][0]
 			var b: int = VARAS[k][1]
@@ -410,7 +419,7 @@ func _passo_da_queda() -> void:
 			e *= 0.5 * (l - _tam[k]) / maxf(l, 1e-5)
 			_x[a] += e
 			_x[b] -= e
-		for q in LONGE + ESTICA:
+		for q in L:
 			var e := _x[q[1]] - _x[q[0]]
 			var l := e.length()
 			var m: float = q[2] if q.size() == 3 else lerpf(q[2], q[3], reta)
@@ -430,7 +439,9 @@ func _passo_da_queda() -> void:
 					_x[q[1]] += f * (0.012 - s) * 0.6
 					_x[q[0]] -= f * (0.012 - s) * 0.2
 					_x[q[2]] -= f * (0.012 - s) * 0.2
-	for i in 18: # chão e paredes
+	for i in 18: # chão e paredes; depois do tombo, metade dos pontos por vez
+		if _tq > 0.9 and (i + _vez) % 2:
+			continue
 		var de := _xa[i] + Vector3(0, 0.05, 0)
 		var e := _x[i] - de
 		var l := e.length()
