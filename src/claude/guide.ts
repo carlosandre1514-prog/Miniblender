@@ -3,6 +3,7 @@ import { LAYERS } from '../material/library.ts';
 import { LIB_DOC } from '../material/glsl.ts';
 import { FX_KINDS, FX_MASTER } from '../fx/engine.ts';
 import { FX_PRESETS } from '../fx/presets.ts';
+import { RETICLES, SIGHTS, SKINS } from '../doc/sight.ts';
 
 const GERAL = `# Forja Game 3D: como modelar
 
@@ -381,6 +382,36 @@ efeito('Vapor frio', { continuo: true, segundos: 8, camadas: [
 efeito('Estalo', { modelo: 'impacto_cristal', tinta: '#19e83a', quando: ['tiro'] });
 \`\`\``;
 
+const ARMAS = () => `# Armas
+
+gun(nome, { finish, stock, wear }) abre a bancada. Nela tudo é milímetro: x segue o cano (boca para +X), y sobe a partir do eixo do cano, z vai para a direita de quem atira. As medidas saem de desenho ou ficha real.
+Formas: g.plate(contorno[x,y], espessura, { r, b, z }) · g.box(x0, x1, y0, y1, largura, { z, r }) · g.bar(seção[z,y], x0, x1) · g.turn([[x, raio], …], { bore, y }) · g.body / g.post corpo esculpido em X e em Y · g.strip fita · g.wire arame · g.spring · g.rail trilho · g.mag carregador · g.barrel cano com raias · g.trigger · g.pin · g.fix parafusos e pinos · g.scope e g.redDot prontos. g.part(nome, malha ou lista, material) põe na arma.
+
+Partes móveis: g.joint(nome, x, y, z, [peças]) cria o eixo com o pivô no ponto. O carregador é um eixo à parte: a boca do poço fica na caixa, nunca junto dele. g.socket(nome, x, y, z) marca boca, mãos e mira.
+g.clips({ mag: { joint, out: [{ y }, …], seat }, bolt: { joint, travel }, trigger: { joint, pull: { rz } }, latch, select, shell, rate, kick }) monta tirar e pôr o carregador, recargas, puxar o ferrolho, tiro, rajada e seletor. g.anim(nome, { seconds, cues }, { eixo: [[t, { x, y, z, rx, ry, rz, show, ease }], …] }) faz uma à mão.
+
+Mira: g.optic(tipo, { … }) diz como se olha pela arma, e o estande e o jogo mostram o efeito certo.
+${Object.entries(SIGHTS).map(([k, v]) => `- '${k}' ${v}`).join('\n')}
+y, z = eixo por onde o olho passa · eye = distância do olho ao vidro · glass e front = { x, edge: [[lado, altura], …] }, o contorno do vidro de trás e do da frente · reticle = { draw: ${Object.keys(RETICLES).join('|')}, open (graus vistos pelo olho), size (raio no vidro), color, rim, power } · film = as duas cores da película · skin = ${SKINS.join('|')}, o relevo que acende no tiro · zoom = aumento da luneta · rear, post = onde ficam alça e massa · dots = [[x, y, z, raio, cor], …], pontos que brilham · hide = peças paradas (vidro e retículo pintados) que a mira viva substitui.
+Nada passa na frente do eixo da mira: chifre, espinho e trilho ficam abaixo ou ao lado da janela.
+
+\`\`\`js
+const g = gun('Fuzil de teste', { finish: 'Anodizado' });
+g.part('Caixa', g.plate([[-180, -30], [0, -30], [0, 30], [-180, 30]], 34, { b: 1.5 }).subtract(g.box(-90, -30, -40, 20, 24)));
+g.part('Cano', g.barrel([[0, 11], [60, 9], [360, 8]], 5.6));
+g.part('Trilho', g.rail(-150, -10, 30));
+g.part('Carregador cheio', g.mag({ x: -60, y: 16, len: 150, d: 56, w: 22, radius: 420 }).body, mat('steel', { color: '#2b2d31' }));
+g.joint('Carregador', -60, 0, 0, ['Carregador cheio']);
+// armação aberta, com o vidro no meio
+const janela = [[-14, 46], [14, 46], [14, 66], [-14, 66]];
+g.part('Armação da mira', g.bar(rect(36, 32, 4).move(0, 54).subtract(rect(28, 20, 1).move(0, 56)), -110, -70));
+g.part('Vidro', g.box(-108.4, -107.6, 46, 66, 28), mat('glass', {}));
+g.optic('holo', { y: 56, eye: 100, glass: { x: -108, edge: janela }, reticle: { draw: 'anel', open: 1.8, size: 5, color: '#ff3b20' }, film: ['#ff9a3a', '#5a7bff'], hide: ['Vidro'] });
+g.clips({ mag: { joint: 'Carregador', out: [{ y: -40 }, { y: -180 }, { y: -360, x: -20 }] } });
+camera({ az: 25, el: 12, fov: 26 });
+scene({ light: 'vitrine' });
+\`\`\``;
+
 const EDITAR = `# Mexer no que já existe
 
 A receita é a fonte. Para mudar o modelo, troque trechos com receita_trocar (texto exato, uma ocorrência) ou reescreva com receita_escrever.
@@ -416,6 +447,7 @@ const T: Record<string, [string, () => string]> = {
   criaturas: ['monstros humanoides: espécies, corpo, peças, pele, esqueleto e movimentos', () => CRIATURAS],
   cena: ['luz, câmera, acabamento', () => CENA],
   efeitos: ['fogo, fumaça, brilho, aura de vapor, sons e o sinal que dispara cada um', EFEITOS],
+  armas: ['bancada de armas: peças em milímetros, partes móveis, recarga e efeito de cada tipo de mira', ARMAS],
   editar: ['mudar modelos prontos e usar executar', () => EDITAR],
   critica: ['lista para revisar o render', () => CRITICA],
 };

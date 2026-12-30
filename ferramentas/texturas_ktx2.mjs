@@ -1,4 +1,4 @@
-// node enc.mjs lista.json : [{de, para, tipo: 'cor'|'orm'|'normal', q}]
+// node enc.mjs lista.json : [{de, para, tipo: 'cor'|'fina'|'orm'|'normal', q}]. 'cor' é leve, com um tom só a cada 4×4 pontos; 'fina' guarda cor vizinha de cor sem quadradinho na borda
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 // o compressor fica fora do projeto: npm i ktx2-encoder numa pasta qualquer e KTX2_ENCODER=<pasta>/node_modules/ktx2-encoder/dist/node/index.js
@@ -34,14 +34,25 @@ for (let i = k; i < L.length; i += n) {
           rdoQualityLevel: q ?? 2,
           uastcLDRQualityLevel: 1,
         }
-      : {
-          ...base,
-          isUASTC: false,
-          qualityLevel: q ?? 170,
-          compressionLevel: 1,
-          isPerceptual: tipo === 'cor',
-          isSetKTX2SRGBTransferFunc: tipo === 'cor',
-        };
+      : tipo === 'fina'
+        ? {
+            ...base,
+            isUASTC: true,
+            isPerceptual: true,
+            isSetKTX2SRGBTransferFunc: true,
+            needSupercompression: true,
+            enableRDO: true,
+            rdoQualityLevel: q ?? 1.5,
+            uastcLDRQualityLevel: 1,
+          }
+        : {
+            ...base,
+            isUASTC: false,
+            qualityLevel: q ?? 170,
+            compressionLevel: 1,
+            isPerceptual: tipo === 'cor',
+            isSetKTX2SRGBTransferFunc: tipo === 'cor',
+          };
   const d = await encodeToKTX2(new Uint8Array(raw), o);
   writeFileSync(para, d);
   console.log(para.split('/').pop(), tipo, w, (d.length / 1024).toFixed(0) + ' KB', ((Date.now() - t) / 1000).toFixed(1) + ' s');

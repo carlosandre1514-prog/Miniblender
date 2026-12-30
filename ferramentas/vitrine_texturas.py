@@ -6,7 +6,7 @@ Image.MAX_IMAGE_PIXELS = None
 D, K, W = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 3456, int(sys.argv[3]) if len(sys.argv) > 3 else 2048
 AQUI = os.path.dirname(os.path.abspath(__file__))
 # tipo do KTX2, quanto do lado ela usa, nitidez do KTX2 e do WebP
-JEITO = {'cor': ('cor', 1, 190, 90), 'orm': ('orm', 0.75, 180, 90), 'luz': ('cor', 0.5, 170, 88), 'normal': ('normal', 0.5, 2, 93)}
+JEITO = {'cor': ('fina', 1, 1.5, 90), 'orm': ('orm', 0.75, 180, 90), 'luz': ('cor', 0.5, 170, 88), 'normal': ('normal', 0.5, 2, 93)}
 lista = []
 for k, (tipo, f, q, w) in JEITO.items():
     p = f'{D}/{k}.png'

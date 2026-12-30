@@ -156,6 +156,21 @@ function placed(s: Studio, p: Map<string, Pose> | null): (id: string) => THREE.M
   return at;
 }
 
+/** tabela que enfraquece uma luz guardada em sRGB: a conta é em luz de verdade, ponto a ponto, e os tons escuros não se perdem */
+export function dimTable(k: number): Uint8ClampedArray {
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+    enc = (x: number) => (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055);
+  return Uint8ClampedArray.from({ length: 256 }, (_, v) => enc(lin(v / 255) * k) * 255);
+}
+/** enfraquece a luz de uma peça já posta na folha */
+function dimmer(c: CanvasRenderingContext2D, [x, y]: [number, number], n: number, k: number) {
+  const T = dimTable(k),
+    d = c.getImageData(x, y, n, n),
+    q = d.data;
+  for (let i = 0; i < q.length; i += 4) for (let j = 0; j < 3; j++) q[i + j] = T[q[i + j]];
+  c.putImageData(d, x, y);
+}
+
 /** lado de cada textura numa folha: a mesma nitidez para todas e, com o que sobrar, o dobro para as menos nítidas */
 export function planSides(ideal: number[], most: number[], N: number): number[] {
   const fit = (t: number) => ideal.map((d, i) => Math.max(16, Math.min(most[i], 2 ** Math.round(Math.log2(Math.max(1, t * d)))))),
@@ -348,6 +363,8 @@ export async function gameScene(
       lit: [Pics, number][] = [];
     X.normal.fillStyle = 'rgb(128,128,255)';
     X.normal.fillRect(0, 0, N, N);
+    // fundo opaco: numa folha transparente, a luz fraca perderia quase todos os tons ao ser guardada
+    X.emissive?.fillRect(0, 0, N, N);
     let glow = 0;
     for (const i of L) {
       const a = assets[i];
@@ -380,8 +397,8 @@ export async function gameScene(
       }
     }
     for (const [p, i] of lit) {
-      X.emissive!.globalAlpha = p.glow / glow;
       X.emissive!.drawImage(p.emissive!, ...at[i]);
+      if (p.glow < glow) dimmer(X.emissive!, at[i], size[i], p.glow / glow);
     }
     const tag = split ? `${name} ${PARTS[h][0]}` : name,
       pic: Pics = { map: X.map.canvas, orm: X.orm.canvas, normal: X.normal.canvas, emissive: X.emissive?.canvas ?? null, glow },

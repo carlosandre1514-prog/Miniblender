@@ -6,8 +6,9 @@ import { fxLights } from '../src/fx/lights.ts';
 import { FxScene, type FxStage } from '../src/fx/render.ts';
 import { Body, Casings, boxShape } from '../src/player/bodies.ts';
 import { FxQueue } from '../src/player/effects.ts';
-import { Gun, type GunMaps, dials, receive } from '../src/player/gun.ts';
+import { FOCO, Gun, type GunMaps, dials, receive } from '../src/player/gun.ts';
 import { Look } from '../src/player/look.ts';
+import { Mira } from '../src/player/mira.ts';
 import { type PackFile, openPack } from '../src/player/pack.ts';
 import { ACTS, Shooter } from '../src/player/shooter.ts';
 import { type Playing, Voices } from '../src/player/voices.ts';
@@ -146,13 +147,13 @@ async function texturas(r: THREE.WebGLRenderer, ktx: KTX2Loader | null): Promise
 const CEU: EnvDef = {
   l: 'caverna',
   bg: [E.pedra, E.pedra, E.pedra],
-  level: 0.8,
+  level: E.estudio?.forca ?? 0.8,
   sky: (y) => {
     const t = suave((y + 1) / 1.2),
       [b, a] = E.ceu;
     return [0, 1, 2].map((i) => b[i] + (a[i] - b[i]) * t) as [number, number, number];
   },
-  lamps: [
+  lamps: E.estudio?.luzes ?? [
     { az: -26, el: 56, w: 0.46, h: 0.42, i: 6.5, c: [1, 0.96, 0.9] },
     { az: 34, el: 30, w: 0.3, h: 0.5, i: 2.4, c: [1, 0.98, 0.96] },
     { az: 114, el: 20, w: 0.17, h: 1.05, i: 13, c: [0.95, 0.96, 1.05] },
@@ -307,7 +308,15 @@ async function monta() {
       alto: 0,
       fov: 40,
     },
-    /** olho atrás da mira: quer, quanto já foi (0 a 1) e para onde aponta */ mira = { quer: false, k: 0, giro: 0, sobe: 0, alvoG: 0, alvoS: 0 },
+    /** olho atrás da mira: quer, quanto já foi (0 a 1) e para onde aponta */ mira = {
+      quer: false,
+      k: 0,
+      giro: 0,
+      sobe: 0,
+      alvoG: 0,
+      alvoS: 0,
+    },
+    /** o rosto nunca fica parado atrás da mira: quanto o olho saiu do eixo, em metros no espaço da arma */ rosto = new THREE.Vector3(),
     /** molas do tranco: recuo, subida do cano, desvio */ mola = { x: 0, vx: 0, s: 0, vs: 0, y: 0, vy: 0, r: 0, vr: 0 },
     agenda: { at: number; faz: () => void }[] = [];
   let tempo = 0,
@@ -377,6 +386,7 @@ async function monta() {
     mola.vr += acaso(-1.6, 1.6) * k;
     tremor = Math.min(1, tremor + 0.5) * k;
     choque = calmo ? 9 : 0;
+    optica?.tiro(k);
     const b = arma.joint('soquete_boca');
     b.updateWorldMatrix(true, false);
     V.setFromMatrixPosition(b.matrixWorld);
@@ -503,7 +513,11 @@ async function monta() {
       return q;
     },
     gatilho = [giroEm('', 'eixo_gatilho'), giroEm('Rajada', 'eixo_gatilho')],
-    /** trava, um tiro, rajada */ SELETOR = [giroEm('', 'eixo_seletor'), giroEm('Atirar', 'eixo_seletor'), giroEm('Rajada', 'eixo_seletor')];
+    /** trava, um tiro, rajada */ SELETOR = [
+      giroEm('', 'eixo_seletor'),
+      giroEm('Atirar', 'eixo_seletor'),
+      giroEm('Rajada', 'eixo_seletor'),
+    ];
   let modo = 2,
     /** o ferrolho ficou preso atrás */ aberto = false;
   function pose(dt: number) {
@@ -540,6 +554,12 @@ async function monta() {
       m.vr += (-m.r * 420 - m.vr * 22) * h;
       m.r += m.vr * h;
     }
+    /* o rosto respira e fica um pouco para trás quando a arma vira: a armação anda, o desenho de luz continua no alvo */
+    const vivo = calmo ? 0 : 1,
+      perto = 1 - Math.exp(-dt * 9);
+    rosto.x += (Math.min(0, m.x) * 0.35 - rosto.x) * perto;
+    rosto.y += (lim((mira.alvoS - mira.sobe) * 0.05, -0.0035, 0.0035) + 0.0008 * Math.sin(tempo * 1.7) * vivo - rosto.y) * perto;
+    rosto.z += (lim((mira.giro - mira.alvoG) * 0.05, -0.0045, 0.0045) + 0.0011 * Math.sin(tempo * 0.83 + 0.6) * vivo - rosto.z) * perto;
     // com o olho na mira a arma quase não sai do lugar: quem sobe é a vista
     const firme = 1 - 0.72 * suave(mira.k);
     tranco.position.set(m.x * firme, Math.max(0, m.s) * 0.05 * firme, 0);
@@ -609,10 +629,13 @@ async function monta() {
     QT = new THREE.Quaternion(),
     EU = new THREE.Euler(),
     EY = new THREE.Vector3(0, 1, 0),
-    /** o olho, um palmo atrás do vidro, no eixo da mira */ SOQUETE = (() => {
-      const g = arma.joints.get('soquete_mira');
+    /** o olho atrás da mira, no eixo dela */ SOQUETE = (() => {
+      const g = arma.joints.get('soquete_mira'),
+        p = ficha.optica;
+      if (p) return new THREE.Vector3((p.vidro?.x ?? p.alca ?? 0) - p.olho, p.y, p.z);
       return g ? g.position.clone().add(new THREE.Vector3(-0.155, 0, 0)) : new THREE.Vector3();
     })(),
+    /** a mira viva: vidro, desenho de luz e pontos que brilham */ optica = ficha.optica ? new Mira(ficha.optica) : null,
     /** da arma (cano em +x) para a câmera (olha para -z) */ ATRAS = new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)),
     );
@@ -702,7 +725,7 @@ async function monta() {
       mesa.updateMatrix();
       meio.updateMatrix();
       const vista = M2.multiplyMatrices(mesa.matrix, meio.matrix),
-        olhoEm = V.copy(SOQUETE).applyMatrix4(vista);
+        olhoEm = V.copy(SOQUETE).add(rosto).applyMatrix4(vista);
       cam.position.lerp(olhoEm, m);
       QT.setFromRotationMatrix(vista).multiply(ATRAS);
       cam.quaternion.slerp(QT, m);
@@ -712,7 +735,8 @@ async function monta() {
     cam.rotateX(T * Math.sin(tempo * 97));
     cam.rotateY(T * Math.sin(tempo * 83 + 1.7));
     cam.rotateZ(T * 0.8 * Math.sin(tempo * 71 + 0.6));
-    cam.fov = o.fov + ((innerWidth < innerHeight ? 47 : 40) - o.fov) * m;
+    const vao = optica ? [30, 41] : [40, 47];
+    cam.fov = o.fov + (vao[+(innerWidth < innerHeight)] - o.fov) * m;
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
     const P = cam.projectionMatrix.elements,
@@ -750,6 +774,23 @@ async function monta() {
     const x = desdeAceso < 0 ? -9 : calmo ? 9 : -0.56 + desdeAceso * 0.85;
     for (const d of [arma.body, arma.mag, ...velhos.map((v) => v.d)]) d.uAcorda.value = x > 1.2 ? 9 : x;
     fila.steady = lim(aceso * 1.6 - 0.5, 0, 1);
+    if (optica) {
+      // a mira liga quando a luz que corre pela arma passa por ela
+      const s = optica.s,
+        aqui = s.vidro?.x ?? s.alca ?? 0;
+      optica.passo(real_, {
+        em: arma.root.worldToLocal(V.copy(cam.position)),
+        k: mira.k,
+        acesa: +(desdeAceso >= 0 && x > aqui),
+        giro: mira.giro,
+        sobe: mira.sobe,
+        alto: alt,
+      });
+      // o olho foca o alvo: o que está colado nele borra
+      const m = suave(mira.k);
+      FOCO.value.set(s.olho * 0.95, 1 / (s.olho * 0.62), m);
+      look.foco = q < 3 ? 0.011 * m : 0;
+    }
     cena.environmentIntensity = (0.42 + 0.58 * aceso) * E.claro[1];
     luz.intensity = (0.55 + 2.15 * aceso) * E.claro[0];
     look.exposure = 0.92 + 0.08 * aceso;
@@ -831,7 +872,10 @@ async function monta() {
       for (let i = 1; i < v.length; i++) at.push(at[i - 1] + Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]));
       const todo = at[at.length - 1],
         em = (s: number) => {
-          const i = Math.max(1, at.findIndex((q) => q >= s * todo - 1e-6)),
+          const i = Math.max(
+              1,
+              at.findIndex((q) => q >= s * todo - 1e-6),
+            ),
             f = (s * todo - at[i - 1]) / (at[i] - at[i - 1]);
           return [v[i - 1][0] + (v[i][0] - v[i - 1][0]) * f, v[i - 1][1] + (v[i][1] - v[i - 1][1]) * f];
         };
@@ -1104,6 +1148,7 @@ async function monta() {
   });
 
   /* ---------- aquecer: tudo o que o primeiro tiro usa já fica pronto na placa ---------- */
+  if (optica) arma.root.add(optica.grupo);
   mede();
   passo(0);
   await r.compileAsync(cena, cam);
@@ -1193,6 +1238,8 @@ async function monta() {
         look,
         olho,
         mira,
+        optica,
+        rosto,
         mola,
         voz,
         capsulas,

@@ -12,6 +12,7 @@ import type { Sdf } from '../kernel/sdf.ts';
 import { extrudeShape, gridSurface, lathe, tube } from '../kernel/surface.ts';
 import { Mat, mat } from '../material/spec.ts';
 import type { Ease } from '../doc/anim.ts';
+import { type SightKind, type SightOpts, makeSight } from '../doc/sight.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
 import { type BrandText, brandAspect, brandShape } from './marca.ts';
 
@@ -307,6 +308,14 @@ export class Gun {
     const p = typeof parent === 'string' ? this.run.get(parent) : parent,
       o = p === this.group ? [0, 0, 0] : p.at;
     return this.run.group(name, { at: [x * mm - o[0], y * mm - o[1], z * mm - o[2]], rotate: rot, parent: p });
+  }
+  /**
+   * Como se olha por esta arma, em milímetros: 'holo', 'ponto', 'luneta' ou 'ferro'. O pacote da arma leva isso, e quem joga vê o efeito certo na lente.
+   * y, z = eixo da mira; glass/front = { x, edge: [[lado, altura], …] } dos vidros; reticle = { draw, open (graus), size, color, rim, power }; film = duas cores.
+   */
+  optic(kind: SightKind, o: SightOpts): void {
+    for (const n of o?.hide ?? []) this.run.get(n);
+    this.run.optica = makeSight(kind, o, mm);
   }
   /** animação com deslocamentos em milímetros: {eixo: [[segundo, {x, y, z, rx, ry, rz, show, ease}], …]} */
   anim(name: string, o: { seconds?: number; loop?: boolean; cues?: [number, string][] }, tracks: Record<string, Move[]>): void {

@@ -408,10 +408,16 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 439, 0);
 g.socket('soquete_ejecao', -81, 19.5, 16);
 g.socket('soquete_mira', -112, YM);
+// a lente viva entra no lugar do vidro e da luz pintados quando a arma está numa página ou no jogo
+const vaoDe = (...j) => janela(...j).map(([, y, z]) => [z, y]);
+g.optic('holo', {
+  y: YM, eye: 105, glass: { x: -75, edge: vaoDe(0, 13.34, 64.06, 86.54) }, front: { x: -34.6, edge: vaoDe(0, 14.1, 63.4, 87) },
+  reticle: { draw: 'anel', open: 1.9, size: 7, color: '#3dff5e', rim: '#00b41e', power: 3 }, film: ['#38ffb0', '#8a5bff'], skin: 'facetas', hide: ['Vidro da mira', 'Retículo'],
+});
 g.socket('soquete_mao_direita', -166, -70);
 g.socket('soquete_mao_esquerda', 108, -27);
 g.clips({
-  mag: { joint: 'eixo_carregador', out: [{ y: -28 }, { y: -110, x: -4 }, { y: -240, x: -14, rz: -6 }, { y: -430, x: -34, rz: -16 }], seat: { y: -6 } },
+  mag: { joint: 'eixo_carregador', out: [{ x: 4.8, y: -29.4, rz: 8.5 }, { x: 18.1, y: -67.3, rz: 20 }, { x: 4, y: -240, rz: 6 }, { x: -18, y: -430, rz: -9 }], seat: { x: 0.7, y: -6, rz: 1.7 } },
   bolt: { joint: 'eixo_ferrolho', travel: 60, over: 4, lock: true, label: 'Puxar a alavanca de armar', hand: { eixo_alavanca: { x: -60 }, eixo_trava_alavanca: { ry: -12 } }, held: { eixo_retem_ferrolho: { rx: -9 } } },
   trigger: { joint: 'eixo_gatilho', pull: { rz: -14 } },
   latch: { joint: 'eixo_retem', press: { z: -2.6 } },

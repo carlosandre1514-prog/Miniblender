@@ -38,14 +38,7 @@
   --vazio: rgb(239 226 207 / 0.14);
   --titulo: 600 clamp(35px, 9.6vw, 52px) / 0.92 Grenze, 'Hanken', serif;
   --canto: 9px;
-  --corte: polygon(
-    var(--canto) 0,
-    100% 0,
-    100% calc(100% - var(--canto)),
-    calc(100% - var(--canto)) 100%,
-    0 100%,
-    0 var(--canto)
-  );
+  --corte: polygon(var(--canto) 0, 100% 0, 100% calc(100% - var(--canto)), calc(100% - var(--canto)) 100%, 0 100%, 0 var(--canto));
 }
 /* esmeralda, prata e preto: oito lados, como a pedra lapidada em degraus */
 :root[data-arma='m4a1esmeralda'] {
@@ -100,7 +93,10 @@ body {
   overflow: hidden;
   background: var(--pedra);
   color: var(--osso);
-  font: 500 16px/1.4 Hanken, system-ui, sans-serif;
+  font:
+    500 16px/1.4 Hanken,
+    system-ui,
+    sans-serif;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
@@ -354,7 +350,10 @@ svg {
   fill: var(--osso);
 }
 #atirar strong {
-  font: 700 34px/1 Hanken, system-ui, sans-serif;
+  font:
+    700 34px/1 Hanken,
+    system-ui,
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
 #atirar span {

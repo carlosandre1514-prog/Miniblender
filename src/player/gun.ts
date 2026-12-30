@@ -26,6 +26,8 @@ export const dials = (ax = 0, beira = new THREE.Vector3(1.5, 0.5, 3.6)): GunDial
   uAx: { value: ax },
   uBeira: { value: beira },
 });
+/** foco do olho enquanto se mira: até que distância a arma sai do foco, o inverso da faixa em que ela volta, e quanto. Um só para todas as armas */
+export const FOCO: THREE.IUniform<THREE.Vector3> = { value: new THREE.Vector3(0, 1, 0) };
 /** números da pedra lapidada para o sombreador: tamanho da faceta, luz própria, ambiente e refração; e a cor */
 type GemDials = { uGema: THREE.IUniform<THREE.Vector4>; uGemaCor: THREE.IUniform<THREE.Vector3> };
 
@@ -46,6 +48,15 @@ export function receive<M extends THREE.MeshStandardMaterial>(m: M, U: FxLights,
     gem ? sub(GEMA_APPLY, 'uClay < 0.5', 'true') : ''
   }${gem && d ? '\n	totalEmissiveRadiance = totalEmissiveRadiance * ( 0.25 + 0.75 * brasa ) + uBeira * beira;' : ''}`,
     );
+    // quanto cada ponto está fora de foco vai no canal da transparência, que nas peças opacas não serve para mais nada
+    if (!m.transparent) {
+      s.uniforms.uFoco = FOCO;
+      s.fragmentShader = sub(
+        sub(s.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uFoco;'),
+        '#include <dithering_fragment>',
+        '#include <dithering_fragment>\n	gl_FragColor.a = 1.0 - uFoco.z * clamp( ( uFoco.x - vViewPosition.z ) * uFoco.y, 0.0, 1.0 );',
+      );
+    }
     if (gem) {
       s.fragmentShader = sub(s.fragmentShader, 'void main() {', `${GEMA_PARS}\nvoid main() {`);
       for (const [a, b] of GEMA_VERT) s.vertexShader = sub(s.vertexShader, a, b);
@@ -78,7 +89,7 @@ float lasca( vec3 p ) { vec3 c = p * 120.0, id = floor( c ), f = c - id; float b
 	float aceso = uAcorda - vPeca.x - uAx, brasa = uVida * smoothstep( 0.0, 0.05, aceso ) * ( 1.0 + 1.8 * exp( - aceso * aceso * 260.0 ) ); totalEmissiveRadiance = totalEmissiveRadiance * brasa + uBeira * beira;`,
     );
   };
-  m.customProgramCacheKey = () => (d ? 'arma-viva' : 'sente-luz') + (gem ? '-gema' : '');
+  m.customProgramCacheKey = () => (d ? 'arma-viva' : 'sente-luz') + (gem ? '-gema' : '') + (m.transparent ? '' : '-foco');
   return m;
 }
 

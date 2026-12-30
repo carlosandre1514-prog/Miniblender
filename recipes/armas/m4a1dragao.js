@@ -12,28 +12,28 @@ const D = (L) => L.map(([u, v, h]) => (h === undefined ? [X(u), Y(v)] : [X(u), Y
 // metal escuro acetinado com o fio claro nas quinas, como nas linhas da ficha. O cortador guarda em rim e ridge a distância (mm) até a borda e a aresta
 const FIO = `float id=attr('id'), tem=step(0.0001,id), le=attr('rim'), lr=abs(attr('ridge')), w=lr+max(le,0.0), t=sat(le/max(w,0.3)), fc=hash(floor(N*9.0+0.5)+id*31.0), lad=0.5+0.5*dot(N,normalize(vec3(-0.30,0.82,(N.z<0.0?-1.0:1.0)*0.45)));`;
 const negro = (cor, rough, metal, borda, k) => mat({ color: cor, rough, metal }).glsl(
-  `${FIO} float a=fbm(P*70.0,4), b=noise(P*2200.0), e=max(tem*max(line(lr*0.001,0.00026),0.9*line(le*0.001,0.00026)),(1.0-0.5*tem)*smoothstep(0.38,0.78,EDGE));
-  s.color*=(1.0+0.10*a+0.05*b)*mix(1.0,0.62+0.85*fc,0.7*tem); s.rough=sat(s.rough+0.05*a+0.02*b+0.10*tem*(fc-0.5)); s.color=mix(s.color,$borda,e*$k); s.metal=mix(s.metal,1.0,e*$k); s.rough=mix(s.rough,0.24,e*$k); s.height+=0.000003*b;`, { borda, k }, { label: 'Quina viva' })
-  .layer('cavitycolor', { color: '#020303', amount: 0.55 });
-const preto = negro('#242427', 0.34, 0.72, '#dcdce0', 0.95).name('Negro acetinado');
-const trilho = negro('#1f1f22', 0.42, 0.6, '#e4e4ec', 0.8).name('Negro do trilho');
+  `${FIO} float a=fbm(P*38.0,3), e=max(tem*max(line(lr*0.001,0.00030),0.9*line(le*0.001,0.00030)),(1.0-tem)*smoothstep(0.40,0.86,EDGE));
+  s.color*=(1.0+0.07*a)*mix(1.0,0.70+0.62*fc,0.7*tem); s.rough=sat(s.rough+0.03*a+0.10*tem*(fc-0.5)); s.color=mix(s.color,$borda,e*$k); s.metal=mix(s.metal,1.0,e*$k); s.rough=mix(s.rough,0.26,e*$k);`, { borda, k }, { label: 'Quina viva' })
+  .layer('cavitycolor', { color: '#020303', amount: 0.4 });
+const preto = negro('#37373d', 0.31, 0.78, '#b9b9c6', 0.8).name('Negro acetinado');
+const trilho = negro('#303036', 0.38, 0.7, '#b4b4c2', 0.7).name('Negro do trilho');
 // chapas da carroceria: um tom acima do corpo, para as facetas aparecerem
-const grafite = negro('#3f3f45', 0.4, 0.62, '#f0f0f4', 1).name('Grafite');
-const fosco = negro('#131316', 0.5, 0.4, '#8f8f99', 0.5).name('Negro fosco');
+const grafite = negro('#5a5a64', 0.34, 0.74, '#a9a9b8', 0.75).name('Grafite');
+const fosco = negro('#1a1a1e', 0.5, 0.45, '#74747e', 0.5).res(0.5).name('Negro fosco');
 // zona de cor com corte seco: polígono da ficha, em u, v. Serve para a peça que troca de prata para ouro numa linha. w: meia largura da passagem (mm); k: força
-const zonasGLSL = (Z, w = 0.06, k = 1) => Z.map(([L, cor]) => { const G = D(L), n = G.length, c = srgb(cor).map((q) => (q ** 2.2).toFixed(4));
+const zonasGLSL = (Z, w = 0.13, k = 1) => Z.map(([L, cor]) => { const G = D(L), n = G.length, c = srgb(cor).map((q) => (q ** 2.2).toFixed(4));
   return `{const vec2 Q[${n}]=vec2[](${G.map(([x, y]) => `vec2(${x.toFixed(3)},${y.toFixed(3)})`).join(',')}); vec2 z=P.xy*1000.0; float d=1e9, f=-1.0; for(int i=0,j=${n - 1};i<${n};j=i,i++){ vec2 e=Q[j]-Q[i], q=z-Q[i], b=q-e*clamp(dot(q,e)/dot(e,e),0.0,1.0); d=min(d,dot(b,b)); bvec3 h=bvec3(z.y>=Q[i].y,z.y<Q[j].y,e.x*q.y>e.y*q.x); if(all(h)||all(not(h))) f=-f; } vc=mix(vc,vec3(${c}),smoothstep(-${w.toFixed(3)},${w.toFixed(3)},f*sqrt(d))${k < 1 ? `*${k}` : ''});}`; }).join('\n  ');
 // lâmina lapidada: cada faceta num tom, mais clara para cima, com o fio claro da lapidação. A cor vem da malha; com a marca duo, a faceta virada para cima é prata e a de baixo fica com a cor da malha.
 // prata: acetinada, sombra lilás. Ouro: âmbar na sombra, laranja de lado e pêssego virado para a luz. Cor viva: escurece pouco. Por baixo, um rebatido fraco guardado na luz própria: a face virada para o chão mostra a cor dela, como na ficha, em vez de sumir no preto
-const lapidado = (Z = []) => mat({ color: '#ffffff', rough: 0.32, metal: 0.2 }).glsl(
-  `${FIO} float a=fbm(P*55.0,4), b=noise(P*1700.0), e=tem*max(line(lr*0.001,0.00018),0.9*line(le*0.001,0.00015))*step(-0.05,le), cima=smoothstep(-0.03,0.03,N.y-0.02);
+const lapidado = (Z = []) => mat({ color: '#ffffff', rough: 0.27, metal: 0.85 }).glsl(
+  `${FIO} float a=fbm(P*32.0,3), e=tem*max(line(lr*0.001,0.00019),0.9*line(le*0.001,0.00017))*step(-0.05,le), cima=smoothstep(-0.03,0.03,N.y-0.02);
   vec3 vc=VC; ${zonasGLSL(Z)}
-  vec3 c=mix(vc,vec3(0.86,0.85,0.95),step(0.5,attr('duo'))*cima); float mx=max(c.r,max(c.g,c.b)), viva=smoothstep(0.30,0.62,(mx-min(c.r,min(c.g,c.b)))/max(mx,0.001)), au=smoothstep(0.10,0.34,c.r-c.b), k=smoothstep(0.24,0.88,lad); c*=mix(mix(vec3(0.93,0.94,1.07),vec3(1.0),viva),vec3(1.0,0.76,0.80),au);
-  vec3 tom=mix(mix(vec3(0.36,0.33,0.52),vec3(0.62,0.58,0.76),viva),vec3(0.27,0.18,0.14),au); tom=mix(tom,vec3(1.0),k);
-  s.color=c*tom*(0.92+0.12*fc)*(1.0+0.03*a)+au*mx*smoothstep(0.76,0.97,lad)*vec3(0.0,0.17,0.15); s.color*=mix(1.0,0.84,(1.0-t)*tem*smoothstep(1.0,5.0,w));
-  s.metal=mix(0.2,0.42,au); s.rough=sat(mix(0.32,0.27,au)+0.05*a+0.05*b+0.08*(fc-0.5)); s.color=mix(s.color,mix(vec3(1.0),vec3(1.0,0.86,0.60),au),0.85*e); s.rough=mix(s.rough,0.2,e); s.height+=0.000002*b;
-  s.emit=c*mix(mix(vec3(0.13,0.12,0.17),vec3(0.24),viva),vec3(0.30,0.21,0.13),au)*smoothstep(0.25,-0.55,N.y)*mix(0.35,1.0,AO)*(1.0+1.6*e);`, {}, { label: 'Metal lapidado' })
-  .layer('cavitycolor', { color: '#0c0a10', amount: 0.55 });
+  vec3 c=mix(vc,vec3(0.86,0.85,0.95),step(0.5,attr('duo'))*cima); float mx=max(c.r,max(c.g,c.b)), viva=smoothstep(0.30,0.62,(mx-min(c.r,min(c.g,c.b)))/max(mx,0.001)), au=smoothstep(0.10,0.34,c.r-c.b), k=smoothstep(0.24,0.88,lad); c*=mix(mix(vec3(0.95,0.95,1.05),vec3(1.0),viva),vec3(1.0,0.76,0.72),au);
+  vec3 tom=mix(mix(vec3(0.40,0.37,0.55),vec3(0.62,0.58,0.76),viva),vec3(0.34,0.24,0.17),au); tom=mix(tom,vec3(1.0),k);
+  s.color=c*tom*(0.94+0.09*fc)*(1.0+0.025*a)+au*mx*smoothstep(0.76,0.97,lad)*vec3(0.0,0.10,0.07); s.color*=mix(1.0,0.86,(1.0-t)*tem*smoothstep(1.0,5.0,w)); float cl=max(s.color.r,max(s.color.g,s.color.b)); s.color*=mix(pow(cl,0.25),0.85*pow(cl,2.2),au);
+  s.metal=mix(0.85,0.95,au); s.rough=sat(mix(0.26,0.21,au)+0.02*a+0.07*(fc-0.5)); s.color=mix(s.color,mix(vec3(1.0),vec3(1.0,0.86,0.60),au),0.8*e); s.rough=mix(s.rough,0.2,e);
+  s.emit=c*mix(mix(vec3(0.13,0.12,0.17),vec3(0.24),viva),vec3(0.09,0.06,0.03),au)*smoothstep(0.25,-0.55,N.y)*mix(0.35,1.0,AO)*(0.28+0.5*e);`, {}, { label: 'Metal lapidado' })
+  .layer('cavitycolor', { color: '#0c0a10', amount: 0.25 }).res(1.45);
 const prata = lapidado().name('Prata'), ouro = lapidado().name('Ouro');
 const aco = g.steel('#8b8f96', 0.26);
 /** cor por pontos: cada ponto [u, v, cor] da ficha manda perto dele, e entre eles a cor passa de um para o outro */
@@ -44,8 +44,9 @@ const pinta = (m, A) => { const L = A.map(([u, v, c]) => [X(u), Y(v), srgb(c).ma
 const cristal = {}, FACES = {}, pedra = (m, faces = []) => { const ids = [...new Set(m.attrs.tom.data)], T = ids.flatMap((i) => TONS[i]); let n = 0;
   const faixa = ids.map((i) => { const L = TONS[i], a = n, perto = L.map(([x, y], j) => Math.min(...L.map(([s, t], o) => (o === j ? 1e9 : Math.hypot(x - s, y - t))))), d = L.length > 1 ? perto.reduce((s, q) => s + q, 0) / L.length : 5; n += L.length; return `if(k==${i}){a=${a};b=${n};g=${(0.5 / (0.6 * d) ** 2).toFixed(5)};}`; }).join('');
   return mat({ color: '#ffffff' }).glsl(`const vec2 PT[${n}]=vec2[](${T.map(([x, y]) => `vec2(${x.toFixed(2)},${y.toFixed(2)})`).join(',')}); const vec3 CT[${n}]=vec3[](${T.map(([, , c]) => `vec3(${c.map((q) => q.toFixed(3)).join(',')})`).join(',')});
-  int k=int(attr('tom')+0.5), a=0, b=${n}; float g=0.05, soma=0.0; ${faixa} vec3 c=vec3(0.0); for(int i=a;i<b;i++){ vec2 d=P.xy*1000.0-PT[i]; float q=dot(d,d), w=exp(-q*g)+1e-5/(q+1.0); c+=w*CT[i]; soma+=w; } vec3 vc=c/soma; ${zonasGLSL(faces, 0.12, 0.82)} VC=vc;`, {}, { label: 'Tons da ficha' })
-    .layer('jewel', { mesh: 1, size: 0.011, glow: brilho, edge: 0.6, fill: 1.15 }).phys({ gem: 0.35, ior: 1.58, clearcoat: 0.22, clearcoatRoughness: 0.12, specularIntensity: 0.15 }).res(1.6).name('Cristal'); };
+  int k=int(attr('tom')+0.5), a=0, b=${n}; float g=0.05, soma=0.0; ${faixa} vec3 c=vec3(0.0); for(int i=a;i<b;i++){ vec2 d=P.xy*1000.0-PT[i]; float q=dot(d,d), w=exp(-q*g)+1e-5/(q+1.0); c+=w*CT[i]; soma+=w; } vec3 vc=c/soma; ${zonasGLSL(faces, 0.12, 0.82)}
+  float hi=max(vc.r,max(vc.g,vc.b)), lo=min(vc.r,min(vc.g,vc.b)); VC=hi*pow(max(vc/max(hi,1e-4),vec3(1e-4)),mix(vec3(1.6),vec3(0.84),(vc-lo)/max(hi-lo,1e-4)));`, {}, { label: 'Tons da ficha' })
+    .layer('jewel', { mesh: 1, size: 0.011, glow: brilho * 1.5, edge: 0.6, fill: 1.15 }).phys({ gem: 0.27, ior: 1.58, clearcoat: 0.18, clearcoatRoughness: 0.12, specularIntensity: 0.15 }).res(1.6).name('Cristal'); };
 const BRANCO = '#eeecf6', DOURO = '#ffb21c', branca = (m) => m.color(() => BRANCO), dourada = (m) => m.color(() => DOURO);
 /** prata em cima e a cor dada por baixo de cada aresta */
 const duo = (m, A) => (typeof A === 'string' ? m.color(() => A) : pinta(m, A)).attr('duo', 1, () => 1);
@@ -106,7 +107,7 @@ g.part('Alma do cano', g.turn([[326, 9.5], [X(97), 9.5]], { bore: 4.2, seg: 48 }
 
 /* ---------- filete de ouro por baixo do cano e coleira de espinhos ---------- */
 const arcoC = (r, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [r * Math.sin(a), -r * Math.cos(a)]; });
-g.part('Filete do cano', g.bar(shape([...arcoC(9.5, -0.94, 0.94), ...arcoC(8.6, 0.9, -0.9)]), X(378), X(251), { b: 0.2 }).color(() => DOURO), ouro);
+g.part('Filete do cano', g.bar(shape([...arcoC(9.45, -0.72, 0.72), ...arcoC(8.6, 0.68, -0.68)]), X(378), X(251), { b: 0.2 }).color(() => '#d8902c'), ouro);
 g.part('Anel do cano', [g.turn([[X(389.4), 9.4], [X(388.4), 10.1], [X(384), 10.1], [X(383), 9.4]], { seg: 48 }), ...[1, -1].map((s) => g.turn([[0, 1.6], [0.9, 1.6], [1.3, 1.1]], { seg: 20 }).rotate(0, -90 * s, 0).move(X(350), 2.4, 8.2 * s))], preto);
 const aneco = prisma(X(411), X(392), 13.4, 7.6, { b: 0.7 }).subtract(g.bar(circle(8.9, 40), 220, 260));
 g.part('Coleira', [aneco.subtract(...recorta([[397, 146], [412.6, 146], [409, 167], [403, 169], [397, 166]], 3, 20), ...recorta([[393.6, 185], [406, 187], [406, 204], [396, 204]], 3, 20)),
@@ -403,7 +404,7 @@ g.part('Alma da barbatana', g.plate(D([[1556, 184], [1572, 181], [1578, 188], [1
 g.part('Pés de trás', par(PES.splice(0)), fosco);
 
 /* ---------- punho: painéis pontilhados, dorso prateado, pé e lascas de ouro ---------- */
-const empunha = mat({ color: '#19191b', rough: 0.72, metal: 0.05 }).glsl('vec3 q=P*1000.0; vec2 h=vec2(q.x*0.82+q.y*0.57,q.y*0.82-q.x*0.57)/0.95; h.x+=0.5*step(0.5,fract(h.y*0.5)); float d=length((fract(h)-0.5)*vec2(1.0,1.3)), p=smoothstep(0.42,0.2,d); s.height+=0.00022*p; s.color*=mix(0.72,1.5,p); s.rough=mix(0.8,0.55,p);', {}, { label: 'Pontilhado' }).layer('cavitycolor', { color: '#020202', amount: 0.5 }).res(1.6).name('Punho pontilhado');
+const empunha = mat({ color: '#141417', rough: 0.62, metal: 0.25 }).glsl('vec3 q=P*1000.0; vec2 h=vec2(q.x*0.82+q.y*0.57,q.y*0.82-q.x*0.57)/1.15; h.x+=0.5*step(0.5,fract(h.y*0.5)); float d=length((fract(h)-0.5)*vec2(1.0,1.25)), p=smoothstep(0.44,0.18,d); s.height+=0.00026*p; s.color*=mix(0.45,2.3,p); s.rough=mix(0.72,0.42,p);', {}, { label: 'Pontilhado' }).layer('cavitycolor', { color: '#020202', amount: 0.4 }).res(1.6).name('Punho pontilhado');
 const zP = 12.7;
 g.part('Painéis do punho', par([
   placa([[1069, 237], [1097, 246], [1111, 252], [1119, 264], [1126, 280], [1108, 274.4], [1090, 268], [1069, 264]], [], zP, { rise: 0.35, top: 0.5, wall: 0.3, sink: 2 }),
@@ -445,7 +446,8 @@ g.part('Espora do pé', par([
   pinta(placa([[1181.8, 345.4], [1195.4, 341.2], [1210.8, 356.6], [1206, 358.2], [1196.4, 357.6]], [[[1181.8, 345.4], [1197, 350.8], [1210.8, 356.6]]], 13.8, { wall: 0.8, rise: 0.22, sink: 1.4 }), [[1186, 346, '#fbf6f2'], [1194, 344, '#e6d2ba'], [1202, 351, '#b9bccd'], [1200, 356, '#f6f4fa'], [1209, 356, '#fbfafc']]),
 ]), prata);
 g.part('Fios do punho', [
-  ...par([pinta(placa([[1059, 274], [1070, 276], [1080.4, 282.4], [1086.8, 293], [1088, 305.4], [1094.4, 312], [1104.6, 332], [1113.8, 350], [1119.6, 366], [1129, 366], [1121.6, 347], [1111.8, 328], [1102, 310], [1094, 298], [1087, 287], [1078, 279], [1068, 274.4]], [[[1059, 274], [1069, 275.3], [1079.4, 280.7], [1085.6, 288.4], [1090, 298], [1098, 311], [1111, 336], [1123, 366]], [[1098, 311], [1088, 305.4]]], sobre(8.6, 0.25), { wall: 0.5, rise: 0.3, sink: 3, step: 4 }), [[1064, 275, '#c08030'], [1084, 287, '#8a5a20'], [1092, 306, '#c88c40'], [1108, 332, '#96662a'], [1122, 362, '#d09a40']])]),
+  ...par([pinta(placa([[1059, 274], [1070, 276], [1080.4, 282.4], [1086.8, 293], [1088, 305.4], [1094.4, 312], [1104.6, 332], [1113.8, 350], [1119.6, 366], [1127, 366], [1119.6, 348], [1110, 329.4], [1100.4, 311.6], [1092.6, 298.6], [1085.6, 287.6], [1078.2, 279.1], [1068, 274.4]], [[[1059, 274], [1069, 275.3], [1079.4, 280.8], [1085.8, 289.4], [1089.6, 299], [1096.6, 311.4], [1106.8, 331], [1116.4, 349.4], [1123, 366]], [[1096.6, 311.4], [1088, 305.4]]], sobre(8.6, 0.25), { wall: 0.45, rise: 0.25, sink: 3, step: 4 }),
+    [[1064, 275, '#a8692a'], [1080.4, 282.4, '#8a5522'], [1087.4, 300, '#b4742e'], [1094.4, 312, '#a86a28'], [1104.6, 332, '#94591f'], [1113.8, 350, '#a4661f'], [1119.6, 366, '#c0801f'], [1079, 280.6, '#1c1109'], [1087, 289.6, '#1c1109'], [1093, 299, '#24160b'], [1101, 312, '#1c1109'], [1110.6, 330, '#241509'], [1120, 348, '#2a190a'], [1127, 364, '#40270c']])]),
   // risco que desce pela curva da mão: cobre no alto e azul embaixo
   pinta(meio([[1140, 213], [1139.8, 226], [1133, 235], [1130, 243.4], [1132, 252], [1138, 260.6], [1146.6, 270.6], [1143, 273], [1133, 263.6], [1126.6, 254.6], [1124.6, 243], [1127.8, 231], [1134.8, 221.4], [1134.8, 213]], [[[1137.8, 213], [1137.6, 223.6], [1130.6, 233], [1127.6, 243.2], [1129.4, 253], [1135.4, 262], [1146.6, 270.6]]], { wall: 15, rise: 0.4 }), [[1138, 216, '#a87a50'], [1131, 231, '#b89078'], [1127, 243, '#5a88e0'], [1134, 262, '#4a90f0'], [1143, 272, '#8ac0ff']]),
 ], ouro);
@@ -638,7 +640,7 @@ g.part('Filetes da caixa', par([
 ]), prata);
 g.part('Friso da caixa', par([dourada(placa([[846, 128.6], [850, 127.8], [889, 127.8], [892, 128.8], [888, 129.8], [850, 129.8]], [[[846, 128.6], [868, 128.8], [892, 128.8]]], sobre(12, 0), { rise: 0.4, wall: 0.7, sink: 3 }))]), ouro);
 const pinoG = [X(1027.6), Y(204)], naLat = (m, x, y, z) => m.rotate(0, -90, 0).move(x, y, z);
-g.part('Aro do pino', par([naLat(g.turn([[-2, 4], [0.7, 4], [1.2, 3.4], [1.2, 2.9], [0.8, 2.6]], { seg: 36, bore: 2.4 }), pinoG[0], pinoG[1], 15.6)]).map((m) => m.color(() => '#e9e4e6')), prata);
+g.part('Aro do pino', par([naLat(g.turn([[-2, 4], [0.7, 4], [1.2, 3.4], [1.2, 2.9], [0.8, 2.6]], { seg: 36, bore: 2.4 }), pinoG[0], pinoG[1], 15.6)]).map((m) => m.color(() => '#8f8d9c')), prata);
 g.part('Pino do gatilho', par([naLat(g.turn([[-2, 2.5], [0.1, 2.5], [0.7, 1.7], [0.9, 0.6]], { seg: 24 }), pinoG[0], pinoG[1], 15.6)]), aco);
 
 /* ---------- seletor: disco de prata que gira dentro do aro de ouro ---------- */
@@ -687,6 +689,12 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', X(88.6), 0);
 g.socket('soquete_ejecao', -81, 19.5, 16);
 g.socket('soquete_mira', -112, YM);
+// a lente viva entra no lugar do vidro e da luz pintados quando a arma está numa página ou no jogo
+const vaoDe = (...j) => jan(...j).map(([, y, z]) => [z, y]);
+g.optic('holo', {
+  y: YM, eye: 105, glass: { x: -68, edge: vaoDe(0, 15.04, 11.24, 60.76, 82.04) }, front: { x: -32.6, edge: vaoDe(0, 15.4, 11.7, 61.2, 82.5) },
+  reticle: { draw: 'garras', open: 1.7, size: 5.2, color: '#ffd000', rim: '#ff8c00', power: 1.2 }, film: ['#ff8a2a', '#4a6bff'], skin: 'escamas', hide: ['Vidro da mira', 'Retículo'],
+});
 g.socket('soquete_mao_direita', -161, -69);
 g.socket('soquete_mao_esquerda', 108, -22);
 g.clips({

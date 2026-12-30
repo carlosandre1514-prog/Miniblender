@@ -31,7 +31,13 @@ float onda( vec3 p ) {
 type V3 = [number, number, number];
 /** as cores do desenho são as do cristal roxo; `tom` leva cada uma para a pedra da arma */
 const pinta = (s: string, tom: (c: V3) => V3) =>
-  s.replace(/\btinta\(([^()]*)\)/g, (_, l: string) => `vec3( ${tom(l.split(',').map(Number) as V3).map((x) => x.toFixed(5)).join(', ')} )`);
+  s.replace(
+    /\btinta\(([^()]*)\)/g,
+    (_, l: string) =>
+      `vec3( ${tom(l.split(',').map(Number) as V3)
+        .map((x) => x.toFixed(5))
+        .join(', ')} )`,
+  );
 
 /** um cristal: prisma torto com ponta fora do centro. Altura 1, raio perto de 1 */
 function prisma(seed: number, lados = 6): THREE.BufferGeometry {
@@ -155,7 +161,8 @@ export class Caverna {
         uniforms: U,
         vertexShader: /* glsl */ `attribute float aFace; attribute float aSeed; varying vec3 vW; varying vec3 vN; varying vec4 vL;
 void main() { vec4 p = instanceMatrix * vec4( position, 1.0 ); vW = ( modelMatrix * p ).xyz; mat3 M = mat3( instanceMatrix ); vec3 s = vec3( dot( M[ 0 ], M[ 0 ] ), dot( M[ 1 ], M[ 1 ] ), dot( M[ 2 ], M[ 2 ] ) ); vN = M * ( normal / s ); vL = vec4( position.y, aFace, aSeed, sqrt( s.x ) ); gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 ); }`,
-        fragmentShader: pinta(/* glsl */ `uniform float uVivo; varying vec3 vW; varying vec3 vN; varying vec4 vL; ${COMUM}
+        fragmentShader: pinta(
+          /* glsl */ `uniform float uVivo; varying vec3 vW; varying vec3 vN; varying vec4 vL; ${COMUM}
 void main() {
 	vec3 N = normalize( vN ), v = vW - cameraPosition; float dist = length( v ); vec3 d = v / dist; float nv = sat( -dot( N, d ) ), fre = 0.045 + 0.955 * pow( 1.0 - nv, 5.0 );
 	/* por dentro: véus claros presos no vidro, que mudam conforme se olha */
@@ -173,7 +180,9 @@ void main() {
 	for ( int i = 0; i < uFxN; i ++ ) { vec3 l = uFxP[ i ].xyz - vW; float s = dot( l, l ); l /= sqrt( s ); vec3 E = uFxC[ i ] / ( s + uFxP[ i ].w ); c += E * ( tinta( 0.035, 0.020, 0.060 ) * max( dot( N, l ), 0.0 ) + tinta( 0.045, 0.022, 0.085 ) * veu + 0.35 * pow( sat( dot( R, l ) ), 40.0 ) ); }
 	float f = 1.0 - exp( -max( dist - 2.0, 0.0 ) * 0.15 - 0.30 * exp( -( vW.y - ( ${CHAO.toFixed(3)} ) ) * 5.0 ) * smoothstep( 1.5, 4.0, dist ) );
 	gl_FragColor = vec4( mix( c, nevoa( d ), f ), 1.0 );
-}`, tom),
+}`,
+          tom,
+        ),
       }),
       kinds = [1, 2, 3, 4].map((s) => prisma(s, s === 3 ? 5 : 6)),
       lots: { m: THREE.Matrix4; s: number }[][] = kinds.map(() => []);
@@ -260,7 +269,8 @@ void main() {
         uniforms: U,
         vertexShader:
           'varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0); }',
-        fragmentShader: pinta(/* glsl */ `uniform sampler2D tE; uniform mat4 uE; uniform vec2 uTx; uniform float uVivo; varying vec3 vW; ${COMUM}
+        fragmentShader: pinta(
+          /* glsl */ `uniform sampler2D tE; uniform mat4 uE; uniform vec2 uTx; uniform float uVivo; varying vec3 vW; ${COMUM}
 vec2 sorte2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ) * 0.86 + 0.07; }
 void main() {
 	vec3 v = vW - cameraPosition; float dist = length( v ); vec3 d = v / dist;
@@ -281,7 +291,9 @@ void main() {
 	vec3 c = cor * E + r * f;
 	c += tinta( 0.32, 0.075, 0.90 ) * ( racha + 0.09 * junto ) * ( onda( vW ) * 1.1 + uVivo * ( 0.03 + 0.75 * exp( -dot( vW.xz, vW.xz ) * 1.3 ) ) * smoothstep( 0.42, 0.62, a.r ) );
 	gl_FragColor = vec4( mix( c, nevoa( normalize( vec3( d.x, max( d.y, -0.02 ), d.z ) ) ), 1.0 - exp( -max( dist - 2.6, 0.0 ) * 0.13 ) ), 1.0 );
-}`, tom),
+}`,
+          tom,
+        ),
       }),
     );
     this.chao.position.y = CHAO;
@@ -299,10 +311,13 @@ void main() {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        vertexShader: pinta(`uniform float uPt; varying float vA; varying vec3 vC; ${COMUM}
+        vertexShader: pinta(
+          `uniform float uPt; varying float vA; varying vec3 vC; ${COMUM}
 void main() { vec4 a = vec4( position, 1.0 ); vec3 o = fract( a.xyz * vec3( 1.0, 1.7, 1.3 ) + vec3( 0.006, 0.0045, 0.005 ) * uT * ( 0.5 + fract( a.x * 91.7 ) ) ), p = ( o - 0.5 ) * vec3( 3.2, 2.0, 3.0 ) + vec3( 0.0, 0.45, -0.6 ); p += 0.05 * sin( uT * 0.4 + a.xyz * 40.0 );
 	vec3 b = sin( o * 3.14159 ); vec4 m = viewMatrix * vec4( p, 1.0 ); float z = -m.z; vC = nevoa( normalize( p - cameraPosition ) ) * 0.9 + 0.05 * uAceso + tinta( 0.30, 0.09, 0.8 ) * onda( p ) * 0.5; for ( int i = 0; i < uFxN; i ++ ) { vec3 l = uFxP[ i ].xyz - p; vC += uFxC[ i ] / ( dot( l, l ) + uFxP[ i ].w + 0.02 ) * 0.03; }
-	float s = uPt * ( 0.0016 + 0.0026 * fract( a.y * 37.3 ) ) / max( z, 0.2 ); vA = b.x * b.y * b.z * smoothstep( 0.25, 0.7, z ) * min( 1.0, s * s ) * 0.75; gl_PointSize = clamp( s, 1.0, 9.0 ); gl_Position = projectionMatrix * m; }`, tom),
+	float s = uPt * ( 0.0016 + 0.0026 * fract( a.y * 37.3 ) ) / max( z, 0.2 ); vA = b.x * b.y * b.z * smoothstep( 0.25, 0.7, z ) * min( 1.0, s * s ) * 0.75; gl_PointSize = clamp( s, 1.0, 9.0 ); gl_Position = projectionMatrix * m; }`,
+          tom,
+        ),
         fragmentShader:
           'varying float vA; varying vec3 vC; void main(){ vec2 q=gl_PointCoord*2.0-1.0; float r=dot(q,q); if(r>1.0) discard; gl_FragColor=vec4(vC*vA*(1.0-r),1.0); }',
       }),

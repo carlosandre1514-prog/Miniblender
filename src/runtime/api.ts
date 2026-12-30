@@ -38,6 +38,7 @@ import { copies } from '../doc/copies.ts';
 import { type Obj, type ParamDef, type ParamValue, SUIT, dress } from '../doc/types.ts';
 import { type Clip, makeClip } from '../doc/anim.ts';
 import { castKit, kitOf } from '../doc/kits.ts';
+import type { Sight } from '../doc/sight.ts';
 import type { Effect } from '../fx/engine.ts';
 import { effectOf } from '../fx/presets.ts';
 import type { Sound } from '../sound/engine.ts';
@@ -90,6 +91,7 @@ export interface RunOut {
   anims: Clip[];
   fx: Effect[];
   sounds: Sound[];
+  /** como se olha pela arma */ optica?: Sight;
   logs: string[];
   report: Report[];
   ms: number;
@@ -326,6 +328,7 @@ export class Run {
   env: Partial<EnvState> = {};
   cam: Partial<CamState> | null = null;
   anims: Clip[] = [];
+  /** como se olha pela arma; quem diz é a bancada de armas */ optica?: Sight;
   /** efeitos, sons e conjuntos pedidos; montados no fim, quando todas as peças já existem */ asked: [string, 'fx' | 'som' | 'kit', any][] =
     [];
   logs: string[] = [];
@@ -1052,6 +1055,7 @@ export async function execute(inp: RunIn, say: (s: string) => void): Promise<Run
     cam: run.cam,
     anims: run.anims,
     ...show,
+    ...(run.optica ? { optica: run.optica } : {}),
     logs: run.logs,
     report,
     ms: Date.now() - t0,

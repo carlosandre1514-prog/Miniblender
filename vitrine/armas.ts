@@ -1,4 +1,6 @@
 /** O que muda de uma arma para outra no estande: nome, luz da caverna, peças que se mexem e o jeito do carregador. As cores da página ficam em estilo.css. */
+import type { EnvDef } from '../src/render/env.ts';
+
 type V3 = [number, number, number];
 export interface Estande {
   id: string;
@@ -15,6 +17,10 @@ export interface Estande {
   /** luz das lascas do carregador que se forma no ar */ beira: V3;
   /** céu por baixo e por cima da arma */ ceu: [V3, V3];
   /** quanto da luz de cima e do céu esta arma recebe: prata pede menos que pedra escura */ claro: [number, number];
+  /** luzes de estúdio que os metais espelham, com a força do conjunto; sem elas, as da caverna */ estudio?: {
+    forca: number;
+    luzes: EnvDef['lamps'];
+  };
   /** centro da arma, no meio da tela; sem ele, sai da medida dela */ meio?: V3;
   /** folga na frente do cano para o clarão, parada e na rajada */ folga: [number, number];
   /** som que não para */ fundo: string;
@@ -111,8 +117,8 @@ export const ARMAS: Record<string, Estande> = {
       recarga: 0.725,
       tira: 0.426,
       poe: 0.304,
-      saiu: { p: [-0.0451, -0.13, 0], a: 0 },
-      paira: { p: [-0.049, -0.18, 0], a: -0.05 },
+      saiu: { p: [-0.023, -0.0873, 0], a: 0.349 },
+      paira: { p: [-0.034, -0.185, 0], a: 0.08 },
     },
   },
   m4a1dragao: {
@@ -130,10 +136,22 @@ export const ARMAS: Record<string, Estande> = {
     tom: gira(-30, 0.2, 0.62),
     beira: [0.95, 0.8, 3.6],
     ceu: [
-      [0.042, 0.036, 0.085],
-      [0.046, 0.046, 0.053],
+      [0.075, 0.05, 0.04],
+      [0.06, 0.06, 0.075],
     ],
     claro: [0.48, 0.84],
+    // prata e ouro polidos só mostram o que está em volta: um teto largo desenha as escamas e os lados dão o corte
+    estudio: {
+      forca: 1,
+      luzes: [
+        { az: -26, el: 56, w: 0.46, h: 0.42, i: 6.5, c: [1, 0.96, 0.9] },
+        { az: 0, el: 86, w: 0.8, h: 0.8, i: 3.2, c: [1, 0.99, 1.02] },
+        { az: 34, el: 30, w: 0.3, h: 0.5, i: 2, c: [1, 0.98, 0.96] },
+        { az: 114, el: 20, w: 0.17, h: 1.05, i: 13, c: [0.95, 0.96, 1.05] },
+        { az: -114, el: 20, w: 0.17, h: 1.05, i: 13, c: [0.95, 0.96, 1.05] },
+        { az: 180, el: 40, w: 0.8, h: 0.3, i: 6, c: [0.94, 0.92, 1.05] },
+      ],
+    },
     folga: [0.34, 0.6],
     fundo: 'Respiração do dragão',
     trava: true,

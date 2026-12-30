@@ -126,6 +126,8 @@ export function empacota(doc, glb, { alfa = true } = {}) {
           Is = prims.map((p) => read(p.indices)),
           A = Object.fromEntries(Object.entries(prims[0].attributes).map(([k, v]) => [k, read(v)])),
           parts = m.extras.pecas
+            // a mira viva desenha o vidro e a luz dela no lugar destas
+            .filter(([nome]) => !doc.optica?.some?.includes(nome))
             .map(([nome, g, a, c]) => ({ nome, g, m: prims[g].material ?? 0, s: sign(nome), a, c }))
             .sort((x, y) => x.m - y.m || (x.s < y.s ? 1 : x.s > y.s ? -1 : x.a - y.a)),
           order = [],
@@ -236,12 +238,15 @@ export function empacota(doc, glb, { alfa = true } = {}) {
       ...(G.materials.length > 1
         ? {
             materiais: G.materials.map((m) => ({
-              ...(m.alphaMode === 'BLEND' ? { vidro: true, opacidade: m.pbrMetallicRoughness.baseColorFactor?.[3] ?? (alfa ? 1 : (vidroDe(doc) ?? 1)) } : {}),
+              ...(m.alphaMode === 'BLEND'
+                ? { vidro: true, opacidade: m.pbrMetallicRoughness.baseColorFactor?.[3] ?? (alfa ? 1 : (vidroDe(doc) ?? 1)) }
+                : {}),
               ...(m.alphaMode === 'MASK' ? { recorte: true } : {}),
             })),
           }
         : {}),
       ...(gemas.size ? { gema: pedraDe([...gemas.values()][0]) } : {}),
+      ...(doc.optica ? { optica: doc.optica } : {}),
       nos: nodes,
       clipes: clips,
       efeitos: fx,

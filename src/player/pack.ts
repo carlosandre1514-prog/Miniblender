@@ -3,6 +3,7 @@ import { unzlibSync } from 'fflate';
 import * as THREE from 'three';
 import type { Effect } from '../fx/engine.ts';
 import type { V3 } from '../kernel/math.ts';
+import type { Sight } from '../doc/sight.ts';
 
 export interface PackPart {
   /** nome do grupo que os efeitos acendem, ou do que sobrou */ id: string;
@@ -70,6 +71,7 @@ export interface PackFile {
   /** força da luz própria */ brilho: number;
   /** só quando a arma tem mais de um */ materiais?: PackMat[];
   /** só nas armas com pedra lapidada */ gema?: PackGem;
+  /** como se olha pela arma: o tipo de mira e o que o vidro mostra */ optica?: Sight;
   nos: PackNode[];
   clipes: PackClip[];
   efeitos: Effect[];
