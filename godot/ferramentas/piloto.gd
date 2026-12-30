@@ -104,6 +104,9 @@ func _faz(x: String) -> void:
 				if q.id == v:
 					J.lobby._escolhe(q)
 			espera = 40
+		"tem": # põe itens na conta: farda:gelo,pintura:onda
+			J.perfil.tem = Array(v.split(","))
+		"vende_item": J.lobby._poe_a_venda(Perfil.a_venda().filter(func(q): return Perfil.chave(q) == v)[0])
 		"aba": # aba da loja
 			J.lobby._aba = v
 			J.lobby._monta()

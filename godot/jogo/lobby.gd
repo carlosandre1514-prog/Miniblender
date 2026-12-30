@@ -99,7 +99,7 @@ func vai(p: String, abrindo := {}) -> void:
 	if p == pagina and aberto == abrindo:
 		return
 	_desprova()
-	if pagina == "loja" and partida.arma.id != perfil.arma_id: # na loja dá para ver a pintura em qualquer arma
+	if pagina in ["loja", "mercado"] and partida.arma.id != perfil.arma_id: # na loja dá para ver a pintura em qualquer arma
 		_poe_na_mao(_info(perfil.arma_id))
 	aberto = abrindo
 	pagina = p
@@ -223,7 +223,8 @@ func _monta() -> void:
 	ficha = null
 	_conta = null
 	_refaz = Callable()
-	doca.mostra_arma(pagina == "arsenal" or (pagina == "loja" and aberto.get("tipo", "") in ["", "pintura"])) # atrás das prateleiras não se vê nada: o estúdio é o que menos pesa
+	if pagina != "mercado": # lá, o item escolhido é que diz
+		doca.mostra_arma(pagina == "arsenal" or (pagina == "loja" and aberto.get("tipo", "") in ["", "pintura"])) # atrás das prateleiras não se vê nada: o estúdio é o que menos pesa
 	_sombra.queue_redraw()
 	_monta_topo()
 	call("_pg_" + pagina)
@@ -414,9 +415,8 @@ func _em_uso(i: Dictionary) -> bool:
 func _da_vez() -> String:
 	return _arma if _arma else perfil.arma_id
 
-## d: { item, por, corte, vende, mudo }
 func _carta(pai: Control, tam: Vector2, d: Dictionary, faz: Callable) -> void:
-	var k: String = ("venda " if d.get("vende", false) else "") + Perfil.chave(d.item)
+	var k := Perfil.chave(d.item)
 	var b := _bt(Rect2(Vector2.ZERO, tam), _desenha_carta, func():
 		_sel = k
 		for c in pai.get_children():
@@ -438,26 +438,15 @@ func _desenha_carta(c: Ui.Botao, b: bool) -> void:
 		_enche(c, foto, Rect2(3, 3, r.size.x - 6, r.size.y - 38), 9, Color.WHITE, 0.0)
 	elif i.tipo == "farda":
 		_enche(c, foto, Rect2(r.size.x - r.size.y - 8, 2, r.size.y + 4, r.size.y - 4), 9, Color.WHITE, 0.05)
-	elif r.size.x > 400:
-		_cabe(c, foto, Rect2(r.size.x - 330, 12, 316, r.size.y - 44))
 	else:
 		_cabe(c, foto, Rect2(12, 8, r.size.x - 24, r.size.y - 46))
 	Ui.degrade(c, Rect2(1, r.size.y - 58, r.size.x - 2, 47), Color(0, 0, 0, 0), Color(0, 0, 0, 0.5), false)
 	c.draw_rect(Rect2(0, r.size.y - 4, r.size.x - 11, 4), cor)
-	if r.size.x > 400: # a oferta grande: nome em letra de título
-		Ui.texto(c, i.nome, Vector2(20, r.size.y - 50), 46, Color.WHITE, "t", 0, 5)
-		Ui.texto(c, "Skin do operador" if i.tipo == "farda" else "Pintura de arma", Vector2(22, r.size.y - 24), 17, Color(1, 1, 1, 0.8), "5")
-	else:
-		var livre := r.size.x - (22 if tem and not d.get("vende", false) else 84)
-		Ui.texto(c, i.nome, Vector2(11, r.size.y - 14), Ui.ajeita(i.nome, "7", 16 if i.tipo == "pintura" and r.size.x < 200 else 18, livre), Ui.TINTA, "7", 0, 4)
-	if d.get("vende", false):
-		_preco(c, Perfil.usado(i), Vector2(r.size.x - 10, r.size.y - 14), 17, Ui.TINTA, 2)
-	elif not tem:
-		_preco(c, int(d.get("por", Perfil.custa(i).por)), Vector2(r.size.x - 10, r.size.y - 14), 16 if r.size.x < 200 else 17, Ui.TINTA, 2)
-	if d.get("corte", 0) and not tem:
-		Ui.chapa(c, Rect2(8, 8, 54, 25), 6, Ui.LARANJA)
-		Ui.texto(c, "-%d%%" % d.corte, Vector2(35, 27), 17, Ui.ESCURO, "7", 1)
-	if tem and not d.get("vende", false) and _em_uso(i):
+	var livre := r.size.x - (22 if tem else 84)
+	Ui.texto(c, i.nome, Vector2(11, r.size.y - 14), Ui.ajeita(i.nome, "7", 16 if i.tipo == "pintura" and r.size.x < 200 else 18, livre), Ui.TINTA, "7", 0, 4)
+	if not tem:
+		_preco(c, int(Perfil.custa(i).por), Vector2(r.size.x - 10, r.size.y - 14), 16 if r.size.x < 200 else 17, Ui.TINTA, 2)
+	if tem and _em_uso(i):
 		Ui.chapa(c, Rect2(r.size.x - 66, 7, 59, 23), 6, Color("#3fb56b"))
 		Ui.texto(c, "Em uso", Vector2(r.size.x - 36, 24), 15, Color("#04180b"), "7", 1)
 	if meu or b:
@@ -466,7 +455,7 @@ func _desenha_carta(c: Ui.Botao, b: bool) -> void:
 		c.draw_polyline(P, Ui.LARANJA, 3.5, true)
 
 ## nome, raridade, preço e o botão do item escolhido
-func _mostra_item(i: Dictionary, por := -1, vende := false) -> void:
+func _mostra_item(i: Dictionary, por := -1) -> void:
 	if ficha:
 		ficha.queue_free()
 	ficha = Control.new()
@@ -498,9 +487,7 @@ func _mostra_item(i: Dictionary, por := -1, vende := false) -> void:
 		y += 114
 	var falta := v - perfil.moedas
 	var e := {t = "", moeda = -1, faz = Callable(), certeza = false}
-	if vende:
-		e = {t = "Vender", moeda = Perfil.usado(i), faz = _vende.bind(i), certeza = true}
-	elif _em_uso(i):
+	if _em_uso(i):
 		e.t = "Em uso"
 	elif tem:
 		e = {t = "Vestir" if i.tipo == "farda" else "Aplicar", moeda = -1, faz = _usa.bind(i, por), certeza = false}
@@ -635,37 +622,68 @@ func _pg_loja() -> void:
 	corpo.add_child(j)
 	j.monta()
 
+## o mercado só compra de volta: o item no meio, quanto ele vale e um botão. Embaixo, a fila do que a pessoa tem
 func _pg_mercado() -> void:
-	var v := _abre_painel(_direita(538), true)
-	var O := Perfil.ofertas()
-	O.sort_custom(func(a, b): return not perfil.possui(a.item) and perfil.possui(b.item))
-	_refaz = func():
-		_limpa(v)
-		var h := HBoxContainer.new()
-		var t := _rotulo("Ofertas de hoje", 28, Ui.TINTA, "t")
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(t)
-		_conta = _rotulo("", 17, Ui.FRACA)
-		h.add_child(_conta)
-		v.add_child(h)
-		var g := _grade(v, 1)
-		var g2 := _grade(v, 2)
-		for n in O.size():
-			var o: Dictionary = O[n]
-			_carta(g if n == 0 else g2, Vector2(530, 150) if n == 0 else Vector2(260, 128), {item = o.item, por = o.por, corte = o.corte}, _escolhe.bind(o.item, o.por))
-		v.add_child(_rotulo("Vender", 28, Ui.TINTA, "t"))
-		var S := Perfil.a_venda().filter(func(i): return perfil.possui(i))
-		if S.is_empty():
-			var q := _rotulo("O que você comprar pode ser vendido aqui pela metade do preço.", 17, Ui.FRACA, "5")
-			v.add_child(q)
-		var g3 := _grade(v, 2)
-		for i in S:
-			_carta(g3, Vector2(260, 128), {item = i, vende = true}, func():
-				_experimenta(i)
-				_mostra_item(i, -1, true))
-	_sel = Perfil.chave(O[0].item)
-	_refaz.call()
-	_escolhe(O[0].item, O[0].por)
+	var w := raiz.size
+	var S := Perfil.a_venda().filter(func(i): return perfil.possui(i))
+	if S.is_empty():
+		doca.mostra_arma(false)
+		var q := Ui.Quadro.new(func(c: Control):
+			Ui.texto(c, "Nada para vender", Vector2(0, 48), 46, Color.WHITE, "t", 0, 5)
+			Ui.texto(c, "O que você comprar na loja aparece aqui.", Vector2(2, 80), 18, Ui.TINTA, "5", 0, 4))
+		q.position = Vector2(_m.x, w.y - 24 - 62 - 104)
+		corpo.add_child(q)
+		_acao(Rect2(_m.x, w.y - 24 - 62, 260, 62), {t = "Ir para a loja", faz = vai.bind("loja"), certeza = false}, corpo)
+		return
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var s := ScrollContainer.new()
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	s.scroll_deadzone = 12
+	s.position = Vector2(_m.x, w.y - 20 - 84)
+	s.size = Vector2(w.x - _m.x - _m.y, 84)
+	s.add_child(h)
+	corpo.add_child(s)
+	for i: Dictionary in S:
+		var b := _bt(Rect2(0, 0, 136, 84), func(c, b):
+			var r := Rect2(Vector2.ZERO, c.size)
+			var meu := _sel == Perfil.chave(i)
+			c.draw_rect(r, Color(0.02, 0.03, 0.04, 0.7))
+			if meu or b:
+				c.draw_rect(r, Color(1, 1, 1, 0.14))
+				c.draw_rect(Rect2(0, r.size.y - 4, r.size.x, 4), Color.WHITE)
+			if i.tipo == "farda":
+				Loja.pessoa(c, _foto(i), r, 150, 0.55)
+			else:
+				_cabe(c, _foto(i, _onde_esta(i)), r.grow_individual(-10, -8, -10, -10), Color(1.9, 1.8, 1.6) if i.id == "ouro" else Color.WHITE), _poe_a_venda.bind(i), h)
+		b.dado = i
+	_poe_a_venda(S[0])
+
+## em que arma a pintura está; se em nenhuma, a principal
+func _onde_esta(i: Dictionary) -> String:
+	for a in perfil.pinta_id:
+		if perfil.pinta_id[a] == i.id:
+			return a
+	return perfil.arma_id
+
+func _poe_a_venda(i: Dictionary) -> void:
+	_sel = Perfil.chave(i)
+	_arma = _onde_esta(i) if i.tipo == "pintura" else ""
+	_experimenta(i)
+	if ficha:
+		ficha.queue_free()
+	ficha = _vazio(corpo)
+	var y := raiz.size.y - 20 - 84 - 20 - 62
+	var q := Ui.Quadro.new(func(c: Control):
+		Ui.texto(c, i.nome, Vector2(-1, 32), 46, Color.WHITE, "t", 0, 5)
+		if _em_uso(i):
+			Ui.texto(c, "Em uso", Vector2(1, 60), 18, Ui.FRACA, "5", 0, 4))
+	q.position = Vector2(_m.x, y)
+	ficha.add_child(q)
+	_acao(Rect2(raiz.size.x - _m.y - 300, y, 300, 62), {t = "Vender", moeda = Perfil.usado(i), faz = _vende.bind(i), certeza = true}, ficha)
+	for c in corpo.find_children("*", "Control", true, false):
+		(c as Control).queue_redraw()
 
 func _pg_arsenal() -> void:
 	if not _arma:

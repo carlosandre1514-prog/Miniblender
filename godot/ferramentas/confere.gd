@@ -186,6 +186,29 @@ func _lobby() -> void:
 	P.vende(I[1])
 	L._veste_tudo()
 	L._aba = "destaque"
+	# o mercado: vazio convida para a loja; com itens, vende em dois toques
+	L.vai("mercado")
+	await quadros(8)
+	ok(acao.call("Ir para a loja").size() == 1 and acao.call("Vender").is_empty(), "sem nada, o mercado leva para a loja")
+	for i in I:
+		P.tem.append(Perfil.chave(i))
+	P.pinta_id["scarl"] = I[1].id
+	L._monta()
+	await quadros(8)
+	var fila: Array = botoes.call(func(c): return c.dado is Dictionary and c.dado.has("tipo"))
+	ok(fila.size() == 2, "o mercado mostra o que é seu (%d)" % fila.size())
+	await aperta(fila[1])
+	ok(await chega(func(): return J.partida.arma.id == "scarl"), "a pintura aparece na arma em que está")
+	var tinha := P.moedas
+	b = acao.call("Vender")
+	await aperta(b[0])
+	ok(P.possui(I[1]), "vender também pede para confirmar")
+	await aperta(b[0])
+	await quadros(8)
+	ok(not P.possui(I[1]) and P.possui(I[0]) and P.moedas == tinha + Perfil.usado(I[1]) and not P.pinta_id.has("scarl"), "vende pelo mercado")
+	P.vende(I[0])
+	L.vai("inicio")
+	ok(await chega(func(): return J.partida.arma.id == P.arma_id), "sair do mercado devolve a arma")
 	# arma da mão pelo arsenal
 	L.vai("arsenal")
 	await quadros(20)
