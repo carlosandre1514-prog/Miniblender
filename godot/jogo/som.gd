@@ -13,6 +13,8 @@ var _voz: AudioStreamPlaybackPolyphonic
 var _tela: AudioStreamPlaybackPolyphonic
 var _no_mapa: Array[AudioStreamPlayer3D] = []
 var _im := 0
+var _gente: Array[AudioStreamPlayer3D] = [] # tiros e passos dos bots
+var _ig := 0
 var _fila := []
 var _caudas := []
 var _fundo := {}
@@ -51,17 +53,17 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Porto"), f)
 	_voz = _boca("Jogo", 28)
 	_tela = _boca("Tela", 8)
-	for i in 8:
+	for i in 24:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = "Mapa"
-		p.unit_size = 6
+		p.unit_size = 6 if i < 8 else 11
 		p.max_db = 0
 		p.max_distance = 140
 		p.panning_strength = 0.8
 		p.attenuation_filter_cutoff_hz = 6000
 		p.attenuation_filter_db = -14
 		add_child(p)
-		_no_mapa.append(p)
+		(_no_mapa if i < 8 else _gente).append(p)
 	for k in ["tema", "porto"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = _S[k]
@@ -143,6 +145,33 @@ func onde(n: String, p: Vector3, ganho := 1.0, vel := 1.0, atraso := 0.0) -> voi
 	o.volume_db = linear_to_db(maxf(ganho, 1e-4))
 	o.global_position = p
 	o.play()
+
+## o mesmo, para os bots: vozes separadas, para uma rajada longe não calar a batida perto
+func _de_gente(n: String, p: Vector3, ganho: float, vel: float) -> void:
+	if not _S.has(n) or volume <= 0:
+		return
+	var o := _gente[_ig % _gente.size()]
+	_ig += 1
+	o.stop()
+	o.stream = _S[n]
+	o.pitch_scale = vel
+	o.volume_db = linear_to_db(maxf(ganho, 1e-4))
+	o.global_position = p
+	o.play()
+
+func tiro_em(id: String, p: Vector3, longe: float) -> void:
+	_de_gente("tiro_%s_fora%d" % [id, 1 + randi() % 2], p, 0.85, perto(0.03) * (1.0 if longe < 25 else 0.94))
+
+func passo_em(tipo: String, p: Vector3, forte: float) -> void:
+	_de_gente("passo_%s%d" % [PISO.get(tipo, "chao"), 1 + randi() % 5], p, 0.55 * forte, perto(0.07))
+
+## bala que passa raspando
+func zune(p: Vector3) -> void:
+	onde("ricochete%d" % (1 + randi() % 2), p, 0.35, 1.5 + randf() * 0.5)
+
+## levei: pancada surda no colete
+func levei(forte: float) -> void:
+	toca("queda", clampf(0.35 + forte * 0.01, 0.35, 0.9), 1.5 + randf() * 0.2)
 
 # ---------- o que cada coisa soa ----------
 func tiro(id: String, cristal: bool) -> void:

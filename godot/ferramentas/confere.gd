@@ -1,6 +1,6 @@
 extends SceneTree
 # Joga e mexe na tela inicial sozinho, sem desenhar, e confere as contas: compra, venda, uso, ajustes, tiro, recarga, alvos, folhas, botão
-# voltar e o que fica guardado. Uso: godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo]
+# voltar e o que fica guardado. Uso: godot --headless --path godot --fixed-fps 30 --script res://ferramentas/confere.gd -- [lobby] [armas] [jogo] [bots]
 # (mexe em user://perfil.json: guarda uma cópia antes e devolve no fim)
 var J: Node
 var certo := 0
@@ -71,7 +71,11 @@ func _initialize() -> void:
 		quit(1)
 		return
 	await quadros(20)
+	ok(J.perfil.aj.modo == "equipe", "quem abre pela primeira vez cai na partida em equipes")
 	var a := OS.get_cmdline_user_args()
+	if a.is_empty() or "bots" in a:
+		await _bots()
+	J.perfil.aj.modo = "treino" # o resto se confere com os alvos de aço
 	if a.is_empty() or "lobby" in a:
 		await _lobby()
 	if a.is_empty() or "armas" in a:
@@ -86,6 +90,121 @@ func _initialize() -> void:
 		f.close()
 	print("%d certos, %d errados, %d s" % [certo, errado, Time.get_ticks_msec() / 1000])
 	quit(1 if errado else 0)
+
+## a partida contra os bots, dos dois jeitos
+func _bots() -> void:
+	var L: Lobby = J.lobby
+	var P: Partida = J.partida
+	var C := P.combate
+	# escolher o modo pela tela
+	L.vai("modo")
+	await quadros(12)
+	for m in ["todos", "treino", "equipe"]:
+		var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.dado is String and c.dado == m and not c.is_queued_for_deletion())
+		await aperta(b[0])
+		await quadros(12)
+		ok(J.perfil.aj.modo == m and L.pagina == "modo", "escolhe o modo " + m)
+	J.perfil.aj.dif = "normal"
+	var moedas: int = J.perfil.moedas
+	var derrubados: int = J.perfil.derrubados
+	await _joga()
+	ok(C.ativo and C.gente.size() == 8 and C.bots.size() == 7, "oito na partida")
+	ok(C.gente.filter(func(g): return g.time == 0).size() == 4, "quatro de cada lado")
+	ok(not P.alvos.visible, "sem os alvos de aço")
+	var de := C.bots.map(func(b): return b.p)
+	await quadros(60)
+	var andou := 0
+	for i in 7:
+		if C.bots[i].p.distance_to(de[i]) > 2:
+			andou += 1
+	ok(andou >= 6, "em dois segundos quase todos já saíram do lugar: %d" % andou)
+	# parede protege e o bot não vê através dela
+	ok(not C.limpo(Vector3(-1, 1.6, 27), Vector3(-1, 1.6, -27)) or not C.limpo(Vector3(20, 1.6, 27), Vector3(20, 1.6, -27)), "o mapa tapa a vista")
+	# deixa brigarem, com quem joga escondido fora do mapa
+	C.eu.nasceu = 1e9 # ninguém acerta
+	ok(await ate(func(): return C.placar[0] + C.placar[1] >= 3, 90), "os bots se abatem entre si: %s" % [C.placar])
+	ok(C.bots.any(func(b): return b.morre > 0 and b.vivo) or await ate(func(): return C.bots.any(func(b): return b.morre > 0 and b.vivo), 6), "quem foi abatido volta")
+	ok(C.bots.all(func(b): return not b.vivo or R_perto(C, b)), "ninguém fora do caminho")
+	# quem joga acerta um deles: dano, cabeça, moedas e placar
+	var alvo: Bot = C.bots.filter(func(b): return b.time == 1)[0]
+	await ate(func(): return alvo.vivo and C.agora - alvo.nasceu > 1.2, 12)
+	P.p = Vector3(0, 0, -28)
+	P.yaw = 0.0
+	P.pitch = 0.0
+	var antes: Array = C.placar.duplicate()
+	var meus: int = C.eu.mata
+	var m := {g = alvo, t = 5.0, parte = 1}
+	C.meu_tiro(m, P.arma, Vector3(0, 0, 1), alvo.peito())
+	ok(is_equal_approx(alvo.vida, 72.0) and alvo.vivo, "um tiro no peito com a M4A1 tira 28: %.0f" % alvo.vida)
+	ok(alvo.mem.has(C.eu), "quem leva o tiro fica sabendo de onde veio")
+	alvo.vida = 40.0
+	m.parte = 0
+	C.meu_tiro(m, P.arma, Vector3(0, 0, 1), alvo.olho())
+	ok(not alvo.vivo and alvo.op.caido and C.eu.mata == meus + 1 and C.placar[0] == antes[0] + 1, "na cabeça derruba, e o time marca")
+	ok(J.perfil.moedas == moedas + 75 and J.perfil.derrubados == derrubados + 1 and P.ganho.alvos == 1 and P.ganho.cabecas == 1, "paga 75 pela cabeça")
+	# a mira de quem joga acha o corpo: um bot parado na frente, tiro de verdade
+	var outro: Bot = C.bots.filter(func(b): return b.time == 1 and b != alvo)[0]
+	await ate(func(): return outro.vivo and C.agora - outro.nasceu > 1.2, 12)
+	ok(_acha(C, P, outro), "a bala acha o bot em que se mira")
+	var amigo: Bot = C.bots.filter(func(b): return b.time == 0)[0]
+	await ate(func(): return amigo.vivo, 8)
+	ok(not _acha(C, P, amigo), "e passa pelo parceiro")
+	# levar tiro, cair e voltar
+	C.eu.nasceu = C.agora - 5
+	C.eu.vida = 100.0
+	var quem: Bot = C.bots.filter(func(b): return b.time == 1 and b.vivo)[0]
+	C.acerta(quem, C.eu, 40, 1, Vector3.FORWARD, P.p)
+	ok(C.eu.vida <= 70.5 and J.tela._golpes.size() > 0 and not P.caido, "leva tiro: vida %.0f e o aviso de onde veio" % C.eu.vida)
+	C.eu.vida = 10
+	C.acerta(quem, C.eu, 40, 1, Vector3.FORWARD, P.p)
+	ok(P.caido and not C.eu.vivo and not J.tela._fixo.visible, "sem vida, cai")
+	var cofre: int = P.cofre[P.arma.id]
+	P.cofre[P.arma.id] = 0
+	ok(await ate(func(): return not P.caido, 6), "volta sozinho")
+	ok(C.eu.vivo and C.eu.vida == 100 and P.cofre[P.arma.id] == int(P.arma.tiros) and J.tela._fixo.visible and J.op.visible, "de vida e pente cheios (tinha %d)" % cofre)
+	C.eu.nasceu = 1e9
+	# ir direto a um lugar não vale aqui
+	var p0 := P.p
+	J._abre_folha("ajustes")
+	await quadros(4)
+	var parado: float = C.agora
+	await quadros(10)
+	ok(C.agora == parado, "com a folha aberta a partida espera")
+	J.folha.fecha()
+	await quadros(4)
+	# fim: vitória, placar e moedas
+	C.placar[0] = 29
+	moedas = J.perfil.moedas
+	var ult: Bot = C.bots.filter(func(b): return b.time == 1 and b.vivo)[0]
+	ult.vida = 1.0
+	ult.nasceu = -9.0
+	C.meu_tiro({g = ult, t = 5.0, parte = 1}, P.arma, Vector3(0, 0, 1), ult.peito())
+	ok(C.fim and J.tela._fim.r == 1 and J.perfil.moedas == moedas + 50 + 150, "trinta abates: vitória, com prêmio")
+	ok(await ate(func(): return not J.jogando and J.na_doca and not J._ocupado, 15), "volta para a doca sozinho")
+	ok(L.pagina == "resultado" and L.ganho.modo == "equipe" and L.ganho.tabela.size() == 8 and L.ganho.venceu == 1, "mostra o placar com os oito")
+	ok(C.bots.is_empty() and C.get_children().filter(func(c): return c is Boneco and not c.is_queued_for_deletion()).is_empty(), "os bots saem da memória")
+	# cada um por si
+	J.perfil.aj.modo = "todos"
+	J.perfil.aj.dif = "dificil"
+	await _joga()
+	C.eu.nasceu = 1e9
+	var dois := 1e9
+	for a in C.gente:
+		for b in C.gente:
+			if a != b:
+				dois = minf(dois, a.p.distance_to(b.p))
+	ok(dois > 8, "começam longe uns dos outros: %.0f m" % dois)
+	ok(C.gente.all(func(g): return C.contra(g, C.eu) or g == C.eu), "todos são adversários")
+	ok(await ate(func(): return C.bots.reduce(func(s, b): return s + b.mata, 0) >= 3, 90), "e se abatem")
+	J.volta()
+	ok(await ate(func(): return not J.jogando and J.na_doca and not J._ocupado, 15) and L.ganho.fim == false, "dá para sair no meio")
+
+func R_perto(C: Combate, b: Bot) -> bool:
+	return not b.no_chao or C.rota.P[C.rota.A.get_closest_point(b.p)].distance_to(b.p) < 1.3
+
+func _acha(C: Combate, P: Partida, b: Bot) -> bool:
+	var o := b.p + Vector3(sin(b.yaw), 0, cos(b.yaw)) * 1.2 + Vector3(0, b.alto * 0.7, 0)
+	return C.no_caminho(C.eu, o, (b.peito() - o).normalized(), 3.0).get("g") == b
 
 func _lobby() -> void:
 	var L: Lobby = J.lobby

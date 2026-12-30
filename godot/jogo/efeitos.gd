@@ -66,12 +66,12 @@ func prepara(n: Dictionary) -> void:
 	for i in _fumo.instance_count:
 		_bolas.append({t = 9.0, vida = 1.0, p = Vector3.ZERO, v = Vector3.ZERO, forca = 0.0, tam = 0.2, gira = 0.0, des = 0, sobe = 0.28, freio = 3.2, cor = Color.WHITE, abre = 1.7})
 	# rastros e faíscas
-	_nr = _muitos(_fita(), "risco", int(nv.faiscas) + 8, false)
+	_nr = _muitos(_fita(), "risco", int(nv.faiscas) + 16, false)
 	_risco = _nr.multimesh
 	_nr.material_override.render_priority = 7
 	for i in int(nv.faiscas):
 		_faiscas.append({t = 9.0, vida = 1.0, p = Vector3.ZERO, v = Vector3.ZERO, cor = Color.WHITE})
-	for i in 8:
+	for i in 16:
 		_rastros.append({vivo = false, a = Vector3.ZERO, d = Vector3.ZERO, l = 0.0, t = 0.0, cor = Color.WHITE})
 	# marcas de bala
 	var q := QuadMesh.new()
@@ -286,7 +286,7 @@ func rastro(a: Vector3, b: Vector3, cristal: bool) -> void:
 	var l := a.distance_to(b)
 	if l < 3:
 		return
-	var r: Dictionary = _rastros[_ir % 8]
+	var r: Dictionary = _rastros[_ir % 16]
 	_ir += 1
 	r.vivo = true
 	r.a = a

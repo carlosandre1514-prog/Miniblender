@@ -4,7 +4,7 @@ extends CanvasLayer
 signal joga
 signal mudou_hora(nome: String)
 signal mudou_ajuste(k: String)
-const TITULOS := {personagem = "Personagem", arsenal = "Arsenal", loja = "Loja", mercado = "Mercado", perfil = "Perfil", ajustes = "Ajustes", resultado = "Resultado"}
+const TITULOS := {personagem = "Personagem", arsenal = "Arsenal", loja = "Loja", mercado = "Mercado", perfil = "Perfil", ajustes = "Ajustes", modo = "Modo de jogo", resultado = "Resultado"}
 const CAMUFLAGEM := ["", "floresta", "digital", "tigre", "nuvem", "estilhaço", "veios"]
 const CLASSES := {m4a1mk2 = "Fuzil de assalto", akm = "Fuzil de assalto", scarl = "Fuzil de assalto", parafal = "Fuzil de batalha", mp5a3 = "Submetralhadora", ump45 = "Submetralhadora", rem870 = "Escopeta", puma = "Carabina de alavanca", awm = "Fuzil de precisão", glock17 = "Pistola"}
 const HORAS := [["dia", "Dia"], ["tarde", "Tarde"], ["noite", "Noite"]]
@@ -265,8 +265,11 @@ func _pg_inicio() -> void:
 		var P := Ui.placa(r, 16)
 		P.append(P[0])
 		c.draw_polyline(P, Color(1, 1, 1, 0.28), 1.6, true)
-		Ui.texto(c, "Treino de tiro", Vector2(18, 104), 18, Ui.LARANJA, "7", 0, 4)
-		Ui.texto(c, "Doca 7", Vector2(17, 152), 48, Color.WHITE, "t", 0, 5), func(): joga.emit())
+		var M: Dictionary = Combate.MODOS[perfil.aj.modo]
+		Ui.texto(c, "Doca 7" if perfil.aj.modo == "treino" else "Doca 7, %s" % Combate.DIFICULDADES[perfil.aj.dif].to_lower(), Vector2(18, 104), 18, Ui.LARANJA, "7", 0, 4)
+		Ui.texto(c, M.nome, Vector2(17, 150), Ui.ajeita(M.nome, "t", 46, 296), Color.WHITE, "t", 0, 5)
+		Ui.chapa(c, Rect2(r.size.x - 116, 12, 104, 34), 7, Color(0, 0, 0, 0.62), Ui.FIO)
+		Ui.texto(c, "Trocar", Vector2(r.size.x - 64, 35), 18, Ui.TINTA, "7", 1), vai.bind("modo")).dado = "modo"
 	for i in 3:
 		var h: Array = HORAS[i]
 		_bt(Rect2(x + 12 + i * 103, 248, 99, 40), func(c, b):
@@ -819,7 +822,84 @@ func _pg_ajustes() -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(l)
 
+## contra quem e como jogar
+func _pg_modo() -> void:
+	var r := _direita(560)
+	var i := 0
+	for m: String in Combate.MODOS:
+		var M: Dictionary = Combate.MODOS[m]
+		var diz: String = {equipe = "Você e 3 parceiros contra 4. O primeiro time a chegar a %d abates vence." % M.meta, todos = "Cada um por si, todos se atacam. Vence quem chegar primeiro a %d abates." % M.meta, treino = "Sem adversário: derrube os alvos de aço no seu tempo."}[m]
+		_bt(Rect2(r.position.x, r.position.y + i * 92, 560, 84), func(c, b):
+			var q: bool = perfil.aj.modo == m
+			_chapa2(c, Rect2(Vector2.ZERO, c.size), 13, Color("#ffcc4a") if q else CARVAO, Color("#ff9412") if q else Color(CARVAO, 1.0 if b else 0.7), Color(1, 1, 1, 0.5) if q else Ui.FIO)
+			var k := Ui.ESCURO if q else Ui.TINTA
+			Ui.texto(c, M.nome, Vector2(20, 38), 30, k, "t")
+			Ui.texto(c, M.conta, Vector2(540, 36), 18, k if q else Ui.LARANJA, "7", 2)
+			Ui.texto(c, diz, Vector2(20, 66), Ui.ajeita(diz, "5", 17, 524), Color(k, 0.85), "5"), func():
+				perfil.ajuste("modo", m)
+				perfil.guarda()
+				vai("modo")).dado = m
+		i += 1
+	if perfil.aj.modo != "treino":
+		var l := _rotulo("Adversários", 19, Ui.FRACA, "6")
+		l.position = Vector2(r.position.x, r.position.y + 283)
+		corpo.add_child(l)
+		var e := Ui.Escolha.new(Combate.DIFICULDADES.keys().map(func(k): return [k, Combate.DIFICULDADES[k]]), perfil.aj.dif)
+		e.position = Vector2(r.position.x + 150, r.position.y + 276)
+		e.size = Vector2(410, 44)
+		e.mudou.connect(func(v):
+			perfil.ajuste("dif", v)
+			perfil.guarda())
+		corpo.add_child(e)
+	_acao(Rect2(r.position.x, r.position.y + 334, 560, 66), {t = "Jogar", faz = func(): joga.emit(), certeza = false}, corpo)
+
+## fim de uma partida contra os bots: o placar com todos
+func _resultado_da_luta() -> void:
+	var g := ganho
+	var r := _direita(560)
+	var equipe: bool = g.modo == "equipe"
+	var n := perfil.nivel()
+	var q := Ui.Quadro.new(func(c: Control):
+		Ui.chapa(c, Rect2(0, 0, 560, 386), 18, CARVAO, Ui.FIO)
+		var t: String = ["Derrota", "Empate", "Vitória"][int(g.venceu) + 1] if g.fim else "Você saiu da partida"
+		Ui.texto(c, t, Vector2(22, 50), 42, Ui.LARANJA if g.venceu > 0 and g.fim else Ui.TINTA, "t")
+		if equipe:
+			var x := 538.0
+			x -= Ui.texto(c, str(g.placar[1]), Vector2(x, 50), 42, Tela.INIMIGO, "t", 2) + 12
+			x -= Ui.texto(c, "a", Vector2(x, 46), 20, Ui.FRACA, "6", 2) + 12
+			Ui.texto(c, str(g.placar[0]), Vector2(x, 50), 42, Tela.AMIGO, "t", 2)
+		for i in 3:
+			Ui.texto(c, ["Abates", "Mortes", "Ajudas"][i], Vector2(362 + i * 80, 82), 15, Ui.FRACA, "5", 1)
+		var y := 90.0
+		var pos := 1
+		var L: Array = g.tabela
+		if equipe:
+			L = L.filter(func(a): return a.time == 0) + L.filter(func(a): return a.time != 0)
+		for a in L:
+			var cor := Ui.LARANJA if a.eu else Tela.AMIGO if equipe and a.time == 0 else Tela.INIMIGO if equipe else Ui.TINTA
+			c.draw_rect(Rect2(14, y, 532, 27), Color(1, 0.62, 0.1, 0.2) if a.eu else Color(1, 1, 1, 0.05))
+			if not equipe:
+				Ui.texto(c, "%dº" % pos, Vector2(24, y + 20), 17, Ui.FRACA, "6")
+			Ui.texto(c, a.nome, Vector2(24 if equipe else 62, y + 20), 18, cor, "7")
+			for i in 3:
+				Ui.texto(c, str([a.mata, a.morre, a.ajuda][i]), Vector2(362 + i * 80, y + 20), 18, Ui.TINTA, "7", 1)
+			y += 30.0 + (6 if equipe and pos == 4 else 0)
+			pos += 1
+		Ui.texto(c, "Precisão %d%%" % roundi(100.0 * g.pegou / maxi(1, g.tiros)), Vector2(22, 364), 18, Ui.FRACA, "6")
+		Ui.texto(c, "Nível %d" % n.nivel, Vector2(280, 364), 18, Ui.FRACA, "6", 1)
+		Ui.texto(c, "+%d moedas" % g.moedas, Vector2(538, 364), 20, Color("#ffcf4a"), "7", 2))
+	q.position = r.position + Vector2(0, -10)
+	q.size = Vector2(560, 386)
+	corpo.add_child(q)
+	_acao(Rect2(r.position.x, r.position.y + 386, 330, 62), {t = "Jogar de novo", faz = func(): joga.emit(), certeza = false}, corpo)
+	_bt(Rect2(r.position.x + 340, r.position.y + 386, 220, 62), func(c, b):
+		Ui.chapa(c, Rect2(Vector2.ZERO, c.size), 11, Color(CARVAO, 1) if b else CARVAO, Ui.FIO)
+		Ui.texto(c, "Tela inicial", Vector2(c.size.x / 2, 39), 21, Ui.TINTA, "7", 1), vai.bind("inicio"))
+
 func _pg_resultado() -> void:
+	if ganho.has("modo"):
+		_resultado_da_luta()
+		return
 	var r := _direita(470)
 	var g := ganho
 	var N := Perfil.new()

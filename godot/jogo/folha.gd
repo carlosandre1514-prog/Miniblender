@@ -50,7 +50,8 @@ func abre(qual: String) -> void:
 		var a := Ajustes.new(perfil, true)
 		a.mudou.connect(func(k): mudou_ajuste.emit(k))
 		a.vai_para.connect(func(n):
-			vai_para.emit(n)
+			if not partida.combate.ativo: # ir direto a um lugar é só no treino
+				vai_para.emit(n)
 			fecha())
 		v.add_child(a)
 		_bt(caixa, Rect2(28, r.size.y - 70, 288, 52), "Continuar", false, fecha, true)

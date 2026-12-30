@@ -12,6 +12,7 @@ var tira := false
 var quer := "" # arma que ainda está abrindo
 var folha: Array[Image] = []
 var _mede := 0
+var _tomba: Bot
 const DT := 1.0 / 30.0
 
 func _initialize() -> void:
@@ -24,6 +25,8 @@ func _initialize() -> void:
 
 func _process(_d: float) -> bool:
 	quadros += 1
+	if _tomba and not foto and not tira:
+		_tomba.op.tomba(DT)
 	if not J.pronto or not (J.jogando or J.get("na_doca")):
 		if Time.get_ticks_msec() > 45000: # sem desenhar, os quadros voam: o limite é de tempo
 			print("não abriu")
@@ -103,6 +106,45 @@ func _faz(x: String) -> void:
 			fila.push_front("mediu=%d" % int(f[0]))
 		"mediu": print("%.2f ms por quadro (%d peças para a placa)" % [(Time.get_ticks_usec() - _mede) / 1000.0 / f[0], Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		"anda": J.tela.eixo = Vector2(f[0], f[1])
+		"modo": # equipe, todos ou treino, antes de entrar
+			J.perfil.aj.modo = v
+		"dif": J.perfil.aj.dif = v
+		"luta": # começa uma partida contra os bots, já dentro do mapa: luta=equipe
+			J.perfil.aj.modo = v
+			P.alvos.visible = v == "treino"
+			P.combate.comeca(v, J.perfil.aj.dif)
+			espera = 40
+		"assiste": # a vista segue um bot, por trás: assiste=número
+			P.vigia = P.combate.bots[int(v)]
+			P.combate.eu.vivo = false
+			P.combate.eu.volta = 1e9
+			if not P.caido:
+				P.cai(P.vigia)
+		"posa": # um bot parado na frente de quem joga: posa=número,distância,giro[,agachado]
+			var b: Bot = P.combate.bots[int(f[0])]
+			b.p = P.p + Vector3(sin(P.yaw), 0, cos(P.yaw)) * f[1]
+			b.yaw = P.yaw + deg_to_rad(f[2])
+			b.v = Vector3.ZERO
+			b.alvo = null
+			b._visto_t = P.combate.agora
+			b.op.visible = true
+			b.op.estado = "mira"
+			b.op.anda_com("Agachado mirando" if f.size() > 3 else "Mirar")
+			b.op.detalhe(0)
+			P.combate.ilumina(b)
+			b.op.position = b.p
+			b.op.rotation.y = b.yaw
+			b.op.segura.visible = true
+			for i in 20:
+				b.op.segura.global_transform = b.op.global_transform
+				b.op.quadro(0.03)
+		"tomba": # derruba o bot número n, com o tiro vindo de quem olha; tomba=n,parte
+			P.combate.ativo = false
+			_tomba = P.combate.bots[int(f[0])]
+			_tomba.op.cai(-P.cam.global_transform.basis.z, 2.1, Vector3.ZERO, int(f[1]) if f.size() > 1 else 1, P._bate)
+		"congela": P.combate.ativo = not P.combate.ativo
+		"placar":
+			print(int(P.combate.agora), " s  ", P.combate.placar, "  ", P.combate.tabela().map(func(g): return "%s %d/%d" % [g.nome, g.mata, g.morre]))
 		"corre": J.tela.corre = not J.tela.corre
 		"recarrega": P.recarrega()
 		"noite": P.vira_noite()

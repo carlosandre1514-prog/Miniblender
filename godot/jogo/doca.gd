@@ -5,7 +5,7 @@ const GR := PI / 180.0
 ## distância, altura do olho, altura do alvo, quanto a pessoa sai do meio da tela (metros), abertura
 const VISTAS := {
 	inicio = [3.9, 1.18, 1.0, 0.0, 31.0], personagem = [3.5, 1.16, 0.99, 0.62, 31.0], loja = [3.5, 1.16, 0.99, 0.62, 31.0], mercado = [3.5, 1.16, 0.99, 0.62, 31.0],
-	perfil = [2.3, 1.42, 1.36, 0.52, 31.0], ajustes = [3.9, 1.18, 1.0, 0.75, 31.0], resultado = [3.1, 1.2, 1.06, 0.66, 31.0], arsenal = [3.9, 1.18, 1.0, 0.0, 31.0],
+	perfil = [2.3, 1.42, 1.36, 0.52, 31.0], ajustes = [3.9, 1.18, 1.0, 0.75, 31.0], modo = [3.9, 1.18, 1.0, 0.75, 31.0], resultado = [3.1, 1.2, 1.06, 0.66, 31.0], arsenal = [3.9, 1.18, 1.0, 0.0, 31.0],
 }
 ## sem ninguém tocando, ele vigia o cais: olha para um lado, para o outro, confere a arma e volta. [giro, altura, segundos]
 const VIGIA := [[38, 2, 2.4], [0, 0, 5.5], [-30, 3, 2.1], [0, 0, 4.5], [7, -17, 1.5], [0, 0, 6.5]]

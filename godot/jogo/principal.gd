@@ -116,6 +116,7 @@ func _ready() -> void:
 	tela.abre_ajustes.connect(_abre_folha.bind("ajustes"))
 	tela.abre_armas.connect(_abre_folha.bind("armas"))
 	partida.quer_sair.connect(volta)
+	partida.combate.acabou.connect(volta)
 	_passo(0.94, "Preparando as armas")
 	await partida.pega(info(perfil.arma_id))
 	await partida.aquece()
@@ -188,12 +189,19 @@ func joga() -> void:
 func _entra() -> void:
 	na_doca = false
 	lobby.fecha()
+	tela.limpa_luta()
 	await partida.entra(info(perfil.arma_id))
 	tela.visible = true
 	tela.travada = false
 	som.lugar("partida")
 	jogando = true
-	tela.chegada("Doca 7", "Derrube os alvos laranja: 25 moedas, 50 na cabeça")
+	var C := partida.combate
+	if C.modo == "treino":
+		tela.chegada("Doca 7", "Derrube os alvos laranja: 25 moedas, 50 na cabeça")
+	elif C.modo == "equipe":
+		tela.chegada("4 contra 4", "Primeiro time a chegar a %d abates vence" % Combate.MODOS.equipe.meta)
+	else:
+		tela.chegada("Todos contra todos", "Primeiro a chegar a %d abates vence" % Combate.MODOS.todos.meta)
 
 func volta() -> void:
 	if _ocupado or not jogando:
@@ -205,19 +213,27 @@ func volta() -> void:
 	await cortina.fecha()
 	var g := partida.ganho
 	jogando = false
+	var C := partida.combate
+	if C.ativo: # o que a página de resultado mostra
+		g.modo = C.modo
+		g.fim = C.fim
+		g.venceu = C.resultado()
+		g.placar = C.placar.duplicate()
+		g.tabela = C.tabela().map(func(x): return {nome = x.nome, eu = x.eu, time = x.time, mata = x.mata, morre = x.morre, ajuda = x.ajuda})
 	partida.sai()
+	tela.limpa_luta()
 	tela.visible = false
 	for a in lista: # volta de pente cheio
 		partida.cofre[a.id] = int(a.tiros)
 	op.vazia = false
-	if g.tiros > 0:
+	if g.tiros > 0 or g.get("fim", false):
 		perfil.partidas += 1
 	perfil.guarda()
 	if not partida.na_mao(perfil.arma_id):
 		await partida.pega(info(perfil.arma_id))
 	lobby.ganho = g
 	lobby.antes = perfil.derrubados - int(g.alvos)
-	_vai_para_doca("resultado" if g.tiros > 0 else "inicio")
+	_vai_para_doca("resultado" if g.tiros > 0 or g.get("fim", false) else "inicio")
 	await _quadro()
 	await _quadro()
 	await cortina.abre()

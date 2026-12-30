@@ -19,9 +19,9 @@ static func menor(im: Image, corta: int) -> Image:
 		return im
 	return Image.create_from_data(im.get_width() >> corta, im.get_height() >> corta, true, im.get_format(), im.get_data().slice(im.get_mipmap_offset(corta)))
 
-## abre várias texturas ao mesmo tempo, em linhas próprias. lista: [nome, corta]; avisa(parte feita, de 0 a 1) a cada quadro
+## abre várias texturas ao mesmo tempo, em linhas próprias. lista: [nome, corta] ou [nome, corta, nome com que fica guardada]; avisa(parte feita, de 0 a 1) a cada quadro
 static func texturas(lista: Array, avisa := Callable()) -> void:
-	var falta := lista.filter(func(x): return not tex.has(x[0]))
+	var falta := lista.filter(func(x): return not tex.has(x[-1] if x.size() > 2 else x[0]))
 	if falta.is_empty():
 		return
 	var trava := Mutex.new()
@@ -29,7 +29,7 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 	var vez := [0]
 	if not _aberto: # o leitor de texturas prepara as tabelas dele na primeira vez: isso não pode acontecer em duas linhas juntas
 		_aberto = true
-		caixa[falta[0][0]] = imagem(falta[0][0], falta[0][1])
+		caixa[falta[0][-1] if falta[0].size() > 2 else falta[0][0]] = imagem(falta[0][0], falta[0][1])
 		vez[0] = 1
 	var abre := func() -> void:
 		while true:
@@ -41,7 +41,7 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 				return
 			var im := imagem(falta[i][0], falta[i][1])
 			trava.lock()
-			caixa[falta[i][0]] = im
+			caixa[falta[i][-1] if falta[i].size() > 2 else falta[i][0]] = im
 			trava.unlock()
 	var linhas: Array[Thread] = []
 	for k in mini(falta.size(), clampi(OS.get_processor_count() - 1, 1, 4)):

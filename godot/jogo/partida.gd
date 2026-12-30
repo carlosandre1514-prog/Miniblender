@@ -27,6 +27,7 @@ var op: Operador
 var cam: Camera3D
 var fx: Efeitos
 var alvos: Alvos
+var combate: Combate # a partida contra os bots; parado no treino
 var luneta: Luneta
 var vidro: Mira
 var som: Som
@@ -59,6 +60,10 @@ var abrindo := false
 var _pedido := 0
 var quer_recarga := false
 var ganho := {moedas = 0, alvos = 0, cabecas = 0, tiros = 0, pegou = 0}
+var caido := false # abatido, esperando voltar
+var _caiu_t := 0.0
+var _quem: Gente
+var vigia: Gente
 var tempo := 0.0
 var _prox := 0.0
 var _atirou := -9.0
@@ -133,6 +138,9 @@ func prepara(niv: Dictionary) -> void:
 	alvos = Alvos.new()
 	add_child(alvos)
 	alvos.prepara(func(x, z, l): return _piso(x, z, l), mundo)
+	combate = Combate.new()
+	add_child(combate)
+	combate.prepara(self)
 	luneta = Luneta.new()
 	add_child(luneta)
 	luneta.prepara(nv, tela.camada_lente)
@@ -332,6 +340,8 @@ func atira() -> void:
 	var cristal: bool = arma.get("cristal", false)
 	var malha: String = arma.modelo
 	som.tiro(malha, cristal)
+	if combate.ativo:
+		combate.eu_atirei(arma)
 	var frente := Vector3(sin(yaw), 0, cos(yaw))
 	var direita := Vector3(-cos(yaw), 0, sin(yaw))
 	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 / g if cicla else 0.62 / g if puxa else 0.02)
@@ -355,15 +365,24 @@ func atira() -> void:
 		fx.lasca(_boca, dir, 6, 7.0, 0.42, 0.0085, 0.42)
 	var luz := _luz_do_lugar()
 	var pegou := false
+	var matou := false
+	var cabeca := false
 	var chumbos := int(arma.get("chumbos", 1))
 	for k in chumbos:
 		var s: float = 0.028 if chumbos > 1 else solto
 		var d := (dir + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))).normalized()
 		var h := _bate(o, d, 160)
-		var al := alvos.no_caminho(o, d, h.t if h else 160.0)
+		var al: Dictionary = combate.no_caminho(combate.eu, o, d, h.t if h else 160.0) if combate.ativo else alvos.no_caminho(o, d, h.t if h else 160.0)
 		var fim: Vector3 = o + d * float(al.t if al else h.t if h else 90.0)
 		if al:
 			pegou = true
+			if combate.ativo:
+				cabeca = cabeca or al.parte == 0
+				if al.g.vivo:
+					matou = combate.meu_tiro(al, arma, d, fim) or matou
+				if k < 3:
+					fx.rastro(_boca, fim, cristal)
+				continue
 			_acertou(al)
 			som.bate("alvo", fim, al.t)
 			fx.faisca(fim - d * 0.03, -d, 9, cristal)
@@ -377,6 +396,9 @@ func atira() -> void:
 			fx.rastro(_boca, fim, cristal)
 	if pegou:
 		ganho.pegou += 1
+		if combate.ativo and not matou:
+			som.acerto(cabeca)
+			tela.marca_acerto(cabeca, false)
 	tela.treino(ganho)
 	fx.dispara(arma.classe, cristal, 0.8)
 	fx.fumaca(_boca, dir, 0.17, 0.4 if chumbos > 1 else 0.25, 1.7, 0.75, Color("#c9b4ff") if cristal else Color.WHITE)
@@ -402,6 +424,128 @@ func _acertou(m: Dictionary) -> void:
 	tela.pontua(g, m.cabeca, _seq[0])
 	if perfil.aj.vibra:
 		Input.vibrate_handheld(24 if m.cabeca else 10)
+
+# ---------- contra os bots ----------
+## começa de novo num ponto do mapa, de vida e pente cheios
+func renasce(onde: Vector3, giro: float) -> void:
+	p = onde
+	v = Vector3.ZERO
+	yaw = giro
+	pitch = 0.0
+	sobe = 0.0
+	alto = 1.78
+	agachado = false
+	escorregando = false
+	_esc_quer = -9.0
+	no_chao = true
+	_degrau = 0.0
+	_vy = yaw
+	_yp = 0.0
+	_yaw0 = yaw
+	_pitch0 = 0.0
+	_acerta_corpo()
+	tela.marca("agacha", false)
+	if caido:
+		caido = false
+		for k in cofre:
+			cofre[k] = maxi(cofre[k], int(lista.filter(func(a): return a.id == k)[0].tiros))
+		op.vazia = false
+		op.segura.visible = true
+		op.visible = true
+		mostra_municao()
+		tela.volta_ao_jogo()
+
+func levei(quem: Gente, dano: float) -> void:
+	tela.levou(quem.p, dano)
+	som.levei(dano)
+	pitch += minf(0.02, dano * 0.0004)
+	_treme = clampf(_treme + randf_range(-0.0008, 0.0008) * dano, -0.04, 0.04)
+	if perfil.aj.vibra:
+		Input.vibrate_handheld(28)
+
+func cai(quem: Gente) -> void:
+	caido = true
+	_caiu_t = 0.0
+	_quem = quem
+	fogo = false
+	soltou = true
+	quer_mira(false)
+	mira = 0.0
+	larga()
+	op.esconde = ""
+	escorregando = false
+	correndo = false
+	op.segura.visible = false
+	op.visible = false
+	luneta.quadro(cam, null, 0, 60, false)
+	vidro.apaga()
+	tela.solta_tudo()
+	tela.caiu(quem)
+	som.queda(_tipo, 2.0)
+
+func derrubei(g: Gente, cabeca: bool) -> void:
+	var q: int = Combate.PAGA.cabeca if cabeca else Combate.PAGA.mata
+	ganho.moedas += q
+	ganho.alvos += 1
+	if cabeca:
+		ganho.cabecas += 1
+	perfil.derrubou(q, cabeca)
+	som.acerto(cabeca)
+	som.toca("alvo1", 0.4, 0.8, 0.05, true)
+	_seq[0] = _seq[0] + 1 if tempo - _seq[1] < 4 else 1
+	_seq[1] = tempo
+	tela.marca_acerto(cabeca, true)
+	tela.pontua(q, cabeca, _seq[0], g.nome)
+	if perfil.aj.vibra:
+		Input.vibrate_handheld(24)
+
+func ajudei(g: Gente) -> void:
+	var q: int = Combate.PAGA.ajuda
+	ganho.moedas += q
+	perfil.ganhou(q)
+	tela.ajudou(q, g.nome)
+
+func acabou(r: int) -> void:
+	fogo = false
+	quer_mira(false)
+	tela.solta_tudo()
+	if r > 0:
+		ganho.moedas += Combate.PAGA.vence
+		perfil.ganhou(Combate.PAGA.vence)
+	tela.fim(r)
+	som.buzina()
+
+func reflexo_de_agora() -> Array:
+	return [_refl, _refl_q] if _refl else []
+var _refl := []
+var _refl_q := Vector3.ZERO
+
+## abatido: a vista cai no chão e olha para quem acertou
+func _no_chao_caido(dt: float) -> void:
+	_caiu_t += dt
+	if vigia: # para conferir os bots: a vista vai atrás de um deles
+		var f := Vector3(sin(vigia.yaw), 0, cos(vigia.yaw))
+		var a := vigia.olho() + Vector3(0, 0.1, 0)
+		var s := (Vector3(-f.z, 0, f.x) * 0.35 - f + Vector3(0, 0.22, 0)).normalized()
+		var h := _bate(a, s, 3.2)
+		cam.position = a + s * ((h.t if h else 3.2) - 0.2)
+		cam.look_at(a + f * 3)
+		mundo.ve(cam.position)
+		p = vigia.p
+		return
+	var k := minf(1, _caiu_t / 0.55)
+	k = k * k
+	var o := p + Vector3(0, lerpf(alto * 0.925, 0.32, k), 0)
+	if _quem:
+		var d := _quem.peito() - o
+		var u := minf(1, dt * 4.5) * minf(1, _caiu_t * 2)
+		yaw += angle_difference(yaw, atan2(d.x, d.z)) * u
+		pitch += (clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.9) - pitch) * u
+	cam.position = o
+	cam.look_at(o + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)))
+	cam.rotate_object_local(Vector3.BACK, -0.42 * k)
+	cam.fov = lerpf(cam.fov, 68, minf(1, dt * 6))
+	mundo.ve(cam.position)
 
 ## um lugar da arma na tela, no lugar do mapa em que ele aparece
 func _pra_cena(t: Transform3D) -> Transform3D:
@@ -800,6 +944,8 @@ func _ilumina(dt: float, ja := false) -> void:
 	var perto := acende_perto(mundo, 1.05 * f * (0.5 if arma.has("claro") else 1.0), 3.0, _sonda)
 	var r := mundo.reflexo(p + Vector3(0, 1, 0), dt)
 	var q := Vector3(r[2], mundo.nivel_do_reflexo(), 1.0)
+	_refl = r
+	_refl_q = q
 	op.ilumina(S, r, q, perto)
 	fx.ilumina(_sonda, r, q, _luz_do_lugar())
 
@@ -807,10 +953,25 @@ func _ilumina(dt: float, ja := false) -> void:
 func quadro(dt: float) -> void:
 	tempo += dt
 	_quadros += 1
+	if caido:
+		_no_chao_caido(dt)
+		_ilumina(dt)
+		fx.quadro(dt, _boca, Vector3.RIGHT)
+		combate.quadro(dt)
+		mundo.segue_sombra(p)
+		tela.mira_abre(12, false)
+		if tempo - _t_mini > 0.066:
+			_t_mini = tempo
+			tela.mapa(p, yaw, [], mundo.J.nos)
+			tela.luta(combate)
+		return
+	if combate.fim:
+		fogo = false
+		dt *= 0.25
 	var vezes := maxi(1, ceili(dt / 0.035)) # em aparelho lento o passo é dividido: o jogo não perde velocidade
 	for x in vezes:
 		_anda(dt / vezes)
-	if fogo and not correndo and _apontada():
+	if fogo and not correndo and _apontada() and not combate.fim:
 		atira()
 	if sobe > 0 and tempo - _atirou > 0.13:
 		var x := sobe if sobe < 2e-4 else sobe * (1 - exp(-dt * 9))
@@ -824,7 +985,12 @@ func quadro(dt: float) -> void:
 	if fx._boca.visible:
 		_acha_boca()
 	fx.quadro(dt, _boca, op.arma.no.global_transform.basis.x.normalized())
-	alvos.quadro(dt, p)
+	if combate.ativo:
+		combate.quadro(dt / (0.25 if combate.fim else 1.0))
+		if caido:
+			return
+	else:
+		alvos.quadro(dt, p)
 	var m := clampf((mira - 0.3) / 0.45, 0, 1)
 	m = m * m * (3 - 2 * m)
 	var i := 1 / maxf(dt, 0.004)
@@ -849,7 +1015,9 @@ func quadro(dt: float) -> void:
 	tela.anel(op.acao.t / op.acao.dur if acao == "Recarregar" and not op.acao.is_empty() else -1.0)
 	if tempo - _t_mini > 0.066:
 		_t_mini = tempo
-		tela.mapa(p, yaw, alvos.lista, mundo.J.nos)
+		tela.mapa(p, yaw, [] if combate.ativo else alvos.lista, mundo.J.nos)
+		if combate.ativo:
+			tela.luta(combate)
 		_olha_alvo()
 		som.abafa(_dentro)
 		var n: int = cofre[arma.id]
@@ -863,8 +1031,21 @@ func _apontada() -> bool:
 func _olha_alvo() -> void:
 	var o := cam.position
 	var d := -cam.global_transform.basis.z
-	var m := alvos.no_caminho(o, d, 70, 0.3)
 	_sobre = 0
+	if combate.ativo:
+		var h := _bate(o, d, 90)
+		var g := combate.no_caminho(combate.eu, o, d, h.t if h else 90.0)
+		_sobre = 2 if g else 0
+		if not g: # perto dele, o olhar segura
+			for b in combate.bots:
+				if b.vivo and combate.contra(combate.eu, b):
+					var e := b.peito() - o
+					var l := e.length()
+					if l < 60 and d.angle_to(e / l) < 0.55 / maxf(4, l) and b.op.visible:
+						_sobre = 1
+		tela.no_alvo(_sobre == 2, g.g.nome if g else "")
+		return
+	var m := alvos.no_caminho(o, d, 70, 0.3)
 	if m and not _bate(o, d, m.t):
 		_sobre = 2 if alvos.no_caminho(o, d, 70) else 1
 	tela.no_alvo(_sobre == 2)
@@ -893,6 +1074,8 @@ func entra(a: Dictionary) -> void:
 	await pega(a)
 	larga()
 	_chega()
+	alvos.visible = perfil.aj.modo == "treino"
+	await combate.comeca(perfil.aj.modo, perfil.aj.dif)
 	tela.marca("noite", false)
 	quer_mira(false)
 	fogo = false
@@ -907,6 +1090,8 @@ func entra(a: Dictionary) -> void:
 
 func sai() -> void:
 	fogo = false
+	combate.encerra()
+	caido = false
 	quer_mira(false)
 	correndo = false
 	escorregando = false

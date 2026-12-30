@@ -69,10 +69,10 @@ func perto(p: Vector3) -> int:
 	var i := canto(p)
 	return i if i >= 0 else A.get_closest_point(p)
 
-func caminho(de: Vector3, para: int) -> PackedInt32Array:
+func caminho(de: Vector3, para: int) -> PackedInt64Array:
 	return A.get_id_path(perto(de), para)
 
-func comprido(C: PackedInt32Array) -> float:
+func comprido(C: PackedInt64Array) -> float:
 	var s := 0.0
 	for i in range(1, C.size()):
 		s += P[C[i - 1]].distance_to(P[C[i]])

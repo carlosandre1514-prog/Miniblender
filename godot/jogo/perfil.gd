@@ -5,7 +5,7 @@ const ARQUIVO := "user://perfil.json"
 const INICIO := 1000
 const RARIDADES := {comum = "Comum", raro = "Raro", epico = "Épico", lendario = "Lendário"}
 const COR_DA_RARIDADE := {comum = Color("#8d98a3"), raro = Color("#3f8fd8"), epico = Color("#a65be0"), lendario = Color("#f0a81e")}
-const AJUSTES := {sens = 1.0, nitidez = 1.0, som = 0.9, musica = 0.6, nivel = "", quadros = 0, hora = "dia", vibra = true}
+const AJUSTES := {sens = 1.0, nitidez = 1.0, som = 0.9, musica = 0.6, nivel = "", quadros = 0, hora = "dia", vibra = true, modo = "equipe", dif = "normal"}
 static var FARDAS: Array = []
 static var PINTURAS: Array = []
 static var RETRATOS: Array = []
@@ -101,6 +101,10 @@ func derrubou(g: int, cabeca: bool) -> void:
 	derrubados += 1
 	if cabeca:
 		cabecas += 1
+	_suja = true
+
+func ganhou(g: int) -> void:
+	moedas += g
 	_suja = true
 
 # ---------- itens ----------

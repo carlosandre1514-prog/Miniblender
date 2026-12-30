@@ -12,6 +12,13 @@ const PEITO := 53
 const ARMA := 54
 const MAO := 55
 
+static var _movs := {}
+## os movimentos de uma arma, lidos uma vez só: servem para todos os que a usam
+static func mov_de(id: String) -> Mov:
+	if not _movs.has(id):
+		_movs[id] = Mov.new(id)
+	return _movs[id]
+
 class Mov:
 	var q: PackedVector4Array
 	var p: PackedVector3Array
@@ -198,7 +205,7 @@ func abre_arma(info: Dictionary, nv: Dictionary) -> Arma:
 	a.J = Dados.json("mov/arma_%s.json" % id)
 	a.info = info
 	a.cabo = Vector3(a.J.cabo[0], a.J.cabo[1], a.J.cabo[2])
-	a.mov = Mov.new(id)
+	a.mov = mov_de(id)
 	a.no = Dados.cena("arma_%s" % id)
 	a.no.position = -a.cabo
 	for o in [a.no] + a.no.find_children("*", "", true, false):
@@ -518,7 +525,7 @@ func quadro(dt: float) -> void:
 	var nq := M.nq
 	var np := M.np
 	var nt := _qf.size()
-	for b in 56:
+	for b in (_todos if dedos else _grandes):
 		var v := M.q[_qf[0] * nq + b] * _qw[0]
 		for j in range(1, nt):
 			v += M.q[_qf[j] * nq + b] * _qw[j]
@@ -540,8 +547,9 @@ func quadro(dt: float) -> void:
 	var sq := hq0.slerp(peito, 0.5)
 	K.set_bone_pose_rotation(_io.spine, hq.inverse() * sq)
 	K.set_bone_pose_rotation(_io.chest, sq.inverse() * peito)
-	for b in 53:
-		K.set_bone_pose_rotation(ic[b], _q(_pose[b]))
+	for b in (_todos if dedos else _grandes):
+		if b < 53:
+			K.set_bone_pose_rotation(ic[b], _q(_pose[b]))
 	if absf(olha.x) + absf(olha.y) > 0.3: # a cabeça segue a câmera: metade no pescoço, metade no crânio
 		var e := Quaternion(Vector3.UP, deg_to_rad(olha.x) * 0.5) * Quaternion(Vector3.RIGHT, -deg_to_rad(olha.y) * 0.5)
 		var nq0 := peito * _q(_pose[0])
@@ -576,6 +584,9 @@ func quadro(dt: float) -> void:
 	if acabou.is_valid():
 		acabou.call()
 var _ultima := {}
+var dedos := true # falso: longe, os dedos ficam como estão e a conta cai a um terço
+static var _todos := PackedInt32Array(range(56))
+static var _grandes := PackedInt32Array([0, 1, 2, 3, 4, 5, 25, 26, 27, 28, 29, 49, 53, 54, 55])
 var _forma := 1.0
 var _forma_vista := false
 
