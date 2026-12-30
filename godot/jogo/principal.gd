@@ -87,6 +87,7 @@ func _ready() -> void:
 	doca.perfil = perfil
 	doca.som = som
 	doca.alvos = partida.alvos
+	doca.vidro = partida.vidro
 	add_child(doca)
 	lobby = Lobby.new()
 	lobby.perfil = perfil

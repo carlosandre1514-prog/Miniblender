@@ -174,34 +174,38 @@ func _skins() -> void:
 		await chega(func(): return J.partida.arma.id == id)
 		await quadros(12)
 	var cartao := func(id: String) -> Control: return cartoes.call().filter(func(c): return c.dado.item.id == id)[0]
-	await abre.call("m4a1mk2")
-	ok(cartoes.call().size() == 6 and cartoes.call().all(func(c): return not c.dado.item.has("modelo")), "a M4A1 não tem os dragões")
-	await abre.call("akm")
-	ok(cartoes.call().size() == 8 and J.op.arma.id == "akm", "a AK-47 tem as pinturas e os dois dragões")
-	for q in Perfil.pinturas("akm"):
-		ok(Ui.figura(Perfil.foto("akm", q)) != null, "foto da AK-47 com " + q.nome)
-	await aperta(cartao.call("cristal"))
-	ok(await chega(func(): return J.op.arma.id == "akcristal") and P.pintura("akm").id == "fabrica", "um toque só mostra a Dragão de Cristal")
-	await abre.call("akm")
-	ok(J.op.arma.id == "akm", "sair sem aplicar volta para a AK-47 que estava")
-	L._escolhe(cartao.call("cristal").dado.item)
-	L._escolhe(cartao.call("supremo").dado.item) # antes de a primeira abrir
-	ok(await chega(func(): return J.op.arma.id == "ak47dragao"), "tocando em duas seguidas, fica a última")
-	await quadros(30)
-	ok(J.op.arma.id == "ak47dragao" and J.partida.arma.id == "akm" and J.partida.arma.nome == "AK-47", "a Dragão Supremo é uma AK-47")
-	for x in [["cristal", "akcristal"], ["supremo", "ak47dragao"], ["ouro", "akm"], ["cristal", "akcristal"]]:
-		if x[0] == "ouro":
-			P.tem.append("pintura:ouro")
-		L._escolhe(cartao.call(x[0]).dado.item)
-		await quadros(4)
-		var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.dado is Dictionary and c.dado.get("t", "") == "Aplicar")
-		if b.size() == 1:
-			await aperta(b[0])
-		await quadros(6)
-		ok(b.size() == 1 and P.pintura("akm").id == x[0] and J.op.arma.id == x[1], "aplica %s: na mão, %s" % [x[0], J.op.arma.id])
-	P.tem.erase("pintura:ouro")
-	ok(P.arma_id == "akm" and P.pintura("m4a1mk2").id == "fabrica", "a skin não passa para as outras armas")
-	ok(Perfil.new().pintura("akm").id == "cristal", "a skin fica guardada")
+	# as armas que têm desenho especial: id, nome, os dois desenhos com o modelo de cada um
+	for w in [["m4a1mk2", "M4A1", "esmeralda", "m4a1esmeralda", "dragao", "m4a1dragao"], ["akm", "AK-47", "cristal", "akcristal", "supremo", "ak47dragao"]]:
+		var id: String = w[0]
+		var nome: String = J.info(id).nome
+		await abre.call(id)
+		var ids: Array = cartoes.call().map(func(c): return c.dado.item.id)
+		ok(ids.size() == 8 and w[2] in ids and w[4] in ids and J.op.arma.id == id, "a %s tem as pinturas e os dois desenhos dela: %s" % [w[1], ids])
+		ok(nome.begins_with(w[1]), "%s chama-se %s" % [id, nome])
+		for q in Perfil.pinturas(id):
+			ok(Ui.figura(Perfil.foto(id, q)) != null, "foto da %s com %s" % [w[1], q.nome])
+		await aperta(cartao.call(w[2]))
+		ok(await chega(func(): return J.op.arma.id == w[3]) and P.pintura(id).id == "fabrica", "um toque só mostra a %s" % w[3])
+		await abre.call(id)
+		ok(J.op.arma.id == id, "sair sem aplicar volta para a %s que estava" % w[1])
+		L._escolhe(cartao.call(w[2]).dado.item)
+		L._escolhe(cartao.call(w[4]).dado.item) # antes de a primeira abrir
+		ok(await chega(func(): return J.op.arma.id == w[5]), "tocando em duas seguidas, fica a última")
+		await quadros(30)
+		ok(J.op.arma.id == w[5] and J.partida.arma.id == id and J.partida.arma.nome == nome, "a %s é uma %s" % [w[5], w[1]])
+		for x in [[w[2], w[3]], [w[4], w[5]], ["ouro", id], [w[2], w[3]]]:
+			if x[0] == "ouro":
+				P.tem.append("pintura:ouro")
+			L._escolhe(cartao.call(x[0]).dado.item)
+			await quadros(4)
+			var b := L.find_children("*", "Control", true, false).filter(func(c): return c is Ui.Botao and c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.dado is Dictionary and c.dado.get("t", "") == "Aplicar")
+			if b.size() == 1:
+				await aperta(b[0])
+			await quadros(6)
+			ok(b.size() == 1 and P.pintura(id).id == x[0] and J.op.arma.id == x[1], "aplica %s: na mão, %s" % [x[0], J.op.arma.id])
+		P.tem.erase("pintura:ouro")
+		ok(P.arma_id == id and P.pintura("awm").id == "fabrica", "a skin não passa para as outras armas")
+		ok(Perfil.new().pintura(id).id == w[2], "a skin fica guardada")
 	# quem vem da versão em que os dragões eram armas à parte
 	var guardado := FileAccess.get_file_as_string(Perfil.ARQUIVO)
 	for x in [["akcristal", "cristal"], ["ak47dragao", "supremo"]]:
@@ -260,7 +264,7 @@ func _armas() -> void:
 		await quadros(20)
 		P.recarrega()
 		ok(await ate(func(): return P.cofre[a.id] == int(a.tiros) and P.acao == "", 16), a.nome + " recarrega vazia")
-	J.perfil.pinta_id.erase("akm")
+	J.perfil.pinta_id = {}
 	J.volta()
 	ok(await ate(func(): return J.na_doca and not J._ocupado, 20), "volta para a tela inicial")
 

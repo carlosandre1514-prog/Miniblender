@@ -104,7 +104,7 @@ vec3 pedraria(mat3 M, vec3 olho, vec3 tom_g, float cheia, float fio) {
 		vec3 w = normalize(M * d); float r = .06 + .05 * float(k), l = acende * joalheria(w) + gema.z * dot(min(textureLod(t_reflexo, w, max(0., 5. * r * (2. - r) - reflete.y)).rgb * reflete.z, vec3(9.)), vec3(.30, .45, .25));
 		soma += peso * mix(tinta_g(tom_g, s), vec3(1.), .035 * smoothstep(1.8, 3.6, l)) * l; peso *= .66;
 	}
-	vec3 q = normalize(M * n); soma *= .62 + .48 * dot(q, vec3(-.10, .92, .38)); if (cheia <= 0.) { return soma; }
+	vec3 q = normalize(M * n); soma *= .62 + .48 * dot(q, vec3(-.10, .92, .38)); if (cheia <= 0.) { return soma / (1. + .75 * max(soma.r, max(soma.g, soma.b))); } // a faceta mais acesa não vira tinta chapada
 	/* cor cheia: a textura guarda o tom a 0,36 */
 	float z = max(tom_g.r, max(tom_g.g, tom_g.b)); vec3 u = tom_g / max(z, 1e-3);
 	return mix(soma * .6 + u * cheia * acende * (.80 + .30 * q.y), mix(u, vec3(1.), .25) * 1.4 * acende, fio) * max(min(1., z * 2.78), .4 * fio);
@@ -130,6 +130,7 @@ void vertex() {
 }
 void fragment() {
 	if (PROJECTION_MATRIX[3][3] > .5) { float d = clamp(-VERTEX.z / 6., 0., 1.) * 255.; ALBEDO = vec3(floor(d) / 255., fract(d), 0.); } // desenhando a sombra: só a distância, em dois canais
+	else if (visao.x > .5 && VIEWPORT_SIZE.y < 130.) { ALBEDO = vec3(1. - smoothstep(g_foco.x, g_foco.y, -VERTEX.z)); } // desenhando a máscara do foco (jogo/mira.gd)
 	else {
 	float lado = FRONT_FACING ? 1. : -1.; vec3 liso = normalize(v_n) * lado, n = liso, orm = vec3(1., tem.w, metal_liso); vec4 c = tinta;
 #ifdef COR_DA_COPIA

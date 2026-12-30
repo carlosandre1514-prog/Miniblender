@@ -28,6 +28,7 @@ var cam: Camera3D
 var fx: Efeitos
 var alvos: Alvos
 var luneta: Luneta
+var vidro: Mira
 var som: Som
 var tela: Tela
 var perfil: Perfil
@@ -108,7 +109,7 @@ func prepara(niv: Dictionary) -> void:
 	cam = Camera3D.new()
 	cam.near = 0.045
 	cam.far = nv.longe
-	cam.cull_mask = 3
+	cam.cull_mask = 19 # o mapa, os braços com a arma e os vidros da mira
 	add_child(cam)
 	fx = Efeitos.new()
 	add_child(fx)
@@ -135,6 +136,9 @@ func prepara(niv: Dictionary) -> void:
 	luneta = Luneta.new()
 	add_child(luneta)
 	luneta.prepara(nv, tela.camada_lente)
+	vidro = Mira.new()
+	add_child(vidro)
+	vidro.prepara(nv, tela.camada_lente)
 
 ## mostra de uma vez, atrás da abertura, tudo o que só apareceria no meio do jogo: o primeiro tiro não pode engasgar
 func aquece() -> void:
@@ -201,6 +205,7 @@ func pega(a: Dictionary, q := perfil.pintura(a.id)) -> void:
 	op.poe_arma(a.modelo)
 	op.vazia = cofre[a.id] <= 0
 	luneta.poe(op.arma)
+	vidro.poe(op.arma)
 	perfil.pinta(op, a.id, q)
 	_w_ok = false
 	mostra_municao()
@@ -331,6 +336,7 @@ func atira() -> void:
 	var direita := Vector3(-cos(yaw), 0, sin(yaw))
 	fx.capsula(arma.calibre, arma.has("chumbos"), func(): return _pra_cena(op.arma.nos.soquete_ejecao.global_transform).origin, direita, frente, Vector3(v.x, 0, v.z), 0.44 / g if cicla else 0.62 / g if puxa else 0.02)
 	op.dispara(g)
+	vidro.tiro(minf(1.4, arma.get("som", 1.0) if arma.get("som", 1.0) > 1 else 1.0))
 	op.vazia = cofre[id] <= 0
 	mostra_municao()
 	if cicla:
@@ -721,10 +727,11 @@ func _poe_vista(dt: float) -> void:
 	var ar := 0.04 * _an + 0.075 * _co
 	var K := op.tranco
 	var lente: bool = arma.has("lente")
-	var o: Array = op.arma.J.olho
-	var ox: float = o[0] - (Luneta.recuo(op.arma) if lente else float(arma.get("atras", 0.15)))
+	var o := Mira.olho(op.arma)
+	if lente:
+		o.x = op.arma.J.olho[0] - Luneta.recuo(op.arma)
 	var z := 0.25 if lente else 1.0
-	op.lugar = Vector3(lerpf(_w[0] + c * ax - _lado * 0.006, 0, k), lerpf(_w[1] - s * ay + sin(tempo * 1.5) * 0.0022 + _queda + _vp, -o[1], k), lerpf(_w[2] - K[0] * 1.6, -ox - K[0] * z, k))
+	op.lugar = Vector3(lerpf(_w[0] + c * ax - _lado * 0.006, 0, k), lerpf(_w[1] - s * ay + sin(tempo * 1.5) * 0.0022 + _queda + _vp, -o.y, k), lerpf(_w[2] - K[0] * 1.6, -o.x - K[0] * z, k))
 	op.giro = giro_arma((_w[3] + (c * (0.02 * _an + 0.05 * _co) - _gx) / GR) * l, (_w[4] + (sin(f * 2) * (0.014 * _an + 0.022 * _co) - _gy) / GR + K[1] * 1.3) * l, (_w[5] - (c * ar - _gx * 0.8 + _lado * 0.045) / GR) * l)
 	_abre = lerpf(_w[6], 50, k)
 var _yp := 0.0
@@ -754,6 +761,10 @@ func _camera(dt: float) -> void:
 	var a := Vector4(1, tan(cam.fov * GR / 2) / tan(_abre * GR / 2), 0, 0)
 	op.abertura(a)
 	luneta.visao(a)
+	_visao = a
+var _visao := Vector4.ZERO
+var _giro_x := 0.0
+var _giro_y := 0.0
 
 # ---------- luz ----------
 ## duas luzes que andam com a câmera, na cor do lugar: quanto e de que lado
@@ -817,7 +828,12 @@ func quadro(dt: float) -> void:
 	var m := clampf((mira - 0.3) / 0.45, 0, 1)
 	m = m * m * (3 - 2 * m)
 	var i := 1 / maxf(dt, 0.004)
-	luneta.anda(dt, angle_difference(_yaw0, yaw) * i * 0.16, (pitch - _pitch0) * i * -0.16, mirando and acao == "", op.tranco[0])
+	var gx := angle_difference(_yaw0, yaw)
+	var gy := pitch - _pitch0
+	luneta.anda(dt, gx * i * 0.16, gy * i * -0.16, mirando and acao == "", op.tranco[0])
+	_giro_x += (clampf(gx * i * 0.12, -0.5, 0.5) - _giro_x) * minf(1, dt * 9)
+	_giro_y += (clampf(gy * i * 0.12, -0.5, 0.5) - _giro_y) * minf(1, dt * 9)
+	vidro.quadro(dt, cam, op, mira * mira * (3 - 2 * mira), _giro_x, _giro_y, true, _visao)
 	_yaw0 = yaw
 	_pitch0 = pitch
 	luneta.quadro(cam, op.arma, m, _abre, true)
@@ -903,5 +919,6 @@ func sai() -> void:
 	op.abertura(Vector4.ZERO)
 	fx.apaga()
 	luneta.quadro(cam, null, 0, 60, false)
+	vidro.apaga()
 	RenderingServer.global_shader_parameter_set("g_noite", Vector4(0, 1, 0, 0))
 	som.abafa(false)

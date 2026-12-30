@@ -159,6 +159,7 @@ func quadro(dt: float) -> void:
 	(_veu.material_override as ShaderMaterial).set_shader_parameter("forca", smoothstep(0.0, 0.96, _escuro))
 	_estuda(vitrine and _escuro > 0.96)
 	_luz(dt, k)
+	vidro.quadro(dt, cam, op, 0.0, (_giro_arma if vitrine else _g) * 0.4, 0.0, false, Vector4.ZERO)
 
 ## a arma sozinha na frente da câmera, de lado, girando com o dedo
 func _mostra(dt: float) -> void:
@@ -202,6 +203,7 @@ var _no_estudio := false
 var _claro := false
 var _cubo: Cubemap
 var alvos: Node3D
+var vidro: Mira
 
 func sai() -> void:
 	_estuda(false)

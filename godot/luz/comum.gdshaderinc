@@ -12,6 +12,7 @@ global uniform vec4 g_lampc0; global uniform vec4 g_lampc1; global uniform vec4 
 global uniform vec4 g_tiro; // clarão do disparo: lugar; w: força
 global uniform vec4 g_tiroc; // cor do clarão
 global uniform vec4 g_noite; // visão noturna: ligada, ganho
+global uniform vec4 g_foco; // ao mirar: até onde o que está perto do rosto borra inteiro, e de onde em diante fica nítido
 
 uniform sampler2D t_sombra : filter_nearest, repeat_disable; // distância do sol em dois bytes
 uniform sampler2D t_viva : filter_nearest, repeat_disable;

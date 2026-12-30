@@ -7,7 +7,7 @@ const TODOS := {baixo = BAIXO, medio = MEDIO, alto = ALTO}
 
 ## nos aparelhos simples a sombra é lida em quatro pontos, e não em nove; antes de abrir o mapa
 static func alivia() -> void:
-	for n in ["mapa", "mapa_corta", "mapa_vidro", "arma", "arma_brilho", "corpo", "corpo_vidro", "cristal", "gema", "simples", "capsula"]:
+	for n in ["mapa", "mapa_corta", "mapa_vidro", "arma", "arma_brilho", "corpo", "corpo_vidro", "cristal", "gema", "mira", "simples", "capsula"]:
 		var s: Shader = load("res://luz/%s.gdshader" % n)
 		if "#include" in s.code and not "SOMBRA_LEVE" in s.code:
 			var i := s.code.find("#include")

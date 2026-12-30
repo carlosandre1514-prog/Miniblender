@@ -197,4 +197,4 @@ func _faz(x: String) -> void:
 			root.msaa_3d = Viewport.MSAA_DISABLED
 			root.scaling_3d_scale = 1.0
 		"memoria": print("memória: texturas %d MB, malhas %d MB, resto %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576])
-		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f expo %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])
+		"diz": print("%s p %s giro %.1f %.1f %s %d tiros [%s %s] mira %.2f expo %.2f %s/%s alvos %d de %d moedas %d" % [v, P.p.snappedf(0.01), rad_to_deg(P.yaw), rad_to_deg(P.pitch), P.arma.id, P.cofre[P.arma.id], P.acao, P.op.acao.get("clipe", ""), P.mira, J.mundo.expo, J.tela._lugar, P._tipo, P.ganho.alvos, P.ganho.tiros, P.ganho.moedas])
