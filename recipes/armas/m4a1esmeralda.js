@@ -40,8 +40,10 @@ const verde = mat('jewel', { color: corE, size: 0.006, glow: brilho, edge: 0.7 }
 const aco = g.steel('#8b9094', 0.26);
 // fundo preto facetado no meio da arma: é nele que os espinhos se prendem
 const fundo = (de, G, R, w, o = {}) => gemcut(de(G), R.map(de), { rise: 0.3, wall: w, back: 'twin', ...o, on: () => -w / 2 });
+// os dois lados iguais dividem a mesma área da textura, que assim fica mais nítida; ficam de fora as peças com um lado diferente do outro, a que tem a marca escrita, o trilho (visto de cima ao mirar) e os vidros
+const SOLO = /^(Caixa superior|Painel do gatilho|Trilho|Transportador|Ferrolho|Retém|Botão|Barra do retém|Trava|Estojos|Vidro|Retículo)/;
 const BASE = {}, posta = g.part.bind(g);
-g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], k ?? preto, o); };
+g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, SOLO.test(n) ? BASE[n] : BASE[n].mirror('z').twins(), k ?? preto, o); };
 
 /* ---------- caixa superior: oca, com a janela de ejeção dentro da faixa escura da direita ---------- */
 const EF = 17.5; // eixo do ferrolho
@@ -49,7 +51,9 @@ const meiaS = [[14, -8], [17.2, -4.5], [17.2, 9], [15.6, 12], [14, 13.6], [14, 2
 let sup = g.bar(shape([...meiaS, ...meiaS.slice().reverse().map(([z, y]) => [-z, y])]), -186, 0, { b: 0.9 });
 sup = sup.subtract(g.bar(circle(11, 40), -184.5, -6, { y: EF }), g.box(-190, -20, 27, 32.6, 7), g.box(-66, -16, -12, 14, 23.4), g.box(-107, -55, 14, 25, 14, { z: 18, r: 1.4 }), g.box(-109, -53, 13.8, 25.6, 1.6, { z: 14.4, r: 1.8 }));
 g.part('Caixa superior', sup.bevel({ width: 0.5, segments: 1, angle: 40 }), g.hollow(preto, -186, -4, -8, 30, 13.2));
-g.part('Trilho superior', g.rail(-188, 172, 32.1, { base: 3 }), trilho);
+// em pedaços que se encostam no fundo de um vão do trilho: numa tira só, o comprimento dele mandaria no tamanho da textura da arma inteira
+const fatias = (m, L) => join([null, ...L].map((a, i, q) => { let p = m; if (i) p = p.cut({ normal: [1, 0, 0], offset: a, keep: 'above', cap: true }); if (i < q.length - 1) p = p.cut({ normal: [1, 0, 0], offset: q[i + 1], keep: 'below', cap: true }); return p; }));
+g.part('Trilho superior', fatias(g.rail(-188, 172, 32.1, { base: 3 }), [-90.26, -0.17, 89.92]), trilho);
 g.part('Transportador do ferrolho', [g.turn([[-124, 9.8], [-123, 10.6], [-52, 10.6], [-51, 9.8]], { y: EF, seg: 48, bore: 5.4 }).subtract(...Array.from({ length: 6 }, (_, i) => g.box(-112 + i * 3.2, -110.6 + i * 3.2, EF - 4, EF + 5, 3, { z: 10.8 })), g.box(-84, -66, EF - 2, EF + 4, 3, { z: 11, r: 1.4 })), ...[-78, -72].map((x) => g.turn([[0, 1.3], [0.9, 1.3], [1.2, 0.9]], { seg: 16 }).rotate(0, -90, 0).move(x, EF + 1, 9))], aco);
 g.part('Ferrolho', [g.turn([[-60, 5.2], [-43, 5.6], [-42.4, 7.4], [-36, 7.4]], { y: EF, seg: 40 }), ...[22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5].map((a) => g.box(-36, -30, 4, 8, 3.8, { r: 0.4 }).rotate(a, 0, 0).move(0, EF, 0))], aco);
 
@@ -69,7 +73,8 @@ g.part('Punho', [g.plate(deU([[1066, 234], [1064, 262], [1063, 287], [1081, 293]
 ], preto);
 
 /* ---------- cano, quebra-chamas e guarda-mão ---------- */
-g.part('Cano', g.barrel([[-2, 9], [230, 9], [232, 8.1], [335, 8.1]], 5.56), preto);
+// começa pouco antes da boca do guarda-mão: o resto ficaria escondido lá dentro, gastando textura
+g.part('Cano', g.barrel([[234, 8.1], [335, 8.1]], 5.56), preto);
 const boca = g.turn([[332, 11.4], [333.2, 12.4], [345, 12.4], [346.4, 11.2], [347.2, 10], [349.4, 10], [350, 11], [352, 11], [352.6, 9.8], [354, 9.8], [354.8, 11.8], [356, 12.6], [436, 12.6], [438, 11.4]], { bore: 4.4, seg: 64 })
   .subtract(g.turn([[372, 9], [440, 9]], { seg: 48 }), g.turn([[434.5, 9], [439, 11]], { seg: 48 }));
 const furo = (a, x0, x1, w) => g.box(x0, x1, 5, 15, w, { r: 1.6 }).rotate(a, 0, 0);
@@ -289,7 +294,7 @@ g.part('Chapas da caixa', par([
   chapa(deC, [[1030, 852], [1098, 858], [1180, 868], [1275, 880], [1262, 930], [1160, 900], [1090, 930], [1060, 900]], [[[1030, 852], [1150, 884], [1262, 930]]], 13.4),
 ]), grafite);
 // painel do gatilho com a marca gravada dos dois lados
-const marcado = [1, -1].reduce((m, l) => g.brand(m, deC([[888, 0]])[0][0], deC([[0, 762]])[0][1], 16 * l, 25, { model: 'ESMERALDA', cal: '5,56x45', serial: 'FB-26-031', fill: '#aeb6b2', depth: 4 }), grafite).res(2);
+const marcado = [1, -1].reduce((m, l) => g.brand(m, deC([[888, 0]])[0][0], deC([[0, 762]])[0][1], 16 * l, 25, { model: 'ESMERALDA', cal: '5,56x45', serial: 'FB-26-031', fill: '#aeb6b2', depth: 4 }), grafite).res(3);
 g.part('Painel do gatilho', par([chapa(deC, [[566, 768], [700, 716], [812, 700], [1010, 700], [1034, 744], [1042, 826], [990, 850], [770, 850], [752, 774], [690, 790]], [[[566, 768], [800, 730], [1000, 730]]], 14.8, { top: 0.9 })]), marcado);
 g.part('Chapas do guarda-mão', par([
   chapa(deC, [[36, 600], [128, 592], [192, 604], [192, 640], [36, 640]], [], 24, { sink: 3 }),
@@ -319,7 +324,7 @@ g.part('Presilha do punho', estica([[366.2, 0.8], [367.4, 0], [379.8, 0], [381.2
 
 /* ---------- alavanca de armar em T ---------- */
 g.part('Alavanca de armar', [
-  g.box(-190, -112, 29.4, 32.4, 6.4, { r: 0.4 }), g.box(-195, -186.6, 29.6, 36, 9, { r: 0.8 }),
+  g.box(-190, -112, 29.4, 32.4, 6.4, { r: 0.4 }), g.box(-195, -186.6, 31, 36, 9, { r: 0.8 }),
   extrudeShape(shape([[-198.6, -19], [-194, -20], [-187, -17.6], [-186.8, -7], [-187.2, 0], [-186.8, 7], [-187, 17.6], [-194, 20], [-198.6, 19], [-196, 8], [-195, 0], [-196, -8]]), 5.2, { axis: 'y', bevel: 1.1, bevelSegments: 1 }).move(0, 36.2, 0),
 ], preto);
 g.part('Trava da alavanca', extrudeShape(shape([[-200.4, -21.4], [-194.6, -22.6], [-188, -20.4], [-187.8, -12], [-193, -13.2], [-198.4, -15.4]]), 3.8, { axis: 'y', bevel: 0.8, bevelSegments: 1 }).move(0, 36.2, 0), preto);
@@ -328,11 +333,12 @@ g.part('Trava da alavanca', extrudeShape(shape([[-200.4, -21.4], [-194.6, -22.6]
 const PS0 = deC([[1104, 777]])[0], PR = deC([[1166, 716]])[0], naLat = (m, x, y, z) => m.rotate(0, -90, 0).move(x, y, z);
 g.part('Base do seletor', par([placa(deC, [[1046, 790], [1058, 762], [1082, 752], [1214, 756], [1246, 774], [1240, 802], [1216, 820], [1082, 822], [1056, 812]], [], 14.6, { wall: 1.6, sink: 3, step: 0 })]), preto);
 g.part('Braço do seletor', par([placa(deC, [[1150, 766], [1172, 759], [1226, 770], [1232, 782], [1220, 794], [1170, 796], [1150, 790]], [[[1150, 778], [1232, 782]]], 15.8, { rise: 0.4, wall: 1, sink: 1, top: 1.4 })]), preto);
-g.part('Seletor', [cylinder(3.4, 30, { segments: 24 }).rotate(90, 0, 0).move(PS0[0], PS0[1], 0), ...par([placa(deC, [[1062, 777], [1069, 762], [1092, 756], [1116, 756], [1139, 762], [1146, 777], [1139, 792], [1116, 798], [1092, 798], [1069, 792]], [[[1072, 777], [1136, 777]]], 16, { rise: 0.35, wall: 1.4, sink: 1, top: 1.6 })])], preto);
-g.part('Esmeralda do seletor', par([placa(deC, [[1072, 777], [1080, 767], [1128, 767], [1136, 777], [1128, 787], [1080, 787]], [[[1080, 777], [1128, 777]]], 18, { rise: 0.5, wall: 0.5, sink: 1.4 })]), verde);
-g.part('Retém do ferrolho', [vira(placa(deC, [[1022, 750], [1040, 728], [1090, 716], [1150, 700], [1174, 704], [1170, 730], [1152, 750], [1120, 744], [1060, 742]], [[[1022, 750], [1100, 726], [1174, 704]]], 14.8, { rise: 0.6, wall: 1.6, sink: 4, top: 2.4 }), -1)], preto);
+// a chave gira por cima do botão do carregador e do retém do ferrolho, sem raspar
+g.part('Seletor', [cylinder(3.4, 36, { segments: 24 }).rotate(90, 0, 0).move(PS0[0], PS0[1], 0), ...par([placa(deC, [[1062, 777], [1069, 762], [1092, 756], [1116, 756], [1139, 762], [1146, 777], [1139, 792], [1116, 798], [1092, 798], [1069, 792]], [[[1072, 777], [1136, 777]]], 18, { rise: 0.35, wall: 1.4, sink: 1, top: 1.6 })])], preto);
+g.part('Esmeralda do seletor', par([placa(deC, [[1072, 777], [1080, 767], [1128, 767], [1136, 777], [1128, 787], [1080, 787]], [[[1080, 777], [1128, 777]]], 20, { rise: 0.5, wall: 0.5, sink: 1.4 })]), verde);
+g.part('Retém do ferrolho', [vira(placa(deC, [[1022, 750], [1040, 728], [1090, 716], [1150, 700], [1174, 704], [1170, 730], [1152, 750], [1120, 744], [1060, 742]], [[[1022, 750], [1100, 726], [1174, 704]]], 14.8, { rise: 0.5, wall: 1.2, sink: 4, top: 1.9 }), -1)], preto);
 const bot = deC([[1096, 722]])[0];
-g.part('Botão do carregador', [g.turn([[-8, 4.4], [0, 4.4], [2.2, 4.4], [2.8, 3.7]], { seg: 40 }).rotate(0, -90, 0).move(bot[0], bot[1], 14.6)], g.grip(preto, 'bars', [[bot[0] - 5, bot[1] - 5], [bot[0] + 5, bot[1] - 5], [bot[0] + 5, bot[1] + 5], [bot[0] - 5, bot[1] + 5]], { pitch: 1.4, border: false, side: 1 }));
+g.part('Botão do carregador', [g.turn([[-8, 4.4], [0, 4.4], [2.2, 4.4], [2.8, 3.7]], { seg: 40 }).rotate(0, -90, 0).move(bot[0], bot[1], 14)], g.grip(preto, 'bars', [[bot[0] - 5, bot[1] - 5], [bot[0] + 5, bot[1] - 5], [bot[0] + 5, bot[1] + 5], [bot[0] - 5, bot[1] + 5]], { pitch: 1.4, border: false, side: 1 }));
 g.part('Barra do retém', vira(placa(deC, [[1042, 742], [1160, 742], [1160, 752], [1042, 752]], [], 14.6, { wall: 0.8, sink: 2 }), -1), preto);
 const pinoV = deC([[945, 806]])[0];
 g.part('Aro do pino', par([g.turn([[-1, 3.3], [0.6, 3.3], [1, 2.8]], { seg: 32, bore: 2 }).rotate(0, -90, 0).move(pinoV[0], pinoV[1], 15.4)]), preto);
@@ -420,7 +426,7 @@ g.clips({
   mag: { joint: 'eixo_carregador', out: [{ x: 4.8, y: -29.4, rz: 8.5 }, { x: 18.1, y: -67.3, rz: 20 }, { x: 4, y: -240, rz: 6 }, { x: -18, y: -430, rz: -9 }], seat: { x: 0.7, y: -6, rz: 1.7 } },
   bolt: { joint: 'eixo_ferrolho', travel: 60, over: 4, lock: true, label: 'Puxar a alavanca de armar', hand: { eixo_alavanca: { x: -60 }, eixo_trava_alavanca: { ry: -12 } }, held: { eixo_retem_ferrolho: { rx: -9 } } },
   trigger: { joint: 'eixo_gatilho', pull: { rz: -14 } },
-  latch: { joint: 'eixo_retem', press: { z: -2.6 } },
+  latch: { joint: 'eixo_retem', press: { z: -2.2 } },
   select: { joint: 'eixo_seletor', fire: { rz: 45 }, auto: { rz: 90 }, stops: [{ rz: 45 }, { rz: 90 }] },
   shell: { joint: 'eixo_capsula', at: { x: -81, y: 19.5, z: 14 }, speed: [-0.5, 1.5, 3] },
   rate: 800, auto: true, kick: 0.8, tilt: { rx: 34, rz: 8 },

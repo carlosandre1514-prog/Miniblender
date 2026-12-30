@@ -626,6 +626,8 @@ async function monta() {
   const QE = new THREE.Quaternion(),
     QC = new THREE.Quaternion(),
     QM = new THREE.Quaternion(),
+    MV = new THREE.Matrix4(),
+    VM = new THREE.Vector3(),
     QT = new THREE.Quaternion(),
     EU = new THREE.Euler(),
     EY = new THREE.Vector3(0, 1, 0),
@@ -727,8 +729,12 @@ async function monta() {
       const vista = M2.multiplyMatrices(mesa.matrix, meio.matrix),
         olhoEm = V.copy(SOQUETE).add(rosto).applyMatrix4(vista);
       cam.position.lerp(olhoEm, m);
+      // no caminho ela olha para o vidro, e a arma não sai da tela; só no fim se alinha com o cano
+      cam.up.set(0, 1, 0).transformDirection(vista);
+      MV.lookAt(cam.position, VM.copy(SOQUETE).applyMatrix4(vista), cam.up);
+      cam.quaternion.slerp(QT.setFromRotationMatrix(MV), suave(m * 1.9));
       QT.setFromRotationMatrix(vista).multiply(ATRAS);
-      cam.quaternion.slerp(QT, m);
+      cam.quaternion.slerp(QT, suave((m - 0.5) * 2));
       cam.rotateX(Math.max(0, mola.s) * 0.22 * m);
       cam.rotateY(-mola.y * 0.2 * m);
     }

@@ -18,6 +18,7 @@ export interface UnwrapOpts {
   /** lado da grade de encaixe; pad é sempre em 1/1024 da textura */ grid?: number;
   /** arestas que uma ilha pode atravessar mesmo sendo vivas */ ease?: Uint8Array;
   /** aceita tiras estreitas e peças pequenas com coordenadas de construção */ thin?: boolean;
+  /** parte a ilha comprida demais para o quadrado que a área da peça pede: sozinha, ela mandaria no tamanho de todas */ fit?: boolean;
   /** não tolera nenhuma dobra nem sobreposição: corta a ilha até ficar limpa */ strict?: boolean;
 }
 
@@ -832,6 +833,31 @@ export function unwrap(m: Mesh, o: UnwrapOpts = {}): { mesh: Mesh; info: UVInfo 
       const a = far(c, F[0]),
         b = far(c, a);
       if (a !== b) {
+        split(c, a, b);
+        continue;
+      }
+    }
+    if (o.fit && F.length > 1 && Math.max(W, Hh) > 1.35 * w * Math.sqrt(totA)) {
+      // só vale se as faces deixarem: uma faixa feita de faces compridas continuaria do mesmo tamanho
+      const ax = W > Hh ? 0 : 1;
+      let a = F[0],
+        b = F[0],
+        lo = Infinity,
+        hi = -Infinity,
+        long = 0;
+      for (const f of F) {
+        let p = Infinity,
+          q = -Infinity;
+        for (let k = S[f]; k < S[f + 1]; k++) {
+          const x = uv[2 * k + ax];
+          if (x < p) p = x;
+          if (x > q) q = x;
+        }
+        long = Math.max(long, q - p);
+        if (p + q < lo) ((lo = p + q), (a = f));
+        if (p + q > hi) ((hi = p + q), (b = f));
+      }
+      if (a !== b && long < 0.7 * Math.max(W, Hh)) {
         split(c, a, b);
         continue;
       }

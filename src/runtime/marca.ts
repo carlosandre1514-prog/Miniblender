@@ -80,7 +80,8 @@ export function brandShape(o: BrandText = {}): Shape {
   const look = o.look ?? 'placa',
     put = (l: V2[][], k: number, x: number, y: number) => l.map((p) => p.map((q) => [q[0] * k + x, q[1] * k + y] as V2)),
     txt = (s: string, size: number, x: number, y: number, font: 'sans' | 'display' | 'mono' = 'sans', spacing = 0): [V2[][], number] => {
-      const t = textShape(s, { font, size, spacing, align: 'left' }),
+      // sem centrar: o y de cada linha é a linha de base, e o acento de uma não empurra a outra
+      const t = textShape(s, { font, size, spacing, align: 'left', center: false }),
         b = t.bounds() as any;
       return [put(t.loops, 1, x - b.min[0], y), b.max[0] - b.min[0]];
     };

@@ -377,6 +377,7 @@ export async function gameScene(
               { ...q, index: Uint32Array.from(q.index.reduce<number[]>((l, I) => (I.forEach((x) => l.push(x)), l), [])) },
               T,
               light.error,
+              a.src.geo.twin,
             )
           : null,
         p = readTextures(v, { tex: T, src: a.src }, size[i], true, n),

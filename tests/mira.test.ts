@@ -82,6 +82,21 @@ describe('mira declarada na receita', () => {
     expect(r.optica).toMatchObject({ tipo: 'holo', some: ['Vidro'] });
     await expect(execute({ code: corpo('Lente'), params: {} }, () => {})).rejects.toThrow(/Lente/);
   }, 60000);
+  test('o retículo é luz e pode boiar dentro do vidro; outra peça solta continua sendo avisada', async () => {
+    const solta = async (some: string) => {
+      const r = await execute(
+        {
+          code: `const g = gun('Teste', {}); g.part('Corpo', g.box(-80, 40, -40, 20, 30)); g.part('Retículo', g.box(-1, 1, 60, 62, 2)); g.part('Lasca', g.box(20, 22, 60, 62, 2));
+          g.optic('holo', { y: 61, eye: 100, glass: { x: -10, edge: [[-9, 50], [9, 50], [9, 72], [-9, 72]] }, hide: ['${some}'] });`,
+          params: {},
+        },
+        () => {},
+      );
+      return r.report.filter((p) => p.warn.some((w) => w.startsWith('solta no ar'))).map((p) => p.id);
+    };
+    expect(await solta('Retículo')).toEqual(['Lasca']);
+    expect(await solta('Lasca')).toEqual(['Retículo']);
+  }, 60000);
 });
 
 describe('luz própria na folha de textura', () => {

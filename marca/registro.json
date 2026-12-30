@@ -249,7 +249,15 @@
       "receita": "recipes/armas/m4a1esmeralda.js",
       "registrada": "2026-12-30",
       "mudou": "2026-12-30",
-      "receita_sha256": "3b7ebe45f7b8d8175dd61d96286e1439aa2ada9c7a3ca8d499b021138c1e2ebc"
+      "receita_sha256": "64647234631f5a0324855afa54b520dffce9391f25d2c03cd99082249196b630"
+    },
+    {
+      "serie": "FB-26-032",
+      "nome": "M4A1 Dragão",
+      "receita": "recipes/armas/m4a1dragao.js",
+      "registrada": "2026-12-30",
+      "mudou": "2026-12-30",
+      "receita_sha256": "93e1e731a193298178891f0fcc91fd1eb158f2bf297bfee2a8c46bbec9a28593"
     }
   ]
 }

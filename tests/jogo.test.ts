@@ -77,13 +77,20 @@ describe('malha leve', () => {
         uv: Float32Array.from(rows.flatMap((_, i) => [i / 4, 0, i / 4, 1])),
         index: [Uint32Array.from([0, 1, 2].flatMap((i) => [2 * i, 2 * i + 2, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 1]))],
       },
-      { shape, index } = renormal(s, s.index),
+      // a malha leve corta cada face pela outra diagonal: nenhum triângulo dela existe na detalhada
+      outra = [Uint32Array.from([0, 1, 2].flatMap((i) => [2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 2, 2 * i + 3, 2 * i + 1]))],
+      { shape, index } = renormal(s, outra),
       dir = (i: number) => [...shape.normal.subarray(3 * index[0][i], 3 * index[0][i] + 3)];
     // tampo: quase reto em todos os cantos, porque ele pesa cem vezes mais que o chanfro
     for (const i of [0, 1, 2, 3, 4, 5]) expect(dir(i)[2]).toBeGreaterThan(0.999);
     // lateral: idem, na outra direção; entre as duas há 90°, então nenhuma puxa a outra
     for (const i of [12, 13, 14, 15, 16, 17]) expect(dir(i)[0]).toBeGreaterThan(0.999);
     for (let i = 0; i < shape.normal.length; i += 3) expect(Math.hypot(...shape.normal.subarray(i, i + 3))).toBeCloseTo(1, 5);
+    // o triângulo que chegou inteiro da malha detalhada guarda a direção de lá, sem deixar trabalho para o mapa normal
+    const igual = renormal(s, s.index);
+    igual.index[0].forEach((v, i) => {
+      for (let k = 0; k < 3; k++) expect(igual.shape.normal[3 * v + k]).toBeCloseTo(s.normal[3 * s.index[0][i] + k], 6);
+    });
     // cilindro de 12 lados continua redondo: a direção em cada ponto é a do raio
     const cil: number[] = [],
       I: number[] = [];

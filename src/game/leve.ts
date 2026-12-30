@@ -476,7 +476,13 @@ export function sew(s: Shape, light: Uint32Array[]): { shape: Shape; index: Uint
 /**
  * Direções novas para uma peça rígida já reduzida: cada canto soma os triângulos em volta pelo tamanho, sem passar de uma quina
  * (crease, em graus). As faces grandes voltam a ser lisas, e o mapa normal só precisa corrigir o que a malha perdeu.
+ * Onde a peça detalhada tem quina viva (faceta de pedra, borda de lâmina) e o triângulo segue uma das faces dela, a quina fica: a
+ * luz vira ali na aresta mesmo, sem o degrau de pontos que a textura deixaria. E o triângulo que veio inteiro da peça detalhada
+ * guarda as direções que já tinha: não há nada para o mapa normal corrigir.
  */
+/** duas direções a mais de 3° no mesmo ponto fazem uma quina */
+const HARD = Math.cos(Math.PI / 60),
+  /** e o triângulo é daquela face quando a direção dele fica a menos de 4° */ SAME = Math.cos(Math.PI / 45);
 export function renormal(s: Shape, light: Uint32Array[], crease = 50): { shape: Shape; index: Uint32Array[] } {
   const P = s.position,
     W = welded(P),
@@ -505,6 +511,41 @@ export function renormal(s: Shape, light: Uint32Array[], crease = 50): { shape: 
         else seat.set(w, [3 * t + k]);
       }
     }
+  // triângulos da peça detalhada, para reconhecer os que chegaram inteiros até aqui: do menor ponto, os outros dois
+  const rest = new Map<number, number[]>(),
+    turn = (a: number, b: number, c: number) => (a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b]),
+    whole = (a: number, b: number, c: number) => {
+      const [m, p, q] = turn(a, b, c),
+        L = rest.get(m) ?? [];
+      for (let i = 0; i < L.length; i += 2) if (L[i] === p && L[i + 1] === q) return true;
+      return false;
+    };
+  for (const X of s.index)
+    for (let i = 0; i < X.length; i += 3) {
+      const [m, p, q] = turn(X[i], X[i + 1], X[i + 2]),
+        L = rest.get(m);
+      if (L) L.push(p, q);
+      else rest.set(m, [p, q]);
+    }
+  // direções que a peça detalhada tem em cada lugar; mais de uma quer dizer quina
+  const edge = new Map<number, number[]>();
+  for (const X of s.index)
+    for (const v of X) {
+      const w = W[v];
+      if (!seat.has(w)) continue;
+      const L = edge.get(w);
+      if (!L) edge.set(w, [v]);
+      else if (
+        L.length < 12 &&
+        !L.includes(v) &&
+        L.every(
+          (q) =>
+            s.normal[3 * q] * s.normal[3 * v] + s.normal[3 * q + 1] * s.normal[3 * v + 1] + s.normal[3 * q + 2] * s.normal[3 * v + 2] <
+            HARD,
+        )
+      )
+        L.push(v);
+    }
   const lim = Math.cos((crease * Math.PI) / 180),
     from: number[] = [],
     N: number[] = [],
@@ -512,16 +553,25 @@ export function renormal(s: Shape, light: Uint32Array[], crease = 50): { shape: 
   t = 0;
   const index = light.map((X) => {
     const out = new Uint32Array(X.length);
-    for (let i = 0; i < X.length; i += 3, t++)
+    for (let i = 0; i < X.length; i += 3, t++) {
+      const same = whole(X[i], X[i + 1], X[i + 2]);
       for (let k = 0; k < 3; k++) {
         const v = X[i + k],
-          own = K[3 * t] > 0,
-          // triângulo fino demais segue a direção que o ponto tinha na malha detalhada
-          r = own ? F.subarray(3 * t, 3 * t + 3) : s.normal.subarray(3 * v, 3 * v + 3);
+          own = K[3 * t] > 0 && !same,
+          // triângulo inteiro, ou fino demais, segue a direção que o ponto tinha na malha detalhada
+          r = own ? F.subarray(3 * t, 3 * t + 3) : s.normal.subarray(3 * v, 3 * v + 3),
+          E = edge.get(W[v]) ?? [];
         let x = 0,
           y = 0,
-          z = 0;
-        for (const q of seat.get(W[v]) ?? []) {
+          z = 0,
+          near = SAME;
+        if (own && E.length > 1)
+          for (const q of E) {
+            const N = s.normal.subarray(3 * q, 3 * q + 3),
+              d = N[0] * r[0] + N[1] * r[1] + N[2] * r[2];
+            if (d > near) ((near = d), ([x, y, z] = N));
+          }
+        for (const q of same || near > SAME ? [] : (seat.get(W[v]) ?? [])) {
           const u = 3 * Math.floor(q / 3);
           if (F[u] * r[0] + F[u + 1] * r[1] + F[u + 2] * r[2] < lim) continue;
           x += F[u] * K[q];
@@ -539,6 +589,7 @@ export function renormal(s: Shape, light: Uint32Array[], crease = 50): { shape: 
         }
         out[i + k] = j;
       }
+    }
     return out;
   });
   const take = <A extends Float32Array | Uint16Array>(a: A, w: number): A => {

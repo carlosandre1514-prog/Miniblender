@@ -152,6 +152,7 @@ Arestas: (e)=>bool com e.x e.y e.z e.dx e.dy e.dz (direção) e.angle e.length e
 .loopCut(arestas, {cuts, at}) · .cut({normal, point, keep:'above'|'below'|'both', cap}) · .poke(faces,h) · .bridge(a,b) · .fillHoles()
 .subdivide(n,{simple}) Catmull-Clark; segure formas com .sharpen(arestas) ou laços de apoio · .solidify(espessura,{offset}) offset 1 cresce para fora, -1 para dentro, 0 centrado
 .mirror('x') completa a metade positiva; {keep:false} devolve só a cópia refletida · .array(n,[dx,dy,dz]) · .radial(n,{axis:'y',angle}) · .join(b)
+.mirror('z').twins() em peça igual dos dois lados: um lado usa a mesma área de textura do outro e tudo sai cerca de 35% mais nítido na exportação. Não use onde há texto, marca ou um lado diferente
 .warp((v)=>[x,y,z]) livre · .displace((v)=>altura, verts) pela normal · .soft({at,radius,move,scale,rotate,inflate,falloff,mirror}) puxão suave tipo escultura
 .bend(graus,{along,toward}) .twist(graus) .taper((t)=>escala) .spherify(t) .lattice([a,b,c],fn) .relax(iterações,{strength,sel})
 .carve(curva,{width,depth,profile:'round'|'v'|'flat'|'ridge',mirror}) sulco que segue a curva; depth negativo levanta. Precisa de malha densa

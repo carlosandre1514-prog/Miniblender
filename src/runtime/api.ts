@@ -935,9 +935,11 @@ export function inspect(run: Run, deep: boolean): Report[] {
         q.push(j);
       }
   // língua, olho e fivela presos a um osso acompanham o corpo mesmo com uma folga pequena
-  const bones = new Set(L.flatMap((p) => p.rig?.joints ?? []));
+  const bones = new Set(L.flatMap((p) => p.rig?.joints ?? [])),
+    // retículo de mira é luz: boia dentro do vidro
+    luz = new Set(run.optica?.some);
   L.forEach((p, i) => {
-    if (seen.has(i)) return;
+    if (seen.has(i) || luz.has(p.name)) return;
     let d = Infinity,
       k = -1;
     for (let j = 0; j < L.length; j++)

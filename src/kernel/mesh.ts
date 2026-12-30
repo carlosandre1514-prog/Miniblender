@@ -263,6 +263,8 @@ export class Mesh {
   stRaw = false;
   /** uv já é um atlas pronto (fios); o valor é o lado de textura que basta */
   uvKeep = 0;
+  /** as cascas que são espelho uma da outra em z dividem a mesma área da textura */
+  twin = false;
   /** ângulo (graus) acima do qual a aresta fica viva no sombreamento */
   smooth = 40;
   /** faces criadas pela última operação (topo, lados…) */
@@ -321,6 +323,7 @@ export class Mesh {
     m.crease = over.crease !== undefined ? over.crease : this.crease;
     m.smooth = over.smooth ?? this.smooth;
     m.stRaw = this.stRaw;
+    m.twin = this.twin;
     m.uvKeep = over.C || over.S || over.uv ? 0 : this.uvKeep;
     m.last = over.last ?? {};
     if (!over.S && !over.C) m._t = this._t && Object.assign(Object.create(Topo.prototype), this._t, { m });
@@ -607,6 +610,12 @@ export class Mesh {
     for (const f of this.selFaces(sel)) G[f] = g;
     return this.share({ G, groups, last: this.last });
   }
+  /** as cascas que são espelho uma da outra (z ↔ −z) passam a dividir a mesma área da textura: mais nitidez na mesma folha */
+  twins(on = true): Mesh {
+    const m = this.share({ last: this.last });
+    m.twin = on;
+    return m;
+  }
   /** atributo por vértice: size 1 (máscara) ou 3 (cor linear) */
   attr(name: string, size: number, fn: (v: VertInfo, old: number[]) => number | ArrayLike<number>): Mesh {
     const n = this.nV,
@@ -794,6 +803,7 @@ export class Builder {
     m.groups = this.groups;
     m.smooth = this.smooth;
     m.stRaw = !!this.src?.stRaw;
+    m.twin = !!this.src?.twin;
     m.uv = this.uv ? this.uv.out() : null;
     m.st = this.st ? this.st.out() : null;
     for (const k in this.at) m.attrs[k] = { size: this.at[k].size, data: this.at[k].d.out() };

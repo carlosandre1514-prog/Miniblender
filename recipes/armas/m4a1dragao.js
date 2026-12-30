@@ -1,5 +1,5 @@
 // M4A1 "Dragão": cabeça de dragão prateada, garras, ouro e cristais que vão do roxo ao azul sobre uma M4A1 negra com mira holográfica, feita a partir da ficha enviada pelo usuário.
-// 847 mm de comprimento. Milímetros, x = 0 na frente da caixa superior, y = 0 no eixo do cano.
+// 845 mm de comprimento. Milímetros, x = 0 na frente da caixa superior, y = 0 no eixo do cano.
 const g = gun('M4A1 Dragão', { finish: 'Anodizado', stock: 'Preto', wear: 0 });
 const brilho = param('brilho', 1, { min: 0, max: 3, label: 'Brilho dos cristais' });
 
@@ -24,15 +24,15 @@ const fosco = negro('#1a1a1e', 0.5, 0.45, '#74747e', 0.5).res(0.5).name('Negro f
 const zonasGLSL = (Z, w = 0.13, k = 1) => Z.map(([L, cor]) => { const G = D(L), n = G.length, c = srgb(cor).map((q) => (q ** 2.2).toFixed(4));
   return `{const vec2 Q[${n}]=vec2[](${G.map(([x, y]) => `vec2(${x.toFixed(3)},${y.toFixed(3)})`).join(',')}); vec2 z=P.xy*1000.0; float d=1e9, f=-1.0; for(int i=0,j=${n - 1};i<${n};j=i,i++){ vec2 e=Q[j]-Q[i], q=z-Q[i], b=q-e*clamp(dot(q,e)/dot(e,e),0.0,1.0); d=min(d,dot(b,b)); bvec3 h=bvec3(z.y>=Q[i].y,z.y<Q[j].y,e.x*q.y>e.y*q.x); if(all(h)||all(not(h))) f=-f; } vc=mix(vc,vec3(${c}),smoothstep(-${w.toFixed(3)},${w.toFixed(3)},f*sqrt(d))${k < 1 ? `*${k}` : ''});}`; }).join('\n  ');
 // lâmina lapidada: cada faceta num tom, mais clara para cima, com o fio claro da lapidação. A cor vem da malha; com a marca duo, a faceta virada para cima é prata e a de baixo fica com a cor da malha.
-// prata: acetinada, sombra lilás. Ouro: âmbar na sombra, laranja de lado e pêssego virado para a luz. Cor viva: escurece pouco. Por baixo, um rebatido fraco guardado na luz própria: a face virada para o chão mostra a cor dela, como na ficha, em vez de sumir no preto
+// prata: acetinada, sombra lilás. Ouro: âmbar na sombra, laranja de lado e pêssego virado para a luz. Cor viva: escurece pouco. Por baixo, um rebatido fraco guardado na luz própria: a face virada para o chão mostra a cor dela, como na ficha, em vez de sumir no preto. No ouro o rebatido é âmbar e pega também a face de lado
 const lapidado = (Z = []) => mat({ color: '#ffffff', rough: 0.27, metal: 0.85 }).glsl(
   `${FIO} float a=fbm(P*32.0,3), e=tem*max(line(lr*0.001,0.00019),0.9*line(le*0.001,0.00017))*step(-0.05,le), cima=smoothstep(-0.03,0.03,N.y-0.02);
   vec3 vc=VC; ${zonasGLSL(Z)}
   vec3 c=mix(vc,vec3(0.86,0.85,0.95),step(0.5,attr('duo'))*cima); float mx=max(c.r,max(c.g,c.b)), viva=smoothstep(0.30,0.62,(mx-min(c.r,min(c.g,c.b)))/max(mx,0.001)), au=smoothstep(0.10,0.34,c.r-c.b), k=smoothstep(0.24,0.88,lad); c*=mix(mix(vec3(0.95,0.95,1.05),vec3(1.0),viva),vec3(1.0,0.76,0.72),au);
   vec3 tom=mix(mix(vec3(0.40,0.37,0.55),vec3(0.62,0.58,0.76),viva),vec3(0.34,0.24,0.17),au); tom=mix(tom,vec3(1.0),k);
-  s.color=c*tom*(0.94+0.09*fc)*(1.0+0.025*a)+au*mx*smoothstep(0.76,0.97,lad)*vec3(0.0,0.10,0.07); s.color*=mix(1.0,0.86,(1.0-t)*tem*smoothstep(1.0,5.0,w)); float cl=max(s.color.r,max(s.color.g,s.color.b)); s.color*=mix(pow(cl,0.25),0.85*pow(cl,2.2),au);
+  s.color=c*tom*(0.94+0.09*fc)*(1.0+0.025*a)+au*mx*smoothstep(0.76,0.97,lad)*vec3(0.0,0.10,0.07); s.color*=mix(1.0,0.86,(1.0-t)*tem*smoothstep(1.0,5.0,w)); float cl=max(s.color.r,max(s.color.g,s.color.b)); s.color*=mix(vec3(pow(cl,0.25)),vec3(1.0,0.832,0.60)*0.84*pow(cl,2.52),au);
   s.metal=mix(0.85,0.95,au); s.rough=sat(mix(0.26,0.21,au)+0.02*a+0.07*(fc-0.5)); s.color=mix(s.color,mix(vec3(1.0),vec3(1.0,0.86,0.60),au),0.8*e); s.rough=mix(s.rough,0.2,e);
-  s.emit=c*mix(mix(vec3(0.13,0.12,0.17),vec3(0.24),viva),vec3(0.09,0.06,0.03),au)*smoothstep(0.25,-0.55,N.y)*mix(0.35,1.0,AO)*(0.28+0.5*e);`, {}, { label: 'Metal lapidado' })
+  s.emit=c*mix(mix(vec3(0.13,0.12,0.17),vec3(0.24),viva)*smoothstep(0.25,-0.55,N.y),vec3(1.006,0.738,0.201)*(0.7+0.6*fc)*smoothstep(0.7,-0.6,N.y),au)*mix(0.35,1.0,AO)*(0.28+mix(0.5,0.14,au)*e);`, {}, { label: 'Metal lapidado' })
   .layer('cavitycolor', { color: '#0c0a10', amount: 0.25 }).res(1.45);
 const prata = lapidado().name('Prata'), ouro = lapidado().name('Ouro');
 const aco = g.steel('#8b8f96', 0.26);
@@ -46,20 +46,26 @@ const cristal = {}, FACES = {}, pedra = (m, faces = []) => { const ids = [...new
   return mat({ color: '#ffffff' }).glsl(`const vec2 PT[${n}]=vec2[](${T.map(([x, y]) => `vec2(${x.toFixed(2)},${y.toFixed(2)})`).join(',')}); const vec3 CT[${n}]=vec3[](${T.map(([, , c]) => `vec3(${c.map((q) => q.toFixed(3)).join(',')})`).join(',')});
   int k=int(attr('tom')+0.5), a=0, b=${n}; float g=0.05, soma=0.0; ${faixa} vec3 c=vec3(0.0); for(int i=a;i<b;i++){ vec2 d=P.xy*1000.0-PT[i]; float q=dot(d,d), w=exp(-q*g)+1e-5/(q+1.0); c+=w*CT[i]; soma+=w; } vec3 vc=c/soma; ${zonasGLSL(faces, 0.12, 0.82)}
   float hi=max(vc.r,max(vc.g,vc.b)), lo=min(vc.r,min(vc.g,vc.b)); VC=hi*pow(max(vc/max(hi,1e-4),vec3(1e-4)),mix(vec3(1.6),vec3(0.84),(vc-lo)/max(hi-lo,1e-4)));`, {}, { label: 'Tons da ficha' })
-    .layer('jewel', { mesh: 1, size: 0.011, glow: brilho * 1.5, edge: 0.6, fill: 1.15 }).phys({ gem: 0.27, ior: 1.58, clearcoat: 0.18, clearcoatRoughness: 0.12, specularIntensity: 0.15 }).res(1.6).name('Cristal'); };
+    .layer('jewel', { mesh: 1, size: 0.011, glow: brilho * 1.5, edge: 0.6, fill: 1.2 }).phys({ gem: 0.27, ior: 1.58, clearcoat: 0.18, clearcoatRoughness: 0.12, specularIntensity: 0.15 }).res(1.6).name('Cristal'); };
 const BRANCO = '#eeecf6', DOURO = '#ffb21c', branca = (m) => m.color(() => BRANCO), dourada = (m) => m.color(() => DOURO);
 /** prata em cima e a cor dada por baixo de cada aresta */
 const duo = (m, A) => (typeof A === 'string' ? m.color(() => A) : pinta(m, A)).attr('duo', 1, () => 1);
+// os dois lados iguais dividem a mesma área da textura, que assim fica mais nítida; ficam de fora as peças com um lado diferente do outro, a que tem a marca escrita, o trilho (visto de cima ao mirar) e os vidros
+const SOLO = /^(Caixa superior|Painel do gatilho|Trilho|Transportador|Ferrolho|Painéis claros|Lâminas da caixa|Traseira da mira|Fios da traseira|Rasgo da traseira|Ouro da traseira|Retém|Ouro do retém|Alça direita|Ouro da alça|Botão|Barra do retém|Trava|Estojos|Vidro|Retículo)/;
 const BASE = {}, posta = g.part.bind(g);
-g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, BASE[n], k === cristal ? pedra(BASE[n], FACES[n]) : (k ?? preto), o); };
+g.part = (n, m, k, o) => { BASE[n] = Array.isArray(m) ? join(m) : m; return posta(n, SOLO.test(n) ? BASE[n] : BASE[n].mirror('z').twins(), k === cristal ? pedra(BASE[n], FACES[n]) : (k ?? preto), o); };
 
 /* ---------- caixa superior: oca, com a janela de ejeção dentro da faixa escura da direita ---------- */
 const EF = 17.5; // eixo do ferrolho
 const meiaS = [[14, -8], [17.2, -4.5], [17.2, 9], [15.6, 12], [14, 13.6], [14, 24.8], [16.6, 27], [16.6, 29], [12.4, 32], [8.4, 33]];
 let sup = g.bar(shape([...meiaS, ...meiaS.slice().reverse().map(([z, y]) => [-z, y])]), -186, 0, { b: 0.9 });
 sup = sup.subtract(g.bar(circle(11, 40), -184.5, -6, { y: EF }), g.box(-190, -20, 27, 32.6, 7), g.box(-66, -16, -12, 14, 23.4), g.box(-107, -55, 14, 25, 14, { z: 18, r: 1.4 }), g.box(-109, -53, 13.8, 25.6, 1.6, { z: 14.4, r: 1.8 }));
-g.part('Caixa superior', sup.bevel({ width: 0.5, segments: 1, angle: 40 }), g.hollow(preto, -186, -4, -8, 30, 13.2));
-g.part('Trilho superior', g.rail(-150, 30, 32.1, { base: 3 }), trilho);
+// a quina de cima fica na sombra do trilho, como na ficha
+const pretoS = negro('#37373d', 0.31, 0.78, '#b9b9c6', 0.8).glsl('s.color*=mix(1.0,0.6,smoothstep(0.45,0.8,N.y));', {}, { label: 'Topo na sombra' }).name('Negro acetinado');
+g.part('Caixa superior', sup.bevel({ width: 0.5, segments: 1, angle: 40 }), g.hollow(pretoS, -186, -4, -8, 30, 13.2));
+// em pedaços que se encostam no fundo de um vão do trilho: numa tira só, o comprimento dele mandaria no tamanho da textura da arma inteira
+const fatias = (m, L) => join([null, ...L].map((a, i, q) => { let p = m; if (i) p = p.cut({ normal: [1, 0, 0], offset: a, keep: 'above', cap: true }); if (i < q.length - 1) p = p.cut({ normal: [1, 0, 0], offset: q[i + 1], keep: 'below', cap: true }); return p; }));
+g.part('Trilho superior', fatias(g.rail(-150, 30, 32.1, { base: 3 }), [-52.26]), trilho);
 g.part('Transportador do ferrolho', [g.turn([[-124, 9.8], [-123, 10.6], [-52, 10.6], [-51, 9.8]], { y: EF, seg: 48, bore: 5.4 }).subtract(...Array.from({ length: 6 }, (_, i) => g.box(-112 + i * 3.2, -110.6 + i * 3.2, EF - 4, EF + 5, 3, { z: 10.8 })), g.box(-84, -66, EF - 2, EF + 4, 3, { z: 11, r: 1.4 })), ...[-78, -72].map((x) => g.turn([[0, 1.3], [0.9, 1.3], [1.2, 0.9]], { seg: 16 }).rotate(0, -90, 0).move(x, EF + 1, 9))], aco);
 g.part('Ferrolho', [g.turn([[-60, 5.2], [-43, 5.6], [-42.4, 7.4], [-36, 7.4]], { y: EF, seg: 40 }), ...[22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5].map((a) => g.box(-36, -30, 4, 8, 3.8, { r: 0.4 }).rotate(a, 0, 0).move(0, EF, 0))], aco);
 
@@ -75,7 +81,8 @@ g.part('Guarda-mato', g.plate(shape(D([[955, 222], [955, 262], [968, 270], [983,
 g.part('Gatilho', g.plate(smooth2(D([[1012, 218], [1014, 226], [1020, 233], [1023.6, 241], [1024, 249], [1021, 257], [1014.6, 264.6], [1019, 264.6], [1026.6, 257], [1031.6, 247], [1031.6, 238], [1029, 229], [1030, 218]]), 3), 6.4, { b: 1.4, seg: 2 }).color(() => DOURO), ouro);
 
 /* ---------- cano e guarda-mão ---------- */
-g.part('Cano', g.barrel([[-2, 9], [270, 9], [271, 9.8], [274, 9.8], [275, 9], [329, 9]], 5.56), preto);
+// começa pouco antes da boca do guarda-mão: o resto ficaria escondido lá dentro, gastando textura
+g.part('Cano', g.barrel([[226, 9], [270, 9], [271, 9.8], [274, 9.8], [275, 9], [329, 9]], 5.56), preto);
 // corpo de oito lados. Na frente ele afina e deixa a cabeça do dragão solta por cima, como na ficha
 const secG = [[8, 30], [13.5, 28.6], [19.6, 22], [21, 14], [21, -8], [15.5, -17], [8, -20]];
 const anel = (x, kz, cima, baixo, sobe = 0) => { const L = secG.map(([z, y]) => [z * kz, sobe + (y > 0 ? y * cima : y * baixo)]); return [...L, ...L.slice().reverse().map(([z, y]) => [-z, y])].map(([z, y]) => [x, y, z]); };
@@ -83,9 +90,12 @@ const estica = (R, q = 20) => { const n = R[0].length; return mesh(R.flat(), [..
 // a janela de cada lado mostra o tubo por dentro
 const janelaG = D([[598, 171], [607, 162], [624, 157.5], [655, 156.5], [673, 160], [688, 168], [697, 180], [700, 191], [688, 201], [660, 206], [622, 197], [602, 184]]);
 const cascaG = estica([anel(0.4, 0.95, 0.95, 0.95), anel(2.4, 1, 1, 1), anel(132, 1, 1, 1), anel(152, 0.96, 0.8, 1), anel(172, 0.88, 0.58, 0.95), anel(188, 0.8, 0.49, 0.9), anel(232, 0.76, 0.47, 0.85), anel(238, 0.66, 0.41, 0.74)]);
-g.part('Guarda-mão', [cascaG.subtract(...[1, -1].map((s) => g.plate(janelaG, 12, { b: 0 }).move(0, 0, 21 * s))).bevel({ width: 0.5, segments: 1, angle: 40 })], preto);
-// tubo por dentro da janela
-g.part('Tubo do guarda-mão', [g.turn([[20, 12.4], [140, 12.4]], { seg: 40 }), ...[34, 58, 82, 106, 128].map((x) => g.turn([[x, 13.2], [x + 0.8, 14.2], [x + 6, 14.2], [x + 6.8, 13.2]], { seg: 40 }))], fosco);
+g.part('Guarda-mão', [cascaG.subtract(g.plate(janelaG, 60, { b: 0 }), g.turn([[X(704), 15.6], [X(593), 15.6]], { seg: 48 })).bevel({ width: 0.5, segments: 1, angle: 40 })], preto);
+// para assentar as lâminas, conta o guarda-mão com o fundo da janela raso
+BASE['Guarda-mão'] = cascaG.subtract(...[1, -1].map((v) => g.plate(janelaG, 12, { b: 0 }).move(0, 0, 21 * v)));
+// tubo por dentro da janela, em metal azulado, com uma cinta no meio
+const indigo = negro('#2d2950', 0.32, 0.8, '#8479c4', 0.75).name('Metal índigo');
+g.part('Tubo do guarda-mão', [g.turn([[X(708), 12.4], [X(589), 12.4]], { seg: 40 }), ...[[X(651), X(647.4)], [X(700), X(692)], [X(603), X(596)]].map(([a, b]) => g.turn([[a - 0.4, 13.2], [a, 14.2], [b, 14.2], [b + 0.4, 13.2]], { seg: 40 }))], indigo);
 const oito = (r, c) => [[r - c, r], [r, r - c], [r, c - r], [r - c, -r], [c - r, -r], [-r, c - r], [-r, r - c], [c - r, r]]; // z, y: oito lados com a quina cortada em c
 const prisma = (x0, x1, r, c, o = {}) => g.bar(shape(oito(r, c)), x0, x1, { b: 0.5, ...o });
 
@@ -152,8 +162,39 @@ const meio = (G, R, o = {}) => corta(D(G), R.map(D), { rise: 0.5, wall: 1.6, bac
 /** placa assentada na lateral: z fixo, ou a altura do corpo naquele ponto e uma folga */
 const placa = (G, R, z, o = {}) => corta(D(G), R.map(D), { rise: 0.62, wall: 1.2, sink: 3, ...o, on: typeof z === 'function' ? z : () => z });
 const sobre = (m, k = 0) => (x, y) => Math.max(m, chao(x, y)) + k;
+/**
+ * Escamas em V por uma beirada, de um lado ao outro da arma, como as placas da barriga do dragão. C: caminho na ficha [u, v]; lado: 1 ou -1, para onde a beirada olha;
+ * w: meia largura; n: quantas; cada uma sobe até perto da ponta e cai de repente, por cima da seguinte. q: dobra de cada lado, para a placa que abraça uma quina; cai: quanto o corpo desce a cada mm depois da dobra
+ */
+const espinha = (C, lado, w, n, cores, { h = 1, v = 0.42, vao = 0.6, q = 0, cai = 0, wall = 0.35, sink = 1.6 } = {}) => {
+  const P = D(C), L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const T = L[L.length - 1], passo = T / (n + v);
+  // ponto da beirada na distância s, e para onde ela olha ali; o rumo muda aos poucos, para a placa não quebrar na emenda
+  const rumo = (s) => { const i = Math.max(1, L.findIndex((l, k) => k > 0 && s <= l)), a = P[i - 1], b = P[i], t = clamp((s - L[i - 1]) / (L[i] - L[i - 1]), 0, 1); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; };
+  const em = (s) => { const c = clamp(s, 0, T), [ax, ay] = rumo(clamp(c - 3, 0, T)), [bx, by] = rumo(clamp(c + 3, 0, T)), l = Math.hypot(bx - ax, by - ay), tx = (bx - ax) / l, ty = (by - ay) / l, [x, y] = rumo(c); return [x + tx * (s - c), y + ty * (s - c), lado * ty, -lado * tx]; };
+  return Array.from({ length: n }, (_, i) => {
+    const a = i * passo + vao / 2, b = (i + 1 + v) * passo - vao / 2, V = v * passo, m = b - V * 0.75, alto = (z) => a + V * (1 - z / w), baixo = (z) => b - V * (z / w);
+    const G = q ? [[-w, alto(w)], [-q, alto(q)], [0, alto(0)], [q, alto(q)], [w, alto(w)], [w, baixo(w)], [q, baixo(q)], [0, b], [-q, baixo(q)], [-w, baixo(w)]] : [[-w, alto(w)], [0, alto(0)], [w, alto(w)], [w, baixo(w)], [0, b], [-w, baixo(w)]];
+    const R = q ? [[[-q, alto(q)], [-q, m - V * (q / w), h * 0.92], [-q, baixo(q)]], [[q, alto(q)], [q, m - V * (q / w), h * 0.92], [q, baixo(q)]], [[0, alto(0)], [0, m, h], [0, b]], [[-q, m - V * (q / w), h * 0.92], [0, m, h], [q, m - V * (q / w), h * 0.92]]] : [[[0, alto(0)], [0, m, h], [0, b]], [[-w, baixo(w)], [0, m, h], [w, baixo(w)]]];
+    const c = cores[i % cores.length];
+    return corta(G, R, { rise: 0.5, wall, sink, on: () => 0 }).warp(({ x: z, y: s, z: k }) => { const [x, y, nx, ny] = em(s), d = k - cai * Math.max(0, Math.abs(z) - q); return [x + nx * d, y + ny * d, -lado * z]; }).color(() => c);
+  });
+};
 // cores dos cristais da ficha
 const [MAGENTA, ROSA, VIOLETA, INDIGO, AZUL, CEU, CIANO] = ['#e020f4', '#f27af6', '#8a34f2', '#2c12b0', '#2a54ff', '#18a8ff', '#12e2ff'], LILAS = '#dcc8f2', COBRE = '#c98242', NOITE = '#2b2438';
+
+/* ---------- por dentro da janela: a haste lilás com o furo, a chapa cinza, o canto claro, o vão azulado e a cunha violeta, sobre o tubo ---------- */
+g.part('Haste da janela', par([pinta(placa([[593, 170], [600, 167], [607, 166.4], [628, 166.8], [634, 168.6], [641, 171.2], [647.4, 172.2], [647.4, 173.6], [636, 173.5], [606, 173.7], [598, 172.4]], [[[593, 170], [607, 168.6], [627, 169], [636, 171.4], [647.4, 173]]], 12.3, { rise: 0.45, wall: 0.9, sink: 2 }), [[594, 170, '#8d7fb4'], [606, 168, '#b7abcb'], [622, 167, '#ece9f4'], [634, 170, '#e4def0'], [646, 173, '#c9bfe0']])]), prata);
+g.part('Furo da haste', par([cylinder(0.95, 1.2, { segments: 18, bevel: 0.15 }).rotate(90, 0, 0).move(X(628.6), Y(170), 13.2)]), fosco);
+g.part('Chapas da janela', par([
+  placa([[651.4, 167.4], [653.4, 165.2], [660, 164.4], [668, 164.6], [671.6, 166], [671.6, 173.7], [651.4, 173.7]], [], 12.2, { wall: 0.8, sink: 2 }).color(() => '#77767f'),
+  placa([[672.8, 166.8], [676, 168], [681.6, 173], [681.2, 173.7], [672.8, 173.7]], [], 12, { wall: 0.7, sink: 2 }).color(() => '#a9a8b6'),
+  placa([[629, 164.8], [632, 161.6], [636, 160.8], [646.8, 161.2], [646.8, 169.8], [641, 168.4], [635, 165.6]], [], 10.6, { wall: 0.7, sink: 2 }).color(() => '#2f4668'),
+]), prata);
+g.part('Cunha da janela', par([pinta(placa([[651.6, 187.6], [660, 188.4], [668, 190], [672, 194.6], [661, 192.8]], [[[651.6, 187.6], [662, 190.4], [672, 194.6]]], 10.4, { rise: 0.5, wall: 0.7, sink: 2 }), [[653, 188, '#4a2378'], [668, 192, '#7a3cc0']])]), prata);
+
+/* ---------- barriga: placas em V por baixo do guarda-mão, da garra da frente até o poço ---------- */
+g.part('Escamas da barriga', espinha([[446, 206.9], [500, 209.1], [528, 210.6], [564, 212.2], [820, 212.2]], -1, 13.2, 12, ['#8b889b', '#6a6580'], { h: 1.2, q: 7, cai: 0.4, v: 0.5, vao: 0.8, wall: 0.4, sink: 2 }), prata);
 
 /* ---------- cabeça do dragão ---------- */
 // focinho e chifre longo numa peça só: abraça o tubo na frente, fecha no alto da cabeça e abre para fora na ponta
@@ -233,7 +274,10 @@ const lascaG = pinta(lam([[806.6, 240.6], [790, 222.6], [777, 208], [785, 197], 
 g.part('Cristais da juba', par([...jubaC, lascaG]), cristal); g.part('Lâminas da juba', par(jubaP), prata);
 // lasca clara e filetes no tubo da frente
 g.part('Lasca do tubo', par([pinta(placa([[424, 160.4], [440, 159.6], [462, 161.4], [457, 167], [440, 169.4]], [[[424, 160.4], [443, 164], [462, 161.4]], [[443, 164], [440, 169.4]]], sobre(15.6), { rise: 0.6, wall: 0.8, sink: 3 }), [[430, 161, '#fbeefa'], [455, 163, '#f4d2ea'], [442, 168, '#d86ab0']])]), prata);
-g.part('Filetes do tubo', par([dourada(placa([[414, 187], [478, 187], [474, 190], [414, 190]], [], sobre(15), { wall: 0.6, sink: 2 })), dourada(placa([[418, 203.4], [474, 203.4], [470, 206], [420, 206]], [], sobre(8), { wall: 0.6, sink: 2 }))]), ouro);
+// os dois acompanham a curva do guarda-mão, meio milímetro para fora
+const filete = (T, B) => dourada(placa([...T.map(([u, v]) => [u, v]), ...B.map(([u, v]) => [u, v]).reverse()], [], manta(T.map(([u, v, z]) => [u, v, z + 0.5]), B.map(([u, v, z]) => [u, v, z + 0.5])), { wall: 0.6, sink: 2 }));
+g.part('Filetes do tubo', par([filete([[419, 187, 15.62], [428, 187, 16.04], [448, 187, 16.25], [478, 187, 16.57]], [[419, 189.4, 15.2], [428, 189.4, 15.72], [448, 189.4, 15.98], [472, 189.4, 16.28]]),
+  filete([[425, 203.4, 10.3], [448, 203.4, 11.28], [474, 203.4, 12.12]], [[425, 205.4, 7.8], [448, 205.4, 8.78], [469, 205.4, 9.46]])]), ouro);
 PES.push(cylinder(1.4, 9.4, { segments: 10 }).move(X(775), 30, 14.7)); // a lasca lilás se apoia no guarda-mão
 g.part('Pés das lâminas', par(PES.splice(0)), fosco);
 
@@ -402,6 +446,11 @@ g.part('Barbatana da soleira', [branca(cheia([[1591, 191], [1583, 210], [1576, 2
 // alma negra que prende a barbatana na garra, no vão escuro que a ficha mostra entre as duas
 g.part('Alma da barbatana', g.plate(D([[1556, 184], [1572, 181], [1578, 188], [1577, 206], [1572, 222], [1562, 214], [1556, 202]]), 6.4, { b: 0.8 }), preto);
 g.part('Pés de trás', par(PES.splice(0)), fosco);
+// a face que encosta no ombro: placas claras no alto e na ponta de baixo, em volta da barbatana
+g.part('Escamas da soleira', [
+  ...espinha([[1597.4, 129], [1592.6, 145], [1586, 163], [1582, 170.6]], 1, 8.6, 2, [BRANCO, LILAS], { h: 1, sink: 2.4 }),
+  ...espinha([[1579.4, 271.8], [1575.6, 289], [1566, 315], [1553, 346], [1540, 367]], 1, 8.8, 5, [LILAS, BRANCO], { h: 1.1, sink: 2.4 }),
+], prata);
 
 /* ---------- punho: painéis pontilhados, dorso prateado, pé e lascas de ouro ---------- */
 const empunha = mat({ color: '#141417', rough: 0.62, metal: 0.25 }).glsl('vec3 q=P*1000.0; vec2 h=vec2(q.x*0.82+q.y*0.57,q.y*0.82-q.x*0.57)/1.15; h.x+=0.5*step(0.5,fract(h.y*0.5)); float d=length((fract(h)-0.5)*vec2(1.0,1.25)), p=smoothstep(0.44,0.18,d); s.height+=0.00026*p; s.color*=mix(0.45,2.3,p); s.rough=mix(0.72,0.42,p);', {}, { label: 'Pontilhado' }).layer('cavitycolor', { color: '#020202', amount: 0.4 }).res(1.6).name('Punho pontilhado');
@@ -427,6 +476,8 @@ g.part('Dorso do punho', par([
     [[[1141, 283.6], [1150, 291.6, 1.5], [1157.6, 305, 1.5], [1166.4, 318, 1.5], [1174, 332, 1.5], [1179, 345, 1.4], [1177, 359]], [[1146.4, 269.8], [1151.6, 281.4, 1.5], [1159, 290.8, 1.5], [1172.8, 314.6, 1.5], [1180.4, 329, 1.5], [1188, 338.8, 1.4], [1195.4, 341.6]]], 13.2),
     [[1143, 280, '#f6f6fc'], [1149, 296, '#a9a5b4'], [1152, 310, '#d6d4e0'], [1165, 320, '#8f8a9a'], [1174, 342, '#b4b0c2'], [1176, 357, '#f0e8e0'], [1152, 283, '#e6eaf8'], [1160, 300, '#e2e4f2'], [1171, 318, '#e6e6f4'], [1180, 336, '#cfd6ee'], [1188, 341, '#aebde4'], [1164, 290, '#d8e6fa'], [1180, 316, '#c4d6f8'], [1194, 340, '#b8c8f0']]),
 ]), prata);
+// costas do punho: a mão fecha em cima destas placas
+g.part('Escamas do punho', espinha([[1150, 272.6], [1164.6, 289.4], [1172, 302.6], [1180, 316], [1193, 337.4]], 1, 9.4, 5, ['#5a5a64'], { h: 0.8, wall: 0.3 }), grafite);
 g.part('Cristais do punho', par([
   pinta(placa([[1145.6, 273.2], [1149.6, 272.9], [1155.6, 278.4], [1163.2, 288.4], [1160.4, 289.6], [1155.6, 287.6], [1150, 281]], [[[1145.6, 273.2], [1153, 280.6], [1163.2, 288.4]]], 14.3, { wall: 0.5, rise: 0.3, sink: 1.2 }), [[1149, 276, '#6ea6e6'], [1160, 287, '#8fbcf4']]),
   pinta(placa([[1160.8, 292.6], [1163.6, 291], [1167, 294.6], [1178, 312.8], [1174.6, 315], [1169.6, 308.6], [1162.6, 297]], [[[1160.8, 292.6], [1168, 301.6], [1178, 312.8]]], 14.3, { wall: 0.5, rise: 0.3, sink: 1.2 }), [[1163, 294, '#0a49b8'], [1175, 312, '#3d8ff0']]),
@@ -442,6 +493,7 @@ g.part('Pé do punho', par([
   [[[1109, 393], [1121, 391.6], [1168, 375.8], [1196, 363.6], [1214, 355.4], [1220, 372], [1118, 408]], '#8d6a66'],
   [[[1107, 392], [1118.4, 392], [1117, 402], [1107, 402]], '#f0a21c'],
 ]).name('Ouro do pé'));
+g.part('Escamas do pé', espinha([[1120, 398.1], [1168, 380.4], [1197, 368.5]], -1, 9, 3, [DOURO], { h: 0.8, wall: 0.3 }), ouro);
 g.part('Espora do pé', par([
   pinta(placa([[1181.8, 345.4], [1195.4, 341.2], [1210.8, 356.6], [1206, 358.2], [1196.4, 357.6]], [[[1181.8, 345.4], [1197, 350.8], [1210.8, 356.6]]], 13.8, { wall: 0.8, rise: 0.22, sink: 1.4 }), [[1186, 346, '#fbf6f2'], [1194, 344, '#e6d2ba'], [1202, 351, '#b9bccd'], [1200, 356, '#f6f4fa'], [1209, 356, '#fbfafc']]),
 ]), prata);
@@ -505,6 +557,7 @@ g.part('Faixas do carregador', [
 g.part('Frente do carregador', [
   // a frente é uma tira de bronze polido entre dois fios claros
   pinta(meio([[850.6, 252], [857.6, 253], [851.8, 276], [844.6, 293], [837, 309], [827, 327], [814, 346], [806.6, 348], [820, 326], [833, 301.6], [843, 280]], [[[854, 252.6], [847.6, 278], [839, 297.6], [829.4, 317], [806.6, 348]]], { wall: 21.6, rise: 0.4, step: 6 }), [[853, 258, '#e8d0b8'], [848, 276, '#b87a34'], [844, 284, '#e8c49c'], [838, 298, '#d8b0a0'], [828, 318, '#b8803c'], [812, 344, '#e8c48c']]),
+  ...espinha([[850.2, 254.4], [843, 280], [833, 301.6], [820, 326], [807.4, 346.6]], -1, 8.6, 4, [BRANCO, DOURO], { h: 1.1 }),
 ], ouro);
 g.part('Prata do carregador', [
   // pé claro que abraça a frente
@@ -519,7 +572,7 @@ g.part('Prata do carregador', [
 g.part('Base do carregador', [
   meio([[778.6, 383], [806, 378.4], [850, 391], [890.6, 403.6], [891, 412], [884, 415], [830, 398.6]], [[[778.6, 383], [812, 387], [852, 399], [891, 412]]], { wall: 22.4, rise: 0.4, top: 1.4 }),
 ], grafite);
-g.part('Friso da base', [pinta(meio([[778, 382.6], [830, 398.4], [884, 414.8], [888.6, 413.4], [887, 417.4], [883, 418], [829, 401.6], [784, 387]], [[[778, 382.6], [829.6, 400], [887, 417.4]]], { wall: 21.6, rise: 0.4 }), [[800, 392, '#8a5a34'], [850, 407, '#b06a34'], [882, 416, '#c07a40']])], ouro);
+g.part('Friso da base', [pinta(meio([[778, 382.6], [830, 398.4], [884, 414.8], [888.6, 413.4], [887, 417.4], [883, 418], [829, 401.6], [784, 387]], [[[778, 382.6], [829.6, 400], [887, 417.4]]], { wall: 21.6, rise: 0.4 }), [[800, 392, '#8a5a34'], [850, 407, '#b06a34'], [882, 416, '#c07a40']]), ...espinha([[785.4, 387.5], [829, 401.6], [881.6, 417.5]], -1, 8.6, 3, [DOURO, BRANCO], { h: 0.9 })], ouro);
 g.part('Cristais do carregador', [
   ...par([
     pinta(face([[869.4, 255.6], [878, 258], [873.6, 270.6], [867, 272.6]], [[[869.4, 255.6], [871, 266], [873.6, 270.6]]], { rise: 0.6, step: 0 }), [[872, 262, '#a050d0'], [871, 270, '#6a3090']]),
@@ -623,7 +676,7 @@ const roda2 = (r, n = 64) => Array.from({ length: n }, (_, i) => [r * Math.cos((
 g.part('Retículo', [tira(roda2(5.6), roda2(4.8), true), tira([[-1, -1], [1, -1], [1, 1], [-1, 1]], [[-0.01, -0.01], [0.01, -0.01], [0.01, 0.01], [-0.01, 0.01]], true), ...[0, 90, 180, 270].map((a) => { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180), q = (r, h) => [r * c - h * s, r * s + h * c]; return tira([q(2, -0.42), q(7.6, -0.42)], [q(2, 0.42), q(7.6, 0.42)], false); })], luz);
 
 /* ---------- painel do gatilho com a marca gravada dos dois lados, filete malva e pino cromado ---------- */
-const marcado = [1, -1].reduce((m, l) => g.brand(m, X(996.6), Y(208), 16 * l, 21.5, { model: 'DRAGÃO', cal: '5,56x45', serial: 'FB-26-032', fill: '#c9c3d6', depth: 4 }), grafite).res(2);
+const marcado = [1, -1].reduce((m, l) => g.brand(m, X(997), Y(208), 16 * l, 24, { model: 'DRAGÃO', cal: '5,56x45', serial: 'FB-26-032', fill: '#c9c3d6', depth: 4 }), grafite).res(3);
 g.part('Painel do gatilho', par([chapa([[968, 221], [974, 205], [996, 194.8], [1030, 195.6], [1048, 193.8], [1063, 186], [1077, 184.4], [1073, 191], [1060, 201], [1051.6, 212], [1053, 221]], [[[968, 221], [992, 201], [1036, 200.6], [1060, 192], [1077, 184.4]]], sobre(14.8, 0), { top: 0.7, wall: 1 })]), marcado);
 g.part('Filete do painel', par([
   pinta(placa([[1029, 193], [1045, 192], [1060, 183], [1068, 180.4], [1079, 179.8], [1079, 181.8], [1069, 182.8], [1061, 185.4], [1046, 194.6], [1030, 195.4]], [[[1029, 193], [1045.6, 193.2], [1060.6, 184], [1068.6, 181.6], [1079, 181]]], sobre(14.9, 0.1), { rise: 0.5, wall: 0.9, sink: 3 }), [[1036, 194, '#c6b4dc'], [1056, 188, '#b9a2c4'], [1074, 181, '#8d8088']]),

@@ -4,9 +4,9 @@ M4A1 preta e prateada com esmeraldas lapidadas: lâminas na boca do cano, no gua
 
 | Arquivo                   | Para quê                                                         | Triângulos |
 | ------------------------- | ---------------------------------------------------------------- | ---------- |
-| `M4A1_ESMERALDA_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro           | 45 mil     |
-| `M4A1_ESMERALDA_jogo.glb` | Godot, web e Blender: as mesmas peças e animações                | 45 mil     |
-| `M4A1_ESMERALDA.glb`      | Cada peça com a sua textura, para imagens de perto e para editar | 45 mil     |
+| `M4A1_ESMERALDA_jogo.fbx` | Unity e Unreal: esqueleto, animações e texturas dentro           | 46 mil     |
+| `M4A1_ESMERALDA_jogo.glb` | Godot, web e Blender: as mesmas peças e animações                | 46 mil     |
+| `M4A1_ESMERALDA.glb`      | Cada peça com a sua textura, para imagens de perto e para editar | 46 mil     |
 | `texturas/`               | As imagens soltas da versão de jogo, 4096 px                     |            |
 
 Tamanho real, em metros: 0,869 de comprimento por 0,237 de altura. O cano aponta para +X e o alto é +Y (no Blender, +Z).
@@ -32,5 +32,9 @@ Na Unity e na Unreal, ligue no material as imagens da pasta `texturas/`:
 ## Vapor frio
 
 A aura verde não vai dentro do GLB nem do FBX, porque é um efeito e não uma malha. Ela está na receita da Forja (`recipes/armas/m4a1esmeralda.js`, efeito "Vapor de esmeralda") e na página de teste. Em outro motor, use partículas de fumaça na cor `#08c81c` com o miolo em `#8dff72`.
+
+## Lente da mira
+
+No GLB e no FBX, o vidro e o retículo são malhas simples. O efeito vivo da lente (película que muda de cor com o ângulo, reflexo que corre pelo vidro, retículo que fica no alvo e onda de facetas no tiro) é um sombreador: está na Forja (`src/player/mira.ts`), ligado pela receita da arma, e na página de teste.
 
 O desenho veio da imagem que você me mandou. Antes de vender o jogo, confirme que essa arte é sua ou que você pode usar.

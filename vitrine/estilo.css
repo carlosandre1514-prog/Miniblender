@@ -488,11 +488,27 @@ body[data-fase='pronta'] #entrada,
 body[data-fase='erro'] #barra {
   display: none;
 }
+/* na placa inclinada o desenho e a palavra acompanham a inclinação, e a palavra não encosta na borda */
+@media (max-aspect-ratio: 85/100) {
+  :root[data-arma='m4a1dragao'] #acoes .placa {
+    font-size: 14px;
+  }
+  :root[data-arma='m4a1dragao'] #acoes .placa svg {
+    translate: 4px 0;
+  }
+  :root[data-arma='m4a1dragao'] #acoes .placa span {
+    translate: -4px 0;
+  }
+}
 /* telefone pequeno em pé: sobra mais tela para a arma */
 @media (max-width: 379px) {
-  #acoes .placa {
+  #acoes .placa,
+  :root[data-arma='m4a1dragao'] #acoes .placa {
     padding: 0 3px;
     font-size: 13.5px;
+  }
+  :root[data-arma='m4a1dragao'] #acoes .placa {
+    font-size: 13px;
   }
 }
 @media (max-height: 700px) and (max-aspect-ratio: 85/100) {

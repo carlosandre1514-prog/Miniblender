@@ -19,6 +19,7 @@ export interface BakeGeo {
   density: number;
   /** lado de textura que basta para esta peça */ maxRes?: number;
   /** o UV conta repetições de um quadro (materiais com .tile) */ tiled?: boolean;
+  /** lados que são espelho um do outro dividem os mesmos pontos da textura */ twin?: boolean;
   /** quatro ossos por vértice */ joints?: Uint16Array;
   /** e o peso de cada um */ weights?: Float32Array;
   min: [number, number, number];
@@ -92,7 +93,10 @@ const FINISH_FRAG = (
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; ${emit ? 'layout(location=3) out vec4 o3;' : ''}
 float rnd(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy), s=textureSize(tO,0); vec4 c=texelFetch(tC,p,0), o=texelFetch(tO,p,0), n=texelFetch(tN,p,0); vec4 a=texture(tA,vUv); ${emit ? 'vec4 e=texelFetch(tE,p,0);' : ''}
-  if(o.r<0.5){ bool ok=false; for(int r=1;r<=2&&!ok;r++) for(int y=-r;y<=r&&!ok;y++) for(int x=-r;x<=r&&!ok;x++){ if(max(abs(x),abs(y))!=r) continue; ivec2 q=clamp(p+ivec2(x,y),ivec2(0),s-1); vec4 k=texelFetch(tO,q,0); if(k.r>0.5){ ok=true; o=k; c=texelFetch(tC,q,0); n=texelFetch(tN,q,0); ${emit ? 'e=texelFetch(tE,q,0);' : ''} } }
+  if(o.r<0.5){ /* fora das ilhas: média dos vizinhos, quem está mais perto manda. Pegar o primeiro que aparecesse deixava a borda em zíper */
+    float w=0.0; vec4 C=vec4(0),O=vec4(0),M=vec4(0); ${emit ? 'vec4 E=vec4(0);' : ''}
+    for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ ivec2 q=p+ivec2(x,y); if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,s))) continue; vec4 k=texelFetch(tO,q,0); if(k.r<0.5) continue; float g=exp(-1.6*float(x*x+y*y)); w+=g; O+=k*g; C+=texelFetch(tC,q,0)*g; M+=texelFetch(tN,q,0)*g; ${emit ? 'E+=texelFetch(tE,q,0)*g;' : ''} }
+    bool ok=w>0.0; if(ok){ o=O/w; c=C/w; n=M/w; ${emit ? 'e=E/w;' : ''} }
     if(!ok) for(float l=1.0;l<13.0;l+=1.0){ vec4 k=textureLod(tO,vUv,l); if(k.r>0.12){ o=k/k.r; c=textureLod(tC,vUv,l)/k.r; n=vec4(textureLod(tN,vUv,l).rgb/k.r,1.0); ${emit ? 'e=textureLod(tE,vUv,l)/k.r;' : ''} break; } } }
   float d=(rnd(gl_FragCoord.xy)-0.5)/255.0; o0=c; o1=vec4(a.r,o.g,o.b,o.a); o2=vec4(n.rg+d,n.a,a.g); ${emit ? 'o3=vec4(e.rgb,1.0);' : ''} }`;
 const AO_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; uniform sampler2D tD; uniform mat4 uM[16]; uniform vec3 uD[16]; uniform float uR; uniform float uBias; uniform float uFar; uniform float uSig; out vec4 o;
@@ -112,9 +116,12 @@ const PICK = /* glsl */ `vec4 pick(sampler2D t, vec2 uv){ ivec2 p=ivec2(gl_FragC
   for(float l=1.0;l<13.0;l+=1.0){ k=textureLod(t,uv,l); if(k.a>0.1) return k/k.a; } return vec4(0.0,0.0,1.0,1.0); }`;
 /** o mesmo relevo visto da malha leve, na base MikkTSpace que os motores usam (sem normalizar as interpolações). Só escreve o
  *  triângulo que está mesmo naquele lugar da peça: um que pulou para outro pedaço da textura não mancha os vizinhos */
-const LOW_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; in vec4 vT; in vec2 vUv; uniform sampler2D tO; uniform sampler2D tP; uniform vec4 uBox; uniform float uTol; out vec4 o; ${PICK}
-void main(){ vec4 w=texelFetch(tP,ivec2(gl_FragCoord.xy),0); if(w.a>0.5&&distance(w.xyz*uBox.w+uBox.xyz,vP)>uTol) discard;
-  vec3 n=pick(tO,vUv).xyz, N=vN, T=vT.xyz, B=cross(vN,vT.xyz)*vT.w, a=cross(B,N), b=cross(N,T), c=cross(T,B); float d=dot(T,a);
+const LOW_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP; in vec3 vN; in vec4 vT; in vec2 vUv; uniform sampler2D tO; uniform sampler2D tP; uniform vec4 uBox; uniform float uTol; uniform float uTwin; out vec4 o; ${PICK}
+void main(){ vec4 w=texelFetch(tP,ivec2(gl_FragCoord.xy),0); bool on=w.a>0.5; vec3 n=pick(tO,vUv).xyz; if(uTwin>0.5&&!on) w=pick(tP,vUv); vec3 q=w.xyz*uBox.w+uBox.xyz; float e=distance(q,vP);
+  /* lado gêmeo: o ponto guarda a direção do outro lado, então vira em z; bem no meio, onde o lugar não decide, decide a direção */
+  if(uTwin>0.5){ const vec3 f=vec3(1.0,1.0,-1.0); float g=distance(q*f,vP); if(max(e,g)<=uTol?dot(n*f,vN)>dot(n,vN)+0.02*length(vN):g<e){ n*=f; e=g; } }
+  if(on&&e>uTol) discard;
+  vec3 N=vN, T=vT.xyz, B=cross(vN,vT.xyz)*vT.w, a=cross(B,N), b=cross(N,T), c=cross(T,B); float d=dot(T,a);
   vec3 t=abs(d)<1e-9?vec3(0.0,0.0,1.0):vec3(dot(n,a),dot(n,b),dot(n,c))/d; t=normalize(t); if(t.z<0.12) t=vec3(normalize(t.xy+vec2(1e-6))*0.9928,0.12); o=vec4(t.xy,0.0,1.0); }`;
 const FLAT_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; uniform sampler2D tO; uniform sampler2D tN; out vec4 o; ${PICK}
 float rnd(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -661,12 +668,14 @@ export class Baker {
   /**
    * Mapa normal de uma malha leve que divide o UV com a detalhada: cada texel guarda a direção da superfície detalhada, vista da
    * leve. Os outros canais (oclusão fina e translucidez) passam como estão. slack: quanto a leve se afasta da detalhada, em metros.
+   * twin: os lados gêmeos da peça dividem os mesmos pontos.
    */
   retarget(
     hi: THREE.BufferGeometry,
     low: { position: Float32Array; normal: Float32Array; tangent: Float32Array; uv: Float32Array; index: Uint32Array },
     t: TexSet,
     slack = 0,
+    twin = false,
   ): THREE.WebGLRenderTarget {
     const res = t.res,
       half = (mips = true) =>
@@ -707,7 +716,13 @@ export class Baker {
       a = this.once('alta', () => raw(UV_VERT, HIGH_FRAG, { tN: { value: null } })),
       w = this.once('lugar', () => raw(UV_VERT, PLACE_FRAG, { uBox: { value: null } })),
       b = this.once('leve', () =>
-        raw(UV_VERT, LOW_FRAG, { tO: { value: null }, tP: { value: null }, uBox: { value: null }, uTol: { value: 0 } }),
+        raw(UV_VERT, LOW_FRAG, {
+          tO: { value: null },
+          tP: { value: null },
+          uBox: { value: null },
+          uTol: { value: 0 },
+          uTwin: { value: 0 },
+        }),
       ),
       c = this.once('chata', () => raw(FS_VERT, FLAT_FRAG, { tO: { value: null }, tN: { value: null } }));
     a.uniforms.tN.value = c.uniforms.tN.value = t.normal;
@@ -717,6 +732,7 @@ export class Baker {
     b.uniforms.tO.value = A.texture;
     b.uniforms.tP.value = L.texture;
     b.uniforms.uTol.value = 2 * slack + 0.003 * box.w + 1e-4;
+    b.uniforms.uTwin.value = +twin;
     draw(g, b, B);
     c.uniforms.tO.value = B.texture;
     this.full(c, out);
