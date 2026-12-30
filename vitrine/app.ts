@@ -947,11 +947,11 @@ async function monta() {
   clica(bot.seletor, faz.seletor);
   /* ---------- densidade da aura ---------- */
   const barra = $<HTMLInputElement>('densidade'),
+    /** a da receita, escolhida pelo usuário nesta mesma barra; 100 é a primeira versão, a forte */ DA_RECEITA = 22,
     regula = () => {
       const n = +barra.value;
-      // 30 é a da receita; 100 é a primeira versão, a forte
-      fila.aura = n / 30;
-      zumbido?.gain.setTargetAtTime(lim(n / 30, 0, 1.6), 0, 0.15);
+      fila.aura = n / DA_RECEITA;
+      zumbido?.gain.setTargetAtTime(lim(n / DA_RECEITA, 0, 1.6), 0, 0.15);
       $('quanto').textContent = n ? String(n) : 'sem aura';
       barra.style.setProperty('--ate', n + '%');
       barra.setAttribute('aria-valuetext', n ? `${n} de 100` : 'sem aura');
@@ -1126,7 +1126,7 @@ async function monta() {
         await voz.open(f, await baixa(f));
         if (fundo.includes(f)) {
           zumbido = voz.play(E.fundo, { loop: true, gain: 0, echo: 0 });
-          zumbido?.gain.setTargetAtTime(E.aura ? lim(+barra.value / 30, 0, 1.6) : 1, 0, 1.2);
+          zumbido?.gain.setTargetAtTime(E.aura ? lim(+barra.value / DA_RECEITA, 0, 1.6) : 1, 0, 1.2);
         }
       }
     })().catch(() => {});

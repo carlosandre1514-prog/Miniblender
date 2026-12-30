@@ -420,14 +420,14 @@ g.clips({
   rate: 800, auto: true, kick: 0.8, tilt: { rx: 34, rz: 8 },
 });
 
-/* ---------- aura: vapor frio na cor da pedra, como de garrafa gelada ---------- */
+/* ---------- aura: vapor frio na cor da pedra, como de garrafa gelada. A densidade é a que o usuário escolheu no estande (22 na barra) ---------- */
 const FRIAS = ['Esmeraldas da boca', 'Esmeraldas do guarda-mão', 'Esmeralda da caixa', 'Riscos de esmeralda', 'Esmeraldas do punho', 'Esmeraldas da coronha', 'Esmeralda do espinho'];
 efeito('Vapor de esmeralda', { continuo: true, segundos: 8, camadas: [
-  { tipo: 'aura', nome: 'Vapor frio', pecas: FRIAS, altura: 0.11, escala: 0.025, fios: 0.9, detalhe: 0.85, colada: 0.3, velocidade: 0.04, turbulencia: 0.042, inclina: 0.35, cor: '#08c81c', cor2: '#8dff72', brilho: 1.6, opacidade: 0.6, tapa: 0.5, varia: 0.12, ritmo: 0.25 },
-  { tipo: 'particulas', nome: 'Pontos de gelo', forma: 'ponto', quantos: 26, origem: 'superficie', pecas: FRIAS, rumo: 'fora', abertura: 50, tamanho: 0.002, vida: 2.6, varia: 0.7, velocidade: 0.025, gravidade: -0.004, turbulencia: 0.03, brilho: 4, cor: '#1dff3a', cor2: '#e8ffe0', surge: 0.2, some: 0.6 },
-  { tipo: 'raio', nome: 'Fios de energia', forma: 'eletrico', origem: 'superficie', pecas: FRIAS, rumo: 'livre', quantos: 2, alcance: 0.06, espessura: 0.0006, desvio: 0.4, ramos: 1, trechos: 16, troca: 0.11, brilho: 2.4, cor: '#12d62a', cor2: '#c8ffb8' },
-  { tipo: 'luz', nome: 'Luz no guarda-mão', cor: '#18e02e', brilho: 0.026, raio: 0.05, curva: 'pulso', ritmo: 0.25, em: [0.12, 0.075, 0] },
-  { tipo: 'luz', nome: 'Luz na coronha', cor: '#18e02e', brilho: 0.02, raio: 0.05, curva: 'pulso', ritmo: 0.375, em: [-0.36, 0.07, 0] },
+  { tipo: 'aura', nome: 'Vapor frio', pecas: FRIAS, altura: 0.11, escala: 0.025, fios: 0.9, detalhe: 0.85, colada: 0.3, velocidade: 0.04, turbulencia: 0.042, inclina: 0.35, cor: '#08c81c', cor2: '#8dff72', brilho: 1.6, opacidade: 0.4893, tapa: 0.5, varia: 0.12, ritmo: 0.25 },
+  { tipo: 'particulas', nome: 'Pontos de gelo', forma: 'ponto', quantos: 26, origem: 'superficie', pecas: FRIAS, rumo: 'fora', abertura: 50, tamanho: 0.002, vida: 2.6, varia: 0.7, velocidade: 0.025, gravidade: -0.004, turbulencia: 0.03, brilho: 2.93, cor: '#1dff3a', cor2: '#e8ffe0', surge: 0.2, some: 0.6 },
+  { tipo: 'raio', nome: 'Fios de energia', forma: 'eletrico', origem: 'superficie', pecas: FRIAS, rumo: 'livre', quantos: 2, alcance: 0.06, espessura: 0.0006, desvio: 0.4, ramos: 1, trechos: 16, troca: 0.11, brilho: 1.76, cor: '#12d62a', cor2: '#c8ffb8' },
+  { tipo: 'luz', nome: 'Luz no guarda-mão', cor: '#18e02e', brilho: 0.0191, raio: 0.05, curva: 'pulso', ritmo: 0.25, em: [0.12, 0.075, 0] },
+  { tipo: 'luz', nome: 'Luz na coronha', cor: '#18e02e', brilho: 0.0147, raio: 0.05, curva: 'pulso', ritmo: 0.375, em: [-0.36, 0.07, 0] },
 ], em: [0, 0, 0], dir: [1, 0, 0] });
 
 /* ---------- tiro e sons ---------- */
@@ -446,6 +446,6 @@ efeito('Carregador acende a arma', { quando: ['carregador_trava'], segundos: 0.8
   { tipo: 'skin', nome: 'Onda nas pedras', padrao: 'varredura', onde: 'tudo', pecas: PEDRAS, cor: '#12d82a', cor2: '#d0ffc0', brilho: 1.4, escala: 1.1, largura: 0.12, velocidade: 1.7, curva: 'constante', varia: 0, dura: 0.6 },
   { tipo: 'luz', nome: 'Clarão', cor: '#19e83a', brilho: 0.12, raio: 0.05, curva: 'clarao', dura: 0.3, em: [0, -0.03, 0] },
 ], peca: 'Esmeraldas do carregador' });
-som('Vapor frio', { modelo: 'gelo', volume: 0.07 });
+som('Vapor frio', { modelo: 'gelo', volume: 0.051 });
 som('Gatilho sem munição', { modelo: 'seco', quando: ['seco'] });
 som('Pente no chão', { fonte: 'impacto', material: 'metal', tipo: 'batida', tamanho: 18, forca: 0.5, grave: 0.7, variacoes: 3, quando: ['carregador_cai'] });
