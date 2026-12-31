@@ -18,6 +18,7 @@ import { type BrandText, brandAspect, brandShape } from './marca.ts';
 import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente } from './municao.ts';
 import { type FundoOpts, type MiolosOpts, type TopoOpts, fundo, miolo, topo } from './pistola.ts';
 import { type BombaOpts, type FerrolhoOpts, type RevolverOpts, bomba, ferrolhoDeMao, porLamina, revolver } from './manejo.ts';
+import { type CargaOpts, type LongaOpts, carga, longa, porPassos } from './longa.ts';
 
 const mm = 0.001;
 export type Pts = V2[] | Shape;
@@ -305,6 +306,18 @@ export class Gun {
   /** eixo móvel com o pivô em (x, y, z): agrupa as peças que andam juntas. O nome vira o nó da animação nos motores de jogo */
   joint(name: string, x: number, y: number, z: number, list: (string | Piece)[], parent?: string): Piece {
     return this.run.joint(name, [x * mm, y * mm, z * mm], list, parent ? { parent } : {});
+  }
+  /** carregador de caixa reto ou curvo, com lábios, cartuchos à vista e eixo_carregador */
+  longMag(o: CargaOpts): ReturnType<typeof carga> {
+    return carga(this, o);
+  }
+  /** eixos, soquetes, clipes e desmontagem de fuzil ou submetralhadora */
+  longRig(o: LongaOpts): void {
+    longa(this, o);
+  }
+  /** desmontagem genérica: [eixo, pose fora] na ordem em que as peças saem */
+  fieldStrip(passos: [string, Rel][]): void {
+    porPassos(this, passos);
   }
   /** revólver: tambor que vira ou de portinhola, cão, gatilho, recarga e giro do tambor */
   revolver(o: RevolverOpts): void {
