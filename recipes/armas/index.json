@@ -250,5 +250,53 @@
     "name": "C96",
     "tipo": "Pistolas",
     "note": "Estilo Mauser C96 · 7,63×25 mm · 312 mm · 10 tiros em lâmina"
+  },
+  {
+    "id": "python",
+    "name": "Python .357",
+    "tipo": "Revólveres",
+    "note": "Estilo Colt Python 6″ · .357 Magnum · 292 mm · 6 tiros · tambor basculante"
+  },
+  {
+    "id": "sw29",
+    "name": "Modelo 29",
+    "tipo": "Revólveres",
+    "note": "Estilo S&W Modelo 29 · .44 Magnum · 305 mm · 6 tiros · tambor basculante"
+  },
+  {
+    "id": "colt45",
+    "name": "Peacemaker .45",
+    "tipo": "Revólveres",
+    "note": "Estilo Colt SAA 1873 · .45 Colt · 279 mm · 6 tiros · ação simples"
+  },
+  {
+    "id": "nagant",
+    "name": "Nagant M1895",
+    "tipo": "Revólveres",
+    "note": "Estilo Nagant M1895 · 7,62×38 mm · 235 mm · 7 tiros · tambor que avança"
+  },
+  {
+    "id": "uzi",
+    "name": "Uzi",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo Uzi · 9×19 mm · 640 mm · 32 tiros · coronha dobrável"
+  },
+  {
+    "id": "mac10",
+    "name": "MAC-10",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo MAC-10 · .45 ACP · 548 mm · 30 tiros · coronha de correr"
+  },
+  {
+    "id": "mp40",
+    "name": "MP 40",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo MP 40 · 9×19 mm · 833 mm · 32 tiros · coronha dobrável"
+  },
+  {
+    "id": "thompson",
+    "name": "Thompson M1928",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo Thompson M1928A1 · .45 ACP · 857 mm · tambor de 50 tiros"
   }
 ]

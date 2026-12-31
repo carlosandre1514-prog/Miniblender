@@ -18,7 +18,7 @@ import { type BrandText, brandAspect, brandShape } from './marca.ts';
 import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente } from './municao.ts';
 import { type FundoOpts, type MiolosOpts, type TopoOpts, fundo, miolo, topo } from './pistola.ts';
 import { type BombaOpts, type FerrolhoOpts, type RevolverOpts, bomba, ferrolhoDeMao, porLamina, revolver } from './manejo.ts';
-import { type CargaOpts, type LongaOpts, carga, longa, porPassos } from './longa.ts';
+import { type CargaOpts, type LongaOpts, carga, longa, bipeDobrado, porPassos } from './longa.ts';
 
 const mm = 0.001;
 export type Pts = V2[] | Shape;
@@ -310,6 +310,10 @@ export class Gun {
   /** carregador de caixa reto ou curvo, com lábios, cartuchos à vista e eixo_carregador */
   longMag(o: CargaOpts): ReturnType<typeof carga> {
     return carga(this, o);
+  }
+  /** bipé dobrado ao longo do cano, com pernas que descem e abrem em V */
+  foldBipod(x: number, y: number, len: number, o: { r?: number; z?: number; abre?: number; look?: Mat; base?: number } = {}): void {
+    bipeDobrado(this, x, y, len, o);
   }
   /** eixos, soquetes, clipes e desmontagem de fuzil ou submetralhadora */
   longRig(o: LongaOpts): void {
