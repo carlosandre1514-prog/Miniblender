@@ -21,5 +21,9 @@ void fragment() {
 		a = mix(a, vec3(.05, .05, .028) * luz, terra); // fresta entre as plantas da ilha: aparece chão, não água
 		o = mix(a, o, smoothstep(160., 1500., t));
 	}
+#ifdef CRU
+	ALBEDO = sqrt(o / (1. + o));
+#else
 	ALBEDO = noturna(tela(aces(o)));
+#endif
 }

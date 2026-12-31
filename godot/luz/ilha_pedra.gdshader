@@ -6,7 +6,7 @@ uniform sampler2D t_pedra : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D t_relevo : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray t_cor : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray t_nr : filter_linear_mipmap, repeat_enable;
-uniform float qual; uniform vec3 media; uniform float claro = 1.25;
+uniform float qual; uniform vec3 media; uniform float claro = 1.;
 varying vec3 v_n; varying vec3 v_p;
 void vertex() { v_p = VERTEX; v_n = NORMAL; }
 void fragment() {

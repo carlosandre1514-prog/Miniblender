@@ -53,7 +53,27 @@ func some() -> void:
 	t.tween_property(c, "modulate:a", 0.0, 0.45)
 	t.tween_callback(c.queue_free)
 
+## com o portão fechado: o que está abrindo e quanto já foi
+func espera(t: String) -> void:
+	_p = 0.0
+	_ve = 0.0
+	_o_que = t
+	if not _barra:
+		_barra = Ui.Quadro.new(func(c: Control):
+			var m := c.size.x / 2
+			Ui.texto(c, _o_que, Vector2(m, c.size.y - 96), 30, Ui.TINTA, "7", 1, 5)
+			c.draw_rect(Rect2(m - 210, c.size.y - 74, 420, 8), Color(1, 1, 1, 0.2))
+			c.draw_rect(Rect2(m - 210, c.size.y - 74, 420 * clampf(_ve, 0, 1), 8), Ui.LARANJA))
+		_barra.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_raiz.add_child(_barra)
+	_barra.visible = true
+var _barra: Control
+
 func _process(dt: float) -> void:
+	if _barra and _barra.visible:
+		_ve += (_p - _ve) * minf(1, dt * 7)
+		_barra.queue_redraw()
 	if _capa:
 		_t += dt
 		_ve += (_p - _ve) * minf(1, dt * 7)
@@ -92,6 +112,8 @@ func fecha() -> void:
 	await t.finished
 
 func abre() -> void:
+	if _barra:
+		_barra.visible = false
 	_porta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var t := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_method(_poe, 1.0, 0.0, 0.55).set_delay(0.08)

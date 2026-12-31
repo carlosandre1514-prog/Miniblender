@@ -12,7 +12,7 @@ uniform int fio = -1; // a tinta dos fios: de longe eles engrossam para não vir
 uniform vec4 camada[28]; // metal, quanto suja, quanto escorre, quanto clareia
 varying vec3 v_n; varying vec3 v_p; varying vec3 v_tinta; varying flat vec4 v_tipo; varying flat float v_cam; varying flat float v_assada;
 void vertex() {
-	v_p = VERTEX; v_n = NORMAL; v_assada = step(127.5, CUSTOM0.x); int i = int(CUSTOM0.x + .5 - 128. * v_assada); vec4 q = tinta[i]; if (i == fio) { VERTEX += NORMAL * max(0., distance(VERTEX, CAMERA_POSITION_WORLD) * .0006 - .006); }
+	v_p = VERTEX; v_n = NORMAL; v_assada = step(127.5, CUSTOM0.x); int i = int(CUSTOM0.x + .5 - 128. * v_assada); vec4 q = tinta[i]; if (i == fio) { VERTEX += NORMAL * max(0., 1.3 * distance(VERTEX, CAMERA_POSITION_WORLD) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y) - .009); }
 	v_tinta = q.rgb; v_cam = q.w; v_tipo = camada[int(q.w + .5)];
 }
 void fragment() {
@@ -22,6 +22,6 @@ void fragment() {
 	c *= mix(vec3(1.), mix(vec3(.42, .39, .35), vec3(1.16, 1.13, 1.08), s.r), v_tipo.y) * (1. - v_tipo.z * s.g * (1. - piso));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - v_p); Sup u = superficie(c, v_tipo.x, r.z, n, liso, v);
 	vec3 luz = lugar(mix(COLOR, textureLod(t_luz, UV2, 0.), v_assada));
-	vec3 rr = normalize(mix(reflect(-v, n), n, u.rug * u.rug * u.rug * u.rug)), rf = textureLod(t_reflexo, rr, max(0., 5. * u.rug * (2. - u.rug) - 1.)).rgb * min(1.2, dot(luz, OLHO) * 1.92);
+	vec3 rr = normalize(mix(reflect(-v, n), n, u.rug * u.rug * u.rug * u.rug)), rf = textureLod(t_reflexo, rr, max(0., 5. * u.rug * (2. - u.rug) - 2.)).rgb * min(1.2, dot(luz, OLHO) * 1.92);
 	ALBEDO = saida(ilumina(u, v_p, luz, liso, rf, 1., vec4(0.), mat3(1.), 1.), -VERTEX.z);
 }

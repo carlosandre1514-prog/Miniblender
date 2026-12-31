@@ -3,6 +3,8 @@ extends CanvasLayer
 # A tela inicial: jogar, personagem, arsenal, loja, mercado, perfil, ajustes e o resultado do treino. O operador fica vivo atrás, no palco da doca.
 signal joga
 signal mudou_hora(nome: String)
+signal mudou_mapa(id: String)
+const MAPAS := [["doca", "Doca 7"], ["ilha", "Ilha do Mirante"]]
 signal mudou_ajuste(k: String)
 const TITULOS := {personagem = "Personagem", arsenal = "Arsenal", loja = "Loja", mercado = "Mercado", perfil = "Perfil", ajustes = "Ajustes", resultado = "Resultado"}
 const CAMUFLAGEM := ["", "floresta", "digital", "tigre", "nuvem", "estilhaço", "veios"]
@@ -262,6 +264,10 @@ func _desenha_cracha(c: Ui.Botao, b: bool) -> void:
 	c.draw_rect(Rect2(74, 42, r.size.x - 88, 7), Color(1, 1, 1, 0.16))
 	c.draw_rect(Rect2(74, 42, (r.size.x - 88) * n.tem / n.de, 7), Ui.LARANJA)
 
+func redesenha() -> void:
+	for q in corpo.get_children():
+		(q as CanvasItem).queue_redraw()
+
 # ---------- início ----------
 func _pg_inicio() -> void:
 	var w := raiz.size
@@ -269,14 +275,21 @@ func _pg_inicio() -> void:
 	# mapa e hora
 	_bt(Rect2(x, 84, 330, 214), func(c, _b):
 		var r := Rect2(Vector2.ZERO, c.size)
-		_enche(c, Ui.figura("mapa-" + perfil.aj.hora), r, 16)
+		var ilha: bool = perfil.aj.mapa == "ilha"
+		_enche(c, Ui.figura(("mapa-ilha-" if ilha else "mapa-") + perfil.aj.hora), r, 16)
 		Ui.degrade(c, Rect2(0, 40, r.size.x, 84), Color(0, 0, 0, 0), Color(0, 0, 0, 0.62), false)
 		Ui.degrade(c, Rect2(0, 124, r.size.x, 74), Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.8), false)
 		var P := Ui.placa(r, 16)
 		P.append(P[0])
 		c.draw_polyline(P, Color(1, 1, 1, 0.28), 1.6, true)
 		Ui.texto(c, "Treino de tiro", Vector2(18, 104), 18, Ui.LARANJA, "7", 0, 4)
-		Ui.texto(c, "Doca 7", Vector2(17, 152), 48, Color.WHITE, "t", 0, 5), func(): joga.emit())
+		Ui.texto(c, "Ilha do Mirante" if ilha else "Doca 7", Vector2(17, 152), 48, Color.WHITE, "t", 0, 5), func(): joga.emit())
+	for i in 2: # as duas orelhas do cartão escolhem o mapa
+		var q: Array = MAPAS[i]
+		_bt(Rect2(x + 12 + i * 156, 94, 150, 38), func(c, b):
+			var meu: bool = perfil.aj.mapa == q[0]
+			Ui.chapa(c, Rect2(Vector2.ZERO, c.size), 7, Ui.LARANJA if meu else Color(0, 0, 0, 0.62 if not b else 0.9), Ui.FIO)
+			Ui.texto(c, q[1], Vector2(75, 26), 18, Ui.ESCURO if meu else Ui.TINTA, "7", 1), func(): mudou_mapa.emit(q[0]))
 	for i in 3:
 		var h: Array = HORAS[i]
 		_bt(Rect2(x + 12 + i * 103, 248, 99, 40), func(c, b):
@@ -918,7 +931,7 @@ func _pg_perfil() -> void:
 
 func _pg_ajustes() -> void:
 	var v := _abre_painel(_direita(560), true)
-	var a := Ajustes.new(perfil, false)
+	var a := Ajustes.new(perfil)
 	a.mudou.connect(func(k): mudou_ajuste.emit(k))
 	v.add_child(a)
 	var l := _rotulo("© 2026 Ferrabrás. Todos os direitos reservados. Uso, cópia ou venda do jogo e dos modelos só com autorização por escrito.", 15, Color(1, 1, 1, 0.5), "5")
@@ -936,7 +949,7 @@ func _pg_resultado() -> void:
 	var k := [0.0]
 	var q := Ui.Quadro.new(func(c: Control):
 		Ui.chapa(c, Rect2(0, 0, 470, 322), 18, CARVAO, Ui.FIO)
-		Ui.texto(c, "Treino com alvos, Doca 7", Vector2(24, 38), 19, Ui.LARANJA, "7")
+		Ui.texto(c, "Treino com alvos, " + doca.mundo.nome, Vector2(24, 38), 19, Ui.LARANJA, "7")
 		var L := [["Alvos", str(roundi(g.alvos * k[0]))], ["Na cabeça", str(roundi(g.cabecas * k[0]))], ["Precisão", "%d%%" % roundi(100.0 * g.pegou / maxi(1, g.tiros) * k[0])], ["Moedas", "+%d" % roundi(g.moedas * k[0])]]
 		for i in 4:
 			var o := Vector2(24 + i % 2 * 218, 62 + i / 2 * 84)

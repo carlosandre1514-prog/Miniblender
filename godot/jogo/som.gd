@@ -3,8 +3,8 @@ extends Node
 # Sons do jogo: tiro em mais de uma gravação, mãos na arma, passos conforme o piso, batidas no lugar do mapa em que a bala pegou, eco de galpão.
 const FAMILIA := {m4a1mk2 = "ar", scarl = "ar", parafal = "ar", ak47dragao = "ak", akcristal = "ak", akm = "ak", mp5a3 = "submetralhadora", ump45 = "submetralhadora", glock17 = "pistola", rem870 = "escopeta", puma = "escopeta", awm = "ferrolho"}
 const PORTE := {parafal = [0.9, 1.1], mp5a3 = [1.08, 1.0], ump45 = [0.94, 1.0], puma = [1.12, 0.9], m4a1mk2 = [1.04, 1.0]}
-const PISO := {concreto = "chao", metal = "grade", grade = "grade", madeira = "madeira", saco = "saco", vidro = "chao", borracha = "saco"}
-const BATE := {concreto = "bala_concreto", metal = "bala_metal", grade = "bala_metal", madeira = "bala_madeira", saco = "bala_terra", vidro = "bala_concreto", borracha = "bala_terra"}
+const PISO := {concreto = "chao", metal = "grade", grade = "grade", madeira = "madeira", saco = "saco", vidro = "chao", borracha = "saco", terra = "saco", pedra = "chao", tecido = "saco"}
+const BATE := {concreto = "bala_concreto", metal = "bala_metal", grade = "bala_metal", madeira = "bala_madeira", saco = "bala_terra", vidro = "bala_concreto", borracha = "bala_terra", terra = "bala_terra", pedra = "bala_concreto", tecido = "bala_terra"}
 var volume := 1.0
 var musica := 0.6
 var dentro := false
@@ -206,7 +206,7 @@ func bate(tipo: String, p: Vector3, d: float) -> void:
 		onde("alvo%d" % (1 + randi() % 2), p, 1.0, perto(0.05), a)
 		return
 	onde("%s%d" % [BATE.get(tipo, "bala_concreto"), 1 + randi() % 3], p, 0.75, perto(0.08), a)
-	if d > 5 and tipo in ["concreto", "metal", "grade"] and randf() < 0.14:
+	if d > 5 and tipo in ["concreto", "metal", "grade", "pedra"] and randf() < 0.14:
 		onde("ricochete%d" % (1 + randi() % 2), p, 0.4, perto(0.12), a + 0.02)
 
 func capsula(p: Vector3, cartucho: bool, forte: float) -> void:

@@ -47,7 +47,7 @@ func abre(qual: String) -> void:
 	s.size = Vector2(largo - 56, r.size.y - 68 - (84 if qual == "ajustes" else 20))
 	caixa.add_child(s)
 	if qual == "ajustes":
-		var a := Ajustes.new(perfil, true)
+		var a := Ajustes.new(perfil, partida.mundo.atalhos)
 		a.mudou.connect(func(k): mudou_ajuste.emit(k))
 		a.vai_para.connect(func(n):
 			vai_para.emit(n)

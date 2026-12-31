@@ -9,8 +9,21 @@ const HORAS := {
 const TIPOS := {arandela = {c = Vector3(15, 8.6, 3.6), a = 9.0}, pendente = {c = Vector3(22, 14, 7), a = 11.0}, fluorescente = {c = Vector3(9, 12, 12.5), a = 8.0}}
 var id := "doca"
 var nome := "Doca 7"
+# o que a partida e a tela inicial precisam saber de cada mapa
+var nasce := Vector3(-1, 0, 27.4) # onde a partida começa e para onde se olha
+var nasce_olha := PI
+var palco := Vector3(-1, 0, 22) # onde o operador fica na tela inicial
+var palco_olha := 0.0
+var fundura := -4.0 # mais baixo que isto é fora do mapa
+var longe := 0.0 # até onde a câmera precisa enxergar, no mínimo
+var planta := "res://efeitos/planta.png" # o desenho do minimapa e o pedaço do mapa que ele cobre
+var planta_em := Rect2(-39, -32, 78, 64)
+var postos: Array = [[4.4, -6.0], [-1.5, -12.5], [22.0, -20.0], [31.0, -11.0], [-22.0, -24.0], [-33.0, -13.0], [33.5, 9.0], [-16.5, 9.0], [19.5, 3.0], [1.5, -24.0], [-33.0, 14.0], [29.0, 24.0]] # alvos: x, z e a altura do piso, se não for zero
+var lugares: Dictionary = {LUGAR_Meio = "Meio", LUGAR_Passarela = "Passarela", LUGAR_Cais = "Cais", LUGAR_Alfandega = "Alfândega", LUGAR_Escritorio = "Escritório", LUGAR_Oficina = "Oficina", LUGAR_Mezanino = "Mezanino", LUGAR_Vestiario = "Vestiário", LUGAR_Tunel = "Túnel", LUGAR_Jirau = "Jirau", BOMBA_A = "Área A", BOMBA_B = "Área B", NASCE_ATAQUE_3 = "Base de ataque", NASCE_DEFESA_3 = "Base de defesa"} # os nomes que aparecem embaixo do minimapa
+var atalhos: Array = [["NASCE_ATAQUE_3", "Base de ataque"], ["NASCE_DEFESA_3", "Base de defesa"], ["BOMBA_A", "Área A"], ["BOMBA_B", "Área B"], ["LUGAR_Meio", "Meio"], ["LUGAR_Escritorio", "Escritório"], ["LUGAR_Oficina", "Oficina"], ["LUGAR_Passarela", "Passarela"]]
 var TIPOS_L: Dictionary = TIPOS
 var horas: Dictionary = HORAS
+var cidade := 1.0 # o clarão da cidade no horizonte, de noite
 var J: Dictionary
 var sol := Vector3(-0.55986, 0.61985, 0.54986)
 var hora := ""
@@ -64,9 +77,8 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	var s := Image.new()
 	s.load_png_from_buffer(FileAccess.get_file_as_bytes(Dados.D + "luz/sombra%d.fig" % nv.sombra))
 	s.convert(Image.FORMAT_LA8)
-	var sombra := ImageTexture.create_from_image(s)
+	var sombra := _guarda_sombra(s)
 	Dados.tex["luz_mapa"] = luz
-	Dados.tex["sombra"] = sombra
 	for m in mats:
 		var i: int = m.get_meta("i")
 		for k in ["cor", "normal", "orm"]:
@@ -91,6 +103,27 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	muda_nivel(nv)
 
 var _sol_m := Projection.IDENTITY
+
+## a sombra fica sempre na mesma textura: braços, armas e alvos, que já apontam para ela, enxergam a do mapa novo sem ninguém avisar
+static func _guarda_sombra(i: Image) -> ImageTexture:
+	var t: ImageTexture = Dados.tex.get("sombra")
+	if t:
+		t.set_image(i)
+	else:
+		t = ImageTexture.create_from_image(i)
+		Dados.tex["sombra"] = t
+	return t
+
+## antes de fechar o mapa: solta as texturas dele e guarda a câmera da sombra viva para o próximo
+func larga() -> void:
+	if _viva:
+		remove_child(_viva)
+		_viva_pronta = _viva
+	for k: String in Dados.tex.keys():
+		if k == "luz_mapa" or k.begins_with(_minhas):
+			Dados.tex.erase(k)
+var _minhas := "mapa_" # como começam os nomes das texturas que só este mapa usa
+static var _viva_pronta: SubViewport
 
 func _webp(f: String) -> Image:
 	var i := Image.new()
@@ -205,6 +238,7 @@ func _faz_ceu() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://luz/ceu.gdshader")
 	m.set_shader_parameter("sol", sol)
+	m.set_shader_parameter("cidade", cidade)
 	c.material = m
 	_ceu.add_child(c)
 	add_child(_ceu)
@@ -374,6 +408,14 @@ func _sombra_viva(nv: Dictionary) -> void:
 	if nv.viva <= 0:
 		return
 	_tem_viva = 1.0
+	if _viva_pronta:
+		_viva = _viva_pronta
+		_viva_pronta = null
+		_cam_viva = _viva.get_child(0)
+		add_child(_viva)
+		for m in mats:
+			m.set_shader_parameter("t_viva", _viva.get_texture())
+		return
 	_viva = SubViewport.new()
 	_viva.size = Vector2i(nv.viva, nv.viva)
 	_viva.own_world_3d = false

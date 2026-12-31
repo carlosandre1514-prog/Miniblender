@@ -9,7 +9,7 @@ uniform vec4 folha; // canto (x, z) e lado da foto de cima
 uniform vec3 quais; // camadas: capim, terra, areia
 uniform vec3 m_capim; uniform vec3 m_terra; uniform vec3 m_areia; // cor média de cada uma
 uniform float mar = -3.;
-uniform float claro = 1.35;
+uniform float claro = 1.;
 varying vec3 v_n; varying vec3 v_p; varying vec3 v_w; varying flat float v_lado;
 void vertex() { v_p = VERTEX; v_n = NORMAL; v_lado = v_n.y > .66 ? 0. : abs(v_n.x) > abs(v_n.z) ? 1. : 2.; uint k = uint(CUSTOM0.x); v_w = vec3(float(k & 255u), float((k >> 8u) & 255u), float(k >> 16u)) / 255.; } // capim, trilha e areia num número só
 void fragment() {

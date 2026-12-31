@@ -5,7 +5,7 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 uniform sampler2D t_folha : filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_cacho : filter_nearest, repeat_disable; // luz do lugar; no quarto canal, sol (4 bits altos) e lâmpada (4 baixos)
 uniform float alcance = 0.; // capim: some aos poucos até aqui (metros)
-uniform float ganho = 1.7;
+uniform float ganho = 1.15;
 uniform float relogio; // para parar o vento nas fotos
 varying vec3 v_luz;
 void vertex() {

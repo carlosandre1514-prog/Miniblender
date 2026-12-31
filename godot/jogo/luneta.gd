@@ -17,6 +17,11 @@ var _lado := 640
 var _borracha: ShaderMaterial
 var _leve := false
 
+## até onde se enxerga pela lente, que muda com o mapa
+func alcanca(m: float) -> void:
+	for c in _cams:
+		c.far = m
+
 func prepara(nv: Dictionary, camada: CanvasLayer) -> void:
 	_lado = nv.luneta
 	_leve = nv.id == "baixo"

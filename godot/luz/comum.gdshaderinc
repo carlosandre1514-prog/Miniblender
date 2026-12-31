@@ -96,7 +96,7 @@ vec3 aces(vec3 c) {
 }
 vec3 noturna(vec3 c) { return g_noite.x > .5 ? vec3(.1725, 1., .3843) * min(1., dot(c, vec3(.2126, .7152, .0722)) * g_noite.y * .96 + .02) : c; }
 #ifdef CRU
-vec3 saida(vec3 c, float z) { return tela(sqrt(c / (1. + c))); } // luz sem a curva da câmera, para fotografar os reflexos
+vec3 saida(vec3 c, float z) { return sqrt(c / (1. + c)); } // luz sem a curva da câmera, para fotografar os reflexos
 #else
 vec3 saida(vec3 c, float z) { return noturna(mix(tela(aces(c)), g_nevoa.rgb, smoothstep(g_longe.x, g_longe.y, z))); }
 #endif

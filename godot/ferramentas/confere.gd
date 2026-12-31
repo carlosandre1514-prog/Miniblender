@@ -492,7 +492,7 @@ func _dedos() -> void:
 	ok(J.folha.aberta == "ajustes", "botão dos ajustes")
 	J.folha.fecha()
 	await quadros(6)
-	P.p = Partida.NASCE
+	P.p = P.mundo.nasce
 	P.yaw = PI
 	await quadros(4)
 
@@ -506,14 +506,14 @@ func _ritmo() -> void:
 		var l := 60.0
 		for y in [0.3, 0.8, 1.6]:
 			for x in [-0.35, 0.35]:
-				var h := P._bate(Partida.NASCE + Vector3(-cos(g) * x, y, sin(g) * x), Vector3(sin(g), 0, cos(g)), 60)
+				var h := P._bate(P.mundo.nasce + Vector3(-cos(g) * x, y, sin(g) * x), Vector3(sin(g), 0, cos(g)), 60)
 				l = minf(l, h.t if h else 60.0)
 		if l > livre[0]:
 			livre = [l, g]
 	var volta := func() -> void:
 		T.eixo = Vector2.ZERO
 		T.corre = false
-		P.p = Partida.NASCE
+		P.p = P.mundo.nasce
 		P.yaw = livre[1]
 		P.v = Vector3.ZERO
 		await quadros(16)
@@ -636,7 +636,7 @@ func _jogo() -> void:
 	P.agacha()
 	await quadros(14)
 	P.agacha()
-	for k in Tela.LUGARES:
+	for k in P.mundo.lugares:
 		P.vai_para(k)
 		await quadros(4)
 		ok(P.p.is_finite() and P.p.y > -1 and P.p.y < 12, "vai para %s: %s" % [k, P.p])

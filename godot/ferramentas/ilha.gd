@@ -77,6 +77,8 @@ func _blocos() -> void:
 		m.resource_name = n
 		mats.append(m)
 	mats[1].render_priority = 1
+	mats.append(null)
+	mats.append(mats[0]) # 6: os fios, numa malha só e sem versão simplificada, que de longe viraria tracejado
 	var soma := {}
 	for i in J.blocos.size():
 		var b: Dictionary = J.blocos[i]
@@ -97,7 +99,7 @@ func _blocos() -> void:
 			C[k] = Color8(bruto[o], bruto[o + 1], bruto[o + 2], bruto[o + 3])
 		A[Mesh.ARRAY_COLOR] = C
 		var fmt := 0
-		if f == 0 or f == 1 or f == 3:
+		if f in [0, 1, 3, 6]:
 			A[Mesh.ARRAY_CUSTOM0] = _sobra(f, b.cu, n)
 			fmt = UM
 		A[Mesh.ARRAY_INDEX] = bruto.slice(b.ix, b.ix + 4 * int(b.i)).to_int32_array()
@@ -110,7 +112,8 @@ func _blocos() -> void:
 			A[Mesh.ARRAY_TANGENT] = st.commit_to_arrays()[Mesh.ARRAY_TANGENT]
 		var im := ImporterMesh.new()
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, mats[f], "", fmt | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-		im.generate_lods(60.0, 25.0, [])
+		if f != 6:
+			im.generate_lods(60.0, 25.0, [])
 		var o := MeshInstance3D.new()
 		o.name = "b%d" % i
 		o.mesh = im.get_mesh()
@@ -208,7 +211,9 @@ func _luz() -> void:
 func _texturas() -> void:
 	for f in DirAccess.get_files_at(T):
 		if f.ends_with(".tx"):
-			DirAccess.copy_absolute(T + f, D + "tex/" + f)
+			var b := FileAccess.get_file_as_bytes(T + f)
+			b[b.decode_u32(48) + 14] = 1 # sem o aviso de "cor de tela": com ele o motor abre a textura solta (8 vezes maior) e muda as cores; quem converte é o sombreador
+			FileAccess.open(D + "tex/" + f, FileAccess.WRITE).store_buffer(b)
 	for f in DirAccess.get_files_at(U):
 		DirAccess.copy_absolute(U + f, D + "tex/" + f.replace(".png", ".fig"))
 	DirAccess.copy_absolute(T + "padroes.json", D + "padroes.json")

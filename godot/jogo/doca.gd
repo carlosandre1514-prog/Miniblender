@@ -53,6 +53,14 @@ func _ready() -> void:
 	_veu.visible = false
 	add_child(_veu)
 
+## o palco fica num canto de cada mapa
+func poe_mundo(m: Mundo) -> void:
+	mundo = m
+	ponto = m.palco
+	frente = m.palco_olha
+	cam.far = maxf(400, m.longe)
+	recomeca_luz()
+
 ## começa a mostrar: quem estava na partida volta para cá
 func entra() -> void:
 	op.visao(false)

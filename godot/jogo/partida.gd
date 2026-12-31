@@ -20,7 +20,6 @@ const GESTO := {recarga = 1.35, cartucho = 1.6, troca = 1.55, pistola = 2.0, vis
 const GRAVIDADE := 19.0
 const PULO := 5.55 # sobe os mesmos 80 cm, em menos tempo
 const ESCORREGAO := {dura = 0.85, sai = 8.8, chega = 3.4, espera = 0.25, alto = 1.08}
-const NASCE := Vector3(-1, 0, 27.4)
 var nv: Dictionary
 var mundo: Mundo
 var op: Operador
@@ -38,7 +37,7 @@ var cofre := {} # munição de cada arma
 var arma := {} # dados da arma na mão; id é a arma, modelo é a malha que está na mão
 var ultima := {}
 # quem joga
-var p := NASCE
+var p := Vector3.ZERO
 var v := Vector3.ZERO
 var yaw := PI
 var pitch := 0.0
@@ -108,7 +107,6 @@ func prepara(niv: Dictionary) -> void:
 	nv = niv
 	cam = Camera3D.new()
 	cam.near = 0.045
-	cam.far = nv.longe
 	cam.cull_mask = 3
 	add_child(cam)
 	fx = Efeitos.new()
@@ -117,7 +115,7 @@ func prepara(niv: Dictionary) -> void:
 	fx.bateu.connect(func(o, c, f): som.capsula(o, c, f))
 	_corpo = CharacterBody3D.new()
 	_corpo.collision_layer = 0
-	_corpo.collision_mask = 1
+	_corpo.collision_mask = 3 # no 2 ficam as paredes invisíveis, que a bala atravessa
 	_forma = CapsuleShape3D.new()
 	_forma.radius = 0.29
 	_lugar = CollisionShape3D.new()
@@ -126,24 +124,52 @@ func prepara(niv: Dictionary) -> void:
 	add_child(_corpo)
 	_acerta_corpo()
 	_raio.collision_mask = 1
-	for c in mundo.chao.get_children():
-		_tipos.append(String(c.name))
-	await get_tree().physics_frame
-	await get_tree().physics_frame
 	alvos = Alvos.new()
 	add_child(alvos)
-	alvos.prepara(func(x, z, l): return _piso(x, z, l), mundo)
+	await poe_mundo(mundo)
 	luneta = Luneta.new()
 	add_child(luneta)
 	luneta.prepara(nv, tela.camada_lente)
+	luneta.alcanca(cam.far)
 	equipa = Equipa.new()
 	add_child(equipa)
 	equipa.prepara(self)
 
+## a partida passa a valer neste mapa: em que se pisa, até onde se vê, onde ficam os alvos
+func poe_mundo(m: Mundo) -> void:
+	mundo = m
+	cam.far = maxf(nv.longe, m.longe)
+	if luneta:
+		luneta.alcanca(cam.far)
+	_tipos.clear()
+	for c in m.chao.get_children():
+		_tipos.append(String(c.name))
+	_sonda = PackedVector3Array()
+	p = m.nasce
+	yaw = m.nasce_olha
+	pitch = 0.0
+	tela.poe_mundo(m)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	alvos.limpa()
+	alvos.prepara(func(x, z, l): return _piso(x, z, l), m)
+
+## desenha o mapa inteiro uma vez, com a cortina fechada: na partida, nada aparece pela primeira vez
+func mostra_tudo() -> void:
+	var c := Camera3D.new()
+	c.far = 900
+	add_child(c)
+	c.look_at_from_position(Vector3(90, 80, 110), Vector3(0, 8, 0))
+	c.make_current()
+	mundo.ve(c.position)
+	for k in 2:
+		await get_tree().process_frame
+	c.queue_free()
+
 ## mostra de uma vez, atrás da abertura, tudo o que só apareceria no meio do jogo: o primeiro tiro não pode engasgar
 func aquece() -> void:
-	p = NASCE
-	yaw = PI
+	p = mundo.nasce
+	yaw = mundo.nasce_olha
 	_chega()
 	alvos.hora(mundo)
 	quadro(0.016)
@@ -601,8 +627,8 @@ func _anda(dt: float) -> void:
 	else:
 		p.y = y
 		no_chao = false
-	if p.y < -4:
-		p = NASCE + Vector3(0, 0.1, 0)
+	if p.y < mundo.fundura:
+		p = mundo.nasce + Vector3(0, 0.1, 0)
 		v = Vector3.ZERO
 		_degrau = 0.0
 	if no_chao and veloz > 0.5 and not escorregando:

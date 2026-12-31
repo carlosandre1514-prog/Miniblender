@@ -12,8 +12,8 @@ const FOGO := {
 const TAMANHO := {"Fuzil": [0.5, 0.42], "Submetralhadora": [0.36, 0.26], "Escopeta": [0.8, 0.75], "Carabina": [0.52, 0.45], "Precisão": [0.78, 0.6], "Pistola": [0.32, 0.2]}
 ## raio e comprimento da cápsula, um pouco maiores que as de verdade para aparecerem na tela do celular
 const CAPSULA := {"5,56 mm": [0.006, 0.052], "7,62 mm": [0.0068, 0.05], "9 mm": [0.0062, 0.026], ".45": [0.0075, 0.03], "calibre 12": [0.0125, 0.07], ".38": [0.006, 0.04], ".338": [0.009, 0.085]}
-const PO := {concreto = Color("#d8cfbf"), metal = Color("#9b9a98"), grade = Color("#9b9a98"), madeira = Color("#b08a5e"), saco = Color("#c0a06c"), borracha = Color("#77736d"), vidro = Color("#e6edf0")}
-const MARCA := {concreto = 0, vidro = 0, metal = 1, grade = 1, madeira = 2, saco = 3, borracha = 3}
+const PO := {concreto = Color("#d8cfbf"), metal = Color("#9b9a98"), grade = Color("#9b9a98"), madeira = Color("#b08a5e"), saco = Color("#c0a06c"), borracha = Color("#77736d"), vidro = Color("#e6edf0"), terra = Color("#b3966c"), pedra = Color("#c2bbae"), tecido = Color("#a8b2bd")}
+const MARCA := {concreto = 0, vidro = 0, metal = 1, grade = 1, madeira = 2, saco = 3, borracha = 3, terra = 3, pedra = 0, tecido = 3}
 const VIDA := 0.062
 
 var nv: Dictionary

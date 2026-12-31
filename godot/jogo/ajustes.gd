@@ -2,11 +2,11 @@ class_name Ajustes
 extends VBoxContainer
 # As réguas e escolhas dos ajustes; a tela inicial e a partida mostram a mesma lista.
 signal mudou(k: String)
-const LUGARES := [["NASCE_ATAQUE_3", "Base de ataque"], ["NASCE_DEFESA_3", "Base de defesa"], ["BOMBA_A", "Área A"], ["BOMBA_B", "Área B"], ["LUGAR_Meio", "Meio"], ["LUGAR_Escritorio", "Escritório"], ["LUGAR_Oficina", "Oficina"], ["LUGAR_Passarela", "Passarela"]]
 signal vai_para(nome: String)
 var perfil: Perfil
 
-func _init(p: Perfil, na_partida: bool) -> void:
+## atalhos: os lugares do mapa para onde dá para ir direto; só na partida
+func _init(p: Perfil, atalhos := []) -> void:
 	perfil = p
 	add_theme_constant_override("separation", 6)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -22,13 +22,13 @@ func _init(p: Perfil, na_partida: bool) -> void:
 	_escolha("Quadros por segundo", "quadros", [[0, "Auto"], [1, str(roundi(r / 2.0))], [2, str(r)]])
 	_faixa("Nitidez", "nitidez", 0.5, 1.3)
 	_nota("A qualidade escolhida vale por inteiro na próxima vez que o jogo abrir. Se o aparelho não acompanhar, a nitidez baixa sozinha para não travar.")
-	if na_partida:
+	if atalhos.size():
 		_titulo("Ir para")
 		var g := GridContainer.new()
 		g.columns = 4
 		g.add_theme_constant_override("h_separation", 8)
 		g.add_theme_constant_override("v_separation", 8)
-		for l in LUGARES:
+		for l in atalhos:
 			var b := Ui.Botao.new(func(c: Ui.Botao, baixo: bool):
 				Ui.chapa(c, Rect2(Vector2.ZERO, c.size), 7, Ui.LARANJA if baixo else Color(1, 1, 1, 0.09), Ui.FIO)
 				Ui.texto(c, l[1], c.size / 2 + Vector2(0, 6), 17, Ui.ESCURO if baixo else Ui.TINTA, "6", 1))

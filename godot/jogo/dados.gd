@@ -129,7 +129,7 @@ static func cena(nome: String) -> Node:
 
 ## reflexo de um lugar, já com os tamanhos borrados
 static func cubo(nome: String) -> Cubemap:
-	var b := FileAccess.get_file_as_bytes(D + "luz/" + nome + ".bin")
+	var b := FileAccess.get_file_as_bytes(D + ("" if "/" in nome else "luz/") + nome + ".bin")
 	var lado := b.decode_u32(0)
 	var s := b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_ZSTD)
 	var um := s.size() / 6

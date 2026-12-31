@@ -3,7 +3,6 @@ extends CanvasLayer
 # O que aparece por cima da partida e os comandos de toque: alavanca, botões, mira, minimapa, bússola, munição e avisos.
 signal abre_ajustes
 signal abre_armas
-const LUGARES := {LUGAR_Meio = "Meio", LUGAR_Passarela = "Passarela", LUGAR_Cais = "Cais", LUGAR_Alfandega = "Alfândega", LUGAR_Escritorio = "Escritório", LUGAR_Oficina = "Oficina", LUGAR_Mezanino = "Mezanino", LUGAR_Vestiario = "Vestiário", LUGAR_Tunel = "Túnel", LUGAR_Jirau = "Jirau", BOMBA_A = "Área A", BOMBA_B = "Área B", NASCE_ATAQUE_3 = "Base de ataque", NASCE_DEFESA_3 = "Base de defesa"}
 const RUMOS := {0: "N", 45: "NE", 90: "L", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO"}
 ## nome: [distância da beirada (negativa: da esquerda), distância de baixo (negativa: de cima), raio, figura]
 const BOTOES := {
@@ -84,7 +83,6 @@ func _ready() -> void:
 	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
 	m.shader = load("res://luz/mapinha.gdshader")
-	m.set_shader_parameter("planta", load("res://efeitos/planta.png"))
 	_mapa.material = m
 	raiz.add_child(_mapa)
 	for q in ["_radar", "_centro", "_avisos", "_vagas", "_alav", "_fixo"]:
@@ -331,22 +329,31 @@ func chegada(t: String, s: String) -> void:
 	_titulo = [t, s, 3.6]
 	_avisos.queue_redraw()
 
+## o minimapa e os nomes dos lugares são de cada mapa
+func poe_mundo(q: Mundo) -> void:
+	_mundo = q
+	_lugar = ""
+	var m := _mapa.material as ShaderMaterial
+	m.set_shader_parameter("planta", load(q.planta))
+	m.set_shader_parameter("tam", q.planta_em.size)
+var _mundo: Mundo
+
 func mapa(p: Vector3, yaw: float, alvos: Array, nos: Dictionary) -> void:
 	_p = p
 	_yaw = yaw
 	_alvos = alvos
 	_nos = nos
 	var m := _mapa.material as ShaderMaterial
-	m.set_shader_parameter("centro", Vector2((p.x + 39) / 78, (p.z + 32) / 64))
+	m.set_shader_parameter("centro", (Vector2(p.x, p.z) - _mundo.planta_em.position) / _mundo.planta_em.size)
 	m.set_shader_parameter("giro", PI - yaw)
 	var melhor := 1e9
-	for n in LUGARES:
+	for n in _mundo.lugares:
 		if nos.has(n):
 			var a: Array = nos[n].at
 			var d := Vector2(a[0] - p.x, a[2] - p.z).length() + absf(a[1] - p.y) * 4
 			if d < melhor:
 				melhor = d
-				_lugar = LUGARES[n]
+				_lugar = _mundo.lugares[n]
 	_radar.queue_redraw()
 
 func _process(dt: float) -> void:

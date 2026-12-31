@@ -24,12 +24,25 @@ var cru := false # as fotos dos reflexos pedem luz sem a curva da câmera
 func _init() -> void:
 	id = "ilha"
 	nome = "Ilha do Mirante"
+	cidade = 0.22 # a cidade fica do outro lado da baía
+	_minhas = I
+	nasce = Vector3(0.4, 0, 49.5)
+	palco = Vector3(0.4, 0, 45.2)
+	fundura = -5.0
+	longe = 330.0
+	planta = "res://efeitos/planta_ilha.png"
+	planta_em = Rect2(-100, -84, 200, 180)
+	lugares = {LUGAR_Entrada = "Entrada", LUGAR_Estacionamento = "Estacionamento", LUGAR_Escadaria = "Escadaria", LUGAR_Beco = "Beco", BOMBA_B = "Área B, feira", LUGAR_Obra = "Obra", LUGAR_Bairro_Baixo = "Bairro baixo", LUGAR_Escada_Ingreme = "Escada íngreme",
+		LUGAR_Ladeira = "Ladeira", LUGAR_Predio = "Prédio", BOMBA_A = "Área A, terraço", LUGAR_Caixa_dAgua = "Caixa d'água", LUGAR_Campo = "Campinho", LUGAR_Mirante = "Mirante", LUGAR_Trilha = "Trilha", NASCE_ATAQUE_3 = "Base de ataque", NASCE_DEFESA_3 = "Base de defesa"}
+	postos = [[-6.4, 44.2, 0.0], [-22.0, 50.0, 0.0], [4.9, 29.2, 6.5], [-1.4, 29.5, 6.5], [-7.2, 16.6, 13.0], [11.5, 11.6, 13.0], [-15.4, -1.8, 15.2], [-9.6, 2.6, 15.2],
+		[2.8, -4.6, 21.7], [29.4, -27.0, 23.5], [13.4, -13.8, 23.5], [48.0, -18.2, 23.5], [6.0, -16.4, 23.5], [-40.2, 25.4, 2.2], [40.0, 31.2, 6.4], [52.6, 1.0, 15.5]] # achados por ferramentas/postos_ilha.gd
+	atalhos = [["NASCE_ATAQUE_3", "Base de ataque"], ["BOMBA_B", "Feira"], ["BOMBA_A", "Terraço"], ["LUGAR_Obra", "Obra"], ["LUGAR_Campo", "Campinho"], ["LUGAR_Mirante", "Mirante"], ["LUGAR_Bairro_Baixo", "Bairro baixo"], ["LUGAR_Ladeira", "Ladeira"]]
 	horas = {
-		dia = {sol = Vector3(3.3, 2.75, 2.05), amb = Vector3(1.55, 1.5, 1.42), nevoa = Color("#a9b6c2"), perto = 70.0, longe = 900.0, luzes = 0.0, abre = 1.12, ceu = Vector2(0, 0)},
+		dia = {sol = Vector3(3.3, 2.75, 2.05), amb = Vector3(1.3, 1.27, 1.22), nevoa = Color("#a9b6c2"), perto = 70.0, longe = 900.0, luzes = 0.0, abre = 1.12, ceu = Vector2(0, 0)},
 		tarde = {sol = Vector3(5.2, 2.05, 0.62), amb = Vector3(0.86, 0.62, 0.68), nevoa = Color("#c98a6a"), perto = 40.0, longe = 620.0, luzes = 0.45, abre = 1.15, ceu = Vector2(1, 0)},
 		noite = {sol = Vector3(0.24, 0.33, 0.58), amb = Vector3(0.15, 0.2, 0.34), nevoa = Color("#0e1522"), perto = 25.0, longe = 420.0, luzes = 1.0, abre = 1.5, ceu = Vector2(0, 1)},
 	}
-	TIPOS_L = {poste = {c = Vector3(34, 22, 11), a = 13.0, halo = 30.0}, campo = {c = Vector3(75, 62, 46), a = 30.0, halo = 44.0}}
+	TIPOS_L = {poste = {c = Vector3(34, 22, 11), a = 13.0, halo = 230.0}, campo = {c = Vector3(75, 62, 46), a = 30.0, halo = 190.0}}
 
 func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	J = Dados.json(I + "mapa.json")
@@ -90,6 +103,8 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	await _desenha_sombra(nv)
 	for m in mats:
 		m.set_shader_parameter("t_sombra", Dados.tex["sombra"])
+	if FileAccess.file_exists(Dados.D + I + "luz/reflexos_mapa.bin"):
+		_onde = Dados.aberto(I + "luz/reflexos_mapa.bin")
 	_abre_visao()
 	_lampadas()
 	_faz_ceu()
@@ -232,7 +247,7 @@ func _colide() -> void:
 	c.free()
 	for o: MeshInstance3D in malhas.get_children():
 		var f: int = o.get_meta("f")
-		if f >= 3:
+		if f == 3 or f == 4:
 			var n := "terra" if f == 3 else "pedra"
 			var A: PackedVector3Array = F.get(n, PackedVector3Array())
 			A.append_array(o.mesh.get_faces())
@@ -260,7 +275,7 @@ func _desenha_sombra(nv: Dictionary) -> void:
 	var hi := -lo
 	var todos: Array[MeshInstance3D] = []
 	for o: MeshInstance3D in malhas.get_children():
-		if o.get_meta("f") != 1:
+		if not o.get_meta("f") in [1, 6]: # a rede e os fios são finos demais para a folha da sombra
 			todos.append(o)
 	for i in _mata.size():
 		if _mata[i].mesh and _mata[i].visibility_range_end == PERTO:
@@ -309,7 +324,7 @@ func _desenha_sombra(nv: Dictionary) -> void:
 	await RenderingServer.frame_post_draw
 	var im := vp.get_texture().get_image()
 	im.convert(Image.FORMAT_RG8)
-	Dados.tex["sombra"] = ImageTexture.create_from_image(Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_LA8, im.get_data()))
+	_guarda_sombra(Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_LA8, im.get_data()))
 	var P := Projection(Vector4(1 / lado, 0, 0, 0), Vector4(0, -1 / lado, 0, 0), Vector4(0, 0, -1 / fundo, 0), Vector4(0.5, 0.5, 0, 1))
 	_sol_m = P * Projection(cam.global_transform.affine_inverse())
 	g("g_sol_m", _sol_m)
@@ -412,6 +427,14 @@ func sonda(p: Vector3) -> PackedVector3Array:
 		sai[f] /= w
 	return sai
 
+func _cubo_do_meio() -> Cubemap:
+	return Dados.cubo(I + "luz/reflexo_%s_meio" % hora)
+
+func _cubo(i: int) -> Cubemap:
+	if not _cubos.has(i):
+		_cubos[i] = Dados.cubo(I + "luz/reflexo_%s_%d" % [hora, i])
+	return _cubos[i]
+
 func _qual_cubo(p: Vector3) -> int:
 	if _onde.is_empty():
 		return 0
@@ -421,3 +444,15 @@ func _qual_cubo(p: Vector3) -> int:
 	if i < 0:
 		return maxi(cubo_a, 0)
 	return _onde[i]
+
+## coberto é debaixo de laje ou de telhado: a mata também é escura, mas nela o som não tem eco
+func olho(c: Vector3, dt: float, ja := false) -> void:
+	super(c, dt, ja)
+	_t_teto -= dt
+	if ja or _t_teto <= 0:
+		_t_teto = 0.35
+		var q := PhysicsRayQueryParameters3D.create(c, c + Vector3(0, 6, 0), 1)
+		_coberto = is_inside_tree() and not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	dentro = _coberto
+var _t_teto := 0.0
+var _coberto := false

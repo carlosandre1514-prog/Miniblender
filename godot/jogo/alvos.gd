@@ -1,7 +1,6 @@
 class_name Alvos
 extends Node3D
 # Alvos de aço em pé pelo mapa: caem quando a bala pega, levantam depois e viram para quem joga.
-const POSTOS := [[4.4, -6.0], [-1.5, -12.5], [22.0, -20.0], [31.0, -11.0], [-22.0, -24.0], [-33.0, -13.0], [33.5, 9.0], [-16.5, 9.0], [19.5, 3.0], [1.5, -24.0], [-33.0, 14.0], [29.0, 24.0]]
 class Alvo:
 	var o: Node3D
 	var q: Node3D
@@ -18,8 +17,8 @@ func prepara(piso: Callable, mundo: Mundo) -> void:
 	var placa := _placa()
 	var base := BoxMesh.new()
 	base.size = Vector3(0.62, 0.05, 0.4)
-	for w in POSTOS:
-		var y: float = piso.call(w[0], w[1], 1.1)
+	for w: Array in mundo.postos:
+		var y: float = piso.call(w[0], w[1], (float(w[2]) if w.size() > 2 else 0.0) + 1.1)
 		if y < -50:
 			continue
 		var t := Alvo.new()
@@ -57,6 +56,11 @@ func prepara(piso: Callable, mundo: Mundo) -> void:
 		add_child(t.o)
 		lista.append(t)
 	hora(mundo)
+
+func limpa() -> void:
+	for t in lista:
+		t.o.queue_free()
+	lista.clear()
 
 ## a luz de cada lugar, quando a hora muda
 func hora(mundo: Mundo) -> void:

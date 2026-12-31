@@ -50,7 +50,7 @@ func _ready() -> void:
 	add_child(som)
 	Ui.Botao.ao_tocar = som.botao
 	_acerta_som()
-	mundo = Mundo.new()
+	mundo = _novo_mundo(perfil.aj.mapa)
 	add_child(mundo)
 	await mundo.carrega(nv, _avisa.bind(0.04, 0.6))
 	mundo.poe_hora(perfil.aj.hora)
@@ -82,12 +82,12 @@ func _ready() -> void:
 	_passo(0.88, "Montando os alvos")
 	await partida.prepara(nv)
 	doca = Doca.new()
-	doca.mundo = mundo
 	doca.op = op
 	doca.perfil = perfil
 	doca.som = som
 	doca.alvos = partida.alvos
 	add_child(doca)
+	doca.poe_mundo(mundo)
 	lobby = Lobby.new()
 	lobby.perfil = perfil
 	lobby.som = som
@@ -100,6 +100,7 @@ func _ready() -> void:
 		mundo.poe_hora(h)
 		partida.alvos.hora(mundo)
 		doca.recomeca_luz())
+	lobby.mudou_mapa.connect(troca_mapa)
 	lobby.mudou_ajuste.connect(_ajustou)
 	folha = Folha.new()
 	folha.perfil = perfil
@@ -117,6 +118,7 @@ func _ready() -> void:
 	partida.quer_sair.connect(volta)
 	_passo(0.94, "Preparando as armas")
 	await partida.pega(info(perfil.arma_id))
+	await partida.mostra_tudo()
 	await partida.aquece()
 	_passo(1.0, "Pronto")
 	pronto = true
@@ -143,6 +145,42 @@ func _avisa(p: float, de: float, ate: float) -> void:
 
 func _passo(p: float, t: String) -> void:
 	cortina.passo(p, t)
+
+func _novo_mundo(id: String) -> Mundo:
+	return Ilha.new() if id == "ilha" else Mundo.new()
+
+## outro mapa, com o portão fechado. O antigo sai inteiro da memória antes de o novo entrar
+func troca_mapa(id: String) -> void:
+	if _ocupado or jogando or not pronto or mundo.id == id:
+		return
+	_ocupado = true
+	perfil.ajuste("mapa", id)
+	perfil.guarda()
+	som.comporta()
+	await cortina.fecha()
+	na_doca = false
+	var novo := _novo_mundo(id)
+	cortina.espera("Abrindo: " + novo.nome)
+	await _quadro()
+	mundo.larga()
+	remove_child(mundo)
+	mundo.free()
+	mundo = novo
+	add_child(mundo)
+	await mundo.carrega(nv, func(x: float): cortina.passo(x * 0.9))
+	mundo.poe_hora(perfil.aj.hora)
+	await partida.poe_mundo(mundo)
+	await partida.mostra_tudo()
+	cortina.passo(1.0)
+	doca.poe_mundo(mundo)
+	doca.entra()
+	lobby.redesenha()
+	na_doca = true
+	fluidez._zera(2.0)
+	await _quadro()
+	await _quadro()
+	await cortina.abre()
+	_ocupado = false
 
 func info(id: String) -> Dictionary:
 	for a in lista:
@@ -198,7 +236,7 @@ func _entra() -> void:
 	tela.travada = false
 	som.lugar("partida")
 	jogando = true
-	tela.chegada("Doca 7", "Derrube os alvos laranja: 25 moedas, 50 na cabeça")
+	tela.chegada(mundo.nome, "Derrube os alvos laranja: 25 moedas, 50 na cabeça")
 
 func volta() -> void:
 	if _ocupado or not jogando:
