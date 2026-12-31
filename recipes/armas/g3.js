@@ -64,4 +64,4 @@ g.longRig({
   boca: [470, 0], mira: [-306, 54], ejecao: [-84, 4, 18], mao: [-246, -90], mao2: [110, -36], rate: 550, auto: true, kick: 1.25,
   desmonta: [['eixo_carregador', { y: -230 }], ['eixo_coronha', { x: -140 }], ['eixo_mola', { x: -90 }], ['eixo_ferrolho', { x: -330 }]],
 });
-g.anim('Regular a alça', { seconds: 2.4, cues: [[0.2, 'clique'], [0.8, 'clique'], [1.4, 'clique'], [2, 'clique']] }, { eixo_alca: [[0, { rx: 0 }], [0.3, { rx: 90 }], [0.6, { rx: 90 }], [0.9, { rx: 180 }], [1.2, { rx: 180 }], [1.5, { rx: 270 }], [1.8, { rx: 270 }], [2.1, { rx: 360 }]] });
+g.anim('Regular a alça', { seconds: 2.4, cues: [[0.2, 'clique'], [0.8, 'clique'], [1.4, 'clique'], [2, 'clique']] }, { eixo_alca: [[0, { rx: 0 }], [0.3, { rx: 90 }], [0.6, { rx: 90 }], [0.9, { rx: 180 }], [1.2, { rx: 180 }], [1.5, { rx: 270 }], [1.8, { rx: 270 }], [2.1, { rx: 360 }], [2.11, { rx: 0, ease: 'passo' }]] });

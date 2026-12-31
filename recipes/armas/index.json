@@ -297,7 +297,7 @@
     "id": "thompson",
     "name": "Thompson M1928",
     "tipo": "Submetralhadoras",
-    "note": "Estilo Thompson M1928A1 · .45 ACP · 857 mm · tambor de 50 tiros"
+    "note": "Estilo Thompson M1928A1 · .45 ACP · 852 mm · tambor de 50 tiros"
   },
   {
     "id": "ppsh41",
@@ -345,7 +345,7 @@
     "id": "ia2",
     "name": "IA2",
     "tipo": "Fuzis",
-    "note": "Estilo IA2 · 5,56×45 mm · 850 mm · 30 tiros · coronha dobrável"
+    "note": "Estilo IA2 · 5,56×45 mm · 850 mm · 30 tiros, coronha dobrável"
   },
   {
     "id": "stg44",
@@ -370,5 +370,143 @@
     "name": "M1 Garand",
     "tipo": "Fuzis",
     "note": "Estilo M1 Garand · .30-06 · 1100 mm · pente de 8 tiros"
+  },
+  {
+    "id": "kar98k",
+    "name": "Kar98k",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo Kar98k · 7,92×57 mm · 1110 mm · ferrolho, 5 tiros, luneta 4×"
+  },
+  {
+    "id": "mosin",
+    "name": "Mosin-Nagant",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo Mosin-Nagant 91/30 · 7,62×54 mm R · 1232 mm · ferrolho, 5 tiros, luneta PU"
+  },
+  {
+    "id": "m24",
+    "name": "M24",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo M24 · 7,62×51 mm · 1092 mm · ferrolho, 5 tiros, luneta 10×"
+  },
+  {
+    "id": "m200",
+    "name": "M200 Intervention",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo M200 · .408 · 1400 mm · ferrolho, 7 tiros"
+  },
+  {
+    "id": "svd",
+    "name": "SVD Dragunov",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo SVD · 7,62×54 mm R · 1225 mm · 10 tiros, luneta PSO-1"
+  },
+  {
+    "id": "m82",
+    "name": "Barrett M82A1",
+    "tipo": "Fuzis de precisão",
+    "note": "Estilo M82A1 · 12,7×99 mm · 1448 mm · 10 tiros"
+  },
+  {
+    "id": "moss500",
+    "name": "Mossberg 500",
+    "tipo": "Escopetas",
+    "note": "Estilo Mossberg 500 · calibre 12 · 1010 mm · bomba, 7+1 tiros, protetor térmico"
+  },
+  {
+    "id": "spas12",
+    "name": "SPAS-12",
+    "tipo": "Escopetas",
+    "note": "Estilo SPAS-12 · calibre 12 · 1041 mm · bomba, 8+1 tiros, coronha dobrável"
+  },
+  {
+    "id": "m4super",
+    "name": "Benelli M4",
+    "tipo": "Escopetas",
+    "note": "Estilo M4 Super 90 · calibre 12 · 1010 mm · semiautomática, 7+1 tiros"
+  },
+  {
+    "id": "aa12",
+    "name": "AA-12",
+    "tipo": "Escopetas",
+    "note": "Estilo AA-12 · calibre 12 · 966 mm · automática, tambor de 20 tiros"
+  },
+  {
+    "id": "canoduplo",
+    "name": "Cano Duplo",
+    "tipo": "Escopetas",
+    "note": "Dois canos paralelos com cães · calibre 12 · 960 mm · 2 tiros"
+  },
+  {
+    "id": "win1887",
+    "name": "Winchester 1887",
+    "tipo": "Escopetas",
+    "note": "Estilo Winchester 1887 · calibre 12 · 1000 mm · alavanca, 5 tiros"
+  },
+  {
+    "id": "rpg7",
+    "name": "RPG-7",
+    "tipo": "Pesadas",
+    "note": "Estilo RPG-7 · 40 mm, granada PG-7V de 85 mm · 953 mm · foguete, luneta"
+  },
+  {
+    "id": "m79",
+    "name": "M79",
+    "tipo": "Pesadas",
+    "note": "Estilo M79 · 40 mm · 731 mm · lança-granadas de cano basculante"
+  },
+  {
+    "id": "at4",
+    "name": "AT4",
+    "tipo": "Pesadas",
+    "note": "Estilo AT4 · 84 mm · 1016 mm · lança-foguetes de um tiro"
+  },
+  {
+    "id": "minigun",
+    "name": "Minigun M134",
+    "tipo": "Pesadas",
+    "note": "Estilo M134 · 7,62×51 mm · seis canos giratórios · elétrica"
+  },
+  {
+    "id": "m9baioneta",
+    "name": "Baioneta M9",
+    "tipo": "Facas",
+    "note": "Estilo M9 · aço, cabo de polímero · 305 mm · bainha com alicate de arame"
+  },
+  {
+    "id": "karambit",
+    "name": "Karambit",
+    "tipo": "Facas",
+    "note": "Faca em garra · aço, talas de G10 · 190 mm · argola para o dedo"
+  },
+  {
+    "id": "kabar",
+    "name": "KA-BAR",
+    "tipo": "Facas",
+    "note": "Estilo KA-BAR · aço, cabo de couro · 302 mm · bainha de couro"
+  },
+  {
+    "id": "facao",
+    "name": "Facão",
+    "tipo": "Facas",
+    "note": "Facão de mato · aço, cabo de madeira · 605 mm · lâmina de 18 polegadas"
+  },
+  {
+    "id": "katana",
+    "name": "Katana",
+    "tipo": "Espadas",
+    "note": "Katana japonesa · aço temperado · 1000 mm · bainha laqueada"
+  },
+  {
+    "id": "espadalonga",
+    "name": "Espada Longa",
+    "tipo": "Espadas",
+    "note": "Espada longa medieval · aço, cabo de couro · 1175 mm · bainha de couro"
+  },
+  {
+    "id": "arcorecurvo",
+    "name": "Arco Recurvo",
+    "tipo": "Arcos",
+    "note": "Arco recurvo · madeira laminada · 1636 mm · flecha de carbono"
   }
 ]

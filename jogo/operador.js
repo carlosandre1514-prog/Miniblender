@@ -79,7 +79,7 @@ export class Operador {
   /** volta as peças da arma ao lugar */
   solta() { const w = this.w; for (const k in w.rep) { w.n[k].position.copy(w.rep[k].p); w.n[k].quaternion.copy(w.rep[k].q); w.n[k].scale.setScalar(1); } }
   /** toca um movimento das peças da arma, a partir de tantos segundos dele */
-  clipeArma(nome, desde = 0) { const c = this.w?.cl.get(nome); if (!c) return 0; this.w.mix.stopAllAction(); this.solta(); const a = this.w.mix.clipAction(c); a.setLoop(T.LoopOnce); a.clampWhenFinished = false; a.reset(); a.time = desde; a.play(); return (this.propria = c.duration - desde); }
+  clipeArma(nome, desde = 0, ate) { const c = this.w?.cl.get(nome); if (!c) return 0; this.w.mix.stopAllAction(); this.solta(); const a = this.w.mix.clipAction(c); a.setLoop(T.LoopOnce); a.clampWhenFinished = false; a.reset(); a.time = desde; a.play(); this.para = ate; return (this.propria = (ate ?? c.duration) - desde); }
   mundo(o, v) { return v.setFromMatrixPosition(o.matrixWorld); }
   /** gira um osso no mundo e atualiza os filhos */
   gira(o, q) { const p = o.parent.getWorldQuaternion(Q()), a = p.clone().invert().multiply(q).multiply(p); o.quaternion.premultiply(a); o.updateWorldMatrix(false, true); }
@@ -99,7 +99,7 @@ export class Operador {
   quadro(dt, e) {
     this.anima(dt); this.viraPernas(dt, e.giroPernas ?? 0); if (e.passoAgachado > 0.01) this.andaAgachado(dt, e); this.recuo = Math.max(0, this.recuo - dt * 7);
     const w = this.w; if (!(this.arma.visible = !!w && !!this.pegadas && e.temArma !== false)) return;
-    const d = dt * (e.vel ?? 1); if (this.propria > 0) { this.propria -= d; w.mix.update(d); if (this.propria <= 0) { w.mix.stopAllAction(); this.solta(); } }
+    const d = dt * (e.vel ?? 1); if (this.propria > 0) { this.propria -= d; w.mix.update(d); if (this.propria <= 0 && this.para == null) { w.mix.stopAllAction(); this.solta(); } }
     this.manejo.quadro(d, e); this.mE.copy(this.arma.matrix); this.uni.uGrude.value.copy(this.mE).invert(); if (this.w.pentes) { andaCristal(dt); this.w.pentes.anda(dt, this.aoQuebrar); }
   }
   /** a recarga usa dois carregadores, o que cai e o que entra; a arma traz um só, então o segundo é uma cópia que divide a mesma malha */

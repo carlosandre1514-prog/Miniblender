@@ -7,6 +7,7 @@
  */
 import { contra, Corpo, entre, LUGAR, TAMANHO } from './corpo.js';
 import { Braco, gira, vezes } from './braco.js';
+import { MANEJO_NOVO, TRANCO_NOVO } from './arsenal.js';
 
 /** o que cada arma tem de seu na mão de quem usa; as medidas saem do modelo (ferramentas/postura.ts) */
 export const MANEJO = {
@@ -32,6 +33,7 @@ export const MANEJO = {
     cotovelo: [40, 85],
   },
   glock17: { tipo: 'pistola', abre: -0.036 },
+  ...MANEJO_NOVO,
 };
 /** eixo da visão noturna no capacete, com o corpo em repouso */
 export const NVG = [0, 1.755, 0.172];
@@ -96,6 +98,8 @@ const PORFORA = { arco: [0.03, -0.02, 0.05], abre: 0 },
 export function recarga(id, { vazia = false, faltam = 1 } = {}) {
   const M = MANEJO[id],
     r = roteiro().em(0, 'postura', 'recarga');
+  if (M.tipo === 'clipe') return peloClipe(M, r, vazia);
+  if (M.tipo === 'branca' || M.tipo === 'granada' || M.tipo === 'arco') return outra(M, r);
   if (M.tipo === 'cartucho') return porCartucho(M, r, vazia, faltam);
   if (M.tipo === 'pistola') return daPistola(r, vazia);
   const larga = vazia || M.desfaz,
@@ -150,19 +154,105 @@ export function recarga(id, { vazia = false, faltam = 1 } = {}) {
   if (M.alavanca) {
     // a esquerda abre a alavanca, puxa e solta de uma vez
     r.em(0, 'L', 'alavanca', 0.26).em(0.2, 'peca', 'eixo_dobra_alavanca', [0, 0, -80], 0.1).anda(0.3);
-    r.em(0, 'peca', M.alavanca, [-0.086, 0, 0], 0.13).anda(0.15).em(0, 'L', 'guarda', 0.28);
-    r.em(0.01, 'peca', M.alavanca, [0, 0, 0], 0.05).em(0.02, 'peca', 'eixo_dobra_alavanca', [0, 0, 0], 0.1);
+    if (M.curso && !M.abre && M.alavanca !== FERROLHO) r.em(0, 'peca', FERROLHO, [M.curso, 0, 0], 0.13);
+    r.em(0, 'peca', M.alavanca, [M.curso ?? -0.086, 0, 0], 0.13).anda(0.15).em(0, 'L', 'guarda', 0.28);
+    if (M.alavanca !== FERROLHO) r.em(0.01, 'peca', M.alavanca, [0, 0, 0], 0.05);
+    r.em(0.02, 'peca', 'eixo_dobra_alavanca', [0, 0, 0], 0.1);
     return solta(r).em(0.08, 'postura', null).em(0.3, 'bolso', 1).fim(0.3);
   }
   // a esquerda volta a sustentar a arma e a direita engatilha
   r.em(0, 'L', 'guarda', 0.28).anda(0.2).em(0, 'R', 'ferrolho', 0.26).anda(0.27);
-  if (M.giro) return r.em(0, 'clipe', M.ciclo).anda(0.89).em(0, 'R', 'cabo', 0.24).em(0.04, 'postura', null).em(0, 'bolso', 1).fim(0.25);
-  r.em(0, 'peca', FERROLHO, [-0.096, 0, 0], 0.14).em(0.04, 'som', 'abre', 0.5).anda(0.16).em(0.012, 'R', 'cabo', 0.24);
+  if (M.giro) return r.em(0, 'clipe', M.ciclo).anda(M.pesada ? 1 : 0.89).em(0, 'R', 'cabo', 0.24).em(0.04, 'postura', null).em(0, 'bolso', 1).fim(0.25);
+  if (M.puxa) r.em(0, 'peca', M.ferrolho, [M.curso, 0, 0], 0.14).em(0.17, 'peca', M.ferrolho, [0, 0, 0], 0.05);
+  r.em(0, 'peca', FERROLHO, [M.curso ?? -0.096, 0, 0], 0.14).em(0.04, 'som', 'abre', 0.5).anda(0.16).em(0.012, 'R', 'cabo', 0.24);
   return solta(r).em(0.06, 'postura', null).em(0, 'bolso', 1).fim(0.27);
 }
 /** o ferrolho vai à frente com a mola */
 const solta = (r) =>
   r.em(0, 'peca', FERROLHO, [0, 0, 0], 0.045).em(0, 'som', 'fecha', 0.6).em(0.03, 'vazia', false).em(0.03, 'soco', 0.1, -14, 0);
+/** 'R ferrolho .04 .38|L cartuchos 1.5 2.1' → que mão acompanha que peça, e de quando a quando, no tempo do clipe */
+const segue = (s) =>
+  s.split('|').map((x) => {
+    const [l, n, a, b] = x.trim().split(' ');
+    return [l, n, +a, +b];
+  });
+/** as peças que alguma mão acompanha em algum clipe: [mão, peça sem o eixo_] */
+export function pegasDoClipe(M) {
+  const v = new Map();
+  for (const s of [M.segue, ...Object.values(M.clipes ?? {})]) if (s) for (const [l, n] of segue(s)) if (!(M.giro && n === 'ferrolho')) v.set(l + ' ' + n, [l, n]);
+  return [...v.values()];
+}
+/**
+ * Recarga em que as peças seguem o clipe da própria arma, e as mãos vão com elas: revólver, fita, cano que dobra, foguete, pente de
+ * lâmina. Entre uma peça e outra, a mão volta ao corpo buscar munição, ou à arma.
+ */
+function peloClipe(M, r, vazia) {
+  const k = vazia ? 'recarga_vazia' : 'recarga',
+    R = M.rot?.[k] ?? { clipe: 'Recarga', dur: 3, sons: [] },
+    ini = vazia && M.desde ? M.desde : 0,
+    L = segue(M.clipes?.[k] ?? M.segue).map(([l, n, a, b]) => [l, n, Math.max(0, a - ini), Math.max(0.02, b - ini)]),
+    // o clipe espera a primeira mão chegar
+    antes = Math.max(0, 0.27 - Math.min(...L.map((x) => x[2]))),
+    casa = { L: 'guarda', R: 'cabo' },
+    livre = { L: 0, R: 0 },
+    onde = { L: null, R: null };
+  r.em(antes, 'clipe', R.clipe, ini);
+  for (const [l, n, a, b] of L) {
+    const chega = antes + a,
+      vao = chega - livre[l],
+      st = M.giro && n === 'ferrolho' ? n : 'p:' + n + ':' + l;
+    if (onde[l] && vao > 0.62) {
+      // tempo de sobra: a esquerda busca munição no cinto; a direita descansa no cabo
+      const volta = l === 'L' ? 'cintura' : 'cabo';
+      r.em(livre[l], l, volta, Math.min(0.3, vao / 2));
+      livre[l] += Math.min(0.32, vao / 2);
+    }
+    if (onde[l] !== st) r.em(Math.max(livre[l], chega - 0.3), l, st, Math.min(0.3, Math.max(0.08, chega - livre[l])));
+    onde[l] = st;
+    livre[l] = antes + b;
+  }
+  for (const l of ['L', 'R']) if (onde[l]) r.em(livre[l], l, casa[l], 0.28);
+  for (const [t, s, v] of R.sons) if (t >= ini) r.em(antes + t - ini, 'som', s, v);
+  const conta = (vazia && M.contaVazia) || M.conta;
+  r.em(antes + conta - ini, 'conta', Infinity).em(antes + conta - ini, 'vazia', false);
+  const dur = Math.max(antes + R.dur - ini, livre.L + 0.28, livre.R + 0.28);
+  return r.em(dur - 0.3, 'postura', null).fim(dur);
+}
+/** arco: a direita busca uma flecha nas costas; granada: a mão desce e volta com outra */
+function outra(M, r) {
+  if (M.tipo === 'branca') return r.fim(0.1);
+  if (M.tipo === 'granada') return r.em(0, 'postura', 'baixa').em(0.3, 'conta', Infinity).em(0.32, 'postura', null).fim(0.62);
+  return r.em(0, 'postura', 'pronta').em(0, 'R', 'aljava', 0.3).em(0.36, 'som', 'pano').em(0.4, 'R', 'cabo', 0.34).em(0.7, 'conta', Infinity).em(0.7, 'postura', null).fim(0.86);
+}
+/** golpes de lâmina: cada um é uma postura de armar e uma de chegar; o corpo inteiro vai junto */
+export const GOLPES = {
+  golpe1: ['corte_a', 'corte_b', 0.17, 0.2, 0.3],
+  golpe2: ['volta_a', 'volta_b', 0.17, 0.2, 0.3],
+  golpe3: ['estoca_a', 'estoca_b', 0.16, 0.19, 0.3],
+};
+export function golpe(id, nome) {
+  const [a, b, arma, vai, volta] = GOLPES[nome],
+    k = MANEJO[id].jeito === 'espada' ? 1.35 : MANEJO[id].jeito === 'facao' ? 1.12 : 1;
+  return { ...roteiro().em(0, 'postura', a).em(arma * k, 'postura', b).em((arma + 0.06) * k, 'som', 'golpe', 0.8).em((arma + 0.1) * k, 'acerta')
+    .em((arma + vai) * k, 'postura', null).fim((arma + vai + volta) * k), pressa: 27 / k };
+}
+/** granada: o pino sai com a esquerda, o braço arma atrás da cabeça e lança */
+export function pino(id) {
+  return roteiro().em(0, 'postura', 'pino').em(0, 'L', 'p:pino:L', 0.2).em(0.1, 'clipe', 'Puxar o pino').em(0.34, 'som', 'pino', 0.8)
+    .em(0.62, 'L', 'guarda', 0.3).fim(0.66);
+}
+export function lanca() {
+  return { ...roteiro().em(0, 'postura', 'arma_a').em(0.24, 'postura', 'lanca').em(0.33, 'som', 'golpe', 0.5).em(0.36, 'solta')
+    .em(0.52, 'postura', 'baixa').fim(0.8), pressa: 22 };
+}
+/** arco: com a corda já puxada, a mão abre e fica ao lado do rosto enquanto a flecha sai */
+export function dispara() {
+  return roteiro().em(0, 'clipe', 'Atirar', 0.56).em(0.03, 'R', 'solto', 0.1).em(0.04, 'solta').fim(0.42);
+}
+/** arco: a mão vai com a corda até o rosto */
+export function estica(id) {
+  return roteiro().em(0, 'clipe', 'Atirar', 0, MANEJO[id].tensa).em(0, 'R', 'p:flecha:R', 0.01).em(0.1, 'som', 'corda', 0.5).fim(MANEJO[id].tensa + 0.02);
+}
 function porCartucho(M, r, vazia, faltam) {
   const l = M.mao;
   r.anda(0.04);
@@ -184,6 +274,7 @@ function porCartucho(M, r, vazia, faltam) {
 /** a mão volta para a arma e, sem bala na câmara, uma bombada ou uma volta da alavanca põe a primeira lá */
 function fechaCartucho(M, r, vazia) {
   r.em(0, M.mao, M.mao === 'L' ? 'guarda' : 'cabo', 0.27).anda(0.28);
+  if (vazia && M.ferrolho) r.em(-0.12, 'R', 'ferrolho', 0.24).anda(0.1).em(0.56, 'R', 'cabo', 0.22);
   if (vazia) r.em(0, 'clipe', M.ciclo).em(0.1, 'som', 'abre', 0.55).em(0.34, 'som', 'fecha', 0.6).em(0.4, 'vazia', false).anda(0.55);
   return r.em(-0.1, 'postura', null).fim(0.05);
 }
@@ -221,7 +312,11 @@ function daPistola(r, vazia) {
 }
 /** depois do tiro: só o ferrolho de giro pede que a mão largue o cabo. A bomba e a alavanca levam a mão que está nelas */
 export function ciclo(id) {
-  return MANEJO[id].giro ? roteiro().em(0.4, 'R', 'ferrolho', 0.28).em(1.58, 'R', 'cabo', 0.2).fim(1.8) : null;
+  const M = MANEJO[id];
+  if (!M.giro) return null;
+  return M.tipo === 'clipe' || id === 'm200'
+    ? roteiro().em(0.32, 'R', 'ferrolho', 0.27).em(1.48, 'R', 'cabo', 0.2).fim(1.7)
+    : roteiro().em(0.4, 'R', 'ferrolho', 0.28).em(1.58, 'R', 'cabo', 0.2).fim(1.8);
 }
 /** visão noturna: a mão de apoio pega no visor, gira junto com ele e volta */
 export const visor = (liga) =>
@@ -252,6 +347,7 @@ export const TRANCO = {
   rem870: [1.4, 165, 60],
   puma: [0.75, 95, 28],
   glock17: [0.4, 150, 7],
+  ...TRANCO_NOVO,
 };
 
 export class Manejador {
@@ -350,7 +446,10 @@ export class Manejador {
           : { em: 'arma', p: g.p, q: g.q, d: g.d };
     E.cabo = rel(d.D, M.laco);
     if (M.laco) Object.assign(E.cabo, { bola: M.bola.map((x, i) => x - no(M.laco)[i]), k: 0.45 });
-    E.guarda = rel(d.E, M.telha);
+    E.guarda = d.E.em ? d.E : rel(d.E, M.telha);
+    for (const k in d.pegas ?? {}) E['p:' + k] = d.pegas[k];
+    for (const k of ['cintura', 'aljava', 'solto']) if (d[k]) E[k] = d[k];
+    if (d.rot) M.rot = d.rot;
     if (d.F)
       E.ferrolho = { em: M.ferrolho ?? M.giro, p: d.F.p, q: d.F.q, d: d.F.d, ...(M.giro && d.F.bola && { bola: d.F.bola, k: 0.35 }) };
     if (d.G) E.alavanca = { em: M.alavanca, p: d.G.p, q: d.G.q, d: d.G.d, ...(M.pino && { bola: M.pino, k: 0.3 }) };
@@ -495,12 +594,12 @@ export class Manejador {
     m.arco = o.arco ?? NADA;
   }
   /** começa uma ação: { fila: [[hora, ordem, …], …], dur }. fim() quando acaba */
-  faz(nome, { fila, dur }, fim) {
+  faz(nome, { fila, dur, pressa }, fim) {
     // quem estava no meio de um ciclo (ferrolho, bomba) volta a mão antes
     if (this.acao && this.mao.R.para !== this.E.cabo) this.vai('R', 'cabo', 0.16);
     this.pecas = {};
     this.bala.modo = 'fora';
-    this.acao = { nome, fila, dur, fim, t: 0, i: 0, postura: null };
+    this.acao = { nome, fila, dur, fim, pressa, t: 0, i: 0, postura: null };
   }
   /** interrompe: as mãos voltam para a arma */
   para() {
@@ -547,7 +646,7 @@ export class Manejador {
     else if (o === 'vazia') this.vazia = a;
     else if (o === 'bolso') this.bolso = a;
     else if (o === 'coldre') Object.assign(this.coldre, b ? { de: this.coldre.k, para: a, t: 0, dur: b } : { k: a, dur: 0 });
-    else this.avisos.push([o, a, b]);
+    else this.avisos.push([o, a, b, c]);
   }
   ordemPente(p, modo, de, [para, dur] = []) {
     // ao entrar no trilho, a diferença entre a mão e o trilho some aos poucos

@@ -108,7 +108,7 @@ export class Maos {
     };
   }
 }
-const melhor = <T extends Grip>(L: (() => [T, number])[]): T => {
+export const melhor = <T extends Grip>(L: (() => [T, number])[]): T => {
   let b: [T, number] | null = null;
   for (const f of L) {
     const r = f();
@@ -118,6 +118,7 @@ const melhor = <T extends Grip>(L: (() => [T, number])[]): T => {
 };
 /** o que muda de uma arma para outra e a malha não conta */
 export interface Jeito {
+  /** o carregador anda no clipe da arma: a pegada dele é outra */ semPente?: boolean;
   /** onde a mão de apoio fica, à frente do cabo */ apoio?: number;
   pistola?: boolean;
   /** peça do ferrolho que a mão direita pega */ ferrolho?: string;
@@ -160,7 +161,7 @@ export async function pegadaDe(
   // faces dos retens, para o indicador direito e para o polegar esquerdo
   const lado = (n: string | undefined, l: number): V3 | null => {
       const t = n ? junta((k) => k.includes(n)) : null;
-      return t?.length ? ponta(shifted(t, dir), l, 0.0035) : null;
+      return t?.length ? pontaDe(shifted(t, dir), l, 0.0035) : null;
     },
     release = lado(o.solta, 1),
     catch_ = lado(o.retem, -1);
@@ -229,7 +230,7 @@ export async function pegadaDe(
     },
     eixo = g.at('eixo_carregador');
   if (release) r.D.solta = M_.dedo('R', 'index', D.release);
-  if (eixo && m.mag)
+  if (eixo && m.mag && !o.semPente)
     r.P = M_.pose(
       'L',
       o.tomba
@@ -244,7 +245,7 @@ export async function pegadaDe(
       M.sub(eixo, dir),
     );
   // o que se tomba para fora sai com o polegar na alavanca; o novo vem do colete seguro pela base
-  if (eixo && m.mag && o.tomba) r.N = M_.pose('L', G.magazine(), M.sub(eixo, dir));
+  if (eixo && m.mag && o.tomba && !o.semPente) r.N = M_.pose('L', G.magazine(), M.sub(eixo, dir));
   if (catch_) {
     const c = G.boltCatch();
     r.R = { ...M_.pose('L', c), livre: M_.dedo('L', 'thumb', c.off) };
@@ -273,7 +274,7 @@ export async function pegadaDe(
     for (let i = 0; i < t.length; i++) [lo[i % 3], hi[i % 3]] = [Math.min(lo[i % 3], t[i]), Math.max(hi[i % 3], t[i])];
     r.C = M_.pose(
       o.cartucho,
-      cartuchoNaMao(M_.mao[o.cartucho], (hi[1] - lo[1]) / 2, (hi[0] - lo[0]) / 2, o.cartucho === 'L' ? [0, 1, 0] : [0, 0, -1]),
+      cilindroNaMao(M_.mao[o.cartucho], (hi[1] - lo[1]) / 2, (hi[0] - lo[0]) / 2, o.cartucho === 'L' ? [0, 1, 0] : [0, 0, -1]),
     );
   }
   if (o.ferrolho) {
@@ -284,7 +285,7 @@ export async function pegadaDe(
       m,
     );
     const casa = M.sub(g.at(o.ferrolho)!, dir),
-      [x, y, z] = ponta(
+      [x, y, z] = pontaDe(
         shifted(
           junta((n) => n.includes(o.ferrolho!)),
           dir,
@@ -307,7 +308,7 @@ export async function pegadaDe(
   return { pegada: r, medida: m, grips: G, D, E };
 }
 /** a ponta de uma peça do lado l (1 = direito, −1 = esquerdo): o meio do que há mais para fora */
-function ponta(T: Float32Array, l: number, fundo: number): V3 {
+export function pontaDe(T: Float32Array, l: number, fundo: number): V3 {
   let z = -1;
   for (let i = 2; i < T.length; i += 3) z = Math.max(z, l * T[i]);
   const s = [0, 0];
@@ -323,7 +324,7 @@ function ponta(T: Float32Array, l: number, fundo: number): V3 {
 /** a bola do ferrolho ou a alavanca entre o polegar e os dois primeiros dedos, pela mão do lado dela */
 function bola(H: HandModel, tris: Float32Array, o: V3, m: WeaponMeasure, l = 1): Grip {
   const T = shifted(tris, o);
-  const [cx, cy, cz] = ponta(T, l, 0.016),
+  const [cx, cy, cz] = pontaDe(T, l, 0.016),
     c: V3 = [cx, cy, cz - l * 0.009],
     d = field(T, { min: M.sub(c, [0.05, 0.05, 0.03]), max: M.add(c, [0.05, 0.05, 0.03]), cell: 0.0015 }),
     k = H.long / 0.109,
@@ -386,7 +387,7 @@ function pelaFrente(H: HandModel, pente: Float32Array, arma: Dist, o: V3, retem:
   return melhor(L);
 }
 /** um cartucho deitado ao longo do cano, com o meio na origem, entre o polegar e os dois primeiros dedos; a palma olha para olha */
-function cartuchoNaMao(H: HandModel, raio: number, meio: number, olha: V3): Grip {
+export function cilindroNaMao(H: HandModel, raio: number, meio: number, olha: V3): Grip {
   const d: Dist = (p) => {
       const x = Math.abs(p[0]) - meio,
         r = Math.hypot(p[1], p[2]) - raio;
@@ -418,6 +419,58 @@ function cartuchoNaMao(H: HandModel, raio: number, meio: number, olha: V3): Grip
         });
   return melhor(L);
 }
+/** onde a polpa do dedo encosta: a face da frente do gatilho, um pouco abaixo do meio dele */
+function faceDoGatilho(P: Float32Array): [number, number] {
+  let a = 9,
+    b = -9,
+    x = -9;
+  for (let i = 1; i < P.length; i += 3) [a, b] = [Math.min(a, P[i]), Math.max(b, P[i])];
+  const y = a + 0.42 * (b - a);
+  for (let i = 0; i < P.length; i += 9) {
+    const Y = [P[i + 1], P[i + 4], P[i + 7]];
+    if (Math.min(...Y) > y + 0.002 || Math.max(...Y) < y - 0.002) continue;
+    // o triângulo cruza a altura do dedo: vale o x dele ali
+    for (let j = 0; j < 9; j += 3) {
+      const k = (j + 3) % 9,
+        d = P[i + k + 1] - P[i + j + 1],
+        t = Math.abs(d) < 1e-6 ? 0 : (y - P[i + j + 1]) / d;
+      if (t >= 0 && t <= 1) x = Math.max(x, P[i + j] + t * (P[i + k] - P[i + j]));
+    }
+  }
+  return [x + 0.002, y];
+}
+/** quanto o cabo se inclina para trás, em graus, pelo meio dele em cada altura */
+function inclinaDoCabo(P: Float32Array, frente: number): number {
+  const n = 9,
+    lo = new Array(n).fill(9),
+    hi = new Array(n).fill(-9);
+  for (let i = 0; i < P.length; i += 9)
+    for (let j = 0; j < 9; j += 3)
+      for (const t of [0, 0.25, 0.5, 0.75]) {
+        const k = (j + 3) % 9,
+          x = P[i + j] + t * (P[i + k] - P[i + j]),
+          y = P[i + j + 1] + t * (P[i + k + 1] - P[i + j + 1]),
+          b = Math.floor((y + 0.035) / 0.005);
+        if (b >= 0 && b < n && x < frente && x > -0.06) [lo[b], hi[b]] = [Math.min(lo[b], x), Math.max(hi[b], x)];
+      }
+  let sx = 0,
+    sy = 0,
+    xy = 0,
+    yy = 0,
+    c = 0;
+  for (let b = 0; b < n; b++)
+    if (hi[b] > lo[b]) {
+      const x = (lo[b] + hi[b]) / 2,
+        y = b * 0.005 - 0.0325;
+      sx += x;
+      sy += y;
+      xy += x * y;
+      yy += y * y;
+      c++;
+    }
+  const a = (c * xy - sx * sy) / (c * yy - sy * sy);
+  return Math.min(34, Math.max(8, Math.atan(a) / M.DEG));
+}
 /** as pegadas possíveis numa pistola, com o que se sabe da forma dela */
 export async function gripsDaPistola(id: string, M_: Maos) {
   const g = await Glb.open(`${DADOS}${id}.glb`),
@@ -443,15 +496,22 @@ export async function gripsDaPistola(id: string, M_: Maos) {
     boca = no('soquete_boca'),
     mag = malha((n) => /eixo_carregador/.test(n)),
     gatilho = malha((n) => /eixo_gatilho/.test(n)),
+    corpo = malha((n) => !/eixo_(carregador|gatilho|braco|extrator|cartuchos|lamina)/.test(n)),
     // a face do gatilho, na altura em que o dedo cabe dentro do guarda-mato
-    o = { ...HANDGUN, trigger: [0.074, 0.032] as [number, number], ...(mira && { sight: mira[1] }), ...(boca && { bore: boca[1] }) },
+    dedo: [number, number] = id === 'glock17' ? [0.074, 0.032] : faceDoGatilho(gatilho.P),
+    o = {
+      ...HANDGUN,
+      ...(id !== 'glock17' && { rake: inclinaDoCabo(corpo.P, dedo[0] - 0.03) }),
+      trigger: dedo,
+      ...(mira && { sight: mira[1] }), ...(boca && { bore: boca[1] }),
+    },
     shape = measurePistol(
-      malha((n) => !/eixo_(carregador|gatilho)/.test(n)),
+      corpo,
       o,
       { mag, trigger: gatilho },
     ),
     hold = fullHold({ ...o, shape });
-  return { grip: new Grips((s) => M_.mao[s], hold), hold, pente: M.sub(g.at('eixo_carregador')!, dir) as V3 };
+  return { grip: new Grips((s) => M_.mao[s], hold), hold, pente: (g.at('eixo_carregador') ? M.sub(g.at('eixo_carregador')!, dir) : null) as V3 | null };
 }
 /** as pegadas de uma pistola: a direita no punho, a esquerda por cima dela e a esquerda no carregador */
 export async function pegadaDePistola(
@@ -482,7 +542,7 @@ export async function pegadaDePistola(
           D,
         ),
       ),
-      P: M_.pose('L', G.magazine(), pente),
+      ...(pente && { P: M_.pose('L', G.magazine(), pente) }),
     };
   return { pegada: r, hold };
 }

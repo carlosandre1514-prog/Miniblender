@@ -11,6 +11,9 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Glb, quatOf } from './pegada/glb.ts';
 import { DADOS, type Jeito, Maos, type Pegada, pegadaDe, pegadaDePistola, type Pose, SAIDA } from './pegada.ts';
+import { pegadaLivre, pegasDe } from './pegada_livre.ts';
+import { roteiroDe } from './roteiro.ts';
+import { conjunto, lateral } from './posturas_livres.ts';
 import type { WeaponMeasure } from '../src/runtime/measure.ts';
 import { crescido, cruz, gira, LIMITES, vezes } from '../jogo/braco.js';
 import { abre, contra, euler, lista, LUGAR, OLHO } from '../jogo/corpo.js';
@@ -40,7 +43,7 @@ export interface Dados extends Partial<Pegada> {
 }
 const G = Math.PI / 180,
   L = LUGAR as Record<string, number>,
-  POR_FORA = /capsula|cartucho|municao/,
+  POR_FORA = /capsula|cartucho|municao|bainha/,
   LADO = { L: 'Left', R: 'Right' } as const,
   OSSO: Record<string, string> = {
     hips: 'Hips',
@@ -116,6 +119,9 @@ export function frenteDoPeito(x: number, y: number, meiaL = 0.018, meiaA = 0.045
 const encosta = (x: number, y: number) => frenteDoPeito(x, y) - 0.012;
 
 /* ---------- a arma ---------- */
+const M3 = (a: V, b: V) => a.map((v, i) => v - b[i]),
+  /** sem coronha: quem segura a arma no ar são os braços */
+  solta = (x: any) => x.tipo === 'pistola' || !!x.curta || x.jeito === 'quadril' || ['branca', 'arco', 'granada'].includes(x.tipo);
 /** o que a ferramenta mede de uma arma e o jogo não precisa saber */
 interface Medida {
   id: string;
@@ -130,7 +136,9 @@ export async function mede(id: string): Promise<Medida> {
     dir = g.at('soquete_mao_direita')!,
     P = g.parts().filter((p) => !POR_FORA.test(p.name)),
     nos: Nos = {},
-    pistola = MANEJO[id].tipo === 'pistola';
+    x = MANEJO[id],
+    pistola = solta(x),
+    ombro = x.jeito === 'lança' ? M3(g.at('soquete_ombro')!, dir) : null;
   for (const k of g.nodes)
     if (/^(eixo|soquete)_/.test(k.name) && !/_malha$/.test(k.name))
       nos[k.name] = red(
@@ -167,13 +175,14 @@ export async function mede(id: string): Promise<Medida> {
       const v = bala.tris[i] - dir[i % 3];
       [lim[0][i % 3], lim[1][i % 3]] = [Math.min(lim[0][i % 3], v), Math.max(lim[1][i % 3], v)];
     }
+  if (ombro) [x0, y0, y1] = [ombro[0], ombro[1] - 0.03, ombro[1] + 0.03];
   return {
     id,
     geo: {
       soleira: pistola ? 0 : +x0.toFixed(4),
       y0: pistola ? 0 : +y0.toFixed(4),
       y1: pistola ? 0 : +y1.toFixed(4),
-      mira: nos.soquete_mira[1],
+      mira: nos.soquete_mira?.[1] ?? 0.03,
       ...(pistola && { solta: 1 }),
     },
     nos,
@@ -236,8 +245,8 @@ const sorteio = (n = 7) => {
   return { r, g: () => Math.sqrt(-2 * Math.log(r())) * Math.cos(6.283 * r()) };
 };
 /** desce a nota sorteando passos em volta do melhor; o passo cresce quando acerta e encolhe quando erra */
-export function procura(f: (v: Float64Array) => number, base: ArrayLike<number>, passos: ArrayLike<number>, voltas = 3, n = 2400) {
-  const { r, g } = sorteio(),
+export function procura(f: (v: Float64Array) => number, base: ArrayLike<number>, passos: ArrayLike<number>, voltas = 3, n = 2400, semente = 7) {
+  const { r, g } = sorteio(semente),
     livres = Array.from(passos, (p, i) => (p ? i : -1)).filter((i) => i >= 0);
   let melhor = Float64Array.from(base),
     nota = f(melhor);
@@ -313,6 +322,8 @@ export class Procura {
   braco(l: 'L' | 'R', e: Estacao, v: ArrayLike<number>) {
     this.man.estacao(e, this.p, this.q);
     vezes(this.b, this.q, this.man.iMao[l]);
+    // o cotovelo parte sempre do mesmo lado: uma tentativa torta não puxa a seguinte
+    this.man.corpo.braco[l].phi = 0;
     return this.man.corpo.leva(l, v, this.p, this.b);
   }
   /** nota de um braço: conforto das juntas, cotovelo nem esticado nem fechado, e o que passou do limite */
@@ -365,7 +376,7 @@ export class Procura {
       for (const [n, w] of a.R ?? [['cabo', 1]]) {
         const b = this.braco('R', this.man.E[n], v);
         soma('R ' + n, w * peso * this.notaBraco(b, 'R'));
-        if (n === 'cabo' && !pitch) {
+        if ((n === 'cabo' || n === 'puxado') && !pitch) {
           const A = corpo.p.ombro_R,
             aba = Math.atan2(A[0] - b.B[0], A[1] - b.B[1]) / G;
           this.det.aba = aba;
@@ -392,9 +403,9 @@ export class Procura {
     for (const k in S) s += S[k];
     return s;
   }
-  acha(a: Alvo, voltas = 3, n = 2400) {
+  acha(a: Alvo, voltas = 3, n = 2400, semente = 7): { v: Float64Array; nota: number } {
     const base = lista(a.base, undefined),
-      r = procura((v) => this.nota(v, a), base, livre(a.livre), voltas, n);
+      r = procura((v) => this.nota(v, a), base, livre(a.livre), voltas, n, semente);
     this.nota(r.v, a);
     return r;
   }
@@ -438,7 +449,7 @@ const mirar = (m: Medida, x: any): Alvo => ({
     'cano.2': [-2, 3, 3],
     'rosto.0': [2, 12, 4],
     'rosto.1': [0, 8, 4],
-    'rosto.2': [-0.006, 0.014, 0.008],
+    'rosto.2': [lateral(m) - 0.006, lateral(m) + 0.014, 0.008],
     'rosto.3': [0, x.cotovelo ? 0.045 : 0.016, 0.008],
   },
 });
@@ -523,7 +534,7 @@ const naDoca = (): Alvo => ({
 });
 /** recarregando: a arma sobe para a frente do rosto, com o cano para cima e a boca do carregador virada para a mão que trabalha */
 const recarregar = (m: Medida, x: any): Alvo => {
-  const pesada = m.id === 'awm',
+  const pesada = m.id === 'awm' || x.pesada,
     direita = x.mao === 'R',
     fixo: Alvo = {
       base: {
@@ -593,6 +604,8 @@ const PISTOLA: Record<string, () => Alvo> = {
       rosto: [3, 0, 0, 0],
       passo: [0.5, 0.35, 0.3, 0.004],
       ...POLOS,
+      // o cotovelo direito abre um pouco para fora: por dentro ele cruzaria o peito
+      poloR: [-1, -0.8, -0.1],
     },
     livre: 'peito soleira ombroR ombroL rosto',
     olhar: FRENTE_E_ALTURAS,
@@ -794,7 +807,8 @@ const PEITO = [0.087, 1.279, 0.185],
 function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
   const x = MANEJO[m.id],
     P = new Procura(m, d, solta),
-    pist = x.tipo === 'pistola',
+    pist = x.tipo === 'pistola' || !!x.curta,
+    livres = conjunto(m, x),
     guarda: Record<string, Float64Array> = {},
     mostra = (nome: string, r: { v: Float64Array; nota: number }, a: Alvo) => {
       const S: Record<string, number> = {};
@@ -802,7 +816,7 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
       const c = P.man.corpo,
         { aba, lateral, frente } = P.det;
       diz(
-        `  ${nome.padEnd(8)} ${r.nota.toFixed(1).padStart(5)}  D ${conta(P.braco('R', P.man.E.cabo, r.v))} aba ${aba.toFixed(0)} | E ${conta(P.braco('L', P.man.E.guarda, r.v))} | cabeça ${lateral.toFixed(0)} ${frente.toFixed(0)}${c.foraDaMira > 0.003 ? ' OLHO FORA' : ''}  ${Object.entries(
+        `  ${nome.padEnd(8)} ${r.nota.toFixed(1).padStart(5)}  D ${conta(P.braco('R', P.man.E.cabo, r.v))} aba ${(aba ?? 0).toFixed(0)} | E ${conta(P.braco('L', P.man.E.guarda, r.v))} | cabeça ${lateral.toFixed(0)} ${frente.toFixed(0)}${c.foraDaMira > 0.003 ? ' OLHO FORA' : ''}  ${Object.entries(
           S,
         )
           .filter(([, v]) => v > 0.6)
@@ -812,7 +826,12 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
       guarda[nome] = r.v;
       d.posturas[nome] = red(r.v);
     },
-    acha = (nome: string, a: Alvo, voltas = 3, n = 2200) => mostra(nome, P.acha(a, voltas, n), a);
+    acha = (nome: string, a: Alvo, voltas = 3, n = 2200) => {
+      let r = P.acha(a, voltas, n);
+      // ficou presa num jeito torto: procura de novo por outros caminhos
+      for (const s of [31, 97]) if (r.nota > 9) r = [r, P.acha(a, voltas, n, s)].reduce((x, y) => (y.nota < x.nota ? y : x));
+      mostra(nome, r, a);
+    };
   /** mão aberta ou quase, com os dedos para f e a palma para n, girada u graus, segurando o ponto c; longe = da palma ao ponto */
   const palma = (em: string, c: V, f0: V, n0: V, u: ArrayLike<number>, longe: number, dedos: Q[]): Estacao => {
     const k = P.man.corpo.braco.L,
@@ -827,7 +846,27 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
     return { em, p: c.map((z, i) => z - ff[i] * 0.082 - nn[i] * longe), q: vezes([], vezes([], g, k.i3), contra([], iMao.L)), d: dedos };
   };
   P.quadril();
-  if (pist) for (const k in PISTOLA) acha(k, PISTOLA[k]());
+  if (livres) {
+    // a mão da corda vai até o rosto, a do pino até ele
+    const E = P.man.E,
+      livre = d.E as unknown as Estacao;
+    if (livre.em === 'peito') {
+      // a esquerda não segura nada: fica de guarda na frente do peito, no jeito mais cômodo para o pulso
+      const c = livre.p,
+        r = acomoda(
+          P,
+          'L',
+          lista(livres.pronta.base, undefined),
+          (u) => palma('peito', [c[0] + u[3], c[1] + u[4], c[2] + u[5]], [-0.25, 0.7, 0.65], [-0.85, 0, -0.5], u, 0.035, solta.L),
+          [12, 12, 12, 0.012, 0.012, 0.012],
+          [45, 45, 45, 0.03, 0.03, 0.03],
+        );
+      d.E = E.guarda = { em: 'peito', p: red(r.e.p), q: red(r.e.q), d: solta.L } as any;
+      diz(`  livre    ${r.nota.toFixed(1).padStart(5)}  E ${conta(r.b)}`);
+    }
+    if (x.tipo === 'arco') E.puxado = { ...E.cabo, em: 'arma', p: [E.cabo.p[0] + m.nos.eixo_flecha[0] - (x.puxa_corda ?? 0.33), E.cabo.p[1] + m.nos.eixo_flecha[1], E.cabo.p[2]] };
+    for (const k in livres) acha(k, livres[k], k === 'mira' ? 4 : 3);
+  } else if (pist) for (const k in PISTOLA) acha(k, PISTOLA[k]());
   else {
     acha('mira', mirar(m, x), 4);
     acha('pronta', pronta(m, x));
@@ -839,9 +878,10 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
   }
   // o que a mão que municia faz, primeiro com uma recarga provisória e depois com a de verdade
   const E = P.man.E,
-    rec = () => (pist ? PISTOLA.recarga() : recarregar(m, x)),
+    rec = () => (livres?.recarga ? livres.recarga : pist ? PISTOLA.recarga() : recarregar(m, x)),
     lado: 'L' | 'R' = x.mao ?? 'L';
-  let v = pist ? guarda.recarga : P.acha(rec(), 2, 1600).v;
+  let v = guarda.recarga ?? guarda.pronta;
+  if (!pist && !livres) v = P.acha(rec(), 2, 1600).v;
   const estacoes = () => {
     if (d.P && m.pente) {
       const { c } = m.pente,
@@ -932,8 +972,8 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
     const [porta, dentro] =
       lado === 'L'
         ? [
-            { p: [0.192, -0.014, 0], q: euler([], 0, 0, 8) },
-            { p: [0.236, -0.006, 0], q: euler([], 0, 0, 3) },
+            { p: x.porta?.[0] ?? [0.192, -0.014, 0], q: euler([], 0, 0, 8) },
+            { p: x.porta?.[1] ?? [0.236, -0.006, 0], q: euler([], 0, 0, 3) },
           ]
         : [
             { p: [0.07, 0.04, 0.026], q: euler([], 14, 0, 0) },
@@ -944,6 +984,14 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
     E.porta = comPegada('arma', porta.p, porta.q, d.C);
     E.dentro = comPegada('arma', dentro.p, dentro.q, d.C);
   }
+  // de onde a esquerda tira munição quando ela não é um carregador do peito: a bolsa do cinto
+  if (d.pegas) {
+    const c = [0.16, 1.03, 0.15],
+      r = acomoda(P, 'L', v, (u) => palma('quadril', [c[0] + u[3], c[1] + u[4], c[2] + u[5]], [-0.3, -0.75, 0.55], [-0.75, 0, -0.65], u, 0.03, solta.pinca), [10, 10, 10, 0.012, 0.015, 0.01], [40, 40, 40, 0.02, 0.03, 0.02]);
+    d.cintura = { em: 'quadril', p: red(r.e.p), q: red(r.e.q), d: solta.pinca };
+    E.cintura = d.cintura;
+    diz(`  cintura  ${r.nota.toFixed(1).padStart(5)}  E ${conta(r.b)}`);
+  }
   estacoes();
   const a = rec();
   a.L = lado === 'L' ? [['guarda', 0.4]] : [['guarda', 1]];
@@ -952,10 +1000,13 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
   for (const k of ['velho', 'boca', 'retem', 'alavanca', 'tapa', 'porta', 'dentro'])
     if (E[k] && !(k === 'velho' && lado === 'R')) M_.push([k, 0.8]);
   if (E.ferrolho) a.R.push(['ferrolho', 0.6]);
+  for (const k in (d.pegas ?? {}) as Record<string, unknown>) if (!k.startsWith('pino')) (k.endsWith('R') ? a.R : a.L)!.push(['p:' + k, 0.5]);
   if (d.P) P.man.trilho(P.man.velho);
-  acha('recarga', a, 4, 2600);
-  v = guarda.recarga;
-  estacoes();
+  if (!livres || livres.recarga) {
+    acha('recarga', a, 4, 2600);
+    v = guarda.recarga;
+    estacoes();
+  }
   // na prontidão: a mão no visor da visão noturna, dele guardado em cima até na frente dos olhos, e a mão espalmada no peito
   {
     const pr = guarda.pronta,
@@ -985,7 +1036,7 @@ function posturas(m: Medida, d: Dados, solta: any, diz: (s: string) => void) {
       P.man.nvg = g;
       diz(`  visor ${String(g).padEnd(3)} ${r.nota.toFixed(1).padStart(4)}  E ${conta(P.braco('L', d.nvg as Estacao, pr))}`);
     }
-    if (pist) {
+    if (pist || livres) {
       const c = [0.05, 1.25, frenteDoPeito(0.05, 1.25, 0.03, 0.05) + 0.004],
         l = acomoda(P, 'L', pr, (u) => palma('peito', c, [-0.85, 0.5, 0.1], [0, 0, -1], u, 0.026, solta.chata), [8, 8, 8], [14, 14, 30]);
       d.lado = { em: 'peito', p: red(l.e.p), q: red(l.e.q), d: solta.chata };
@@ -1030,24 +1081,27 @@ async function faz(id: string, guardada: Dados | null) {
     x = MANEJO[id],
     m = await mede(id),
     M_ = await Maos.abre(),
-    solta = maosSoltas(M_),
+    solta_ = maosSoltas(M_),
     linhas: string[] = [];
   let pg: Partial<Pegada>;
   if (guardada)
-    pg = Object.fromEntries(['D', 'E', 'P', 'N', 'F', 'G', 'R', 'C', 'medidas'].filter((k) => guardada[k]).map((k) => [k, guardada[k]]));
-  else if (x.tipo === 'pistola') {
+    pg = Object.fromEntries(['D', 'E', 'P', 'N', 'F', 'G', 'R', 'C', 'medidas', 'pegas'].filter((k) => guardada[k]).map((k) => [k, guardada[k]]));
+  else if (x.tipo === 'pistola' || x.curta) {
     // cada jeito das mãos vale o que a melhor mira com ele vale: os braços têm de aguentar a pistola na frente do olho
     const vazia = { p: [0, 0, 0], q: [0, 0, 0, 1], d: [] },
       a = PISTOLA.mira();
     pg = (
       await pegadaDePistola(id, M_, (l, p, D) => {
-        const P = new Procura(m, { geo: m.geo, nos: m.nos, posturas: {}, D: D ?? p, E: D ? p : vazia } as unknown as Dados, solta);
+        const P = new Procura(m, { geo: m.geo, nos: m.nos, posturas: {}, D: D ?? p, E: D ? p : vazia } as unknown as Dados, solta_);
         P.quadril();
         return P.acha(D ? a : { ...a, L: [] }, 1, 500).nota;
       })
     ).pegada;
-  } else {
+  } else if (solta(x) && !x.curta) pg = await pegadaLivre(id, M_, x);
+  else if (x.jeito === 'lança') pg = await pegadaLivre(id, M_, x);
+  else {
     const j: Jeito = {
+      semPente: x.tipo === 'clipe',
       apoio: (x.apoio[0] + x.apoio[1]) / 2,
       solta: x.solta,
       retem: x.retem,
@@ -1055,11 +1109,20 @@ async function faz(id: string, guardada: Dados | null) {
       ferrolho: x.ferrolho ?? x.giro,
       alavanca: x.alavanca,
       cartucho: x.tipo === 'cartucho' ? x.mao : undefined,
-      pede: (w) => pedeMaos(m, w, M_.mao.L.long, solta),
+      pede: (w) => pedeMaos(m, w, M_.mao.L.long, solta_),
     };
-    pg = (await pegadaDe(id, M_, j)).pegada;
+    const r = await pegadaDe(id, M_, j);
+    pg = r.pegada;
+    if (x.tipo === 'clipe') (pg as any).pegas = await pegasDe(id, M_, x, r.medida.mag ? r.grips.magazine() : undefined);
   }
+  if (!guardada && !(pg as any).pegas && (x.tipo === 'clipe' || x.pino)) (pg as any).pegas = await pegasDe(id, M_, x);
+  if (x.curta) delete pg.P;
+  // uma mão só: a esquerda fica livre na frente do peito, e posturas() acerta o jeito dela
+  if ((x.tipo === 'branca' && !x.duas) || x.tipo === 'granada')
+    pg.E = { em: 'peito', p: [0.12, x.tipo === 'granada' ? 1.2 : 1.27, 0.32], q: [0, 0, 0, 1], d: solta_.L } as any;
   const d = { ...pg, geo: m.geo, nos: m.nos, posturas: {} } as Dados;
+  // o tempo e os barulhos da recarga e o vidro da luneta vêm da receita
+  if (x.nova) Object.assign(d, await roteiroDe(id));
   if (d.C && m.cartucho) {
     d.cartucho = m.cartucho;
     d.meio = red(m.cartucho.map((v, i) => v - m.nos.eixo_cartucho[i]));
@@ -1068,17 +1131,17 @@ async function faz(id: string, guardada: Dados | null) {
   if (x.tapa) {
     // a alavanca puxada para trás e travada em cima
     const [a, b] = [m.nos[x.alavanca], 40 * G];
-    d.T = { alto: [a[0] - 0.1, a[1] + 0.012 * Math.cos(b) + 0.036 * Math.sin(b), -0.036 * Math.cos(b)], d: solta.chata } as any;
+    d.T = { alto: [a[0] - 0.1, a[1] + 0.012 * Math.cos(b) + 0.036 * Math.sin(b), -0.036 * Math.cos(b)], d: solta_.chata } as any;
   }
   const n = (k: string) => {
     const g = d[k] as Pose | undefined;
     return g ? `${k} ${g.nota} (folga ${g.folga}, aperto ${g.aperto})` : '';
   };
   linhas.push(`${id}  ${['D', 'E', 'P', 'N', 'F', 'G', 'R', 'C'].map(n).filter(Boolean).join('  ')}`);
-  posturas(m, d, solta, (s) => linhas.push(s));
+  posturas(m, d, solta_, (s) => linhas.push(s));
   delete d.T;
   linhas.push(`  ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  return { d, linhas, solta };
+  return { d, linhas, solta: solta_ };
 }
 if (process.argv[1]?.endsWith('postura.ts')) {
   const arg = process.argv.slice(2),
@@ -1119,5 +1182,5 @@ if (process.argv[1]?.endsWith('postura.ts')) {
     writeFileSync(SAIDA, JSON.stringify(out));
   }
 }
-export { FRENTE_E_ALTURAS, OLHO, PISTOLA, abre, mirar, posturas, trilhoDe };
+export { maosSoltas, FRENTE_E_ALTURAS, OLHO, PISTOLA, abre, mirar, posturas, trilhoDe };
 export type { Alvo, Estacao, Medida };

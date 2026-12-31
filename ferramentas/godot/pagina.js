@@ -2,6 +2,7 @@
 // motor Godot (godot/ferramentas/monta.gd). Como usar: godot/LEIAME.md.
 window.expo = (async () => {
   const Maos = await import('./acoes.js'),
+    { NOVAS } = await import('./arsenal.js'),
     { T } = doca,
     lados = ['L', 'R'],
     LADO = { L: 'Left', R: 'Right' },
@@ -32,6 +33,8 @@ window.expo = (async () => {
       fetch('http://127.0.0.1:5601/' + encodeURIComponent(nome), { method: 'POST', mode: 'no-cors', body: new Blob(partes) }),
     M4 = () => new T.Matrix4(),
     op = () => doca.op;
+
+  for (const x of NOVAS) if (!doca.ARMAS.some((y) => y.id === x.id)) doca.ARMAS.push(x);
 
   /** junta listas num arquivo só; devolve onde cada uma começa */
   const caixa = () => {
@@ -270,14 +273,20 @@ window.expo = (async () => {
 
   /** todos os movimentos de uma arma */
   async function arma(id) {
-    const info = doca.ARMAS.find((x) => x.id === id);
+    const info = doca.ARMAS.find((x) => x.id === id),
+      mm = Maos.MANEJO[id],
+      { tipo } = mm;
     if (op().info?.id !== id) await doca.troca(info);
     prepara();
     const o = op(),
       w = o.w,
       M = o.manejo,
       pist = !!info.pistola,
-      Pm = pist ? 'Mirar pistola' : 'Mirar',
+      Pm = pist || tipo === 'branca' || tipo === 'granada' ? 'Mirar pistola' : 'Mirar',
+      // a luneta que não veio na ficha vem medida da receita
+      { lente, ocular } = M.d;
+    Object.assign(info, { lente: info.lente ?? lente, ocular: info.ocular ?? ocular });
+    const
       E = (estado, x = {}) => ({ estado, yaw: 0, pitch: 0, fase: 0, passo: 0, giroPernas: 0, passoAgachado: 0, ...x }),
       anda = (e, s, passo = 1 / 60) => {
         for (let i = Math.round(s / passo); i > 0; i--) o.quadro(passo, e);
@@ -334,6 +343,7 @@ window.expo = (async () => {
       M.novo.modo = 'fora';
       o.w.mix.stopAllAction();
       o.propria = 0;
+      o.para = null;
       o.solta();
       anda(E(estado), 1.6);
       M.tranco.fill(0);
@@ -360,8 +370,26 @@ window.expo = (async () => {
     };
     const faz = (fila) => (fim) => M.faz('gravando', fila(), fim),
       cart = !!info.cartucho,
-      mm = (await import('./acoes.js')).MANEJO[id];
-    if (cart) {
+      grava = (nome, r, x) => acao(nome, (fim) => M.faz('gravando', r, fim), x);
+    if (tipo === 'branca') for (const k in Maos.GOLPES) grava(k, Maos.golpe(id, k), { depois: 0.2 });
+    else if (tipo === 'granada') {
+      grava('pino', Maos.pino(id), { depois: 0.02 });
+      grava('lanca', Maos.lanca(id), { depois: 0.02 });
+      grava('recarga', Maos.recarga(id, {}), { logo: () => M.poe('baixa') });
+    } else if (tipo === 'arco') {
+      grava('puxa', Maos.estica(id), { depois: 0.05 });
+      // solta a partir da corda já puxada
+      grava('solta', Maos.dispara(), {
+        depois: 0.2,
+        logo: () => {
+          o.clipeArma('Atirar', mm.tensa - 0.004, mm.tensa);
+          M.vai('R', 'p:flecha:R', 0.005);
+          anda(E('mira'), 0.8);
+          M.avisos.length = 0;
+        },
+      });
+      grava('recarga', Maos.recarga(id, {}));
+    } else if (cart) {
       acao(
         'recarga',
         faz(() => Maos.recarga(id, { vazia: false, faltam: 3 })),
@@ -417,7 +445,7 @@ window.expo = (async () => {
       });
     o.nvg.toca('', {});
     // tiro: as peças da arma, e as mãos quando são elas que ciclam
-    acao(
+    if (!['branca', 'granada', 'arco'].includes(tipo)) acao(
       'tiro',
       (fim) => {
         M.dispara();

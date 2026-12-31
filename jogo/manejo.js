@@ -307,7 +307,10 @@ export class Manejo extends Manejador {
     this.anda(dt, e);
     // a ação que acabou agora pode ter trocado de arma
     const w = op.w;
-    for (let i = 0; i < this.avisos.length; i++) if (this.avisos[i][0] === 'clipe') op.clipeArma(this.avisos.splice(i--, 1)[0][1]);
+    for (let i = 0; i < this.avisos.length; i++) if (this.avisos[i][0] === 'clipe') {
+        const [, n, de, ate] = this.avisos.splice(i--, 1)[0];
+        op.clipeArma(n, de ?? 0, ate);
+      }
     this.leQuadril();
     if (this.coldre.k > 0) this.leColdre(w);
     this.poePecas(w);
@@ -354,7 +357,9 @@ export class Manejo extends Manejador {
   /** quanto cada peça que uma mão acompanha andou e girou, nos eixos da arma */
   lePecas(w) {
     const M = this.M;
-    for (const k of (w.segue ??= [M.telha, M.laco, M.giro, M.ferrolho, M.alavanca].filter((n) => n && w.n[n]))) {
+    for (const k of (w.segue ??= [M.telha, M.laco, M.giro, M.ferrolho, M.alavanca, ...Object.values(this.d.pegas ?? {}).map((e) => e.em)].filter(
+      (n, i, L) => n && w.n[n] && L.indexOf(n) === i,
+    ))) {
       const r = (this.nos[k] ??= { p: V(), q: Q() }),
         n = w.n[k],
         z = (w.casa ??= {})[k] ?? (w.casa[k] = noRepouso(w, k));
