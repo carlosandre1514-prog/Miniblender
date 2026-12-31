@@ -43,3 +43,5 @@ g.meleeRig({
   eixos: [['eixo_pino', -58, 0, 0, ['Pino do cabo']], ['eixo_guarda', -2, 0, 0, ['Guarda', 'Arruelas']]],
   desmonta: [['eixo_pino', { z: 60 }], ['eixo_punho', { x: -270 }], ['eixo_guarda', { x: -60 }]],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Boca da bainha': 0.1 });

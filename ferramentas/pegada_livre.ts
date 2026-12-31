@@ -162,9 +162,9 @@ function cabosDe(id: string, x: any, no: (n: string) => V3): { D: Cabo; E?: Cabo
   if (x.jeito === 'quadril')
     return { D: { c: O, eixo: [0.25, 1, 0], olha: [0.12, 0, -1], dedos: APONTA }, E: { c: no('soquete_mao_esquerda'), eixo: [-1, 0, 0], olha: [0, -1, 0.15] } };
   if (id === 'at4')
-    // a direita por cima do tubo, com o polegar no botão; a esquerda no punho dobrável
+    // a direita deitada no lado de cima do tubo, com o polegar para o botão; a esquerda no punho dobrável
     return {
-      D: { c: [0, -0.012, 0.012], eixo: [-0.2, 0.35, -1], olha: [0, -1, -0.5], raio: 0.02, rola: [-10, 10] },
+      D: { c: [-0.005, -0.046, 0.018], eixo: [0.15, 0.77, -0.64], olha: [0, -0.64, -0.77], raio: 0.004, rola: [-12, 0, 12], cruza: [0, 14] },
       E: { c: no('soquete_mao_esquerda'), eixo: [0, 1, 0], olha: [0.25, 0, 1] },
     };
   return {

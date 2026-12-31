@@ -508,5 +508,47 @@
     "name": "Arco Recurvo",
     "tipo": "Arcos",
     "note": "Arco recurvo · madeira laminada · 1636 mm · flecha de carbono"
+  },
+  {
+    "id": "arcocomposto",
+    "name": "Arco Composto",
+    "tipo": "Arcos",
+    "note": "Arco composto · alumínio e carbono · 885 mm · mira de pinos e aljava"
+  },
+  {
+    "id": "m67",
+    "name": "M67",
+    "tipo": "Granadas",
+    "note": "Estilo M67 · fragmentação · 94 mm · pino, grampo e alavanca"
+  },
+  {
+    "id": "f1",
+    "name": "F-1",
+    "tipo": "Granadas",
+    "note": "Estilo F-1 · fragmentação · 115 mm · ferro fundido em gomos"
+  },
+  {
+    "id": "mk2",
+    "name": "Mk 2",
+    "tipo": "Granadas",
+    "note": "Estilo Mk 2 · fragmentação · 113 mm · ferro fundido"
+  },
+  {
+    "id": "stiel",
+    "name": "Stielhandgranate 24",
+    "tipo": "Granadas",
+    "note": "Estilo Stielhandgranate 24 · explosiva · 355 mm · cabo de madeira"
+  },
+  {
+    "id": "m18",
+    "name": "M18",
+    "tipo": "Granadas",
+    "note": "Estilo M18 · fumaça · 147 mm · lata com faixa da cor"
+  },
+  {
+    "id": "m84",
+    "name": "M84",
+    "tipo": "Granadas",
+    "note": "Estilo M84 · luz e som · 147 mm · corpo vazado"
   }
 ]

@@ -33,7 +33,7 @@ g.part('Punho', g.post([[-138, -257, -221, 28, 2.8], [-134, -259, -218, 31, 2.7]
 g.part('Gatilho', g.plate([...smooth2([[-144, -28], [-145, -40], [-148, -49], [-148, -55], [-144, -60], [-140.6, -62.4]], 5), [-141.6, -64], [-145, -63.6], ...smooth2([[-151.6, -60], [-156, -53], [-158, -42], [-159, -28]], 5)], 7.6, { r: 0.6, b: 1.6, seg: 3 }), M);
 g.part('Seletor', g.both((s) => join([g.pin(-206, -22, 5.6, 4, { b: 0.7 }).move(0, 0, s * 18), g.plate([[-208, -17.8], [-186, -19], [-183, -22], [-186, -25], [-208, -26.4]], 3.4, { r: 1.8, b: 1, z: s * 19.6 })])), g.furniture('Preto'));
 g.part('Marcas do seletor', g.both((s) => g.box(-202, -197, -15.4, -13.2, 0.7, { z: s * 16.9, r: 0.3 })), mat({ color: '#d23a2a', rough: 0.5 }).name('Vermelho'));
-g.part('Retém do carregador', [g.pin(-114, -40, 4.6, 4, { b: 0.7 }).move(0, 0, 16.6), g.plate([[-107, -36], [-113, -36], [-116, -50], [-113, -62], [-108, -60]], 12, { r: 1.6, b: 1 })], M);
+g.part('Retém do carregador', [g.pin(-101, -36, 4.3, 4, { b: 0.7 }).move(0, 0, 16.6), g.plate([[-107, -36], [-113, -36], [-116, -50], [-113, -62], [-108, -60]], 12, { r: 1.6, b: 1 })], M);
 g.part('Retém do ferrolho', g.plate([[-108, -16], [-120, -15], [-124, -20], [-120, -27], [-110, -28], [-106, -22]], 3.6, { r: 2, b: 1, z: -18.4 }), M);
 g.part('Pinos', [g.pin(-40, -19, 4, 37, { b: 0.7 }), g.pin(-240, -19, 4, 37, { b: 0.7 }), g.pin(-152, -24, 1.8, 34.6), g.pin(-176, -24, 1.8, 34.6)], esc);
 
@@ -50,16 +50,18 @@ g.part('Passador da bandoleira', g.both((s) => g.wire([[-486, 12, s * 12], [-486
 
 /* ---------- miras rebatíveis ---------- */
 g.part('Base da massa', g.box(182, 204, 37, 46, 22, { r: 1.6 }), M); g.part('Base da alça', g.box(-240, -216, 37, 46, 22, { r: 1.6 }), M);
-g.part('Massa de mira', [g.both((s) => g.plate([[187, 42], [190, 66], [196, 68], [199, 42]], 3, { r: 2, b: 0.8, z: s * 7.6 })), g.box(188, 199, 41, 48, 14, { r: 1 }), g.turn([[0, 2], [4, 1.4], [16, 1.1]], { seg: 20 }).rotate(0, 0, 90).move(193.5, 47, 0)], M);
+g.part('Massa de mira', [g.both((s) => g.plate([[187, 42], [190, 66], [196, 68], [199, 42]], 3, { r: 2, b: 0.8, z: s * 7.6 })), g.box(188, 199, 41, 48, 14, { r: 1 }), g.turn([[0, 2], [4, 1.4], [13, 1.1]], { seg: 20 }).rotate(0, 0, 90).move(193.5, 47, 0)], M);
 g.part('Alça de mira', [g.plate([[-233, 42], [-232, 68], [-225, 68], [-223, 42]], 17, { r: 2, b: 1 }).subtract(g.pin(0, 0, 3.4, 40).rotate(0, 90, 0).move(-228, 60, 0), g.box(-240, -215, 66, 80, 9))], M);
 
 const c = g.longMag({ x: -66.4, y: -12, len: 196, d: 62.4, w: 22.8, lean: 1.6, straight: 104, radius: 430, r: 3, ribs: [0.28, 0.52, 0.76], ribw: 2.4, rib: 0.7, rows: [0.3, 0.94], steps: 24, foot: [4.4, 1.6], cal: '5.56x45' });
 g.longRig({
   capsula: { cal: '5.56x45', x: -45, at: { x: -40, y: 3, z: 14 } },
   ferrolho: { n: ['Ferrolho'], x: -45, curso: 74, lock: true, com: { eixo_mola: { x: 0 } }, preso: { eixo_retem_ferrolho: { rz: 7 } } }, alavanca: { n: ['Alavanca de armar'], x: -40, y: 17.8, z: -18, curso: 74 },
-  gatilho: { n: ['Gatilho'], x: -152, y: -24 }, retem: { n: ['Retém do carregador'], x: -110, y: -40, press: { rz: 10 } }, seletor: { n: ['Seletor'], x: -206, y: -22, stops: [{ rz: -45 }, { rz: -90 }], fire: { rz: -45 }, auto: { rz: -90 } },
+  gatilho: { n: ['Gatilho'], x: -152, y: -24 }, retem: { n: ['Retém do carregador'], x: -106, y: -36, press: { rz: 10 } }, seletor: { n: ['Seletor'], x: -206, y: -22, stops: [{ rz: -45 }, { rz: -90 }], fire: { rz: -45 }, auto: { rz: -90 } },
   mag: c, eixos: [['eixo_retem_ferrolho', -114, -20, -18, ['Retém do ferrolho']], ['eixo_mola', -248, 14, 0, ['Mola recuperadora']], ['eixo_mira_frente', 193, 44, 0, ['Massa de mira']], ['eixo_mira_tras', -228, 44, 0, ['Alça de mira']], ['eixo_pistao', 60, 21, 0, ['Pistão']]],
   coronha: { n: ['Coronha', 'Soleira', 'Passador da bandoleira'], x: -267, y: 0, z: 15, fecha: { ry: 176 } }, boca: [330, 0], mira: [-228, 60], trilho: [-90, 37], ejecao: [-84, 4, 19], mao: [-220, -86], mao2: [110, -32], rate: 700, auto: true, kick: 0.8,
   desmonta: [['eixo_carregador', { y: -250 }], ['eixo_alavanca', { z: -60 }], ['eixo_pistao', { x: 170 }]],
 });
 g.anim('Baixar as miras', { seconds: 1.8, cues: [[0.3, 'clique'], [0.5, 'clique']] }, { eixo_mira_frente: [[0, { rz: 0 }], [0.35, { rz: 88 }], [1.2, { rz: 88 }], [1.6, { rz: 0 }]], eixo_mira_tras: [[0.2, { rz: 0 }], [0.55, { rz: -88 }], [1.3, { rz: -88 }], [1.7, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Dobradiça: 0.1, 'Caixa inferior': 0.06, 'Bloco de gases': -0.1 });

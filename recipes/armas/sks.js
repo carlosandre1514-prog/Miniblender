@@ -31,7 +31,7 @@ g.part('Vareta', g.turn([[60, 2.2], [452, 2.2], [453, 3.2], [462, 3.2], [463, 2.
 /* ---------- baioneta de lâmina, dobrada debaixo do cano ---------- */
 g.part('Base da baioneta', [g.turn([[404, 9.8], [405, 10.6], [427, 10.6], [428, 9.8]], { seg: 56 }), g.both((s) => g.plate([[404, -4], [406, -24], [411, -28], [420, -28], [426, -23], [428, -4]], 3, { r: 2.4, b: 0.8, z: s * 7 })), g.pin(416, -21, 3, 18, { b: 0.6 })], M);
 let lam = g.plate([[414, -14], [414, -27], [396, -28], [220, -27], [196, -22.6], [186, -20.6], [196, -18.4], [396, -14]], 4.4, { r: 0.4, b: 1.7, seg: 1 }).subtract(g.both((s) => g.box(236, 380, -22.6, -18.8, 1.6, { z: s * 2.2, r: 0.7 })));
-g.part('Baioneta', [lam, g.turn([[384, 5.4], [385, 6.6], [412, 6.6], [413, 5.4]], { y: -21, seg: 40 }), g.turn([[370, 12], [371, 13], [377, 13], [378, 12]], { seg: 56, bore: 10.4 }).move(0, -21, 0).subtract(g.box(360, 390, -14, 30, 40))], g.steel('#c4c8cb', 0.2));
+g.part('Baioneta', [lam, g.turn([[366, 5.4], [367, 6.6], [412, 6.6], [413, 5.4]], { y: -21, seg: 40 }), g.turn([[367.4, 11.6], [368.4, 12.6], [375.6, 12.6], [376.6, 11.6]], { seg: 56, bore: 9.6 }).move(0, -38.4, 0)], g.steel('#c4c8cb', 0.2));
 
 /* ---------- coronha inteiriça ---------- */
 let cor = g.body([[-532, -26, -146, 38, 2.6, 2.6], [-524, -25, -147, 41, 2.6, 2.6], [-470, -21, -128, 41, 2.6, 2.6], [-400, -17, -102, 39, 2.6, 2.6], [-346, -14, -80, 36, 2.6, 2.6], [-312, -14, -70, 34, 2.6, 2.6], [-286, -12, -68, 34, 2.6, 2.6], [-262, -8, -58, 36, 2.8, 2.8], [-240, 0, -50, 39, 3.2, 3], [-216, 1, -47, 42, 3.6, 3], [-140, 1, -46, 43, 3.6, 3], [-50, 1, -44, 43, 3.6, 3], [10, 2, -38, 42, 3.4, 2.9], [70, 4, -34, 42, 3, 2.8], [150, 4, -32, 40, 2.9, 2.7], [206, 4, -29, 37, 2.9, 2.7], [212, 3, -27, 34, 2.9, 2.7]], { cap: [1, 1.6], steps: 7, seg: 96 });
@@ -62,8 +62,10 @@ g.longRig({
   ferrolho: { n: ['Ferrolho'], x: -36, y: 0, curso: 82, lock: true }, gatilho: { n: ['Gatilho'], x: -180, y: -44 },
   clipe: { n: ['Lâmina'], balas: ['Cartuchos da lâmina', 'Balas da lâmina'], x: -84, y: -20, sobe: 62 },
   eixos: [['eixo_baioneta', 416, -21, 0, ['Baioneta']], ['eixo_trava', -200, -54, 0, ['Trava']], ['eixo_elevador', -116, -28, 0, ['Transportador']], ['eixo_deposito', -52, -52, 0, ['Depósito']], ['eixo_cursor', 24, 31.6, 0, ['Cursor da alça']], ['eixo_alca', 52, 29.6, 0, ['Alça de mira', 'eixo_cursor']], ['eixo_chaveta', -216, 1, 0, ['Chaveta da tampa']], ['eixo_tampa', -183, 14, 0, ['Tampa da caixa']], ['eixo_mola', -180, 11, 0, ['Mola recuperadora']], ['eixo_vareta', 260, -14, 0, ['Vareta']]],
-  boca: [486, 0], mira: [3, 38.5], ejecao: [-84, 16, 12], mao: [-250, -52], mao2: [60, -34], rate: 240, kick: 0.9,
+  boca: [486, 0], mira: [3, 40], ejecao: [-84, 16, 12], mao: [-250, -52], mao2: [60, -34], rate: 240, kick: 0.9,
   desmonta: [['eixo_chaveta', { z: 60 }], ['eixo_tampa', { y: 60 }], ['eixo_mola', { y: 90, x: -40 }], ['eixo_ferrolho', { x: -80, y: 90 }], ['eixo_vareta', { x: 260 }]],
 });
 g.anim('Abrir a baioneta', { seconds: 2.6, cues: [[0.15, 'clique'], [0.8, 'clique'], [2.3, 'clique']] }, { eixo_baioneta: [[0, { x: 0, rz: 0 }], [0.15, { x: -8, rz: 0 }], [0.75, { x: -8, rz: -180 }], [0.85, { x: 0, rz: -180 }], [1.6, { x: 0, rz: -180 }], [1.7, { x: -8, rz: -180 }], [2.2, { x: -8, rz: 0 }], [2.35, { x: 0, rz: 0 }]] });
 g.anim('Esvaziar o depósito', { seconds: 1.8 }, { eixo_deposito: [[0, { rz: 0 }], [0.4, { rz: 70 }], [1.1, { rz: 70 }], [1.5, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Cursor da alça': 0.1, Cápsula: -0.1, Cano: -0.08, 'Ponteira da coronha': 0.1, 'Tampa da caixa': 0.1 });

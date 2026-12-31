@@ -29,7 +29,7 @@ g.part('Cabeça do ferrolho', [
 g.part('Extrator', g.plate([[-176, 7.6], [-153, 7.6], [-151.4, 8], [-151.4, 10], [-154, 10.4], [-176, 10.4]], 4, { r: 0.4, b: 0.3 }).rotate(82, 0, 0), esc);
 g.part('Bloco do percussor', [g.turn([[-247.2, 4.2], [-240, 4.2]], { seg: 28 }), g.turn([[-248, 1.7], [-247.4, 2], [-244, 2]], { seg: 20 })], esc);
 g.part('Alça de mira', g.plate([[-242.9, 13], [-226.1, 13], [-227.2, 16.6], [-231, 19.6], [-239.6, 23.4], [-242, 23.4], [-242.2, 16.4]], 23, { r: 0.4, b: 0.9 }).subtract(g.box(-250, -220, 19.6, 30, 3.6)), O);
-g.part('Massa de mira', g.plate([[-21, 18.4], [-7, 18.4], [-8, 21], [-12, 27.4], [-17.4, 28]], 3.6, { r: 0.4, b: 0.35 }), O);
+g.part('Massa de mira', g.plate([[-21, 18.4], [-7, 18.4], [-7.6, 19.8], [-12, 23.2], [-17.4, 23.6]], 3.6, { r: 0.4, b: 0.35 }), O);
 
 /* ---------- armação de aço ---------- */
 let F = cx([[-53, -13], [-53, -26], [-55.4, -31], [-60, -33], [-112, -35.4], [-118, -38.6], [-170, -41], [-206, -42], ...smooth2([[-232, -40], [-243, -34.6], [-252, -28], [-260, -22.6], [-262.4, -18.6], [-260, -15], [-252, -13.4]], 4), [-246, -13]], 31, 2.6, 1);
@@ -65,3 +65,5 @@ g.pistolRig({
   ferrolho: ['Ferrolho', 'Cabeça do ferrolho', 'Extrator', 'Bloco do percussor', 'Alça de mira', 'Trava', 'Pontos da trava', 'Travessa das molas'], travel: 45, mag: P, frente: 268, mira: [-240, 23], mao: [-214, -86], ejecao: -178, kick: 3, boca: 0.4, trilho: [-76, 19], cano: {}, rate: 500,
   gatilho: { n: ['Gatilho'], x: -151, y: -31, pull: { rz: -15 } }, cao: { n: ['Cão'], x: -238, y: -26, rz: 34 }, retem: { n: ['Botão do carregador'], x: -178.4, y: -47, press: { z: 1.8 } }, retemFerrolho: { n: ['Retém do ferrolho'], x: -160, y: -20.8, rz: -5 }, desmonta: { n: ['Trava do cano'], x: -98, y: -22.4, fora: { rz: 90 } },
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Punho: 0.08 });

@@ -53,7 +53,7 @@ let inf = g.plate(perInf, 22.4, { r: 1.2, b: 1, seg: 2 }).subtract(g.both((s) =>
   // cordão redondo que acompanha a junta e muro em volta do botão do carregador
   g.turn([[-96.4, 2.6], [-95.4, 4], [-17, 4], [-16, 2.8]], { y: -18.8, z: 10.6, seg: 40 }), g.turn([[-77, 2.6], [-76, 4], [-17, 4], [-16, 2.8]], { y: -18.8, z: -10.6, seg: 40 }),
   g.plate([[-96.8, -24.6], [-79, -24.6], [-79, -48.4], [-96.8, -48.4]], 5, { r: 2.4, b: 1.6, seg: 3, z: 12.4 }), g.plate([[-92, -14], [-74, -14], [-74, -25], [-92, -25]], 4, { r: 2, b: 1.2, z: -12.2 }));
-inf = inf.subtract(g.bar(circle(14.4, 48), -212, -150), g.box(-81.6, -18.8, -95, -10, 23.2, { r: 1.6 }), g.box(-172, -94, -40, -10, 17.6, { r: 2 }), g.box(-132, -112, -60, -38, 8.4, { r: 1 }), g.box(-16.4, -1, -40, -10, 13), g.box(-180, -162, -29, -10, 13),
+inf = inf.subtract(g.bar(circle(14.4, 48), -212, -150), g.box(-81.6, -18.8, -95, -10, 23.2, { r: 1.6 }), g.box(-172, -94, -40, -10, 17.6, { r: 2 }), g.box(-124, -100, -60, -38, 8.4, { r: 1 }), g.box(-16.4, -1, -40, -10, 13), g.box(-180, -162, -29, -10, 13),
   g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 }), g.box(-88, -80, -40, -13, 5, { z: -13.4 }));
 let mInf = g.hollow(M, -81.8, -18.6, -80, -9, 11.9);
 mInf = g.brand(mInf, -50, -45.6, -14, 54, { model: 'GAVIÃO', cal: '5,56x45', serial: 'FB-26-012' });
@@ -68,7 +68,7 @@ const haste = g.plate([[-155.6, -29.1], [-151, -28.3], [-145, -29.1], [-136.6, -
 g.part('Seletor', [cylinder(4.7, 25.6, { segments: 36, bevel: 0.4 }).rotate(90, 0, 0).move(-152, -32.7, 0), haste,
   extrudeShape(circle(5.6, 40).union(shape([[-1, 5.4], [-8, 0], [-1, -5.4]])), 2.4, { axis: 'z', bevel: 0.4 }).move(-152, -32.7, 12.6), g.turn([[0, 2.9], [1, 2.9], [1.4, 2.4]], { seg: 24, bore: 1.3 }).rotate(0, -90, 0).move(-152, -32.7, 13.6),
   g.plate([[-149, -30.6], [-139.4, -30.6], [-137.4, -32.7], [-139.4, -34.8], [-149, -34.8]], 4.4, { r: 1.4, b: 1.1, seg: 3, z: 14.6 })], F);
-g.part('Gatilho', g.trigger(-127, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
+g.part('Gatilho', g.trigger(-117.5, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
 g.part('Guarda-mato', [g.plate([[-91, -75.4], [-129.4, -75.4], [-129.4, -78.6], [-91, -78.6]], 12.6, { r: 0.8, b: 0.8, seg: 3 }), pino(-134.4, -75.8, 1.7, 15.6), pino(-88.2, -75.6, 1.7, 15.6)], M);
 /* ---------- punho A2 ---------- */
 let p = g.post([[-137.7, -228.4, -171.4, 27.4, 3], [-130, -225, -165.6, 28, 3], [-118, -216.6, -157.8, 28, 2.8], [-108, -211, -153.4, 27.8, 2.8], [-101.4, -207, -149, 27.4, 2.8], [-97, -204.6, -150.6, 27.2, 2.8], [-91, -201, -151.6, 27, 2.8], [-85, -196.6, -147.6, 26.4, 2.9], [-79, -191.4, -141.6, 25.6, 3], [-70, -183.6, -140.9, 24.6, 3.4], [-60, -179.4, -140.9, 23.8, 3.8], [-47.9, -177.6, -140.9, 23.2, 4]], { cap: [2.4, 0], steps: 8, seg: 88 });
@@ -119,7 +119,7 @@ let alca = g.plate([[-168, 28], [-168, 47], [-166.6, 58], [-163, 67], [-157, 72.
   .union(g.box(-168, -3, 24.6, 37, 26.4, { r: 1.6 })).subtract(g.rail(-190, 20, 22.3, { base: 3 }), g.box(-190, 20, 10, 27.4, 21.8), g.pin(-150, 44, 9.6, 40, { b: 0 }).rotate(90, 0, 0).move(0, 0, 0));
 g.part('Alça de transporte', alca.subtract(cylinder(12.4, 8, { segments: 48 }).move(-150, 44, 0)).bevel({ width: 0.4, segments: 2, angle: 50 }), g.brand(M, -84, 61, -9.2, 34, { look: 'nome' }));
 g.part('Disco de elevação', cylinder(11.8, 6.6, { segments: 64, bevel: 0.5 }).subtract(...Array.from({ length: 24 }, (_, i) => cylinder(0.8, 9, { segments: 8 }).move(12, 0, 0).rotate(0, i * 15, 0))).move(-150, 44, 0), F);
-g.part('Alça de mira', [g.plate([[-160, 58], [-138, 58], [-138.6, 66], [-143, 69.6], [-155, 69.6], [-159.4, 66]], 11, { r: 1.4, b: 0.6 }), g.turn([[-1.4, 6.2], [-1, 6.6], [1, 6.6], [1.4, 6.2]], { bore: 1.3, seg: 40 }).move(-147, 66.4, 0), g.box(-149, -145, 56, 62, 9, { r: 0.6 })], F);
+g.part('Alça de mira', [g.plate([[-160, 57], [-138, 57], [-138.8, 60.6], [-159.2, 60.6]], 11, { r: 1, b: 0.6 }), g.turn([[-1.4, 6.2], [-1, 6.6], [1, 6.6], [1.4, 6.2]], { bore: 1.5, seg: 40 }).move(-147, 66.4, 0), g.box(-149, -145, 57, 62, 9, { r: 0.6 }), g.turn([[-0.9, 5], [-0.6, 5.4], [0.6, 5.4], [0.9, 5]], { bore: 2.6, seg: 40 }).rotate(0, 0, 90).move(-154, 61.4, 0)], F);
 g.part('Botão da deriva', [g.turn([[0, 8], [0.8, 9], [6, 9], [6.8, 8]], { seg: 48 }).subtract(...Array.from({ length: 12 }, (_, i) => g.box(-1, 8, 8.4, 11, 2, { r: 0.4 }).rotate(i * 30, 0, 0))).rotate(0, -90, 0).move(-147, 64, 9), g.turn([[0, 3.4], [2, 3.4]], { seg: 24 }).rotate(0, 90, 0).move(-147, 64, -9)], F);
 g.part('Porcas da alça', [-136, -28].flatMap((x) => [g.turn([[0, 6.6], [0.8, 7.4], [8, 7.4], [9, 6.4]], { seg: 40 }).subtract(...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => g.box(-1, 11, 7, 10, 2.2).rotate(a, 0, 0))).rotate(0, 90, 0).move(x, 31, -13.4), g.turn([[0, 4.6], [3, 4.6], [3.6, 4]], { seg: 28 }).rotate(0, -90, 0).move(x, 31, 12.6)]), F);
 
@@ -136,7 +136,7 @@ g.joint('eixo_ferrolho', -40, 0, 0, ['Transportador do ferrolho', 'Ferrolho']);
 g.joint('eixo_trava_alavanca', -196.6, 16, -13.4, ['Trava da alavanca']);
 g.joint('eixo_alavanca', -200, 16, 0, ['Alavanca de armar', 'eixo_trava_alavanca']);
 g.joint('eixo_tampa', -57.5, -8.4, 18, ['Tampa da janela']);
-g.joint('eixo_gatilho', -123, -37.8, 0, ['Gatilho']);
+g.joint('eixo_gatilho', -113.5, -37.8, 0, ['Gatilho']);
 g.joint('eixo_seletor', -152, -32.7, 0, ['Seletor']);
 g.joint('eixo_retem', -88.7, -34.8, 13, ['Botão do carregador', 'Barra do retém']);
 g.joint('eixo_retem_ferrolho', -83.8, -27, -13, ['Retém do ferrolho']);
@@ -145,7 +145,7 @@ g.joint('eixo_alca', -147, 60, 0, ['Alça de mira']);
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 517.4, 0);
 g.socket('soquete_ejecao', -58, 2, 18);
-g.socket('soquete_mira', -165, 66.4);
+g.socket('soquete_mira', -147, 66.4);
 g.socket('soquete_punho_frente', 190, -34);
 g.socket('soquete_mao_direita', -180, -80);
 g.socket('soquete_mao_esquerda', 170, -34);

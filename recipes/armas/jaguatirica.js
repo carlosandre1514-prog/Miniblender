@@ -16,7 +16,7 @@ g.part('Rebites da caixa', g.fix([[-250, 4, 2.6, 'rebite'], [22, 22, 2.2, 'rebit
 g.part('Vedação do ferrolho', [g.box(-127, -9, 7.4, 12, 1.6, { z: 16.2, r: 0.6 }), g.box(-127, -9, 2.4, 6.6, 1.6, { z: 16.2, r: 0.6 })], bor);
 g.part('Moldura da ejeção', g.plate([[-84, 18], [0, 18], [0, -6], [-84, -6]], 1.6, { r: 2.4, b: 0.5, z: 17.6 }).subtract(g.box(-80, -4, -3, 15, 12, { z: 17, r: 2 }), g.box(-130, -4, 3, 11.4, 12, { z: 17 })), M);
 g.part('Trilho superior', g.rail(-208, 26, 32.8, { base: 3 }), g.mark(g.mark(L, 'T6', -150, 35.6, 10.6, 5), 'T12', -70, 35.6, 10.6, 6.4));
-g.part('Parafusos do trilho', [-196, -120, -44, 14].map((x) => g.screw(0, 0, 0.001, 2.6, 'torx', x).rotate(-90, 0, 0).move(x + 2.4, 36.8, 0)), aco);
+g.part('Parafusos do trilho', [-196, -120, -44, 2].map((x) => g.screw(0, 0, 0.001, 2.6, 'torx', x).rotate(-90, 0, 0).move(x + 2.4, 36.8, 0)), aco);
 /* ---------- caixa inferior de alumínio ---------- */
 let inf = g.plate([[-262, -13], [30, -13], [30, -31], [18, -47], [-14, -49], [-86, -53], [-92, -47], [-196, -47], [-212, -42], [-262, -29]], 32, { r: 2, b: 3, seg: 4 }).union(g.plate([[22, -24], [14, -51], [-84, -57], [-86, -24]], 35, { r: 3, b: 3, seg: 4 }));
 inf = inf.union(g.both((s) => g.plate([[-190, -20], [-146, -20], [-142, -26], [-146, -40], [-186, -41], [-192, -34]], 1.6, { r: 5, b: 0.7, seg: 3, z: 16.2 * s })));
@@ -28,7 +28,7 @@ g.part('Argola da bandoleira', [g.box(-262, -248, -40, -30, 10, { r: 2 }), g.loo
 /* ---------- guarda-mão ventilado com trilho embaixo ---------- */
 let gm = g.plate([[30, -30], [30, 26], [40, 31], [170, 29], [186, 21], [188, -20], [176, -31], [44, -34]], 47, { r: 3, b: 8, seg: 6 });
 gm = gm.subtract(g.bar(circle(15, 48), 20, 200), g.bar(circle(11, 40), 20, 200, { y: 18 }), g.both((s) => join([0, 1, 2, 3].map((i) => g.plate([[50 + i * 30, 4], [66 + i * 30, 4], [72 + i * 30, 13], [56 + i * 30, 13]], 18, { r: 3.6, b: 0, z: 22 * s })))), g.both((s) => join([0, 1, 2, 3].map((i) => g.plate([[56 + i * 30, -8], [72 + i * 30, -8], [66 + i * 30, -17], [50 + i * 30, -17]], 18, { r: 3.6, b: 0, z: 22 * s })))));
-gm = gm.union(g.both((s) => join([[42, 17.6, 4.6, 0], [80, 21.4, 4.4, 40], [110, 21.4, 4.8, 80], [140, 21.2, 4.4, 10], [44, -20, 4.6, 60], [80, -23.4, 4.2, 20], [110, -23.4, 4.6, 100], [140, -23.4, 4.2, 50], [170, -23, 4.2, 30]].map(([x, y, r, a]) => roseta(x, y, r, 23 * s, a)))));
+gm = gm.union(g.both((s) => join([[42, 16.4, 4.4, 0], [80, 17.6, 3.8, 40], [110, 17.6, 4, 80], [140, 17.4, 3.8, 10], [44, -18.6, 4.4, 60], [73, -18.6, 4, 20], [103, -18.6, 4.2, 100], [133, -18.6, 4, 50], [167, -18.6, 4.2, 30]].map(([x, y, r, a]) => roseta(x, y, r, 23 * s, a)))));
 g.part('Guarda-mão', gm, pol);
 g.part('Ferragens do guarda-mão', [g.fix([[40, -3, 3.2, 'torx'], [178, -3, 3.2, 'torx', 40]], 47), g.box(26, 34, -32, 27, 48, { r: 2 }).subtract(g.box(20, 40, -29, 23.6, 43)), g.fix([[176, 12, 4, 'furo']], 46.6)], M);
 g.part('Trilho inferior', [g.rail(64, 176, -32, { side: 'down', base: 3 }), ...[72, 168].map((x) => g.screw(0, 0, 0.001, 2.4, 'torx', x).rotate(90, 0, 0).move(x + 2, -36.4, 0))], L);
@@ -42,7 +42,7 @@ g.part('Massa de mira', [g.plate([[188, 32], [205, 32], [203, 48], [190, 48]], 1
 g.birdcage(207, { r: 11, len: 45, bore: 5.8, look: g.soot(M, 250, 34, 0.7) });
 /* ---------- alça de tambor ---------- */
 g.part('Base da alça', [g.box(-236, -206, 25, 38, 21, { r: 2 }), g.plate([[-240, 22], [-206, 32], [-206, 38], [-236, 38], [-244, 30]], 17, { r: 1.4, b: 1.4, seg: 3 })], M);
-g.part('Alça de mira', [cylinder(11.6, 17, { segments: 56, bevel: 1.6 }).subtract(cylinder(8.6, 30, { segments: 40 }), ...[0, 90].map((a) => cylinder(1.7, 40, { segments: 20 }).rotate(0, 0, 90).rotate(0, a, 0).move(0, 3.6, 0))).move(-221, 48, 0), cylinder(3.4, 15, { segments: 28, bevel: 0.6 }).move(-221, 45, 0), extrudeShape(gearShape({ teeth: 26, radius: 12.6, depth: 0.7 }), 4.4, { axis: 'y', bevel: 0.5 }).move(-221, 38.4, 0)], g.mark(g.mark(M, '1', -221, 52, 11.6, 2, { font: 'sans', fill: '#e6e6e0' }), '3', -221, 52, -11.6, 2.4, { font: 'sans', fill: '#e6e6e0' }));
+g.part('Alça de mira', [cylinder(11.6, 17, { segments: 56, bevel: 1.6 }).subtract(cylinder(8.6, 30, { segments: 40 }), ...[0, 90].map((a) => cylinder(1.7, 40, { segments: 20 }).rotate(0, 0, 90).rotate(0, a, 0).move(0, 5.2, 0))).move(-221, 48, 0), cylinder(3.4, 15, { segments: 28, bevel: 0.6 }).move(-221, 45, 0), extrudeShape(gearShape({ teeth: 26, radius: 12.6, depth: 0.7 }), 4.4, { axis: 'y', bevel: 0.5 }).move(-221, 38.4, 0)], g.mark(g.mark(M, '1', -221, 52, 11.6, 2, { font: 'sans', fill: '#e6e6e0' }), '3', -221, 52, -11.6, 2.4, { font: 'sans', fill: '#e6e6e0' }));
 g.part('Regulagem da alça', [g.knob(-224, 31.6, 10.6, 4.6, 5, { slot: true, turn: 25 }), g.fix([[-212, 31, 2, 'mola'], [-238, 31, 1.8, 'pino']], 21)], aco);
 /* ---------- punho e guarda-mato ---------- */
 g.part('Punho', g.plate(smooth2([[-190, -44], [-126, -44], [-130, -56], [-140, -78], [-156, -106], [-170, -134], [-178, -139], [-204, -129], [-226, -118], [-228, -110], [-212, -84], [-196, -60]], 3, true), 31, { b: 9, seg: 7 }).subtract(g.both((s) => join(Array.from({ length: 10 }, (_, i) => { const y = -61 - i * 6.6, x = -187 - i * 4, X = -138.6 - i * 3.6; return g.plate([[x, y], [X, y - 5], [X, y - 8.2], [x, y - 3.2]], 3.4, { r: 1.3, b: 0, z: 15.9 * s }); })))).bevel({ width: 0.5, segments: 2, angle: 40 }), pol);
@@ -86,7 +86,7 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.joint('eixo_coronha', -266, 0, 17, ['Coronha', 'Soleira']);
 g.socket('soquete_boca', 252, 0);
 g.socket('soquete_ejecao', -42, 6, 20);
-g.socket('soquete_mira', -90, 43);
+g.socket('soquete_mira', -221, 53.2);
 g.socket('soquete_mao_direita', -176, -92);
 g.socket('soquete_mao_esquerda', 110, -36);
 g.clips({
@@ -102,3 +102,5 @@ g.anim('Dobrar a coronha', { cues: [[0.1, 'clique'], [0.75, 'clique'], [2.1, 'cl
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', cano: 227, cadencia: 700, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Moldura da ejeção': 0.1, 'Vedação do ferrolho': 0.1 });

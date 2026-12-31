@@ -10,7 +10,7 @@ const rasgo = (x, l) => shape([[x - l, -3.6], [x + l, -3.6], [x + l, 3.6], [x - 
 const F = [];
 for (let i = 0; i < 6; i++) { const x = -40 - i * 42; F.push(g.plate(rasgo(x, 14), 60, { b: 0 }).move(0, 7, 0), g.plate(rasgo(x - 8, 14), 60, { b: 0 }).move(0, -7.6, 0), g.plate(rasgo(x, 14), 30, { b: 0 }).rotate(90, 0, 0).move(0, 20, 0)); }
 g.part('Camisa do cano', cam.subtract(...F).bevel({ width: 0.3, segments: 1, angle: 40 }), M);
-g.part('Maça de mira', [g.plate([[-34, 18], [-30, 25], [-18, 25], [-14, 18]], 13, { r: 1, b: 0.8 }), g.turn([[-31, 9.4], [-30, 10], [-19, 10], [-18, 9.4]], { y: 32, seg: 48 }).subtract(g.turn([[-40, 8.2], [-10, 8.2]], { y: 32, seg: 40 })), g.plate([[-26, 24], [-25, 33], [-23.6, 33], [-22.6, 24]], 2, { b: 0.2 })], M);
+g.part('Maça de mira', [g.plate([[-34, 18], [-30, 25], [-18, 25], [-14, 18]], 13, { r: 1, b: 0.8 }), g.turn([[-31, 9.4], [-30, 10], [-19, 10], [-18, 9.4]], { y: 34, seg: 48 }).subtract(g.turn([[-40, 8.2], [-10, 8.2]], { y: 34, seg: 40 })), g.plate([[-26.6, 24], [-25, 36], [-23.6, 36], [-22, 24]], 2, { b: 0.2 })], M);
 // caixa de tampa redonda, com a janela de ejeção em cima
 let cx = g.bar(shape([[-17.4, -20], [17.4, -20], [18, 6], [13, 16], [6, 19.6], [-6, 19.6], [-13, 16], [-18, 6]]).round(3), -556, -300, { b: 0.8 }).subtract(g.bar(shape([[-15.8, -30], [15.8, -30], [16.4, 6], [12, 14.6], [5.6, 17.8], [-5.6, 17.8], [-12, 14.6], [-16.4, 6]]).round(2.6), -552, -302));
 cx = cx.subtract(g.plate(shape([[-376, 8], [-376, 30], [-322, 30], [-322, 8]]).round(3), 20, { b: 0 }), g.box(-440, -334, 0.6, 7.4, 8, { z: 17, r: 2 }));
@@ -43,6 +43,8 @@ g.longRig({
   gatilho: { n: ['Gatilho'], x: -478, y: -46 }, retem: { n: ['Retém do carregador'], x: -372, y: -28, press: { rz: -14 } }, seletor: { n: ['Seletor'], x: -443, y: -48, stops: [{ x: 5 }, { x: 0 }] },
   mag: { out: [{ y: -14 }, { y: -90 }, { y: -190, rz: 6 }, { y: -430, rz: 20 }], seat: { y: -4 } },
   eixos: [['eixo_mola', -552, 0, 0, ['Mola recuperadora', 'Amortecedor']], ['eixo_tampa', -296, -16, 0, ['Caixa', 'Camisa do cano', 'Maça de mira', 'Alça de mira', 'Tampa traseira']], ['eixo_cano', -296, 0, 0, ['Cano', 'Bloco do cano']]],
-  boca: [0, 0], mira: [-422, 34], ejecao: [-350, 20, 0], mao: [-560, -58], mao2: [-320, -120], rate: 900, auto: true, kick: 0.5,
+  boca: [0, 0], mira: [-422, 36], ejecao: [-350, 20, 0], mao: [-560, -58], mao2: [-320, -120], rate: 900, auto: true, kick: 0.5,
   desmonta: [['eixo_carregador', { y: -240 }], ['eixo_tampa', { rz: -34 }], ['eixo_ferrolho', { y: 80, x: 0 }], ['eixo_mola', { y: 110 }], ['eixo_cano', { y: 50 }]],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Camisa do cano': 0.1, Parafusos: 0.1, 'Tampa traseira': 0.1 });

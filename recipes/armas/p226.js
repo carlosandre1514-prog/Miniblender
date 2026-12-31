@@ -55,3 +55,5 @@ g.pistolRig({
   gatilho: { n: ['Gatilho'], x: -99.6, y: -25.6, pull: { rz: -15 } }, cao: { n: ['Cão'], x: -181, y: -21.6, rz: 34 }, retem: { n: ['Botão do carregador'], x: -130.6, y: -44, press: { z: 1.8 } },
   retemFerrolho: { n: ['Retém do ferrolho'], x: -146, y: -17, rz: 6 }, trava: { n: ['Desarmador'], x: -124, y: -21, stops: [{ rz: 24 }, { rz: 0 }] }, desmonta: { n: ['Alavanca de desmontagem'], x: -85, y: -19, fora: { rz: -88 } },
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Base do carregador': 0.1, 'Retém do ferrolho': 0.1 });

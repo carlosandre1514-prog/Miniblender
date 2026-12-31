@@ -9,8 +9,8 @@ let cam = g.bar(shape([[-19, -10], [19, -10], [20, 0], [18, 14], [12, 21], [-12,
 g.part('Camisa do cano', cam.bevel({ width: 0.5, segments: 2, angle: 46 }), M);
 g.part('Tubo do depósito', g.turn([[-10, 13.4], [474, 13.4]], { y: TB, seg: 72 }), M);
 g.part('Tampa do tubo', g.turn([[472, 14.6], [473, 15.6], [496, 15.6], [498, 14.4], [504, 9], [505, 4]], { y: TB, seg: 72 }), g.knurl(M, 475, 493, 15.6, { y: TB, pitch: 1.8 }));
-g.part('Base da massa', [g.plate([[496, 8], [498, 18], [502, 22], [514, 22], [518, 16], [518, 8]], 13, { r: 1.4, b: 1.2 }), g.both((s) => g.plate([[498, 18], [501, 33], [505, 35], [511, 35], [515, 31], [516, 16]], 2.4, { r: 2, b: 0.7, z: s * 5.6 }))], M);
-g.part('Massa de mira', g.plate([[504, 20], [505, 31], [508.4, 31], [511, 20]], 2, { b: 0.3 }), aco);
+g.part('Base da massa', [g.plate([[496, 8], [498, 18], [502, 22], [514, 22], [518, 16], [518, 8]], 13, { r: 1.4, b: 1.2 }), g.both((s) => g.plate([[498, 18], [501, 38], [505, 40], [511, 40], [515, 36], [516, 16]], 2.4, { r: 2, b: 0.7, z: s * 5.6 }))], M);
+g.part('Massa de mira', g.plate([[503, 20], [505, 36], [508.4, 36], [512, 20]], 2, { b: 0.3 }), aco);
 
 /* ---------- caixa ---------- */
 const sec = shape([[-20, -46], [20, -46], [21, -38], [21, 12], [16, 21], [10, 24], [-10, 24], [-16, 21], [-21, 12], [-21, -38]]).round(2.4);
@@ -49,8 +49,10 @@ g.joint('eixo_base_usada', -24, 0, 0, ['Base do cartucho usado', 'Cartucho usado
 g.pump({
   telha: { x: 200, y: TB, n: ['Telha', 'Barras de acionamento', 'Trava da telha'], curso: 92 }, ferrolho: { x: -24, y: 0, n: ['Ferrolho', 'Extrator'] }, capsula: 'eixo_base_usada', cartucho: { n: ['Base do cartucho', 'Corpo do cartucho'], x: -12, y: TB, de: { x: -80, y: -170, z: 40, rz: 24 }, entra: { x: 74 } },
   elevador: { x: -118, y: -40, n: ['Elevador'], rz: 13 }, gatilho: { x: -178, y: -46, n: ['Gatilho'], rz: -13 }, trava: { x: -150, y: -54, n: ['Trava'], para: { rz: -70 } },
-  boca: [522, 0], mira: [-203, 33.6], ejecao: [-68, 3, 22], mao: [-248, -100], mao2: [200, -56], kick: 2, recarrega: 5,
+  boca: [522, 0], mira: [-203, 36], ejecao: [-68, 3, 22], mao: [-248, -100], mao2: [200, -56], kick: 2, recarrega: 5,
 });
 g.joint('eixo_gancho', -474, 1, 0, ['Gancho da coronha']); g.joint('eixo_soleira', -500, 2, 0, ['Soleira']); g.joint('eixo_coronha', -242, 8, 0, ['Coronha', 'eixo_soleira', 'eixo_gancho']);
 g.anim('Dobrar a coronha', { seconds: 2.8, cues: [[0.1, 'clique'], [1, 'clique'], [2.6, 'clique']] }, { eixo_coronha: [[0.1, { rz: 0 }], [0.9, { rz: -174 }], [1.7, { rz: -174 }], [2.5, { rz: 0 }]], eixo_soleira: [[0.5, { rz: 0 }], [0.95, { rz: 84 }], [1.65, { rz: 84 }], [2.1, { rz: 0 }]] });
 g.anim('Girar o gancho', { seconds: 1.8 }, { eixo_gancho: [[0, { ry: 0 }], [0.5, { ry: 90 }], [1.1, { ry: 90 }], [1.6, { ry: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Barras de acionamento': -0.12 });

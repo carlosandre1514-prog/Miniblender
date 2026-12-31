@@ -8,7 +8,7 @@ g.part('Cano', cano, g.brand(M, 206, 5, -22.4, 70, { look: 'linha', model: 'M79'
 g.part('Trava do cano', [g.plate([[4, 24], [4, 31], [22, 31], [26, 25]], 14, { r: 1.4, b: 1 }).subtract(g.box(8, 16, 28.4, 40, 20)), g.plate([[6, -24], [6, -38], [22, -44], [44, -40], [50, -26]], 16, { r: 3, b: 1.2 })], M);
 g.part('Base da alça', [g.plate([[96, 21], [96, 30], [204, 30], [204, 21]], 13, { r: 1, b: 0.8 }), g.pin(106, 30, 3, 24, { b: 0.6 })], M);
 g.part('Alça de mira', [g.box(102, 200, 30, 33, 22, { r: 1.2 }).subtract(g.box(116, 188, 20, 40, 12, { r: 2 })), g.box(192, 200, 30, 38, 22, { r: 1 }).subtract(g.box(180, 210, 34, 44, 3)), ...Array.from({ length: 8 }, (_, i) => g.both((s) => g.box(120 + i * 8.6, 121 + i * 8.6, 32.6, 33.5, 3.4, { z: s * 8.6 })))], aco);
-g.part('Cursor da alça', [g.box(140, 154, 28.6, 36, 26, { r: 1.4 }).subtract(g.box(130, 160, 28, 33.2, 22.2)), g.both((s) => g.pin(147, 32, 4.4, 4, { b: 0.8 }).move(0, 0, s * 14))], M);
+g.part('Cursor da alça', [g.box(140, 154, 28.6, 34.8, 26, { r: 0.7 }).subtract(g.box(130, 160, 28, 33.2, 22.2)), g.both((s) => g.pin(147, 32, 4.4, 4, { b: 0.8 }).move(0, 0, s * 14))], M);
 g.part('Massa de mira', [g.plate([[322, 22], [324, 27], [350, 27], [352, 22]], 12, { r: 1, b: 0.8 }), g.both((s) => g.plate([[328, 26], [331, 40], [343, 40], [347, 26]], 2.2, { r: 2, b: 0.7, z: s * 5 })), g.plate([[334, 26], [335, 38], [338, 38], [341, 26]], 2, { b: 0.3 })], M);
 let gm = g.body([[60, -12, -46, 44, 2.8, 2.3], [70, -8, -52, 53, 2.8, 2.3], [150, -7, -52, 53, 2.8, 2.3], [230, -8, -46, 49, 2.8, 2.3], [244, -10, -42, 42, 2.8, 2.3]], { cap: [3, 4], steps: 8, seg: 112 }).subtract(g.turn([[50, 27.8], [64, 27.8], [74, 25.6], [122, 23.8], [260, 23.4]], { seg: 80 }));
 g.part('Guarda-mão', gm.bevel({ width: 0.7, segments: 2, angle: 54 }), W);
@@ -40,7 +40,7 @@ g.joint('eixo_granada', 0, 0, 0, ['Estojo', 'Granada']); g.joint('eixo_capsula',
 g.joint('eixo_cursor', 147, 32, 0, ['Cursor da alça']); g.joint('eixo_alca', 106, 30, 0, ['Alça de mira', 'eixo_cursor']);
 g.joint('eixo_canos', HX, HY, 0, ['Cano', 'Trava do cano', 'Base da alça', 'Massa de mira', 'Guarda-mão', 'Argola dianteira', 'eixo_alca', 'eixo_granada', 'eixo_capsula']);
 g.joint('eixo_chave', -34, 30, 0, ['Chave de abrir']); g.joint('eixo_trava', -100, 6, 0, ['Trava de segurança']); g.joint('eixo_gatilho', -50, -50, 0, ['Gatilho']);
-g.socket('soquete_boca', 356, 0); g.socket('soquete_ejecao', -10, 10, 0); g.socket('soquete_mira', 200, 36); g.socket('soquete_mao_direita', -150, -66); g.socket('soquete_mao_esquerda', 150, -50);
+g.socket('soquete_boca', 356, 0); g.socket('soquete_ejecao', -10, 10, 0); g.socket('soquete_mira', 196, 38); g.socket('soquete_mao_direita', -150, -66); g.socket('soquete_mao_esquerda', 150, -50);
 const A = g.group.name, Z = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, AB = -42;
 const some = { ...Z, show: false, ease: 'passo' };
 const abre = (t, u) => ({ eixo_chave: [[t, { ry: 0 }], [t + 0.16, { ry: -26 }], [t + 0.5, { ry: -26 }], [t + 0.62, { ry: 0 }]], eixo_canos: [[t + 0.12, { rz: 0 }], [t + 0.5, { rz: AB, ease: 'sai' }], [u, { rz: AB }], [u + 0.28, { rz: 0, ease: 'entra' }]] });

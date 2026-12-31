@@ -4,7 +4,7 @@ const M = g.metal(), B = g.furniture(), aco = g.steel('#8a8d90', 0.28);
 // cano, gancho de apoio e barra de resina
 g.part('Cano', g.barrel([[-283, 9.4], [-264, 9.4], [-262, 12], [-196, 11.4], [-190, 9.6], [-60, 8.4], [-58, 8.4], [-24, 8]], 9.01, { crown: false }), M);
 g.part('Porca da boca', g.bar(shape(gearShape({ teeth: 22, radius: 11, depth: 1.2 })), -26, -2, { b: 0.8 }).subtract(g.turn([[-30, 4.6], [4, 4.6]], { seg: 32 }), g.turn([[-4, 4.6], [2, 9]], { seg: 32 })), M);
-g.part('Maça de mira', [g.turn([[-52, 10.6], [-51, 11.4], [-30, 11.4], [-29, 10.6]], { seg: 48 }), g.turn([[-50, 11.4], [-48, 12.4], [-34, 12.4], [-32, 11.4]], { y: 21, seg: 48 }).subtract(g.turn([[-60, 10], [-20, 10]], { y: 21, seg: 40 })), g.plate([[-45, 9], [-42.6, 24], [-41, 24], [-38, 9]], 2.4, { b: 0.3 })], M);
+g.part('Maça de mira', [g.turn([[-52, 10.6], [-51, 11.4], [-30, 11.4], [-29, 10.6]], { seg: 48 }), g.turn([[-50, 11.4], [-48, 12.4], [-34, 12.4], [-32, 11.4]], { y: 25.4, seg: 48 }).subtract(g.turn([[-60, 10], [-20, 10]], { y: 25.4, seg: 40 })), g.plate([[-47, 8], [-46, 15], [-36, 15], [-35, 8]], 9, { r: 1, b: 0.6 }), g.plate([[-46, 9], [-42.8, 29], [-41, 29], [-38, 9]], 2.4, { b: 0.3 })], M);
 g.part('Barra de apoio', [g.plate([[-236, -13], [-70, -10], [-58, -10], [-48, -28], [-54, -30], [-62, -19], [-74, -17.4], [-234, -21]], 7, { r: 1.6, b: 1.2 })], g.furniture('Preto'));
 g.part('Porca do cano', [g.bar(shape(gearShape({ teeth: 28, radius: 20.4, depth: 1.4 })), -262, -246, { b: 0.8 }), g.turn([[-246, 18], [-240, 15], [-238, 12]], { seg: 56 })], M);
 // tubo da caixa com a ranhura da alavanca de armar
@@ -29,7 +29,7 @@ const tala = [[-432, -40], [-456, -112], [-460, -115], [-500, -113], [-499, -106
 g.part('Talas', g.both((s) => g.plate(shape(tala).round(3), 13, { b: 6, seg: 5, z: s * 9.4 })), g.grip(B, 'bars', [[-476, -48], [-438, -48], [-460, -112], [-498, -110]], { pitch: 5, depth: 0.6, border: false, angle: 72 }));
 g.part('Guarda-mato', g.strip([[-364, -36], [-366, -50], [-374, -62], [-390, -68], [-418, -67], [-432, -61], [-442, -54]], 3, 12, { smooth: 7, b: 0.9 }), M);
 g.part('Gatilho', g.trigger(-404, -36, { h: 27, w: 8, curve: 7, d: 6.4 }), M);
-g.part('Alça de mira', [g.plate([[-352, 17], [-354, 23], [-372, 23], [-376, 17]], 18, { r: 1, b: 1 }), g.plate([[-366, 22], [-366, 33], [-363, 33], [-363, 22]], 14, { r: 1, b: 0.4 }).subtract(g.box(-370, -360, 29, 40, 2.4)), g.pin(-364, 25, 2.4, 20)], M);
+g.part('Alça de mira', [g.plate([[-352, 17], [-354, 23], [-372, 23], [-376, 17]], 18, { r: 1, b: 1 }), g.plate([[-366, 20], [-366, 29], [-363, 29], [-363, 20]], 14, { r: 1, b: 0.4 }).subtract(g.box(-370, -360, 25, 40, 2.4)), g.pin(-364, 21.6, 2.4, 20)], M);
 // coronha de dois braços
 g.part('Articulação', [g.turn([[0, 11], [2, 12.4], [44, 12.4], [46, 11]], { seg: 56 }).rotate(0, 90, 0).move(-494, -20, 23), g.both((s) => g.screw(-494, -20, s * 23.4, 6, 'slot', 45))], M);
 g.part('Coronha', g.both((s) => g.plate([[-494, -14], [-488, -20], [-494, -26], [-816, -44], [-826, -40], [-824, -33]], 4, { r: 2.4, b: 0.8, z: s * 20 })), M);
@@ -40,6 +40,8 @@ g.longRig({
   ferrolho: { n: ['Ferrolho', 'Alavanca de armar'], x: -284, curso: 78, com: { eixo_mola: { x: 0 } } },
   gatilho: { n: ['Gatilho'], x: -404, y: -36 }, retem: { n: ['Retém do carregador'], x: -332, y: -39, press: { z: -2 } },
   mag: c, eixos: [['eixo_mola', -505, 0, 0, ['Mola recuperadora']], ['eixo_soleira', -822, -38, 0, ['Soleira']], ['eixo_cano', -262, 0, 0, ['Cano', 'Porca da boca', 'Maça de mira', 'Barra de apoio', 'Porca do cano', 'Caixa', 'Receptáculo', 'Alça de mira', 'Retém do carregador']]].slice(0, 2),
-  coronha: { n: ['Coronha', 'eixo_soleira'], x: -494, y: -20, fecha: { rz: 170 } }, boca: [0, 0], mira: [-364, 31], ejecao: [-316, 4, 20], mao: [-470, -76], mao2: [-302, -96], rate: 500, auto: true, kick: 0.45,
+  coronha: { n: ['Coronha', 'eixo_soleira'], x: -494, y: -20, fecha: { rz: 170 } }, boca: [0, 0], mira: [-364, 29], ejecao: [-316, 4, 20], mao: [-470, -76], mao2: [-302, -96], rate: 500, auto: true, kick: 0.45,
   desmonta: [['eixo_carregador', { y: -280 }], ['eixo_ferrolho', { x: 0, y: 90 }], ['eixo_mola', { y: 90, x: 0 }]],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Tampa traseira': 0.12, Receptáculo: 0.1 });

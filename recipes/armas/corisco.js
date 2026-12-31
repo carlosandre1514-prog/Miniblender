@@ -31,7 +31,7 @@ ponte = ponte.subtract(g.bar(rect(7, 9, 1), 20, 222, { y: 86 }), g.both((s) => g
 ponte = ponte.subtract(g.both((s) => g.plate([[80, 78.6], [174, 66.4], [174, 63], [80, 75]], 1.6, { r: 1.2, b: 0, z: 9.2 * s })));
 g.part('Ponte das miras', ponte.bevel({ width: 0.4, segments: 2, angle: 44 }), F);
 g.part('Ferragens da ponte', [g.fix([[198, 52, 3.4, 'torx'], [62, 40, 3, 'torx', 40], [42, 74, 2, 'mola'], [66, 76, 2, 'mola']], 18.4), g.knob(50, 78, 10, 5.4, 6, { slot: true, turn: 25 }), g.turn([[0, 3], [8, 3], [9, 4.4], [13, 4.4], [14, 3.4]], { seg: 32 }).rotate(0, 180, 0).move(28, 78, 0)], M);
-g.part('Massa de mira', [g.turn([[-6, 1.4], [5, 1.1]], { seg: 20 }).rotate(0, 0, 90).move(196, 84, 0), g.both((s) => g.plate([[190, 78], [202, 78], [199, 92], [193, 92]], 1.8, { r: 1.4, b: 0.5, z: 5.4 * s })), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(196, 78.4, 0), g.fix([[196, 74, 1.8, 'mola']], 18.4)], M);
+g.part('Massa de mira', [g.turn([[-6, 1.4], [5, 1.1]], { seg: 20 }).rotate(0, 0, 90).move(196, 83, 0), g.both((s) => g.plate([[190, 78], [202, 78], [199, 92], [193, 92]], 1.8, { r: 1.4, b: 0.5, z: 5.4 * s })), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(196, 78.4, 0), g.fix([[196, 74, 1.8, 'mola']], 18.4)], M);
 g.part('Alça de mira', [cylinder(7, 21, { segments: 44, bevel: 1.2 }).rotate(90, 0, 0).move(50, 78, 0), g.bar(circle(4.6, 36).subtract(circle(1.5, 24)), 31, 34, { y: 88, b: 0.5 }), g.box(31, 40, 76, 85, 5, { r: 0.6 })], g.mark(g.mark(M, '1', 46, 84, 10.6, 1.4, { font: 'sans', fill: '#e6e6e0' }), '4', 55, 82, 10.6, 2, { font: 'sans', fill: '#e6e6e0' }));
 /* ---------- guarda-mão e punho da frente em baquelite ---------- */
 let gm = g.body([[204, 14, -17, 34, 3], [212, 15, -18, 36, 3], [262, 14.6, -18, 37, 2.8], [304, 14, -17.4, 35, 2.8], [312, 12.4, -15.4, 31, 2.8]], { cap: [1.6, 2.4], steps: 5, seg: 72 });
@@ -55,7 +55,7 @@ g.part('Argola da bandoleira', g.wire([[-224, -44, 10], [-224, -44, -10], [-240,
 g.part('Base do punho', g.plate([[136.2, -25.8], [69, -25.8], [70.2, -36], [81, -43.2], [117, -48], [135, -45.6]], 29, { r: 2.4, b: 3, seg: 4 }), F);
 g.part('Punho', g.plate(smooth2([[119.4, -42], [78.6, -37.2], [75, -51.6], [64.2, -78], [53.4, -108], [55.8, -120], [75, -128.4], [91.8, -132], [97.8, -126], [107.4, -88.8], [115.8, -61.2]], 3, true), 30, { b: 9, seg: 7 }), g.grip(mad, 'checker', [[109.8, -57.6], [81, -49.2], [60.6, -103.2], [91.8, -118.8]], { pitch: 1.7 }));
 g.part('Ferragens do punho', [g.plate([[99, -122.4], [55.8, -114], [53.4, -118.8], [57, -123.6], [94.2, -133.2], [97.8, -129.6]], 26, { r: 1.4, b: 1.4, seg: 3 }), g.fix([[...[[97.8, -44.4]][0], 3, 'fenda', 20]], 29), g.fix([[...[[124.2, -36]][0], 2.4, 'rebite'], [...[[76.2, -32.4]][0], 2.4, 'rebite']], 29.6)], M);
-g.part('Guarda-mato', g.strip([[192.6, -24], [192, -48], [186.6, -56.4], [142.2, -57.6], [133.8, -51.6], [131.4, -40.8]], 2.6, 15, { smooth: 4, b: 0.8 }).union(g.fix([[...[[186.6, -30]][0], 2, 'rebite']], 15.6)), M);
+g.part('Guarda-mato', g.strip([[192.6, -24], [192, -48], [186.6, -56.4], [142.2, -57.6], [133.8, -51.6], [131.4, -40.8]], 2.6, 15, { smooth: 4, b: 0.8 }), M);
 g.part('Gatilho', g.trigger(...[[159, -27.6]][0], { h: 27, w: 6.6, curve: 5.4, d: 6 }), aco);
 g.part('Eixos', [pino(...[[154.2, -16.8]][0], 3.4, 34.4, { b: 0.8 }), pino(...[[28.2, 1.2]][0], 3.4, 34, { b: 0.8 }), pino(...[[10.2, 1.2]][0], 3.4, 33, { b: 0.8 })], aco);
 const alav = g.plate([[15, -9.6], [-1.8, -11.4], [-4.2, -15.6], [-1.8, -19.8], [15, -21.6], [19.2, -15.6]], 3.4, { r: 2, b: 1, seg: 3 });
@@ -80,7 +80,7 @@ g.joint('eixo_retem', ...[[-97.8, -32.4]][0], 0, ['Retém do carregador']);
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 374, 0);
 g.socket('soquete_ejecao', -46, 12, 18);
-g.socket('soquete_mira', 60, 92);
+g.socket('soquete_mira', 32.5, 88);
 g.socket('soquete_mao_direita', ...[[84.6, -84]][0]);
 g.socket('soquete_mao_esquerda', 278, -60);
 g.clips({
@@ -95,3 +95,5 @@ g.clips({
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('ak47');
 som('Disparo', { modelo: 'ak47', calibre: 9.25, bala: 16.2, comprimento: 32, velocidade: 290, polvora: 0.6, cano: 240, cadencia: 750, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Tampa da caixa': 0.08, 'Moldura da ejeção': 0.1 });

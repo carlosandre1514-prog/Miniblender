@@ -108,3 +108,5 @@ g.clips({
   rate: 700, kick: 1.9, tilt: { rx: -28, rz: 14 },
 });
 g.takedown({ frente: 214, travel: 46, sai: P.sai(190), trava: { joint: 'eixo_retem_ferrolho', fora: { x: 0, y: 0, z: -46 } }, com: { x: -5, y: -1.6, rz: 1.4 }, mola: ['eixo_mola', 'eixo_mola_frente'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Losangos: 0.1 });

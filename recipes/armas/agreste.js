@@ -115,7 +115,7 @@ massa = massa.sub(sdf.extrude(rect(12, 8, 2.4).move(344.2, 18), 40), 0.4).sub(sd
   // degrau das orelhas: em cima elas abrem para fora
   .sub([1, -1].map((s) => sdf.box(40, 30, 6, 0.4).move(345, 27, s * 10.3)), 0.8);
 g.part('Bloco da massa', S(massa, 0.45).move(175, 0, 0), g.spots(g.metal(), [[520.5, 33.6, 5, 1], [520.5, 33.6, 5, -1]]));
-g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [10.6, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(345.5, 39.6, 0), g.pin(337.6, 8.4, 1.5, 17.2, { dome: true }), g.pin(349.3, 8.4, 1.5, 17.2, { dome: true }), g.turn([[352, 1.7], [357.3, 1.7], [357.8, 1.2]], { y: 10.4, seg: 20 })].map((m) => m.move(175, 0, 0)), aco);
+g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [9.1, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(345.5, 39.6, 0), g.pin(337.6, 8.4, 1.5, 17.2, { dome: true }), g.pin(349.3, 8.4, 1.5, 17.2, { dome: true }), g.turn([[352, 1.7], [357.3, 1.7], [357.8, 1.2]], { y: 10.4, seg: 20 })].map((m) => m.move(175, 0, 0)), aco);
 /* ---------- madeira laminada ---------- */
 const mais = (a, b, v) => smoothstep(a, b, v);
 let gm = g.body([[0, 15, -31.5, 36, 3.4], [5, 15, -35, 37.5, 3.2], [13, 15, -36.2, 38.5, 3], [25, 14.8, -33.6, 39, 3], [38, 14.6, -28.6, 39, 3], [50, 14.4, -26.8, 39, 3], [98, 14, -25, 39, 3], [149.4, 13.5, -23.4, 38, 3.2]], { steps: 14, seg: 96 });
@@ -202,7 +202,7 @@ g.joint('eixo_bipe', 498, -17, 0, ['Bipé']);
 g.joint('eixo_capsula', 5, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 564, 0);
 g.socket('soquete_ejecao', -60, 14, 14);
-g.socket('soquete_mira', -28, 47);
+g.socket('soquete_mira', -28, 48.7);
 g.socket('soquete_mao_direita', -212, -85);
 g.socket('soquete_mao_esquerda', 85, -22);
 g.clips({
@@ -225,3 +225,5 @@ g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bi
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('ak47');
 som('Disparo', { modelo: 'ak47', cano: 590, cadencia: 600, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Munhão: -0.1 });

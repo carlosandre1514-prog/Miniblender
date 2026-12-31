@@ -101,7 +101,7 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.joint('eixo_bipe', 452, -38, 0, ['Bipé']);
 g.socket('soquete_boca', 591, 0);
 g.socket('soquete_ejecao', -66, -52, 0);
-g.socket('soquete_mira', 38, 53);
+g.socket('soquete_mira', 38, 56);
 g.socket('soquete_mao_direita', -256, -110);
 g.socket('soquete_mao_esquerda', 70, -40);
 g.clips({

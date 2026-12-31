@@ -18,7 +18,7 @@ g.part('Mola recuperadora', g.spring(-30, 108, -21.6, 4.2, 0.9, 22), g.steel('#9
 
 /* ---------- alça de mira com dois botões ---------- */
 g.part('Base da alça', [g.plate([[-214, 18], [-214, 26], [-208, 31], [-184, 31], [-176, 26], [-174, 18]], 30, { r: 1.6, b: 1.4 }), g.both((s) => g.plate([[-212, 24], [-208, 42], [-202, 46], [-192, 45], [-186, 38], [-184, 24]], 3, { r: 3, b: 0.8, z: s * 12.6 }))], M);
-g.part('Alça de mira', [g.plate([[-206, 28], [-206, 43], [-203.4, 43], [-201, 28]], 12, { r: 1.4, b: 0.5 }).subtract(g.pin(0, 0, 1, 20).rotate(0, 90, 0).move(-204, 38, 0)), g.box(-206, -186, 27, 30.6, 12, { r: 0.8 })], aco);
+g.part('Alça de mira', [g.plate([[-206, 28], [-206, 43], [-203.4, 43], [-201, 28]], 12, { r: 1.4, b: 0.5 }).subtract(g.pin(0, 0, 1.6, 20).rotate(0, 90, 0).move(-204, 38, 0)), g.box(-206, -186, 27, 30.6, 12, { r: 0.8 })], aco);
 const bot = (x, y, s) => g.turn([[0, 9], [1, 10], [8, 10], [9, 9], [9.6, 5]], { seg: 48 }).rotate(0, -90 * s, 0).move(x, y, 14.4 * s);
 g.part('Botão lateral', bot(-198, 33, 1), g.knurl(M, -209, -187, 9.7, { y: 33 })); g.part('Botão de altura', bot(-198, 33, -1), g.mark(g.knurl(M, -209, -187, 9.7, { y: 33 }), '2 4 6 8', -198, 33, -24.1, 12, { font: 'mono' }));
 
@@ -29,8 +29,8 @@ g.part('Cilindro de gases', g.sculpt(cg.sub(aoX(8, 255, 300, -21.6), 0.2), 0.6),
 g.part('Bujão dos gases', g.turn([[330, 9.4], [331, 10.4], [338, 10.4], [339, 8], [344, 8]], { y: -21.6, seg: 6 }), aco);
 g.part('Braçadeira', [g.body([[236, 0, -36, 41, 2.9, 2.7], [249, -1, -35, 40, 2.9, 2.7]], { linear: true, seg: 72 }).subtract(g.turn([[230, 12], [260, 12]], { seg: 40 }), g.turn([[230, 8], [260, 8]], { y: -21.6, seg: 40 })).bevel({ width: 1, segments: 3, angle: 50 }), g.wire([[242, -34, 0], [242, -41, 13], [246, -51, 13], [246, -51, -13], [242, -41, -13]], 1.7, { closed: true })], M);
 g.part('Quebra-chamas', [g.turn([[474, 9.4], [475, 11], [494, 11], [495, 10], [500, 10], [501, 11], [562, 11], [565, 9.8]], { seg: 72, bore: 8 }).subtract(g.turn([[520, 8.8], [570, 8.8]], { seg: 48 }), ...[36, 108, 180, 252, 324].map((a) => g.box(512, 556, 6, 14, 3, { r: 1.2 }).rotate(a, 0, 0))), g.plate([[478, -8], [478, -17], [482, -20], [500, -20], [504, -16], [504, -8]], 7, { r: 1.4, b: 1 })], g.soot(M, 552, 14, 0.6));
-g.part('Base da massa', [g.plate([[476, 8], [477, 18], [481, 20], [498, 20], [502, 16], [502, 8]], 12, { r: 1.4, b: 1.2 }), g.both((s) => g.plate([[478, 16], [482, 34], [486, 38], [494, 38], [498, 34], [500, 16]], 2.4, { r: 2.4, b: 0.7, z: s * 7.4 }).warp((v) => [v.x, v.y, v.z + s * 0.012 * Math.max(0, v.y - 18) ** 2]))], M);
-g.part('Massa de mira', g.plate([[486, 17], [487, 34], [490.4, 34], [494, 17]], 1.9, { b: 0.2 }), aco);
+g.part('Base da massa', [g.plate([[476, 8], [477, 18], [481, 20], [498, 20], [502, 16], [502, 8]], 12, { r: 1.4, b: 1.2 }), g.both((s) => g.plate([[478, 16], [482, 38], [486, 43], [494, 43], [498, 38], [500, 16]], 2.4, { r: 2.4, b: 0.7, z: s * 7.4 }).warp((v) => [v.x, v.y, v.z + s * 0.0082 * Math.max(0, v.y - 18) ** 2]))], M);
+g.part('Massa de mira', g.plate([[485, 17], [487, 38], [490.4, 38], [495, 17]], 1.9, { b: 0.2 }), aco);
 let gm = g.body([[2, 17, -6, 36, 2.6], [10, 18.6, -6, 39, 2.5], [120, 17.6, -6, 37, 2.5], [236, 16.4, -6, 35, 2.5], [244, 15.4, -6, 32, 2.6]], { steps: 10, seg: 96, cap: [1, 1] }).subtract(g.turn([[-10, 12], [260, 12]], { seg: 48 }), g.box(-10, 260, -20, -1.6, 60), g.plate([[-2, -2], [-2, 6], [30, 6], [64, -2]], 14, { b: 0, z: 23 }), g.both((s) => join(Array.from({ length: 9 }, (_, i) => g.box(76 + i * 17, 84 + i * 17, 12, 24, 7, { z: s * 7, r: 2.4 })))));
 g.part('Guarda-mão', gm.bevel({ width: 0.4, segments: 2, angle: 48 }), mat('plastic', { color: '#4a3322', rough: 0.5, grain: 0.4 }).layer('scratch', { amount: 0.12, scale: 1.6, depth: 0.2 }).name('Fibra marrom'));
 
@@ -63,3 +63,5 @@ g.longRig({
 });
 g.anim('Regular a alça', { seconds: 2 }, { eixo_botao_altura: [[0, { rz: 0 }], [0.6, { rz: 80 }], [1.2, { rz: 80 }], [1.8, { rz: 0 }]], eixo_alca: [[0, { y: 0 }], [0.6, { y: 4 }], [1.2, { y: 4 }], [1.8, { y: 0 }]] });
 g.anim('Trocar a trava', { seconds: 1.3, cues: [[0.2, 'seletor'], [0.9, 'seletor']] }, { eixo_trava: [[0, { rz: 0 }], [0.2, { rz: 14 }], [0.75, { rz: 14 }], [0.95, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Estojos no carregador': -0.06 });

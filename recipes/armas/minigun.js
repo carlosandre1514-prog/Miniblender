@@ -50,7 +50,7 @@ g.joint('eixo_canos', 0, 0, 0, ['Cano', 'Discos dos canos', 'Eixo central', 'Rot
 g.joint('eixo_cinta', -134, 30, -60, ['Estojos na bandeja', 'Balas na bandeja', 'Elos na bandeja']); g.joint('eixo_cinta_desce', -134, -10, -120, ['Estojos da cinta', 'Balas da cinta', 'Elos da cinta']);
 g.joint('eixo_tampa_cofre', -104, -56, -150, ['Tampa do cofre']); g.joint('eixo_carregador', -104, -60, -104, ['Cofre de munição', 'eixo_tampa_cofre', 'eixo_cinta', 'eixo_cinta_desce']);
 g.joint('eixo_tampa', -99, 54, -86, ['Tampa do alimentador']); g.joint('eixo_gatilho', -276, -48, 0, ['Gatilho']); g.joint('eixo_trava', -262, -26, -18, ['Trava']); g.joint('eixo_capsula', -100, 0, 0, ['Cápsula']);
-g.socket('soquete_boca', 560, RC); g.socket('soquete_ejecao', -98, -74, -48); g.socket('soquete_mira', -184, 124); g.socket('soquete_mao_direita', -336, -110); g.socket('soquete_mao_esquerda', -106, 104);
+g.socket('soquete_boca', 560, RC); g.socket('soquete_ejecao', -98, -74, -48); g.socket('soquete_mira', -184, 128); g.socket('soquete_mao_direita', -336, -110); g.socket('soquete_mao_esquerda', -106, 104);
 const A = g.group.name, Z = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 const treme = (a, b) => { const L = [[a, { x: 0, y: 0, rz: 0 }]]; for (let t = a + 0.05, k = 0; t < b; t += 0.05, k++) L.push([+t.toFixed(3), { x: k % 2 ? -3 : -6, y: k % 3 ? 0.6 : -0.4, rz: k % 2 ? 0.3 : 0.7 }]); L.push([b + 0.12, { x: 0, y: 0, rz: 0 }]); return L; };
 const caps = (t) => [[t, { ...Z, show: true, ease: 'passo' }], [t + 0.03, { ...Z, y: -60, z: -44, show: true }], [t + 0.2, { ...Z, x: -30, y: -200, z: -90, ry: 140, rz: 90, show: true }], [t + 0.36, { ...Z, x: -60, y: -460, z: -130, ry: 300, rz: 220, show: true }], [t + 0.37, { ...Z, show: false, ease: 'passo' }]];

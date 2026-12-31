@@ -21,8 +21,8 @@ let bg = aoX(12, 196, 232, 0, 1).add(aoX(12, 192, 244, GY, 1), 3).add(sdf.box(30
 g.part('Tomada de gases', g.sculpt(bg, 0.6), M);
 g.part('Bujão dos gases', [g.turn([[244, 8], [246, 9.6], [262, 9.6], [264, 8], [278, 7.4], [280, 6]], { y: GY, seg: 48 }), g.pin(254, GY, 2, 22, { b: 0.4 })], M);
 g.part('Tubo de gases', g.turn([[-2, 10.8], [196, 10.8]], { y: GY, seg: 48 }), M);
-g.part('Base da massa', [g.turn([[298, 10.6], [299, 11.4], [325, 11.4], [326, 10.6]], { seg: 56 }), g.plate([[299, 6], [303, 32], [307, 37], [319, 37], [323, 32], [325, 6]], 11, { r: 1.6, b: 1.6, seg: 3 }), g.turn([[302, 10], [303, 10.8], [321, 10.8], [322, 10]], { y: 47, seg: 48, bore: 9 })], M);
-g.part('Massa de mira', [g.plate([[309, 36], [310, 47], [313.4, 47], [316, 36]], 2.2, { b: 0.3 })], aco);
+g.part('Base da massa', [g.turn([[298, 10.6], [299, 11.4], [325, 11.4], [326, 10.6]], { seg: 56 }), g.plate([[299, 6], [303, 34], [307, 41.4], [319, 41.4], [323, 34], [325, 6]], 11, { r: 1.6, b: 1.6, seg: 3 }), g.turn([[302, 10], [303, 10.8], [321, 10.8], [322, 10]], { y: 51, seg: 48, bore: 9 })], M);
+g.part('Massa de mira', [g.plate([[308, 40], [310, 54], [313.4, 54], [317, 40]], 2.2, { b: 0.3 })], aco);
 let gm = g.body([[4, 35, -15, 33, 3.4], [12, 37, -18, 38, 3.2], [100, 37, -19, 39, 3], [180, 36, -17, 37, 3.2], [190, 35, -15, 33, 3.4]], { steps: 14, seg: 96, cap: [1.4, 1.4] }).subtract(g.turn([[-2, 11.6], [200, 11.6]], { seg: 40 }), g.turn([[-2, 11.2], [200, 11.2]], { y: GY, seg: 40 }), g.box(-2, 200, 2, 26, 18), g.both((s) => join(Array.from({ length: 13 }, (_, i) => g.box(20 + i * 12.6, 25 + i * 12.6, -10, 28, 2.6, { z: s * 20, r: 1.1 })))), ...Array.from({ length: 5 }, (_, i) => g.box(30 + i * 30, 48 + i * 30, -30, -12, 6, { r: 2.4 })));
 g.part('Guarda-mão', gm.bevel({ width: 0.4, segments: 2, angle: 48 }), M);
 
@@ -63,7 +63,9 @@ g.longRig({
   ferrolho: { n: ['Ferrolho'], x: -50, curso: 84, com: { eixo_janela: { rx: 168 } } }, alavanca: { n: ['Alavanca de armar'], x: -102, y: 24, z: -14, curso: 84 },
   gatilho: { n: ['Gatilho'], x: -181, y: -30 }, retem: { n: ['Retém do carregador'], x: -138, y: -26, z: -16, press: { z: 3 } }, seletor: { n: ['Botão de rajada'], x: -218, y: -36, stops: [{ z: 3.4 }, { z: -3.4 }], fire: { z: 0 }, auto: { z: 3.4 } }, mag: c,
   eixos: [['eixo_janela', -97, -9.4, 18.2, ['Tampa da janela de ejeção']], ['eixo_trava', -232, -34, -14, ['Trava']], ['eixo_mola', -328, 20, 0, ['Mola recuperadora']], ['eixo_cursor', -40, 46, 0, ['Cursor da alça']], ['eixo_alca', -18, 44.6, 0, ['Alça de mira', 'eixo_cursor']], ['eixo_coronha', -331, -14, 0, ['Coronha', 'Tampa traseira', 'Soleira', 'Parafusos da soleira']], ['eixo_bujao', 260, GY, 0, ['Bujão dos gases']]],
-  boca: [369, 0], mira: [-64, 52], ejecao: [-96, 4, 18], mao: [-244, -94], mao2: [96, -18], rate: 550, auto: true, kick: 0.85,
+  boca: [369, 0], mira: [-64, 54], ejecao: [-96, 4, 18], mao: [-244, -94], mao2: [96, -18], rate: 550, auto: true, kick: 0.85,
   desmonta: [['eixo_carregador', { y: -300 }], ['eixo_coronha', { x: -140 }], ['eixo_mola', { x: -100 }], ['eixo_ferrolho', { x: -330 }], ['eixo_bujao', { x: 70 }]],
 });
 g.anim('Regular a alça', { seconds: 2.4 }, { eixo_cursor: [[0, { x: 0 }], [0.6, { x: 14 }], [1.6, { x: 14 }], [2.2, { x: 0 }]], eixo_alca: [[0, { rz: 0 }], [0.6, { rz: -8 }], [1.6, { rz: -8 }], [2.2, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Caixa do gatilho': -0.1 });

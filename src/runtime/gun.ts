@@ -25,6 +25,53 @@ const mm = 0.001;
 export type Pts = V2[] | Shape;
 const S = (p: Pts) => (p instanceof Shape ? p : Shape.of(p));
 
+/** leva cada face d para fora (ou para dentro): em cada quina o vértice vai aonde os planos deslocados se encontram */
+function engorda(m: Mesh, d: number): Mesh {
+  const N = m.faceNormals(),
+    Q = new Float64Array(m.nV * 9);
+  for (let f = 0; f < m.nF; f++) {
+    const x = N[4 * f],
+      y = N[4 * f + 1],
+      z = N[4 * f + 2],
+      w = Math.min(1, N[4 * f + 3] * 1e7);
+    if (!w) continue;
+    for (let c = m.S[f]; c < m.S[f + 1]; c++) {
+      const k = 9 * m.C[c];
+      Q[k] += w * x * x;
+      Q[k + 1] += w * x * y;
+      Q[k + 2] += w * x * z;
+      Q[k + 3] += w * y * y;
+      Q[k + 4] += w * y * z;
+      Q[k + 5] += w * z * z;
+      Q[k + 6] += w * x;
+      Q[k + 7] += w * y;
+      Q[k + 8] += w * z;
+    }
+  }
+  const P = m.P.slice();
+  for (let v = 0; v < m.nV; v++) {
+    const k = 9 * v,
+      e = 0.02 * (Q[k] + Q[k + 3] + Q[k + 5]) + 1e-12,
+      a = Q[k] + e,
+      b = Q[k + 1],
+      c = Q[k + 2],
+      g = Q[k + 3] + e,
+      h = Q[k + 4],
+      i = Q[k + 5] + e,
+      det = a * (g * i - h * h) - b * (b * i - h * c) + c * (b * h - g * c),
+      [p, q, r] = [Q[k + 6], Q[k + 7], Q[k + 8]],
+      s: V3 = [
+        (p * (g * i - h * h) - b * (q * i - h * r) + c * (q * h - g * r)) / det,
+        (a * (q * i - h * r) - p * (b * i - h * c) + c * (b * r - q * c)) / det,
+        (a * (g * r - q * h) - b * (b * r - q * c) + p * (b * h - g * c)) / det,
+      ],
+      l = Math.hypot(...s),
+      t = l > 2 ? 2 / l : 1;
+    for (let j = 0; j < 3; j++) P[3 * v + j] += d * t * s[j];
+  }
+  return m.share({ P });
+}
+
 /** interpolação monótona: passa pelos pontos sem criar barriga entre eles; x repetido vira degrau */
 function mono(X: number[], Y: number[]): (x: number, seg: number) => number {
   const n = X.length,
@@ -323,6 +370,18 @@ export class Gun {
   /** ponto [x, y] levado para o arco de raio R, o mesmo da lâmina curva */
   onArc(x: number, y: number, R?: number): V2 {
     return noArco(x, y, R);
+  }
+  /**
+   * Põe peças alguns centésimos de milímetro para fora: { nome: mm }. Duas faces de materiais diferentes no mesmo plano piscam na tela do jogo;
+   * a que fica por cima precisa estar mesmo por cima. Negativo encolhe.
+   */
+  folga(o: Record<string, number>): void {
+    const L = [...this.run.map.values()];
+    for (const [nome, d] of Object.entries(o)) {
+      const p = L.find((x) => x.name === nome);
+      if (!p || p.isGroup) throw new Error(`folga: não existe a peça "${nome}".`);
+      p.mesh = engorda(p.mesh, d * mm);
+    }
   }
   /** peças mostradas longe das outras de propósito (bainha ao lado, flecha de reserva) */
   apart(...nomes: string[]): void {
@@ -1002,9 +1061,9 @@ export class Gun {
               [
                 [0, -1],
                 [r, -1],
-                [r, 0.2],
-                [r - c, 0.2 + c],
-                [r * 0.42, 0.2 + c],
+                [r, 0.23],
+                [r - c, 0.23 + c],
+                [r * 0.42, 0.23 + c],
                 [r * 0.2, c - 0.2],
                 [0, c - 0.2],
               ],
@@ -1017,9 +1076,9 @@ export class Gun {
           const m = this.stud(
             [
               [r, -1.2],
-              [r, 0.25],
-              [r - c, 0.25 + c],
-              [r * 0.66, 0.25 + c],
+              [r, 0.27],
+              [r - c, 0.27 + c],
+              [r * 0.66, 0.27 + c],
               [r * 0.56, 0],
               [r * 0.56, -1.2],
             ],
@@ -1042,12 +1101,12 @@ export class Gun {
           const P: V2[] = [
             [0, -0.8],
             [r * 1.2, -0.8],
-            [r * 1.2, 0.12],
-            [r * 1.08, 0.3],
+            [r * 1.2, 0.14],
+            [r * 1.08, 0.33],
           ];
           for (let i = 0; i <= 6; i++) {
             const a = (i / 6) * (Math.PI / 2);
-            P.push([i === 6 ? 0 : r * Math.cos(a), 0.3 + r * 0.5 * Math.sin(a)]);
+            P.push([i === 6 ? 0 : r * Math.cos(a), 0.33 + r * 0.5 * Math.sin(a)]);
           }
           L.push(this.stud(P, x, y, z));
         } else if (kind === 'trava') {
@@ -1098,9 +1157,9 @@ export class Gun {
               [
                 [0, -0.8],
                 [r * 1.42, -0.8],
-                [r * 1.42, 0.25],
-                [r * 1.3, 0.45],
-                [0, 0.45],
+                [r * 1.42, 0.27],
+                [r * 1.3, 0.47],
+                [0, 0.47],
               ],
               x,
               y,
@@ -1113,9 +1172,9 @@ export class Gun {
             this.stud(
               [
                 [r * 1.16, -0.8],
-                [r * 1.16, 0.08],
-                [r * 1.06, 0.2],
-                [r * 0.96, 0.2],
+                [r * 1.16, 0.12],
+                [r * 1.06, 0.27],
+                [r * 0.96, 0.27],
                 [r * 0.96, -0.8],
               ],
               x,
@@ -2246,7 +2305,8 @@ export class Gun {
         [x + L - 1, r],
         [x + L, r - 1],
       ],
-      { bore: o.bore ?? 5.4, seg: 48 },
+      // 60 lados: com 48 a borda do rasgo caía em cima de uma quina do tubo e sobrava lasca virada
+      { bore: o.bore ?? 5.4, seg: 60 },
     ).subtract(
       ...(o.slots ?? [-72, -36, 0, 36, 72]).map((a) =>
         this.plate(
@@ -2529,7 +2589,7 @@ export class Gun {
             ...[0, 1, 2].map((i) => this.box(a * (0.2 + i * 0.25), a * (0.36 + i * 0.25), -h * 0.4, h * 0.4, w + 4, { r: h * 0.34 })),
           ),
           this.box(a - 9, a + 4, -h, h, w + 1.6, { r: 1.2 }),
-          this.box(a * 0.3, len - 8, -h * 0.52, h * 0.52, w - 3.4, { r: 1 }).subtract(
+          this.box(a * 0.3, len + 0.2, -h * 0.52, h * 0.52, w - 3.4, { r: 1 }).subtract(
             ...[0, 1, 2, 3].map((i) => this.box(a + 9 + i * 9, a + 13 + i * 9, h * 0.2, h + 1, w)),
           ),
           this.pin(a - 2.5, h * 1.02, r * 0.75, w * 0.7, { b: 0.6 }),

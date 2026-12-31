@@ -51,3 +51,5 @@ g.boltAction({
 });
 g.joint('eixo_deposito', -58, -80, 0, ['Tampa do depósito']);
 g.anim('Esvaziar o depósito', { seconds: 1.7, cues: [[0.1, 'clique'], [1.5, 'clique']] }, { eixo_deposito: [[0, { rz: 0 }], [0.3, { rz: 62 }], [1.1, { rz: 62 }], [1.45, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Olhais da bandoleira': 0.12 });

@@ -5,7 +5,7 @@ const M = g.metal(), aco = g.steel('#8a8d90', 0.28);
 let cutts = g.turn([[-54, 11], [-53, 12.4], [-46, 12.4], [-45, 11.4], [-8, 11.4], [-6, 12.2], [-1, 12.2], [0, 11]], { seg: 64 });
 cutts = cutts.subtract(g.turn([[-40, 7.4], [-6, 7.4]], { seg: 40 }), g.turn([[-60, 5.9], [4, 5.9]], { seg: 40 }), ...[-14, -21, -28, -35].map((x) => g.box(x - 1.6, x + 1.6, 3, 20, 13)));
 g.part('Compensador', cutts.bevel({ width: 0.35, segments: 2, angle: 40 }), M);
-g.part('Massa de mira', g.plate([[-52, 11], [-50, 20], [-46, 25], [-42, 25], [-41, 11]], 3, { r: 1, b: 0.5 }), M);
+g.part('Massa de mira', g.plate([[-53, 11], [-51, 20], [-47.6, 30], [-43.6, 30], [-41, 11]], 3, { r: 0.8, b: 0.5 }), M);
 // cano com 29 aletas
 const alet = [[-322, 13], [-318, 13]];
 for (let i = 0; i < 29; i++) { const x = -316 + i * 4.1, r = 14.4 - i * 0.11, b = 10.8 - i * 0.05; alet.push([x, b], [x + 0.2, r], [x + 1.7, r], [x + 1.9, b]); }
@@ -19,7 +19,7 @@ g.part('Mola recuperadora', g.spring(-610, -521, 4, 5, 0.7, 14), g.steel('#9a9da
 // alavanca de armar em cima, com o entalhe da mira
 g.part('Alavanca de armar', [g.turn([[0, 5], [4, 5], [5, 9.6], [7, 10.8], [13, 10.8], [15, 9.6]], { seg: 56 }).rotate(0, 0, 90).move(-424, 19, 0).subtract(g.box(-440, -410, 28.6, 44, 5)), g.box(-438, -410, 11, 22, 8, { r: 1 })], M);
 // alça de mira Lyman
-g.part('Alça de mira', [g.plate([[-574, 19], [-576, 23], [-612, 22], [-616, 12], [-606, 16]], 17, { r: 1, b: 0.8 }), g.plate([[-602, 21], [-602, 50], [-598.6, 52], [-598.6, 21]], 17, { r: 1, b: 0.5 }).subtract(g.box(-610, -590, 26, 45, 8.6)), g.box(-603, -597, 33, 38, 13, { r: 0.6 }).subtract(g.pin(0, 0, 1.3, 20).rotate(0, 90, 0).move(-600, 35.4, 0)), g.pin(-595, 26, 2.6, 21)], M);
+g.part('Alça de mira', [g.plate([[-574, 19], [-576, 23], [-612, 22], [-616, 12], [-606, 16]], 17, { r: 1, b: 0.8 }), g.plate([[-602, 21], [-602, 50], [-598.6, 52], [-598.6, 21]], 17, { r: 1, b: 0.5 }).subtract(g.box(-610, -590, 26, 45, 8.6)), g.box(-603, -597, 27.4, 32.6, 13, { r: 0.6 }).subtract(g.pin(0, 0, 1.5, 20).rotate(0, 90, 0).move(-600, 30, 0)), g.pin(-595, 26, 2.6, 21)], M);
 // empunhadura vertical da frente e o suporte
 g.part('Suporte da empunhadura', [g.plate([[-318, -15], [-318, -26], [-300, -27], [-214, -23], [-208, -18], [-212, -12]], 15, { r: 1.6, b: 1.2 }), g.plate([[-212, -11], [-206, -9], [-206, -24], [-214, -24]], 24, { r: 1.6, b: 1 }).subtract(g.turn([[-230, 8.8], [-190, 8.8]], { seg: 40 }))], M);
 const dedos = [];
@@ -57,7 +57,7 @@ g.longRig({
   ferrolho: { n: ['Ferrolho', 'Alavanca de armar'], x: -366, curso: 78, com: { eixo_mola: { x: 0 } } },
   gatilho: { n: ['Gatilho'], x: -464, y: -42 }, retem: { n: ['Retém do carregador'], x: -420, y: -34, press: { rz: -14 } }, seletor: { n: ['Trava'], x: -560, y: -36, stops: [{ rz: 160 }, { rz: 0 }] },
   mag: { out: [{ y: -14 }, { y: -90 }, { y: -190, rz: 6 }, { y: -430, rz: 20 }], seat: { y: -4 } }, eixos: [['eixo_mola', -610, 4, 0, ['Mola recuperadora']], ['eixo_rajada', -520, -36, 0, ['Seletor e trava']], ['eixo_coronha', -646, -42, 0, ['Coronha', 'Encaixe da coronha', 'Soleira', 'Zarelho']], ['eixo_mira', -595, 24, 0, ['Alça de mira']]],
-  boca: [0, 0], mira: [-600, 35.4], ejecao: [-408, 10, 17], mao: [-534, -88], mao2: [-262, -76], rate: 700, auto: true, kick: 0.6,
+  boca: [0, 0], mira: [-600, 30], ejecao: [-408, 10, 17], mao: [-534, -88], mao2: [-262, -76], rate: 700, auto: true, kick: 0.6,
   desmonta: [['eixo_carregador', { y: -240 }], ['eixo_coronha', { x: -160 }], ['eixo_ferrolho', { y: 90, x: 0 }], ['eixo_mola', { y: 70 }]],
 });
 g.anim('Dar corda no tambor', { seconds: 1.8, cues: [[0.2, 'clique'], [0.6, 'clique'], [1, 'clique'], [1.4, 'clique']] }, { eixo_corda: [[0, { rx: 0 }], [1.6, { rx: 720 }], [1.61, { rx: 0, ease: 'passo' }]] });

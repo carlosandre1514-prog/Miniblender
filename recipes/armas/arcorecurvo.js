@@ -39,3 +39,5 @@ g.bowRig({
   cima: ['Lâmina de cima', 'Fibra de cima', 'Ponta de cima', 'Amarra de cima', 'Parafuso de cima'], baixo: ['Lâmina de baixo', 'Fibra de baixo', 'Ponta de baixo', 'Amarra de baixo', 'Parafuso de baixo'],
   flecha: ['Haste da flecha', 'Culatra da flecha', 'Ponta da flecha', 'Penas', 'Pena guia'], mao: [-6, -16], mira: [-20, 74, 0],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Filetes claros': 0.1, 'Fibra de cima': 0.08, 'Fibra de baixo': 0.08 });

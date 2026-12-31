@@ -35,7 +35,7 @@ g.part('Anéis do cano', [116, 176, 236, 296].map((x) => g.turn([[x, 10.4], [x +
 g.part('Cilindro de gases', [g.turn([[96, 11], [98, 12.2], [262, 12.2], [264, 13.4], [296, 13.4], [300, 11], [306, 11]], { y: -32, seg: 56 }), ...[128, 148, 168, 188, 208].map((x) => g.turn([[x, 12.4], [x + 1, 13.2], [x + 5, 13.2], [x + 6, 12.4]], { y: -32, bore: 11.6, seg: 56 }))], g.soot(g.lathed(M), 300, 46, 0.45));
 g.part('Bloco de gases', [S(tubo(12.8, 268, 296, 0).add(tubo(14, 266, 298, -32), 3).add(sdf.box(25, 26, 12, 2).move(282, -16, 0), 4).sub(tubo(9, 260, 306, 0), 0.3).sub(sdf.box(13, 9, 40, 2).move(282, -16, 0), 0.6), 0.55), g.fix([[274, -5, 1.9, 'mola'], [290, -5, 1.9, 'mola'], [282, -42, 2, 'furo']], 24)], g.soot(M, 290, 34, 0.45));
 g.part('Regulador de gases', [extrudeShape(ngon(6, 11.4), 9, { axis: 'x', bevel: 1 }).move(309, -32, 0), g.turn([[313, 8.6], [317, 8.6], [318, 7.4]], { y: -32, bore: 3.6, seg: 36 }), g.box(296, 306, -22.6, -17.6, 5, { r: 0.8 })], g.soot(g.mark(aco, '1 2 3', 309, -22, 0.1, 8, { depth: 7 }), 314, 20, 0.5));
-g.part('Massa de mira', [g.turn([[474, 11], [475, 12.2], [502, 12.2], [503, 11]], { seg: 56, bore: 8.7 }), g.plate([[476, 8], [502, 8], [498, 32], [480, 32]], 14, { r: 2, b: 2.6, seg: 5 }).subtract(g.plate([[483, 14], [495, 14], [493, 27], [485, 27]], 40, { r: 2, b: 0 })), g.bar(circle(9.6, 56).subtract(circle(7.2, 48)), 481, 497, { y: 41, b: 0.8 }).subtract(g.box(478, 500, 48, 54, 5), g.pin(489, 41, 3, 40, { b: 0 })), g.turn([[0, 2.6], [2, 2.6], [2.6, 1.3], [11, 1]], { seg: 20 }).rotate(0, 0, 90).move(489, 31, 0), g.fix([[480, 10, 1.8, 'mola'], [497, 10, 1.8, 'mola']], 15)], M);
+g.part('Massa de mira', [g.turn([[474, 11], [475, 12.2], [502, 12.2], [503, 11]], { seg: 56, bore: 8.7 }), g.plate([[476, 8], [502, 8], [498, 41], [480, 41]], 14, { r: 2, b: 2.6, seg: 5 }).subtract(g.plate([[483, 14], [495, 14], [493, 34], [485, 34]], 40, { r: 2, b: 0 })), g.bar(circle(9.6, 56).subtract(circle(7.2, 48)), 481, 497, { y: 50, b: 0.8 }).subtract(g.box(478, 500, 57, 63, 5), g.pin(489, 50, 3, 40, { b: 0 })), g.turn([[0, 2.6], [2, 2.6], [2.6, 1.3], [12, 1]], { seg: 20 }).rotate(0, 0, 90).move(489, 40, 0), g.fix([[480, 10, 1.8, 'mola'], [497, 10, 1.8, 'mola']], 15)], M);
 /* ---------- guarda-mão de madeira em ampulheta, com escamas entalhadas ---------- */
 let gm = g.body([[0, 24, -30, 44, 3, 2.8], [6, 27, -41, 47, 3, 2.8], [16, 28, -47, 49, 2.9, 2.7], [28, 24, -44, 46, 2.7, 2.6], [46, 17.6, -34, 39.6, 2.6, 2.5], [66, 17, -33, 39, 2.6, 2.5], [84, 21, -40, 43.4, 2.7, 2.6], [98, 27, -50, 48, 2.9, 2.7], [106, 28, -53, 49.6, 3, 2.8], [113, 26, -52, 48, 3, 2.8]], { steps: 9, seg: 96, cap: [1.4, 1.6] });
 gm = gm.subtract(g.bar(circle(12, 48), -10, 130), g.bar(circle(13, 48), 60, 130, { y: -32 }), g.both((s) => join([0, 1, 2, 3].flatMap((i) => [-6, -18].map((y, j) => extrudeShape(circle(5.2, 6), 3.4).move(38 + i * 10.4 + j * 5.2, y, 20.6 * s))))), ...[40, 54, 68].map((x) => extrudeShape(rect(6, 15, 2.6), 9, { axis: 'y' }).move(x, 13, 0)));
@@ -93,7 +93,7 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.joint('eixo_bipe', 462, -14, 0, ['Bipé']);
 g.socket('soquete_boca', 521, 0);
 g.socket('soquete_ejecao', -60, -32, 0);
-g.socket('soquete_mira', -122, 50);
+g.socket('soquete_mira', -122, 52);
 g.socket('soquete_mao_direita', -272, -84);
 g.socket('soquete_mao_esquerda', 56, -36);
 g.clips({
@@ -110,3 +110,5 @@ g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bi
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('ak47');
 som('Disparo', { modelo: 'ak47', acao: 'metralhadora', cano: 520, cadencia: 700, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Munhão: -0.12, 'Regulador de gases': 0.1, 'Trava da tampa': 0.1 });

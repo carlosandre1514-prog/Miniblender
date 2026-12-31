@@ -19,7 +19,7 @@ g.part('Alavanca de armar', [g.turn([[0, 4], [5, 4], [6, 9.6], [8, 10.6], [14, 1
 // mira da frente e da traseira com orelhas de proteção
 const orelha = (x) => g.both((s) => g.plate([[x - 14, 28], [x - 11, 48], [x - 5, 53], [x + 5, 53], [x + 11, 48], [x + 14, 28]], 2.6, { r: 2.4, b: 0.6, z: s * 11 }));
 g.part('Proteções de mira', [orelha(-112), orelha(-332), g.box(-126, -98, 27, 33, 24, { r: 1 }), g.box(-346, -318, 27, 33, 24, { r: 1 })], M);
-g.part('Miras', [g.turn([[0, 4], [6, 4], [7, 1.4], [16, 1.2]], { seg: 24 }).rotate(0, 0, 90).move(-112, 32, 0), g.plate([[-334, 32], [-334, 48], [-331, 48], [-331, 32]], 13, { r: 0.6, b: 0.4 }).subtract(g.pin(0, 0, 1.4, 20).rotate(0, 90, 0).move(-332, 44, 0))], M);
+g.part('Miras', [g.turn([[0, 4], [6, 4], [7, 1.4], [12, 1.2]], { seg: 24 }).rotate(0, 0, 90).move(-112, 32, 0), g.plate([[-334, 32], [-334, 48], [-331, 48], [-331, 32]], 13, { r: 0.6, b: 0.4 }).subtract(g.pin(0, 0, 1.8, 20).rotate(0, 90, 0).move(-332, 44, 0))], M);
 // guarda-mão de polímero
 const gm = g.body([[-226, 8, -31, 54, 5, 3.4], [-216, 8, -34, 56, 5, 3.4], [-150, 8, -35, 56, 5, 3.4], [-108, 8, -33, 55, 5, 3.4], [-92, 7, -28, 52, 5, 3.2]], { cap: [2, 3], steps: 5 });
 g.part('Guarda-mão', gm.subtract(g.bar(shape([[-22.6, -26.6], [22.6, -26.6], [22.8, 40], [-22.8, 40]]), -240, -80), g.both((s) => g.cuts(9, -208, -110, -26, 2, s * 28, { w: 4.4, d: 1.4, round: true }))).bevel({ width: 0.4, segments: 1, angle: 50 }), P);

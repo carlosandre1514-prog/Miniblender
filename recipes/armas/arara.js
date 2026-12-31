@@ -13,7 +13,7 @@ let frente = g.plate([[15.7, 6.8], [13.5, 60.9], [17.1, 74.5], [26.3, 82.4], [39
   g.turn([[(904 - 386) * 0.7121, 15], [(918 - 386) * 0.7121, 12.4], [(926 - 386) * 0.7121, 10.6]], { bore: 9.6, seg: 48 }));
 frente = frente.subtract(g.plate(janela, 60, { r: 6, b: 0 }),
   // canal da mira no alto da alça
-  g.plate([[31.3, 99.5], [31.3, 78.1], [42.7, 73.2], [331.9, 71.1], [346.1, 72], [346.1, 101.9]], 9.5, { r: 2, b: 0 }), g.plate([[13.5, 92.2], [13.5, 79.4], [38.5, 73.9], [41.3, 92.5]], 15, { r: 2, b: 0 }),
+  g.plate([[31.3, 99.5], [31.3, 78.1], [42.7, 73.2], [331.9, 71.1], [346.1, 72], [376, 72], [376, 101.9]], 9.5, { r: 2, b: 0 }), g.plate([[4, 96], [4, 72.4], [38.5, 72.4], [41.3, 96]], 15, { r: 2, b: 0 }),
   // vão do mecanismo
   g.bar(rect(24, 30, 3), 6, 300, { y: 0 }), g.bar(circle(9.4, 40), 290, 400));
 // nervuras da pega: seis gomos inclinados que abraçam o guarda-mão por baixo
@@ -21,7 +21,7 @@ const gomo = (i) => { const x = 212 + i * 26; return g.plate([[x, -25], [x + 9, 
 frente = frente.union(...Array.from({ length: 6 }, (_, i) => gomo(i)));
 // cinco respiros em pena que mostram o defletor de calor, a emenda das metades e os rebaixos da alça
 frente = frente.subtract(g.both((s) => join([0, 1, 2, 3, 4].map((i) => g.plate(pena(92 + i * 30, -11 - i * 0.6, 27, 13, 24), 24, { b: 0, z: 24 * s })))), g.both((s) => g.plate([[59.8, 5.7], [195.1, 6.7], [198, 2.5], [62.7, 1.5]], 1.4, { r: 1.4, b: 0, z: 23.4 * s })),
-  g.both((s) => g.plate([[78, 66.6], [318, 66.4], [326, 71], [318, 76.4], [84, 77.6], [72, 72]], 2.4, { r: 3, b: 0.7, z: 15.6 * s })), g.both((s) => join([0, 1, 2, 3, 4].map((i) => g.plate(pena(20, 24 + i * 9.4, 25, 9, 32), 3, { b: 0, z: 15.4 * s })))), g.both((s) => g.plate([[346, 20], [356, 21], [351, 52], [343, 60]], 3, { r: 3, b: 0, z: 15.5 * s })))
+  g.both((s) => g.plate([[78, 66.6], [318, 66.4], [326, 71], [318, 76.4], [84, 77.6], [72, 72]], 2.4, { r: 3, b: 0.7, z: 15.6 * s })), ...[0, 1, 2, 3, 4].map((i) => g.both((s) => g.plate(pena(20, 24 + i * 9.4, 25, 9, 32), 3, { b: 0, z: 15.4 * s }))), g.both((s) => g.plate([[346, 20], [356, 21], [351, 52], [343, 60]], 3, { r: 3, b: 0, z: 15.5 * s })))
   // travessas por dentro da alça e as almofadas de encosto da mão
   .union(...[0, 1, 2, 3, 4, 5].map((i) => g.box(104 + i * 38, 109 + i * 38, 58.6, 63, 23, { r: 1.4 })), g.both((s) => g.plate([[78, 70], [318, 69.6], [320, 71.4], [318, 73.4], [80, 74.2], [76, 72]], 1.6, { r: 1.4, b: 0.6, z: 14.8 * s })));
 g.part('Alça e guarda-mão', frente.bevel({ width: 0.5, segments: 2, angle: 46 }), g.mark(g.mark(g.mark(pol, 'S', 152, -31, -23.4, 2.6, { font: 'sans', fill: '#d8d8d2' }), '1', 160, -31, -23.4, 1.6, { font: 'sans', fill: '#d8d8d2' }), 'R', 168, -31, -23.4, 2.6, { font: 'sans', fill: '#c0392b' }));
@@ -56,7 +56,7 @@ let poco = g.plate([[-76.9, -43.7], [-37, -42], [9.3, -44.5], [16.4, -67.2], [14
 poco = poco.subtract(g.plate([[-62, -22.3], [4.3, -21.8], [8.5, -107.2], [-58.4, -107.7]], 24.6, { r: 1, b: 0 }));
 poco = poco.union(g.both((s) => join([g.bead([[-66, -53], [4, -51]], 17 * s, { w: 3.4, h: 1.2 }), g.bead([[-34, -84], [2, -83]], 15.4 * s, { w: 3, h: 1.1 })])));
 g.part('Poço do carregador', poco.bevel({ width: 0.4, segments: 2, angle: 44 }), g.mark(g.spots(M, DOIS.flatMap((s) => [[-62, -46, 2.4, s, 2], [-30, -45, 2.4, s, 2], [2, -45, 2.4, s, 2], [8, -62, 2.4, s, 2]])), '25 CART 5,56', -26, -61, -17.2, 38, { font: 'sans', fill: '#b1b2ae' }));
-g.part('Rebites do poço', g.fix([[-70, -45, 2, 'rebite'], [10, -48, 2, 'rebite'], [-20, -92, 1.8, 'rebite'], [0, -92, 1.8, 'rebite']], 33), aco);
+g.part('Rebites do poço', [g.fix([[-70, -47, 2, 'rebite'], [9, -56, 2, 'rebite']], 33.9), g.fix([[-34, -76, 1.8, 'rebite'], [-1, -76, 1.8, 'rebite']], 31)], aco);
 g.part('Retém do carregador', [g.plate([[-72.6, -56.5], [-61.2, -57.9], [-52.7, -66.3], [-49.1, -80.6], [-52, -86.3], [-57.7, -83.5], [-59.1, -73.5], [-65.5, -67.9], [-73.3, -66.5]], 20, { r: 2, b: 1.6, seg: 3 }), ...[0, 1, 2, 3].map((i) => g.box(-54.6 + i * 0.9, -51 + i * 0.9, -66 - i * 3.4, -64.4 - i * 3.4, 21)), g.spring(-70, -60, -56, 2.6, 0.6, 5, 0)], M);
 g.part('Seletor de rajada', [g.turn([[0, 5.6], [2, 6], [5, 5.4]], { seg: 32 }).rotate(0, 0, 90).move(...[[-139.6, -84.1]][0], 0), ...[0, 1, 2].map((i) => g.box(-158 + i * 5, -155.6 + i * 5, -93, -84, 17)), g.plate([[-159.5, -85.7], [-148.1, -84.1], [-132.5, -78.3], [-128.9, -85.4], [-133.9, -91.9], [-143.9, -94.8], [-153.8, -92]], 16, { r: 2.4, b: 2, seg: 3 })], M);
 const c = g.mag({ x: -29, y: -19, len: 172, d: 63.4, w: 23.2, lean: 3.6, r: 3, ribs: [0.2, 0.5, 0.8], ribw: 3, rib: 0.8, rows: [0.36, 0.92], foot: [5, 1.6] });
@@ -79,9 +79,9 @@ g.part('Alavanca de armar', g.plate(smooth2([[189.4, 15.9], [190.9, 29.5], [194.
 g.part('Mola da alavanca', g.spring(108, 182, 17, 3, 0.65, 26), aco);
 g.part('Trilho da alavanca', g.box(100, 292, 15.4, 18.4, 11, { r: 0.8 }).subtract(g.box(104, 288, 14, 20, 4.4, { r: 1 })), L);
 /* ---------- miras no canal da alça ---------- */
-g.part('Massa de mira', [g.box(338, 350, 68, 71, 8.6, { r: 0.4 }), g.turn([[-3, 1.3], [7.6, 1]], { seg: 20 }).rotate(0, 0, 90).move(344, 73, 0), g.both((s) => g.plate([[339, 69], [349, 69], [347.6, 79], [340.4, 79]], 1.4, { r: 1, b: 0.3, z: 3.6 * s })), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2.2, { axis: 'y', bevel: 0.3 }).move(344, 71, 0)], M);
+g.part('Massa de mira', [g.box(338, 350, 68, 71, 8.6, { r: 0.4 }), g.turn([[-3, 1.3], [7.6, 1]], { seg: 20 }).rotate(0, 0, 90).move(344, 69, 0), g.both((s) => g.plate([[339, 69], [349, 69], [347.6, 79], [340.4, 79]], 1.4, { r: 1, b: 0.3, z: 3.6 * s })), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2.2, { axis: 'y', bevel: 0.3 }).move(344, 71, 0)], M);
 g.part('Regulagem da mira', [g.knob(42, 72, 15.4, 5.6, 4.6, { turn: 20 }), g.knob(42, 72, -15.4, 5.6, 4.6, { turn: 70 }), g.fix([[344, 73, 2.6, 'fenda', 30]], 31)], M);
-g.part('Alça de mira', [g.box(36, 48, 67, 71, 8.6, { r: 0.4 }), g.bar(circle(4.1, 40).subtract(circle(1.25, 28)), 40.6, 43.4, { y: 76.6, b: 0.4 }), g.box(40.6, 43.4, 70, 74, 4, { r: 0.4 })], M);
+g.part('Alça de mira', [g.box(36, 48, 67, 71, 8.6, { r: 0.4 }), g.bar(circle(4.1, 40).subtract(circle(1.5, 28)), 40.6, 43.4, { y: 76.6, b: 0.4 }), g.box(40.6, 43.4, 70, 74, 4, { r: 0.4 })], M);
 /* ---------- cano com anéis e quebra-chamas ---------- */
 g.part('Cano', g.barrel([[-1, 10.4], [60, 10.4], [62, 9], [300, 8.4], [384, 8.2], ...Array.from({ length: 12 }, (_, i) => [[385.4 + i * 4.4, 7.2], [386 + i * 4.4, 8.9], [388 + i * 4.4, 8.9], [388.6 + i * 4.4, 7.2]]).flat(), [439, 7.2], [439.4, 9.8], [447, 9.8], [447.4, 7]], 5.56), g.soot(g.heat(g.lathed(O), 376, 440, 0.45), 470, 60, 0.6));
 g.part('Anel de mola do cano', [g.wire([[418, 9.4, 0], [418, 4, 8.6], [418, -6, 7.4], [418, -9.2, 1], [418, -6, -7.4], [418, 4, -8.6], [418, 9, -1.4]], 0.9, { seg: 10 }), g.turn([[372, 10], [373, 11.2], [380, 11.2], [381, 10]], { bore: 8.4, seg: 48 })], aco);
@@ -107,7 +107,7 @@ g.joint('eixo_perna_esquerda', ...[[335.4, 24.2]][0], -20, ['Perna esquerda', 'S
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 489, 0);
 g.socket('soquete_ejecao', -46, 2, 24);
-g.socket('soquete_mira', 190, 86);
+g.socket('soquete_mira', 42, 76.6);
 g.socket('soquete_mao_direita', ...[[95.4, -90.9]][0]);
 g.socket('soquete_mao_esquerda', ...[[277.7, -26.8]][0]);
 g.clips({
@@ -124,3 +124,5 @@ g.anim('Abrir o bipé', { cues: [[0.45, 'clique'], [0.6, 'clique'], [2.4, 'cliqu
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', cano: 488, cadencia: 950, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Poço do carregador': -0.08 });

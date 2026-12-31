@@ -86,7 +86,7 @@ g.part('Quebra-chamas', g.turn([[420, 9], [421, 10], [430, 10], [431, 9.2], [436
 g.part('Bloco da frente', g.plate([[-20.5, -11], [30, -11], [30, 33], [26, 36.6], [-14, 36.6], [-20.5, 34]], 23, { r: 0.8, b: 1.5, seg: 3 }), g.metal());
 // régua da alça com as graduações de 100 a 1000 m, cursor e entalhe
 g.part('Base da alça', [g.plate([[-250, 20], [-250, 34], [-244, 38], [-206, 38], [-200, 32]], 18, { r: 1.4, b: 1 }), g.both((s) => g.plate([[-244, 36], [-240, 51], [-232, 56], [-222, 55], [-214, 48], [-208, 36]], 2.6, { r: 3, b: 0.7, z: s * 10 }))], g.metal());
-g.part('Alça de mira', [g.box(-232, -220, 38.4, 41, 13, { r: 0.6 }), g.plate([[-229, 39], [-229, 54], [-226, 54], [-226, 39]], 12, { r: 0.6, b: 0.4 }).subtract(g.pin(0, 0, 1.2, 20).rotate(0, 90, 0).move(-227, 49, 0)), g.pin(-226, 41, 1.7, 23, { b: 0.4 })], aco);
+g.part('Alça de mira', [g.box(-232, -220, 38.4, 41, 13, { r: 0.6 }), g.plate([[-229, 39], [-229, 54], [-226, 54], [-226, 39]], 12, { r: 0.6, b: 0.4 }).subtract(g.pin(0, 0, 1.6, 20).rotate(0, 90, 0).move(-227, 49, 0)), g.pin(-226, 41, 1.7, 23, { b: 0.4 })], aco);
 let tubo = g.turn([[28, 9.4], [150, 9.4], [150.4, 10.4], [156, 10.4], [156.4, 9.4], [232, 9.4]], { y: 23.5, seg: 64 });
 g.part('Tubo de gases', tubo, g.metal());
 
@@ -95,7 +95,7 @@ g.part('Tubo de gases', tubo, g.metal());
 // bloco único: gases, anel da massa e apoio da bandoleira
 let massa = aoX(11, 226, 268, 0, 1).add(aoX(11, 222, 262, 23.5, 1), 2).add(sdf.box(38, 28, 13, 2).move(246, 12, 0), 4).add(sdf.extrude(shape([[232, 26], [237, 38], [255, 38], [260, 26]]).round(2), 15, 1.4), 2).add(aoX(11.4, 238, 254, 47, 1), 2).sub(aoX(9.4, 230, 262, 47), 0.3).sub(aoX(6, 200, 256, 23.5), 0.2).add(sdf.box(14, 10, 8, 1.4).move(250, -13, 0), 1);
 g.part('Bloco da massa', S(massa, 0.55), g.metal());
-g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [11, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(246, 36.6, 0), g.pin(234, 11, 1.6, 23, { dome: true }), g.pin(258, 11, 1.6, 23, { dome: true })], aco);
+g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [12.4, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(246, 36.6, 0), g.pin(234, 11, 1.6, 23, { dome: true }), g.pin(258, 11, 1.6, 23, { dome: true })], aco);
 
 /* ---------- madeira laminada ---------- */
 const mais = (a, b, v) => smoothstep(a, b, v);
@@ -139,3 +139,5 @@ g.longRig({
   coronha: { n: ['Coronha', 'Soleira'], x: -264, y: -10, z: 16, fecha: { ry: 177 } }, boca: [489, 0], mira: [-227, 49], ejecao: [-60, 14, 14], mao: [-212, -85], mao2: [92, -30], rate: 650, auto: true, kick: 0.8, tilt: { rx: 26, rz: 9 },
   desmonta: [['eixo_carregador', { y: -240 }], ['eixo_mola', { x: -20, y: 90 }], ['eixo_tampa', { y: 70 }], ['eixo_ferrolho', { x: -90, y: 90 }]],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Dobradiça: -0.1, Munhão: -0.1 });

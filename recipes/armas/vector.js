@@ -26,7 +26,7 @@ g.part('Retém do ferrolho', g.plate([[-150, -4], [-132, -4], [-130, 6], [-138, 
 const c = g.longMag({ x: -78, y: -14, len: 176, d: 35, w: 24.6, lean: 3.2, r: 3, bands: [0.62, 0.7, 0.78, 0.86], ribw: 1.6, rib: 0.5, foot: [6, 3], cal: '.45 ACP', look: preto });
 g.part('Pinos', [g.pin(-52, 14, 3.4, 39.4, { b: 0.8 }), g.pin(-204, 2, 3.4, 39.4, { b: 0.8 }), g.pin(-318, 6, 3.4, 39.4, { b: 0.8 }), g.pin(-196, -22, 1.8, 37)], aco);
 // miras rebatíveis levantadas
-g.part('Mira dianteira', [g.box(-58, -34, 58, 66, 20, { r: 1.4 }), g.plate([[-54, 64], [-52, 88], [-42, 88], [-40, 64]], 17, { r: 2, b: 1.2 }).subtract(g.box(-70, -30, 72, 100, 12)), g.pin(0, 0, 1, 16).rotate(90, 0, 0).move(-47, 74, 0)], M);
+g.part('Mira dianteira', [g.box(-58, -34, 58, 66, 20, { r: 1.4 }), g.plate([[-54, 64], [-52, 88], [-42, 88], [-40, 64]], 17, { r: 2, b: 1.2 }).subtract(g.box(-70, -30, 72, 100, 12)), g.pin(0, 0, 1, 16).rotate(90, 0, 0).move(-47, 72, 0)], M);
 g.part('Mira traseira', [g.box(-320, -292, 58, 66, 20, { r: 1.4 }), g.plate([[-312, 64], [-311, 88], [-303, 88], [-301, 64]], 17, { r: 2, b: 1.2 }).subtract(g.pin(0, 0, 3.4, 40).rotate(0, 90, 0).move(-307, 80, 0))], M);
 // coronha dobrável vazada
 g.part('Dobradiça', [g.plate([[-338, 40], [-338, -8], [-348, -10], [-354, -2], [-354, 34], [-348, 42]], 30, { r: 3, b: 2, seg: 3 }), g.turn([[-24, 5.4], [-23, 6.4], [23, 6.4], [24, 5.4]], { seg: 40 }).rotate(0, 0, 90).move(-352, 16, 14)], M);

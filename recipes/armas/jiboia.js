@@ -22,7 +22,7 @@ corpo = corpo.union(g.both((s) => join(Array.from({ length: 11 }, (_, i) => g.pl
 g.part('Corpo', corpo.bevel({ width: 0.5, segments: 2, angle: 46 }), g.brand(pol, 112, 17, -22.6, 56, { model: 'JIBOIA', cal: '5,8x42', serial: 'FB-26-021', fill: '#9a9da1' }));
 g.part('Moldura do guarda-mão', g.both((s) => g.plate([[204, 17], [304, 18], [312, 10], [312, -16], [306, -23], [208, -24]], 1.8, { r: 4, b: 0.7, seg: 3, z: 22.2 * s }).subtract(g.plate([[208.6, 13], [301, 14], [307, 8], [307, -14], [303, -19], [212, -20.4]], 9, { r: 3, b: 0, z: 22.2 * s }))), pol);
 g.part('Defletor de calor', g.bar(circle(11.8, 64).subtract(circle(10.6, 64)), 44, 332).subtract(...Array.from({ length: 13 }, (_, i) => [0, 60, 120].map((a) => g.pin(58 + i * 21, 0, 3.2, 40, { b: 0 }).rotate(a + (i % 2) * 30, 0, 0))).flat()), O);
-g.part('Argola da bandoleira', [g.box(318, 328, -38, -28, 14, { r: 2 }), g.loop(323, -37, { w: 28, h: 12, r: 1.7 }), g.box(-246, -236, -80, -70, 14, { r: 2 }), g.loop(-241, -78, { w: 28, h: 12, r: 1.7 })], M);
+g.part('Argola da bandoleira', [g.box(318, 328, -33, -21, 14, { r: 2 }), g.loop(323, -32, { w: 28, h: 12, r: 1.7 }), g.box(-246, -236, -80, -70, 14, { r: 2 }), g.loop(-241, -78, { w: 28, h: 12, r: 1.7 })], M);
 /* ---------- alça de transporte ---------- */
 let alca = g.plate([[-26.8, 32.4], [-11.3, 59.2], [-2.8, 86.7], [3.5, 91.6], [70.5, 89.5], [170.6, 82.5], [183.3, 74.7], [193.1, 57.8], [207.9, 32.4], [329.9, 34.5], [329.9, 22.6], [211.4, 19.7], [28.2, 16.9], [-14.1, 21.1]], 28, { r: 4, b: 6, seg: 5 });
 alca = alca.subtract(g.plate([[26.1, 62], [31.7, 72.6], [42.3, 76.8], [158.6, 73.3], [169.9, 67], [184, 40.9], [181.8, 29.6], [31.7, 26.8], [26.1, 34.5]], 60, { r: 6, b: 0 }), g.both((s) => join([0, 1, 2, 3, 4].map((i) => g.plate([[220 + i * 20, 24], [232 + i * 20, 24], [236 + i * 20, 29.4], [224 + i * 20, 29.4]], 8, { r: 2, b: 0, z: 13 * s })))), g.bar(rect(8, 14, 1), -20, 330, { y: 94 }));
@@ -43,8 +43,8 @@ g.part('Ferragens do punho', [g.plate([[53.6, -121.9], [98.7, -129.7], [104.3, -
 g.part('Chapa do gatilho', [g.plate([[129.7, -26.8], [163.5, -26.1], [166.3, -31], [162.1, -35.2], [132.5, -35.9], [128.3, -31.7]], 16, { r: 1.4, b: 1 }), g.fix([[...[[159.3, -31]][0], 1.8, 'mola']], 17)], M);
 g.part('Gatilho', g.trigger(...[[143.8, -26.8]][0], { h: 29, w: 7.6, curve: 5.4, d: 6.4 }), L);
 /* ---------- miras ---------- */
-g.part('Torre da massa', [g.plate([[290.4, 33.8], [297.4, 58.5], [306.6, 74.7], [307.3, 81.8], [325.6, 81.8], [325.6, 74.7], [324.2, 33.8]], 15, { r: 2.4, b: 2.4, seg: 4 }), g.bar(circle(8.4, 48).subtract(circle(5.6, 40)), [[307.3, 425.7]][0][0], [[325.6, 425.7]][0][0], { y: 86, b: 0.8 }), g.turn([[0, 1.4], [7.4, 1]], { seg: 20 }).rotate(0, 0, 90).move([[316.5, 425.7]][0][0], 79.4, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move([[316.5, 425.7]][0][0], 78.4, 0), g.fix([[...[[314.4, 52.2]][0], 4.4, 'allen'], [...[[308.7, 36.7]][0], 2, 'mola'], [...[[316.5, 69.1]][0], 1.8, 'pino']], 16), g.box(288, 332, 32, 38, 21, { r: 2 }), ...[0, 1, 2].map((i) => g.box(300 + i * 5, 302 + i * 5, 58, 62, 16, { r: 0.6 }))], M);
-g.part('Alça de mira', [g.plate([[143.8, 28.9], [145.2, 46.5], [149.4, 51.5], [162.1, 51.5], [164.9, 46.5], [164.9, 28.9]], 17, { r: 2, b: 2, seg: 3 }), g.knob(...[[155.1, 38.8]][0], 8, 4.6, 5, { slot: true, turn: 30 }), g.fix([[...[[149.4, 33.8]][0], 1.6, 'mola'], [...[[160.7, 33.8]][0], 1.6, 'pino']], 17.6), g.fix([[...[[155.1, 38.8]][0], 3.4, 'fenda', 60]], 17.6, { side: -1 }), g.bar(circle(4.8, 36).subtract(circle(1.4, 24)), [[152.9, 425.7]][0][0], [[156.5, 425.7]][0][0], { y: 56, b: 0.5 })], M);
+g.part('Torre da massa', [g.plate([[290.4, 33.8], [297.4, 58.5], [306.6, 76.7], [307.3, 83.8], [325.6, 83.8], [325.6, 76.7], [324.2, 33.8]], 15, { r: 2.4, b: 2.4, seg: 4 }), g.bar(circle(8.4, 48).subtract(circle(5.6, 40)), [[307.3, 425.7]][0][0], [[325.6, 425.7]][0][0], { y: 90.4, b: 0.8 }), g.turn([[0, 1.4], [7.4, 1]], { seg: 20 }).rotate(0, 0, 90).move([[316.5, 425.7]][0][0], 82.6, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move([[316.5, 425.7]][0][0], 84, 0), g.fix([[...[[314.4, 52.2]][0], 4.4, 'allen'], [...[[308.7, 36.7]][0], 2, 'mola'], [...[[316.5, 69.1]][0], 1.8, 'pino']], 16), g.box(288, 332, 32, 38, 21, { r: 2 }), ...[0, 1, 2].map((i) => g.box(300 + i * 5, 302 + i * 5, 58, 62, 16, { r: 0.6 }))], M);
+g.part('Alça de mira', [g.plate([[143.8, 28.9], [145.2, 46.5], [149.4, 51.5], [162.1, 51.5], [164.9, 46.5], [164.9, 28.9]], 17, { r: 2, b: 2, seg: 3 }), g.knob(...[[155.1, 38.8]][0], 8, 4.6, 5, { slot: true, turn: 30 }), g.fix([[...[[149.4, 33.8]][0], 1.6, 'mola'], [...[[160.7, 33.8]][0], 1.6, 'pino']], 17.6), g.fix([[...[[155.1, 38.8]][0], 3.4, 'fenda', 60]], 17.6, { side: -1 }), g.bar(circle(3.8, 40).subtract(circle(1.6, 28)), 11.4, 14.6, { y: 90, b: 0.4 }), g.box(9, 18, 84, 87.8, 7.6, { r: 0.5 }), g.box(11.4, 14.6, 85, 88, 5)], M);
 g.part('Alavanca de armar', g.plate(smooth2([[107.1, 22.6], [108.5, 33.8], [112.8, 42.3], [119.8, 49.3], [128.3, 47.9], [129.7, 40.9], [125.5, 32.4], [126.9, 22.6]], 3, true), 12, { b: 3, seg: 4 }).subtract(...[0, 1, 2, 3].map((i) => g.box(108 + i * 5, 110 + i * 5, 41, 60, 9))), L);
 /* ---------- cano, regulador e quebra-chamas de janelas ovais ---------- */
 g.part('Cano', g.barrel([[-1, 11], [34, 11], [36, 9.6], [200, 8.6], [334, 7.6], [424, 7], [424.4, 6.2], [440, 6.2]], 5.8), g.soot(g.heat(g.lathed(O), 330, 410, 0.45), 424, 46, 0.6));
@@ -74,7 +74,7 @@ g.joint('eixo_retem', ...[[-107.1, -46.5]][0], 0, ['Retém do carregador']);
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 471, 0);
 g.socket('soquete_ejecao', -46, 12, 25);
-g.socket('soquete_mira', 60, 92);
+g.socket('soquete_mira', 13, 90);
 g.socket('soquete_mao_direita', ...[[86, -86]][0]);
 g.socket('soquete_mao_esquerda', ...[[260.8, -11.3]][0]);
 g.clips({
@@ -89,3 +89,5 @@ g.clips({
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', calibre: 6, bala: 4.15, velocidade: 930, polvora: 1.8, cano: 463, cadencia: 650, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Punho: 0.08 });

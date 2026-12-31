@@ -62,3 +62,5 @@ g.longRig({
   boca: [640, 0], mira: [-262, 70], ejecao: [-70, 12, 16], mao: [-268, -86], mao2: [120, -24], rate: 220, kick: 1.35, tilt: { rx: 26, rz: 9 },
   desmonta: [['eixo_carregador', { y: -230 }], ['eixo_luneta', { x: -110, z: -90 }], ['eixo_chaveta', { z: 70 }], ['eixo_tampa', { y: 70 }], ['eixo_mola', { x: -30, y: 120 }], ['eixo_ferrolho', { x: -80, y: 90 }]],
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Quebra-chamas': 0.1, 'Anéis do guarda-mão': 0.1, Cano: -0.06, 'Guarda-mato': 0.1, 'Cursor da alça': 0.1 });

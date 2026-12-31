@@ -44,7 +44,7 @@ alca = alca.union(...[0, 1, 2, 3, 4, 5].map((i) => g.box(-22 + i * 13, -18 + i *
 g.part('Alça de transporte', alca.subtract(g.both((s) => g.plate([[-165, 57.5], [-120.3, 57.5], [-120.3, 50.7], [-165, 50.7]], 4, { r: 2, b: 0, z: 10 * s }))).bevel({ width: 0.4, segments: 2, angle: 46 }), pol);
 g.part('Trilho superior', g.rail([[-154.1, 433.4]][0][0], [[112.2, 433.4]][0][0], [[-466.5, 64.2]][0][1], { base: 3 }), L);
 g.part('Alça de mira', [g.plate([[-201.5, 58.8], [-200.8, 68.3], [-177.1, 80.5], [-156.8, 81.8], [-154.8, 58.8]], 24, { r: 1.6, b: 2, seg: 3 }).subtract(g.box(-206, -150, 72, 90, 13, { r: 1 })), g.bar(circle(4.4, 36).subtract(circle(1.3, 24)), -178, -175, { y: 77, b: 0.4 }), g.box(-178, -175, 69, 74, 4), g.knob(-190, 70, 12, 4.6, 4.6, { slot: true, turn: 30 }), g.fix([[-190, 70, 3, 'fenda', 60]], 24.4, { side: -1 }), g.fix([[-164, 64, 2, 'mola']], 24)], M);
-g.part('Massa de mira', [g.plate([[78.4, 64.2], [86.5, 82.5], [98.7, 82.5], [106.8, 64.2]], 16, { r: 2, b: 2, seg: 3 }).subtract(g.box(80, 112, 72, 90, 10.4, { r: 1 })), g.turn([[-6, 1.4], [6, 1]], { seg: 20 }).rotate(0, 0, 90).move(92.6, 73, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(92.6, 72, 0), g.fix([[92.6, 68, 2.4, 'mola']], 16.4)], M);
+g.part('Massa de mira', [g.plate([[78.4, 64.2], [86.5, 82.5], [98.7, 82.5], [106.8, 64.2]], 16, { r: 2, b: 2, seg: 3 }).subtract(g.box(80, 112, 72, 90, 10.4, { r: 1 })), g.turn([[-6, 1.4], [6, 1]], { seg: 20 }).rotate(0, 0, 90).move(92.6, 71, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(92.6, 72, 0), g.fix([[92.6, 68, 2.4, 'mola']], 16.4)], M);
 g.part('Parafusos do trilho', [-140, -60, 20, 100].map((x) => g.screw(0, 0, 0.001, 2.5, 'torx', x).rotate(-90, 0, 0).move(x + 2.4, 68.4, 0)), aco);
 g.part('Alavanca de armar', [g.box(...[620, 788].map((x) => (x - 690) * 0.676), 33, 39, 8, { r: 1.6 }), g.plate([[54.1, 35.8], [74.4, 35.8], [77.1, 31.8], [74.4, 26.4], [54.1, 26.4]], 13, { r: 2, b: 2, seg: 3 }), pino(66, 34, 3, 14, { b: 0.6 }), ...[0, 1, 2, 3, 4].map((i) => g.box(-34 + i * 7, -31 + i * 7, 38, 40, 8, { r: 0.6 }))], L);
 /* ---------- cano e quebra-chamas ---------- */
@@ -88,7 +88,7 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.joint('eixo_coronha', X0, 0, 17, ['Coronha', 'Soleira']);
 g.socket('soquete_boca', 268, 0);
 g.socket('soquete_ejecao', -54, 5, 24);
-g.socket('soquete_mira', 0, 72);
+g.socket('soquete_mira', -176.5, 77);
 g.socket('soquete_mao_direita', ...[[-186.6, -87.2]][0]);
 g.socket('soquete_mao_esquerda', ...[[108.2, -29.1]][0]);
 g.clips({
@@ -104,3 +104,5 @@ g.anim('Dobrar a coronha', { cues: [[0.1, 'clique'], [0.75, 'clique'], [2.1, 'cl
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', cano: 228, cadencia: 750, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Moldura da ejeção': 0.1 });

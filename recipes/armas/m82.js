@@ -56,3 +56,5 @@ g.longRig({
 });
 g.anim('Recuo do cano', { seconds: 0.9 }, { eixo_cano: [[0, { x: 0 }], [0.05, { x: -26 }], [0.3, { x: 0 }]] });
 g.anim('Ajustar o monopé', { seconds: 1.8 }, { eixo_monope: [[0, { y: 0 }], [0.5, { y: -44 }], [1.1, { y: -44 }], [1.6, { y: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Caixa inferior': -0.1 });

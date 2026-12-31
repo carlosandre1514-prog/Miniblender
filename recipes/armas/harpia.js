@@ -55,7 +55,7 @@ let inf = g.plate(perInf, 22.4, { r: 1.2, b: 1, seg: 2 }).subtract(g.both((s) =>
   // cordão redondo que acompanha a junta e muro em volta do botão do carregador
   g.turn([[-96.4, 2.6], [-95.4, 4], [-17, 4], [-16, 2.8]], { y: -18.8, z: 10.6, seg: 40 }), g.turn([[-77, 2.6], [-76, 4], [-17, 4], [-16, 2.8]], { y: -18.8, z: -10.6, seg: 40 }),
   g.plate([[-96.8, -24.6], [-79, -24.6], [-79, -48.4], [-96.8, -48.4]], 5, { r: 2.4, b: 1.6, seg: 3, z: 12.4 }), g.plate([[-92, -14], [-74, -14], [-74, -25], [-92, -25]], 4, { r: 2, b: 1.2, z: -12.2 }));
-inf = inf.subtract(g.bar(circle(14.4, 48), -212, -150), g.box(-81.6, -18.8, -95, -10, 23.2, { r: 1.6 }), g.box(-172, -94, -40, -10, 17.6, { r: 2 }), g.box(-132, -112, -60, -38, 8.4, { r: 1 }), g.box(-16.4, -1, -40, -10, 13), g.box(-180, -162, -29, -10, 13),
+inf = inf.subtract(g.bar(circle(14.4, 48), -212, -150), g.box(-81.6, -18.8, -95, -10, 23.2, { r: 1.6 }), g.box(-172, -94, -40, -10, 17.6, { r: 2 }), g.box(-124, -100, -60, -38, 8.4, { r: 1 }), g.box(-16.4, -1, -40, -10, 13), g.box(-180, -162, -29, -10, 13),
   g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 }), g.box(-88, -80, -40, -13, 5, { z: -13.4 }));
 let mInf = g.hollow(M, -81.8, -18.6, -80, -9, 11.9);
 mInf = g.brand(mInf, -50, -45.6, -14, 54, { model: 'HARPIA', cal: '5,56x45', serial: 'FB-26-013', fill: areia ? '#1b1a17' : '#b9bab5' });
@@ -70,7 +70,7 @@ const haste = g.plate([[-155.6, -29.1], [-151, -28.3], [-145, -29.1], [-136.6, -
 g.part('Seletor', [cylinder(4.7, 25.6, { segments: 36, bevel: 0.4 }).rotate(90, 0, 0).move(-152, -32.7, 0), haste,
   extrudeShape(circle(5.6, 40).union(shape([[-1, 5.4], [-8, 0], [-1, -5.4]])), 2.4, { axis: 'z', bevel: 0.4 }).move(-152, -32.7, 12.6), g.turn([[0, 2.9], [1, 2.9], [1.4, 2.4]], { seg: 24, bore: 1.3 }).rotate(0, -90, 0).move(-152, -32.7, 13.6),
   g.plate([[-149, -30.6], [-139.4, -30.6], [-137.4, -32.7], [-139.4, -34.8], [-149, -34.8]], 4.4, { r: 1.4, b: 1.1, seg: 3, z: 14.6 })], F);
-g.part('Gatilho', g.trigger(-127, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
+g.part('Gatilho', g.trigger(-117.5, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
 g.part('Guarda-mato', [g.plate([[-91, -75.4], [-129.4, -75.4], [-129.4, -78.6], [-91, -78.6]], 12.6, { r: 0.8, b: 0.8, seg: 3 }), pino(-134.4, -75.8, 1.7, 15.6), pino(-88.2, -75.6, 1.7, 15.6)], M);
 /* ---------- carregador STANAG de 30 tiros ---------- */
 const c = g.mag({ x: -50.2, y: -14, len: 186, d: 61.4, w: 22.4, lean: 1.6, straight: 62, radius: 390, steps: 40,
@@ -107,7 +107,7 @@ g.part('Parafuso do guarda-mão', [g.pin(14, -15.6, 4.6, 45.6, { b: 0.8 }), g.sc
 
 /* ---------- alça de mira de tambor ---------- */
 g.part('Base da alça', [g.box(-166, -134, 24.6, 33, 25, { r: 1 }).subtract(g.rail(-180, -120, 22.3, { base: 3 })), g.plate([[-164, 32], [-136, 32], [-138, 39], [-146, 44], [-158, 44], [-163, 40]], 21, { r: 2, b: 1.6, seg: 3 }), g.turn([[0, 6.4], [0.8, 7], [6, 7], [6.8, 6]], { seg: 36 }).subtract(g.box(4, 9, -0.9, 0.9, 20)).rotate(0, -90, 0).move(-150, 29, 12)], F);
-g.part('Tambor da alça', g.turn([[-9, 12.4], [-8, 13.4], [-3, 13.4], [-2.6, 12.6], [7, 12.6], [8.6, 11]], { seg: 72 }).subtract(...Array.from({ length: 28 }, (_, i) => cylinder(0.7, 6, { segments: 8 }).rotate(0, 0, 90).move(-5.6, 13.4, 0).rotate(i * (360 / 28), 0, 0)), ...[0, 90, 180, 270].map((a) => g.turn([[-14, 1.6], [14, 1.6]], { seg: 20 }).move(0, 7.4, 0).rotate(a, 0, 0))).rotate(0, 0, -12).move(-151, 55, 0), F);
+g.part('Tambor da alça', g.turn([[-9, 12.4], [-8, 13.4], [-3, 13.4], [-2.6, 12.6], [7, 12.6], [8.6, 11]], { seg: 72 }).subtract(...Array.from({ length: 28 }, (_, i) => cylinder(0.7, 6, { segments: 8 }).rotate(0, 0, 90).move(-5.6, 13.4, 0).rotate(i * (360 / 28), 0, 0)), ...[0, 90, 180, 270].map((a) => g.turn([[-16, 1.7], [16, 1.7]], { seg: 24 }).rotate(0, 0, 12).move(-1.5, 7.4, 0).rotate(a, 0, 0))).rotate(0, 0, -12).move(-151, 55, 0), F);
 
 /* ---------- coronha com os dois compartimentos ---------- */
 const sB = [[8, 21], [14, 18.4], [19.6, 9], [22.6, -3], [23, -13], [20, -22], [13, -26]], lado = smooth2(sB, 6);
@@ -125,7 +125,7 @@ g.joint('eixo_ferrolho', -40, 0, 0, ['Transportador do ferrolho', 'Ferrolho']);
 g.joint('eixo_trava_alavanca', -196.6, 16, -13.4, ['Trava da alavanca']);
 g.joint('eixo_alavanca', -200, 16, 0, ['Alavanca de armar', 'eixo_trava_alavanca']);
 g.joint('eixo_tampa', -57.5, -8.4, 18, ['Tampa da janela']);
-g.joint('eixo_gatilho', -123, -37.8, 0, ['Gatilho']);
+g.joint('eixo_gatilho', -113.5, -37.8, 0, ['Gatilho']);
 g.joint('eixo_seletor', -152, -32.7, 0, ['Seletor']);
 g.joint('eixo_retem', -88.7, -34.8, 13, ['Botão do carregador', 'Barra do retém']);
 g.joint('eixo_retem_ferrolho', -83.8, -27, -13, ['Retém do ferrolho']);
@@ -135,7 +135,7 @@ g.joint('eixo_tambor', -151, 55, 0, ['Tambor da alça']);
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 380, 0);
 g.socket('soquete_ejecao', -58, 2, 18);
-g.socket('soquete_mira', -165, 62);
+g.socket('soquete_mira', -151, 62);
 g.socket('soquete_punho_frente', 150, -36);
 g.socket('soquete_laser', 120, -3, -31);
 g.socket('soquete_mao_direita', -180, -80);

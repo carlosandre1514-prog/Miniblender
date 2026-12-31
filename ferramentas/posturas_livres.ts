@@ -158,6 +158,8 @@ export function conjunto(m: Medida, x: any): Record<string, Alvo> | null {
         // o tubo tomba para o lado da cabeça: é o que traz a mira para a frente do olho
         a.faixa['cano.2'] = [-26, 8, 4];
         a.livre += ' chapa';
+        // no foguete a mão vai no punho, embaixo, e o cotovelo desce; no tubo liso ela vai no lado, com o cotovelo aberto
+        a.aba = x.tubo ? [30, 96] : [6, 62];
         a.faixa.chapa = [alto - 0.012, alto + 0.012, 0.006];
         return a;
       },

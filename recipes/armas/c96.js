@@ -63,3 +63,5 @@ g.anim('Recarga', { seconds: 2.6, cues: [[0.2, 'ferrolho_abre'], [0.86, 'lamina_
 g.anim('Regular a alça', { seconds: 1.8, cues: [[0.5, 'clique'], [1.4, 'clique']] }, { eixo_alca: [[0, { rz: 0 }], [0.4, { rz: -10 }], [1.3, { rz: -10 }], [1.7, { rz: 0 }]], eixo_cursor: [[0.4, { x: 0 }], [0.7, { x: 16 }], [1, { x: 16 }], [1.3, { x: 0 }]] });
 g.anim('Trocar a trava', { seconds: 1.1, cues: [[0.2, 'seletor'], [0.8, 'seletor']] }, { eixo_trava: [[0, { rz: 0 }], [0.2, { rz: 26 }], [0.7, { rz: 26 }], [0.9, { rz: 0 }]] });
 g.anim('Desmontar', { seconds: 4.4, cues: [[0.4, 'clique'], [3.9, 'clique']] }, { eixo_capsula: some, eixo_cao: [[0, { rz: 0 }], [0.3, { rz: 40 }], [3.9, { rz: 40 }], [4.2, { rz: 0 }]], eixo_tampa: [[0.3, { rz: 0, y: 0 }], [0.6, { rz: 0, y: -40 }], [3.4, { rz: 0, y: -40 }], [3.7, { rz: 0, y: 0 }]], eixo_cano: [[0.6, z], [1, { ...z, x: -30 }], [1.6, { ...z, x: -70, y: 60 }], [2.6, { ...z, x: -70, y: 60 }], [3.1, { ...z, x: -30 }], [3.5, z]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Cabo: 0.08 });

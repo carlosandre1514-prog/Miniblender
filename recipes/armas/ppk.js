@@ -47,3 +47,5 @@ g.pistolRig({
   fixo: true, ferrolho: ['Ferrolho', 'Face do ferrolho', 'Extrator', 'Indicador de cartucho', 'Percussor', 'Alça de mira', 'Massa de mira', 'Trava', 'Ponto da trava'], travel: 30, mag: P, frente: 160, mira: [-130, 13.6], mao: [-122, -58], ejecao: -72, kick: 1.3, boca: 2,
   gatilho: { n: ['Gatilho'], x: -70, y: -21, pull: { rz: -14 } }, cao: { n: ['Cão'], x: -129, y: -18, rz: 36 }, retem: { n: ['Botão do carregador'], x: -91, y: -23.4, press: { z: 1.6 } }, desmonta: { n: ['Guarda-mato'], x: -92, y: -37.4, fora: { rz: -13 } },
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Base do carregador': 0.1 });

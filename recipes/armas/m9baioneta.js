@@ -31,3 +31,5 @@ g.meleeRig({
   desmonta: [['eixo_pomo', { x: -70 }], ['eixo_punho', { x: -40 }], ['eixo_guarda', { x: -26 }], ['eixo_lamina', { x: 90 }]],
 });
 g.anim('Apertar a trava', { seconds: 0.9, cues: [[0.2, 'clique']] }, { eixo_trava: [[0, { rz: 0 }], [0.2, { rz: -14 }], [0.5, { rz: -14 }], [0.7, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Boca da bainha': 0.1 });

@@ -60,8 +60,10 @@ gm = gm.subtract(g.bar(circle(15, 56), -20, 200), g.bar(circle(13.4, 48), -20, 2
 g.part('Guarda-mão', gm.bevel({ width: 0.5, segments: 2, angle: 50 }), pol);
 g.part('Ferragens do guarda-mão', [g.fix([[45.8, -60, 3.4, 'furo'], [8, -66, 2.8, 'allen'], [100, -66, 2.8, 'allen', 50]], 58), g.box(-14, -2, -66, -40, 34, { r: 1.4 }), g.box(112, 122.6, -62, -44, 30, { r: 1.2 })], M);
 /* ---------- alça de transporte ---------- */
-g.part('Alça de transporte', [g.clamp(-18, -6, 12.8, { ang: 90, ear: 5, t: 2.4 }), g.turn([[-18, 6.6], [-16, 8], [18, 8], [20, 6.6]], { y: 26, z: 22, seg: 40 }), g.turn([[-21, 4], [-18, 4.6], [22, 4.6], [25, 4]], { y: 26, z: 22, seg: 32 }), g.spring(2, 17, 26, 8.4, 0.7, 7, 22), g.plate([[-14, 12], [2, 12], [2, 32], [-14, 32]], 5, { r: 2, b: 1, z: 15 }), g.wire([[6, 26, 22], [10, 40, 26], [44, 62, 22], [88, 76, 8], [92, 86, 0], [84, 92, 0]], 4, { seg: 18 })], M);
-g.part('Punho da alça', [g.turn([[-26, 8], [-24, 10], [-12, 10.4], [-6, 9.4], [2, 10.6], [10, 9.4], [18, 10.6], [26, 9.4], [34, 10.6], [42, 9.4], [50, 10.6], [58, 9.4], [66, 10.6], [76, 10.4], [82, 8.4]], { y: 92, seg: 48 }), g.screw(0, 0, 0.001, 4, 'phillips', 20).rotate(0, -90, 0).move(-26.4, 92, 0)], pol);
+// deitada para a direita: em pé ela ficaria na frente do olho
+const deita = (m) => m.move(0, -26, -22).rotate(104, 0, 0).move(0, 26, 22);
+g.part('Alça de transporte', [g.clamp(-18, -6, 12.8, { ang: 90, ear: 5, t: 2.4 }), g.turn([[-18, 6.6], [-16, 8], [18, 8], [20, 6.6]], { y: 26, z: 22, seg: 40 }), g.turn([[-21, 4], [-18, 4.6], [22, 4.6], [25, 4]], { y: 26, z: 22, seg: 32 }), g.spring(2, 17, 26, 8.4, 0.7, 7, 22), g.plate([[-14, 12], [2, 12], [2, 32], [-14, 32]], 5, { r: 2, b: 1, z: 15 }), deita(g.wire([[6, 26, 22], [10, 40, 26], [44, 62, 22], [88, 76, 8], [92, 86, 0], [84, 92, 0]], 4, { seg: 18 }))], M);
+g.part('Punho da alça', [g.turn([[-26, 8], [-24, 10], [-12, 10.4], [-6, 9.4], [2, 10.6], [10, 9.4], [18, 10.6], [26, 9.4], [34, 10.6], [42, 9.4], [50, 10.6], [58, 9.4], [66, 10.6], [76, 10.4], [82, 8.4]], { y: 92, seg: 48 }), g.screw(0, 0, 0.001, 4, 'phillips', 20).rotate(0, -90, 0).move(-26.4, 92, 0)].map(deita), pol);
 /* ---------- grupo do gatilho, com o pino de desmontagem e o botão da trava ---------- */
 let gt = g.plate([[-276, -57], [-250, -55], [-116, -53.4], [-109, -57], [-110.6, -72], [-124, -77.6], [-170, -77.6], [-228, -82], [-273, -73]], 30, { r: 2.4, b: 2, seg: 3 });
 gt = gt.subtract(g.box(-166, -130, -100, -62, 9.4, { r: 1 }), g.both((s) => g.plate([[-262, -62], [-214, -61], [-211, -66], [-214, -72], [-262, -69]], 3, { r: 2, b: 0, z: 15 * s })), pino(-126, -67, 7.4, 40, { b: 0 }));
@@ -133,3 +135,5 @@ g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bi
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m249');
 som('Disparo', { modelo: 'm4a1', acao: 'metralhadora', cano: 465, cadencia: 800, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Trilhos da caixa': 0.1, 'Alça de transporte': 0.1, 'Presilhas do protetor': 0.1 });

@@ -103,3 +103,5 @@ g.anim('Dobrar o punho dianteiro', { cues: [[0.1, 'clique'], [0.6, 'clique'], [1
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', cano: 508, cadencia: 700, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Aros da luneta': 0.1, 'Moldura da ejeção': 0.1 });

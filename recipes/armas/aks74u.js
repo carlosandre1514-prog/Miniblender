@@ -95,7 +95,7 @@ g.part('Tubo de gases', tubo, g.metal());
 // bloco único: gases, massa de mira e orelhas
 let massa = aoX(11, 116, 152, 0, 0.8).add(aoX(10.6, 114, 148, 23.5, 0.8), 2).add(sdf.box(33, 26, 12, 2).move(132, 12, 0), 3).add(sdf.extrude(shape([[122, 26], [126, 40], [129, 53], [139, 53], [143, 40], [147, 26]]).round(2), 17, 1.2), 2).sub(sdf.box(60, 30, 9.6, 0.6).move(134, 56, 0), 0.4).sub(aoX(6, 100, 146, 23.5), 0.2).add(sdf.box(12, 8, 8, 1).move(140, -12, 0), 1);
 g.part('Bloco da massa', S(massa, 0.5), g.metal());
-g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [10, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(134, 39.6, 0), g.pin(122, 8.4, 1.5, 22.4, { dome: true }), g.pin(146, 8.4, 1.5, 22.4, { dome: true })], aco);
+g.part('Massa de mira', [g.turn([[0, 3.1], [2.4, 3.1], [2.8, 1.35], [7.8, 1.05]], { seg: 28 }).rotate(0, 0, 90).move(134, 39.6, 0), g.pin(122, 8.4, 1.5, 22.4, { dome: true }), g.pin(146, 8.4, 1.5, 22.4, { dome: true })], aco);
 
 /* ---------- madeira laminada ---------- */
 const mais = (a, b, v) => smoothstep(a, b, v);
@@ -139,7 +139,9 @@ g.longRig({
   ferrolho: { n: ['Transportador do ferrolho', 'Ferrolho'], x: -26, curso: 92 }, gatilho: { n: ['Gatilho'], x: -172.5, y: -29, rz: -13 }, retem: { n: ['Retém do carregador'], x: -124.8, y: -54, press: { rz: 12 } },
   seletor: { n: ['Seletor', 'Eixo do seletor'], x: -197.6, y: -11.8, z: 17, stops: [{ rz: -7 }, { rz: -14 }], fire: { rz: -14 }, auto: { rz: -7 } }, mag: c,
   eixos: [['eixo_alca', -67, 40, 0, ['Alça de mira']], ['eixo_tampa', -4, 32.4, 0, ['Tampa', 'Base da alça', 'eixo_alca']], ['eixo_mola', -250, 16, 0, ['Botão da mola']], ['eixo_boca', 178, 0, 0, ['Expansor de boca']]],
-  coronha: { n: ['Coronha'], x: -263, y: -10, z: -15, fecha: { ry: -177 } }, boca: [240, 0], mira: [-68, 47], ejecao: [-60, 14, 14], mao: [-212, -85], mao2: [66, -24], rate: 700, auto: true, kick: 0.75, tilt: { rx: 26, rz: 9 },
+  coronha: { n: ['Coronha'], x: -263, y: -10, z: -15, fecha: { ry: -177 } }, boca: [240, 0], mira: [-68, 47.4], ejecao: [-60, 14, 14], mao: [-212, -85], mao2: [66, -24], rate: 700, auto: true, kick: 0.75, tilt: { rx: 26, rz: 9 },
   desmonta: [['eixo_carregador', { y: -240 }], ['eixo_tampa', { rz: -78 }], ['eixo_mola', { x: -20, y: 90 }], ['eixo_ferrolho', { x: -80, y: 80 }]],
 });
 g.anim('Regular a alça', {}, { eixo_alca: [[0, { rz: 0 }], [0.6, { rz: 90 }], [1.6, { rz: 90 }], [2.2, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Dobradiça: -0.1, Munhão: -0.1 });

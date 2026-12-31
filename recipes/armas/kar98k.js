@@ -53,3 +53,5 @@ g.boltAction({
   ferrolho: { y: 0, n: ['Ferrolho', 'Bola do ferrolho'], levanta: 88, curso: 104 }, corre: ['Extrator', 'Capa do ferrolho', 'Trava'], capsula: 'Cápsula', gatilho: { x: -178, y: -40, n: ['Gatilho'], rz: -13 }, soltos: 5,
   boca: [560, 0], mira: [-250, 52], ejecao: [-88, 6, 14], mao: [-272, -56], mao2: [110, -38], kick: 1.7,
 });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Olhal da coronha': 0.12, 'Braçadeira traseira': 0.1 });

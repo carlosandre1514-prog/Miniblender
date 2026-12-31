@@ -9,8 +9,8 @@ let cano = g.barrel([[-22, 13], [8, 13.2], [20, 12.9], [60, 12.1], [140, 11.4], 
 // luva que abraça o tubo e segura o cano
 const luva = g.bar(circle(14.4, 72).move(0, TB).union(shape([[-6, TB + 8], [6, TB + 8], [8, -6], [-8, -6]])).round(1.6), 440, 462, { b: 0.8 }).subtract(g.turn([[430, 12.96], [480, 12.96]], { y: TB, seg: 72 }), g.turn([[430, 9.6], [480, 9.6]], { seg: 48 }));
 g.part('Cano', [cano, luva], liso);
-g.part('Base da massa', g.plate([[487, 9.6], [489, 12.4], [499, 12.4], [501, 9.6]], 5, { r: 0.6, b: 0.6 }), M);
-g.part('Massa de mira', g.turn([[-1.9, 0.4], [-1.3, 1.45], [0, 1.95], [1.3, 1.45], [1.9, 0.4]], { seg: 32 }).move(494, 13.7, 0), g.brass());
+g.part('Base da massa', g.plate([[482, 9.4], [487, 13], [491, 17.6], [497, 17.6], [500, 13], [503, 9.4]], 5, { r: 0.8, b: 0.6 }), M);
+g.part('Massa de mira', g.turn([[-1.9, 0.4], [-1.3, 1.45], [0, 1.95], [1.3, 1.45], [1.9, 0.4]], { seg: 32 }).move(494, 19, 0), g.brass());
 
 /* ---------- tubo do depósito ---------- */
 g.part('Tubo do depósito', [g.turn([[-11, 12.8], [460, 12.8]], { y: TB, seg: 80, bore: 11.7 })], M);
@@ -27,7 +27,9 @@ const sec = shape([[-17, -41], [17, -41], [17.4, 5], [16, 13], [11, 19.4], [6, 2
 let cx = g.bar(sec, -218, 0, { b: 0.7 }).intersect(g.plate([[4, -60], [4, 30], [-166, 30], ...smooth2([[-166, 21.6], [-180, 21], [-196, 18], [-208, 12], [-216, 4], [-218, -4]], 8), [-218, -60]], 60, { b: 0 }));
 cx = cx.subtract(
   g.bar(shape([[-12.8, -39], [12.8, -39], [12.8, 5], [8, 13], [-8, 13], [-12.8, 5]]).round(2), -204, -9), g.turn([[-20, 13.25], [4, 13.25]], { seg: 64 }), g.turn([[-20, 12.9], [4, 12.9]], { y: TB, seg: 64 }),
-  g.both((s) => g.box(-196, 6, -26, -15, 3.2, { z: 13 * s })), g.box(-114, -14, -50, -30, 23, { r: 3 }), g.box(-206, -108, -50, -30, 25.7), g.box(-114, -14, -50, -30, 24.6, { r: 2 }));
+  g.both((s) => g.box(-196, 6, -26, -15, 3.2, { z: 13 * s })), g.box(-114, -14, -50, -30, 23, { r: 3 }), g.box(-206, -108, -50, -30, 25.7), g.box(-114, -14, -50, -30, 24.6, { r: 2 }),
+  // trilho onde corre o botão da trava
+  g.box(-198.6, -164.6, 15.2, 30, 9.8, { r: 1 }));
 // janela de ejeção, só do lado direito
 cx = cx.subtract(g.plate([[-24, -9.6], [-24, 12.6], [-100, 12.6], [-104, 8.6], [-104, -5.6], [-100, -9.6]], 20, { r: 3, b: 0, z: 17 }));
 
@@ -59,8 +61,8 @@ let gg = g.plate(shape([...fora, [-213.4, -43], [-213.4, -40], [-206, -36], [-11
 gg = gg.subtract(g.both((s) => g.plate([[-108, -47.6], [-220, -47.6], [-220, -90], [-108, -90]], 8, { b: 0, z: 12.6 * s })), g.box(-182, -158, -52, -30, 7.6));
 g.part('Guarda-mato', gg.bevel({ width: 1, segments: 3, angle: 60 }), g.mark(pol, '12', -207, -40, 12.5, 4, { depth: 0.1 }));
 g.part('Gatilho', g.trigger(-168, -42, { h: 27, w: 7, curve: 7, d: 7 }), aco);
-g.part('Botão da trava', [g.box(-196, -176, 18.4, 22, 9, { r: 1.6 }), ...[0, 1, 2, 3, 4].map((i) => g.box(-193 + i * 3.4, -191.6 + i * 3.4, 21, 23.4, 8, { r: 0.6 }))], F);
-g.part('Ponto vermelho da trava', cylinder(1.7, 0.8, { segments: 24 }).move(-168, 21.6, 0), mat({ color: '#c02a1c', rough: 0.4 }).name('Vermelho'));
+g.part('Botão da trava', [g.box(-186, -166, 14.6, 20.2, 9, { r: 1.2 }), ...[0, 1, 2, 3, 4].map((i) => g.box(-183 + i * 3.4, -181.4 + i * 3.4, 19.4, 21.4, 8, { r: 0.5 }))], F);
+g.part('Ponto vermelho da trava', cylinder(1.7, 1.2, { segments: 24 }).move(-191.4, 15.3, 0), mat({ color: '#c02a1c', rough: 0.4 }).name('Vermelho'));
 g.part('Soltador da telha', g.plate([[-126, -44], [-118, -44], [-117, -50], [-120, -54], [-125, -53]], 3, { r: 1, b: 0.6, z: -9 }), F);
 
 /* ---------- coronha ---------- */
@@ -82,7 +84,7 @@ g.part('Corpo do cartucho usado', g.turn([[14, 10.02], [66, 10.1], [69.4, 10.4]]
 g.joint('eixo_telha', 168, TB, 0, ['Telha', 'Barras de acionamento']);
 g.joint('eixo_ferrolho', -22, 0, 0, ['Ferrolho', 'Extrator', 'Carro do ferrolho']);
 g.joint('eixo_gatilho', -172, -36, 0, ['Gatilho']);
-g.joint('eixo_trava', -186, 21, 0, ['Botão da trava']);
+g.joint('eixo_trava', -176, 20, 0, ['Botão da trava']);
 g.joint('eixo_elevador', -114, -35, 0, ['Elevador']);
 g.joint('eixo_cartucho', -12, TB, 0, ['Base do cartucho', 'Corpo do cartucho']);
 g.joint('eixo_capsula', -22, 0, 0, ['Base do cartucho usado', 'Corpo do cartucho usado']);
@@ -90,7 +92,7 @@ g.joint('eixo_cano', 508, 0, 0, ['Cano', 'Base da massa', 'Massa de mira', 'Prot
 g.joint('eixo_tampa', 470, TB, 0, ['Tampa do tubo', 'Argola dianteira']);
 g.socket('soquete_boca', 508.6, 0);
 g.socket('soquete_ejecao', -62, 2, 17);
-g.socket('soquete_mira', -150, 23);
+g.socket('soquete_mira', -150, 22.4);
 g.socket('soquete_mao_direita', -266, -50);
 g.socket('soquete_mao_esquerda', 168, -50);
 
@@ -121,7 +123,7 @@ g.anim('Recarga vazia', { seconds: 4, cues: [[0.17, 'bomba_tras'], [0.95, 'cartu
   { eixo_telha: [[0, { x: 0 }], [0.17, { x: -CUR }], [1.05, { x: -CUR }], [1.25, { x: 0 }]], eixo_ferrolho: [[0, { x: 0 }], [0.17, { x: -CUR }], [1.05, { x: -CUR }], [1.25, { x: 0 }]],
     eixo_capsula: [[0, P6()], [0.15, P6(-82)], [0.21, P6(-92, 12, 46, 0, -50)], [0.36, P6(-120, 14, 170, 40, -190)], [0.6, P6(-180, -430, 330, 160, -420)], [0.61, P6(-150, -200, 200)], [0.85, P6(-66, 4, 34)], [0.95, P6(-64, -6)], [1.07, P6(-64, -4)], [1.23, P6()]] },
   { [ARMA]: [[0, { x: 0, rx: 0, rz: 0 }], [0.3, { x: 0, rx: 22, rz: 6 }], [1.05, { x: 0, rx: 22, rz: 6 }]] }, { [ARMA]: [[1.45, { x: 0, rx: -24, rz: 12 }], [3.7, { x: 0, rx: -24, rz: 12 }], [4, { x: 0, rx: 0, rz: 0 }]] }, ...[0, 1, 2, 3].map((i) => enfia(1.48 + 0.55 * i))));
-g.anim('Trocar a trava', { seconds: 1, cues: [[0.15, 'seletor'], [0.75, 'seletor']] }, { eixo_trava: [[0, { x: 0 }], [0.15, { x: 9 }], [0.6, { x: 9 }], [0.75, { x: 0 }]] });
+g.anim('Trocar a trava', { seconds: 1, cues: [[0.15, 'seletor'], [0.75, 'seletor']] }, { eixo_trava: [[0, { x: 0 }], [0.15, { x: -10 }], [0.6, { x: -10 }], [0.75, { x: 0 }]] });
 g.anim('Desmontar o cano', { seconds: 3.8, cues: [[0.2, 'bomba_tras'], [0.5, 'peca_solta'], [1.35, 'peca_solta'], [3.4, 'peca_encaixa']] }, {
   eixo_telha: [[0, { x: 0 }], [0.17, { x: -CUR }], [0.3, { x: -CUR }], [0.45, { x: -45 }], [3.4, { x: -45 }], [3.6, { x: 0 }]], eixo_ferrolho: [[0, { x: 0 }], [0.17, { x: -CUR }], [0.3, { x: -CUR }], [0.45, { x: -45 }], [3.4, { x: -45 }], [3.6, { x: 0 }]],
   eixo_capsula: [[0, P6()], [0.15, P6(-82)], [0.21, P6(-92, 12, 46, 0, -50)], [0.36, P6(-120, 14, 170, 40, -190)], [0.8, P6(-180, -430, 330, 160, -420)], [2.9, P6(-180, -430, 330, 160, -420)], [2.91, P6()]],

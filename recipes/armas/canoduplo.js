@@ -22,7 +22,7 @@ g.part('Placas laterais', g.both((s) => g.plate(shape([[-12, -24], [-24, -40], [
 const ramo = (s) => join([[[-26, -30], [-40, -22], [-54, -26], [-66, -34], [-80, -32], [-92, -22], [-108, -24]], [[-40, -22], [-46, -30], [-40, -34], [-35, -30]], [[-66, -34], [-60, -26], [-66, -18], [-74, -20], [-73, -26]], [[-92, -22], [-90, -31], [-97, -35], [-103, -31]]].map((p) => g.bead(smooth2(p, 5), s * 23.3, { w: 1.7, h: 0.7 })));
 g.part('Gravação', g.both(ramo), aco);
 g.part('Pinos da báscula', [g.pin(HX, HY, 5, 45, { b: 0.8 }), ...[-60, -100].map((x) => g.screw(x, -15, 23.4, 2.6, 'slot', 30)), ...[-60, -100].map((x) => g.screw(x, -15, -23.4, 2.6, 'slot', 60))], esc);
-g.part('Chave de abrir', [g.plate([[-92, 13], [-92, 18], [-88, 19.4], [-116, 21], [-138, 19], [-141, 14], [-136, 12.4], [-110, 14]], 10, { r: 2, b: 1.8, seg: 4 }), g.turn([[0, 7], [1, 8], [4, 8], [5, 7]], { seg: 48 }).rotate(0, 0, 90).move(-92, 13, 0)], g.knurl(prata, -140, -124, 9, { y: 14 }));
+g.part('Chave de abrir', [g.plate([[-92, 12.4], [-88, 15.6], [-92, 16.4], [-116, 17], [-138, 16.4], [-141, 13], [-136, 11.8], [-110, 12.4]], 10, { r: 1.4, b: 1.4, seg: 4 }), g.turn([[0, 7], [1, 8], [3, 8], [4, 7]], { seg: 48 }).rotate(0, 0, 90).move(-92, 12.8, 0)], g.knurl(prata, -140, -124, 9, { y: 14 }));
 const caoP = (z) => [g.plate(smooth2([[-66, -10], [-60, -2], [-56, 8], [-54, 16], [-58, 20], [-66, 21], [-76, 27], [-86, 30], [-90, 27], [-84, 22], [-76, 14], [-74, 4], [-80, -6], [-76, -13]], 5, true), 7, { b: 1.8, seg: 4, z }), g.pin(-71, -5, 6, 8.6, { b: 1 }).move(0, 0, z)];
 g.part('Cão direito', caoP(DZ + 5), g.knurl(aco, -91, -80, 5, { y: 27, pitch: 1.2 })); g.part('Cão esquerdo', caoP(-DZ - 5), g.knurl(aco, -91, -80, 5, { y: 27, pitch: 1.2 }));
 
@@ -44,7 +44,7 @@ g.joint('eixo_cartucho_direito', -48, 0, DZ, ['Base do cartucho direito', 'Corpo
 g.joint('eixo_extrator', -48, 0, 0, ['Extrator']);
 g.joint('eixo_canos', HX, HY, 0, ['Cano', 'Fita dos canos', 'Trava dos canos', 'Massa de mira', 'Telha', 'Ferragem da telha', 'eixo_extrator', 'eixo_cartucho_direito', 'eixo_cartucho_esquerdo']);
 g.joint('eixo_chave', -92, 14, 0, ['Chave de abrir']); g.joint('eixo_cao', -71, -5, DZ, ['Cão direito']); g.joint('eixo_cao_esquerdo', -71, -5, -DZ, ['Cão esquerdo']); g.joint('eixo_gatilho', -92, -42, 0, ['Gatilho da frente']); g.joint('eixo_gatilho_tras', -116, -42, 0, ['Gatilho de trás']);
-g.socket('soquete_boca', 460, 0); g.socket('soquete_ejecao', -60, 10, 0); g.socket('soquete_mira', -60, 17); g.socket('soquete_mao_direita', -222, -46); g.socket('soquete_mao_esquerda', 100, -42);
+g.socket('soquete_boca', 460, 0); g.socket('soquete_ejecao', -60, 10, 0); g.socket('soquete_mira', -60, 18.6); g.socket('soquete_mao_direita', -222, -46); g.socket('soquete_mao_esquerda', 100, -42);
 
 const ARMA = g.group.name, AB = -44, CAO = 38, Z = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 const junta = (...L) => { const T = {}; for (const o of L) for (const k in o) T[k] = [...(T[k] ?? []), ...o[k]]; for (const k in T) T[k].sort((p, q) => p[0] - q[0]); return T; };

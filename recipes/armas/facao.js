@@ -22,3 +22,5 @@ g.meleeRig({
   desmonta: [['eixo_rebites', { z: 70 }], ['eixo_tala_direita', { z: 36 }], ['eixo_tala_esquerda', { z: -36 }]],
 });
 g.anim('Balançar o fiel', { seconds: 1.6 }, { eixo_fiel: [[0, { rz: 0 }], [0.3, { rz: 22 }], [0.7, { rz: -18 }], [1.05, { rz: 9 }], [1.35, { rz: -4 }], [1.6, { rz: 0 }]] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ Espiga: -0.1 });

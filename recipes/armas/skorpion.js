@@ -20,7 +20,7 @@ g.part('Retém do carregador', cylinder(4.4, 4, { segments: 32, bevel: 0.7 }).ro
 g.part('Punho', g.post([[-122, -246, -207, 26, 3], [-118, -247, -205, 28, 2.7], [-92, -238, -198, 30, 2.5], [-64, -229, -191, 29, 2.5], [-44, -227, -188, 27, 2.7], [-36, -230, -188, 25, 3.2]], { cap: [3, 1.4], steps: 7 }), g.grip(W, 'bars', [[-226, -48], [-192, -48], [-208, -114], [-242, -114]], { pitch: 4.4, depth: 0.6, border: false, angle: 16 }));
 g.part('Parafuso do punho', g.turn([[-125, 5], [-122, 6], [-120, 6]], { seg: 32 }).rotate(0, 0, 90).move(-226, 0, 0), M);
 g.part('Seletor', [cylinder(5.6, 3, { segments: 32, bevel: 0.6 }).rotate(90, 0, 0).move(-200, -25, -13.6), g.plate([[-198, -21.6], [-180, -22.4], [-178, -25], [-180, -27.6], [-198, -28.4]], 3, { r: 1.4, b: 0.8, z: -15 })], M);
-g.part('Miras', [g.both((s) => g.plate([[-56, 17], [-54, 28], [-47, 28], [-45, 17]], 2.2, { r: 1.4, b: 0.4, z: s * 6.4 })), g.box(-58, -43, 16.6, 20, 15, { r: 0.8 }), g.turn([[0, 1.4], [8, 1.2]], { seg: 16 }).rotate(0, 0, 90).move(-50, 18, 0), g.box(-246, -226, 16.6, 21, 15, { r: 0.8 }), g.plate([[-240, 20], [-240, 29], [-237, 29], [-237, 20]], 13, { r: 0.8, b: 0.4 }).subtract(g.box(-250, -230, 25.6, 34, 2.4))], M);
+g.part('Miras', [g.both((s) => g.plate([[-56, 17], [-54, 31.4], [-47, 31.4], [-45, 17]], 2.2, { r: 1.4, b: 0.4, z: s * 6.4 })), g.box(-58, -43, 16.6, 20, 15, { r: 0.8 }), g.turn([[0, 1.4], [11, 1.2]], { seg: 16 }).rotate(0, 0, 90).move(-50, 18, 0), g.box(-246, -226, 16.6, 21, 15, { r: 0.8 }), g.plate([[-240, 20], [-240, 29], [-237, 29], [-237, 20]], 13, { r: 0.8, b: 0.4 }).subtract(g.box(-250, -230, 25.6, 34, 2.4))], M);
 g.part('Pinos', [g.pin(-42, -14, 3, 26.6, { b: 0.7 }), g.pin(-250, -13, 3, 26.6, { b: 0.7 }), g.pin(-154, -26, 1.8, 25.6), g.pin(-176, -27, 1.8, 25.6)], aco);
 // coronha de arame, que dobra por cima
 g.part('Base da coronha', g.both((s) => cylinder(8, 4, { segments: 40, bevel: 0.8 }).rotate(90, 0, 0).move(-250, 3, s * 15.6)), M);
@@ -30,7 +30,7 @@ g.longRig({
   capsula: { cal: '7.65x17', x: -87.6, at: { x: -16, y: 12, z: 0 }, sai: [-0.3, 2.8, 0.4] },
   ferrolho: { n: ['Ferrolho', 'Botões de armar'], x: -88, curso: 46, lock: true, com: { eixo_mola: { x: 0 } } },
   gatilho: { n: ['Gatilho'], x: -150, y: -30 }, retem: { n: ['Retém do carregador'], x: -124, y: -20, z: -13, press: { z: 1.6 } }, seletor: { n: ['Seletor'], x: -200, y: -25, z: -13, stops: [{ rz: 70 }, { rz: 170 }], fire: { rz: 70 }, auto: { rz: 170 } },
-  mag: c, eixos: [['eixo_mola', -255, 6, 0, ['Molas recuperadoras']], ['eixo_apoio', -512, -10, 0, ['Apoio do ombro']], ['eixo_caixa', -42, -14, 0, ['Caixa superior', 'Cano', 'Miras']]], boca: [0, 0], mira: [-238, 27], ejecao: [-112, 18, 0], mao: [-216, -80], mao2: [-98, -72], rate: 850, auto: true, kick: 0.35,
+  mag: c, eixos: [['eixo_mola', -255, 6, 0, ['Molas recuperadoras']], ['eixo_apoio', -512, -10, 0, ['Apoio do ombro']], ['eixo_caixa', -42, -14, 0, ['Caixa superior', 'Cano', 'Miras']]], boca: [0, 0], mira: [-238, 29], ejecao: [-112, 18, 0], mao: [-216, -80], mao2: [-98, -72], rate: 850, auto: true, kick: 0.35,
   desmonta: [['eixo_carregador', { y: -160 }], ['eixo_caixa', { rz: -46 }], ['eixo_ferrolho', { y: 60, x: 0 }], ['eixo_mola', { y: 90 }]],
 });
 g.joint('eixo_coronha', -250, 3, 0, ['Coronha', 'eixo_apoio']);

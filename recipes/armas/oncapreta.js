@@ -41,7 +41,7 @@ let inf = g.plate(perInf, 28.4, { r: 1.4, b: 1.4, seg: 3 }).union(
   g.plate([[3, -31], [3.6, -60], [-89, -76.6], [-89.2, -52], [-86, -49], [-80, -48], [-79, -27], [-76, -23], [-4, -23]], 33.4, { r: 2.6, b: 2.6, seg: 4 }),
   g.plate([[5.6, -55.6], [5.2, -62], [-91.4, -79.2], [-91.4, -73.2]], 36, { r: 1.8, b: 1.7, seg: 3 }),
   g.box(-213, 7, -21.4, -16.4, 34, { r: 1.4 }), d(g.plate([[-96.8, -24.6], [-79, -24.6], [-79, -48.4], [-96.8, -48.4]], 5, { r: 2.4, b: 1.6, seg: 3, z: 14.8 })));
-inf = inf.subtract(g.box(-87, -1.6, -95, -10, 27.2, { r: 1.6 }), g.box(-192, -100, -40, -10, 17.6, { r: 2 }), g.box(-138.6, -118.6, -60, -38, 8.4, { r: 1 }), d(g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 })), g.box(-95, -86, -43, -16, 5, { z: -14.6 }),
+inf = inf.subtract(g.box(-87, -1.6, -95, -10, 27.2, { r: 1.6 }), g.box(-192, -100, -40, -10, 17.6, { r: 2 }), g.box(-131, -107, -60, -38, 8.4, { r: 1 }), d(g.plate([[-92.6, -27.8], [-84.8, -27.8], [-84.8, -41.8], [-92.6, -41.8]], 14, { r: 3.8, b: 0, z: 14 })), g.box(-95, -86, -43, -16, 5, { z: -14.6 }),
   g.both((s) => join([-8, -21, -34, -47, -60].map((x) => g.plate([[x, -48], [x - 4, -48], [x - 14, -62 + (x - 14) * 0.16], [x - 10, -62 + (x - 10) * 0.16]], 1.4, { r: 1, b: 0, z: 16.8 * s })))));
 g.part('Caixa inferior', inf.bevel({ width: 0.45, segments: 2, angle: 44 }), g.hollow(pol, -87.2, -1.4, -80, -9, 13.9));
 g.part('Gravação', [g.box(-68, -12, -44.8, -27.4, 1, { z: -16.5, r: 0.3 })], g.brand(pol, -40, -36, -17, 50, { model: 'ONÇA-PRETA', cal: '7,62x51', serial: 'FB-26-014', fill: areia ? '#3f3527' : '#a4a6a4', depth: 0.6 }).res(4));
@@ -52,7 +52,7 @@ g.part('Retém do ferrolho', [g.plate([[-71.6, -23.4], [-61, -23.4], [-61, -30],
 const haste = g.plate([[-138.2, -34.4], [-134.6, -33.6], [-128.6, -34.4], [-117, -35.8], [-115, -37.4], [-117, -39.2], [-128.6, -40.6], [-134.6, -41.4], [-138.2, -40.6], [-139.8, -37.4]], 4, { r: 1.6, b: 1.1, seg: 3 });
 g.part('Seletor', [cylinder(4.7, 31, { segments: 36, bevel: 0.4 }).rotate(90, 0, 0).move(-134.6, -37.5, 0), haste.move(0, 0, -16.5), haste.move(0, 0, 16.5)].map(t), F);
 g.part('Guarda-mato', t(g.strip([[-71.6, -70], [-74, -76.4], [-80, -78.6], [-104, -79.4], [-112, -78.4]], 3.2, 14, { smooth: 6, b: 1 })), pol);
-g.part('Gatilho', g.trigger(-133.6, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
+g.part('Gatilho', g.trigger(-124, -44, { h: 29, w: 6.4, curve: 5, d: 7 }), F);
 let p = g.post([[-137.7, -226.4, -171.4, 29, 3], [-130, -224, -165.6, 30, 3], [-118, -216.6, -157.8, 30, 2.8], [-108, -211, -154, 29.4, 2.8], [-97, -204.6, -151, 28.8, 2.8], [-85, -196.6, -147.4, 28, 2.9], [-70, -184.6, -141, 27.6, 3.4], [-60, -180.4, -140.9, 28, 3.8], [-47.9, -180, -140.9, 28.2, 4]], { cap: [2.4, 0], steps: 8, seg: 88 });
 p = p.warp((v) => [v.x, v.y - (v.x + 199) * 0.2 * (1 - smoothstep(-137.7, -104, v.y)), v.z]);
 g.part('Punho', d(p), g.grip(pol, 'checker', [[-185, -71], [-164, -78], [-184, -132], [-218, -125]], { pitch: 1.6 }));
@@ -93,7 +93,7 @@ g.part('Argolas da bandoleira', [g.wire([[196, -8, -10], [196, -8, -20], [196, -
 /* ---------- partes móveis ---------- */
 g.joint('eixo_carregador', -43.8, -20, 0, ['Carregador', 'Estojos no carregador', 'Balas no carregador']);
 g.joint('eixo_ferrolho', -20, 0, 0, ['Transportador do ferrolho', 'Ferrolho', 'Alavanca de armar']);
-g.joint('eixo_gatilho', -129.6, -37.8, 0, ['Gatilho']);
+g.joint('eixo_gatilho', -120, -37.8, 0, ['Gatilho']);
 g.joint('eixo_seletor', -158.6, -37.5, 0, ['Seletor']);
 g.joint('eixo_retem', -95.3, -34.8, 14, ['Botão do carregador']);
 g.joint('eixo_retem_ferrolho', -90.4, -32, -14, ['Retém do ferrolho']);
@@ -106,7 +106,7 @@ g.joint('eixo_regulador', 240, 22, 0, ['Regulador de gases']);
 g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.socket('soquete_boca', 450, 0);
 g.socket('soquete_ejecao', -46, 2, 18);
-g.socket('soquete_mira', -60, 43);
+g.socket('soquete_mira', -194, 67.5);
 g.socket('soquete_laser', 140, 3, -27);
 g.socket('soquete_punho_frente', 125, -36);
 g.socket('soquete_mao_direita', -186, -80);

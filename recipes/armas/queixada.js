@@ -30,7 +30,7 @@ g.part('Dobradiça da tampa', [g.both((s) => g.turn([[0, 6], [1, 6.6], [9, 6.6],
 /* ---------- alça de mira de escada, no munhão ---------- */
 let escada = g.bar(shape([[-10, 22], [10, 22], [10, 84], [7, 90], [-7, 90], [-10, 84]]).round(1.2), -16, -11.6, { b: 0.6 }).subtract(g.bar(rect(11, 50, 1.6).move(0, 58), -30, 0), ...Array.from({ length: 11 }, (_, i) => g.box(-12.2, -10, 35.4 + i * 4.4, 36 + i * 4.4, i % 2 ? 26 : 40)));
 g.part('Base da alça', [g.plate([[-27, 15], [3, 15], [1, 24], [-4, 30], [-22, 30], [-26, 24]], 27, { r: 2, b: 2, seg: 4 }).subtract(g.box(-24, -4, 22, 40, 21)), g.fix([[-13.8, 25.4, 2.8, 'fenda', 60], [-4, 20, 1.8, 'mola']], 27)], M);
-g.part('Alça de mira', [escada, g.box(-17.6, -10, 52, 61, 24, { r: 1.4 }).subtract(g.bar(circle(1.3, 24), -30, 0, { y: 56.4 }), g.turn([[-19, 4], [-16.4, 1.3]], { y: 56.4, seg: 28 })), g.knob(-13.8, 56.4, 12, 5, 5.4, {}), g.knob(-13.8, 56.4, -12, 3.6, 3.4, {}), g.strip([[-20, 24], [-14, 26.6], [-6, 24]], 0.8, 14, { smooth: 5, b: 0.2 })], g.mark(g.mark(g.mark(O, '3', -8, 41, 9.6, 2, { font: 'sans' }), '7', -8, 60, 9.6, 2, { font: 'sans' }), '11', -8, 78, 9.6, 3, { font: 'sans' }));
+g.part('Alça de mira', [escada, g.box(-17.6, -10, 58.6, 68, 24, { r: 1.4 }).subtract(g.bar(circle(1.6, 24), -30, 0, { y: 63.4 }), g.turn([[-19, 4.2], [-16.4, 1.6]], { y: 63.4, seg: 28 })), g.knob(-13.8, 63.4, 12, 5, 5.4, {}), g.knob(-13.8, 63.4, -12, 3.6, 3.4, {}), g.strip([[-20, 24], [-14, 26.6], [-6, 24]], 0.8, 14, { smooth: 5, b: 0.2 })], g.mark(g.mark(g.mark(O, '3', -8, 41, 9.6, 2, { font: 'sans' }), '7', -8, 60, 9.6, 2, { font: 'sans' }), '11', -8, 78, 9.6, 3, { font: 'sans' }));
 /* ---------- cano, gases e massa ---------- */
 g.part('Cano', g.barrel([[-1, 14], [60, 14], [66, 12.4], [300, 11.6], [500, 11], [540, 10.6], [560, 10.4], [562, 9], [580, 9]], 7.62), g.soot(g.heat(g.lathed(g.metal('Oxidado', 0.25)), 300, 470, 0.5), 575, 50, 0.7));
 let qc = g.turn([[562, 11.4], [564, 13], [574, 13], [578, 11.6], [626, 11.6], [650, 8.4]], { seg: 72 }).subtract(g.turn([[560, 4.4], [584, 4.6], [588, 7.6], [652, 6.8]], { seg: 48 }), ...[36, 108, 180, 252, 324].map((a) => g.box(588, 638, 4, 16, 3.4, { r: 1.5 }).rotate(a, 0, 0)), ...[0, 180].map((a) => g.box(566, 571, 11.6, 16, 10).rotate(a, 0, 0)));
@@ -38,7 +38,7 @@ g.part('Quebra-chamas', qc.bevel({ width: 0.3, segments: 2, angle: 46 }), g.soot
 g.part('Cilindro de gases', [g.turn([[280, 10.4], [282, 12.4], [470, 12.4], [472, 14], [500, 14], [504, 11], [512, 11]], { y: -30, seg: 56 }), ...[318, 336, 354, 372, 390].map((x) => g.turn([[x, 12.6], [x + 1.2, 13.6], [x + 5, 13.6], [x + 6.2, 12.6]], { y: -30, bore: 12, seg: 56 })), g.turn([[0, 7], [282, 7]], { y: -30, seg: 32 })], g.soot(g.lathed(M), 506, 40, 0.5));
 g.part('Porca dos gases', [extrudeShape(ngon(6, 13.6), 12, { axis: 'x', bevel: 1 }).move(516, -30, 0), g.turn([[522, 8.6], [525, 8.6], [526, 7.6]], { y: -30, bore: 3.4, seg: 36 }), g.wire([[512, -17, 6], [500, -13, 11], [490, -13, 12.6]], 0.8, { seg: 10 })], g.soot(aco, 524, 22, 0.5));
 g.part('Suportes dos gases', [S(tubo(14.6, 470, 500, 0).add(tubo(15.4, 468, 502, -30), 3).add(sdf.box(26, 24, 15, 2).move(485, -15, 0), 4).sub(tubo(10.4, 460, 510, 0), 0.3).sub(sdf.box(14, 8, 40, 2).move(485, -15, 0), 0.6), 0.6), S(tubo(14.2, 300, 313, 0).add(tubo(14.6, 300, 313, -30), 2).add(sdf.box(11, 24, 13, 1.4).move(306.5, -15, 0), 3).sub(tubo(11, 290, 320, 0), 0.3), 0.6), g.fix([[476, -4, 2, 'mola'], [494, -4, 2, 'mola'], [306.5, -15, 2.4, 'fenda']], 26)], M);
-g.part('Massa de mira', [g.plate([[506, 8], [546, 8], [534, 60], [530, 70], [514, 70], [512, 60]], 14, { r: 2.4, b: 2.4, seg: 4 }).subtract(g.plate([[516, 20], [534, 20], [527, 48], [519, 48]], 40, { r: 2.4, b: 0 }), g.box(500, 550, 57, 90, 6.8, { r: 1 })), g.turn([[0, 1.7], [12, 1.2]], { seg: 20 }).rotate(0, 0, 90).move(522, 56, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(522, 56.6, 0), g.turn([[504, 13.4], [506, 14.6], [546, 14.6], [548, 13.4]], { seg: 56, bore: 10.6 }), g.fix([[509.6, 12.4, 1.9, 'mola'], [540, 12.4, 1.9, 'mola']], 15)], M);
+g.part('Massa de mira', [g.plate([[506, 8], [546, 8], [534, 60], [530, 70], [514, 70], [512, 60]], 14, { r: 2.4, b: 2.4, seg: 4 }).subtract(g.plate([[516, 20], [534, 20], [527, 48], [519, 48]], 40, { r: 2.4, b: 0 }), g.box(500, 550, 57, 90, 6.8, { r: 1 })), g.turn([[0, 1.7], [7.4, 1.2]], { seg: 20 }).rotate(0, 0, 90).move(522, 56, 0), extrudeShape(gearShape({ teeth: 8, radius: 3, depth: 0.5 }), 2, { axis: 'y', bevel: 0.3 }).move(522, 56.6, 0), g.turn([[504, 13.4], [506, 14.6], [546, 14.6], [548, 13.4]], { seg: 56, bore: 10.6 }), g.fix([[509.6, 12.4, 1.9, 'mola'], [540, 12.4, 1.9, 'mola']], 15)], M);
 /* ---------- capa térmica em V e guarda-mão com costelas inclinadas ---------- */
 let capa = g.bar(shape([[-27, 2], [-27, 10], [-20.6, 20], [-12, 25.4], [12, 25.4], [20.6, 20], [27, 10], [27, 2]]).round(2), 34, 272, { b: 1.4 }).subtract(g.bar(shape([[-24.8, 0], [-24.8, 9.4], [-19.2, 18.2], [-11.4, 23.2], [11.4, 23.2], [19.2, 18.2], [24.8, 9.4], [24.8, 0]]), 20, 290), ...Array.from({ length: 12 }, (_, i) => extrudeShape(shape([[0, -11], [8, -11], [13, 0], [8, 11], [0, 11], [5, 0]]).round(1.2), 20, { axis: 'y' }).move(46 + i * 18, 14, 0)),
   g.both((s) => join(Array.from({ length: 12 }, (_, i) => extrudeShape(rect(9, 5, 2.4), 12, { axis: 'y' }).move(0, 14, 0).rotate(62 * s, 0, 0).move(50 + i * 18, 5.6, 0)))));
@@ -50,8 +50,10 @@ gm = gm.subtract(g.both((s) => join(Array.from({ length: 9 }, (_, i) => g.plate(
 g.part('Guarda-mão', gm.bevel({ width: 0.6, segments: 2, angle: 48 }), pol);
 g.part('Ferragens do guarda-mão', [g.fix([[12, -34, 3.4, 'fenda', 40], [262, -30, 3.4, 'fenda', 70]], 62), g.box(262, 275, -58, -6, 40, { r: 3 }).subtract(g.bar(circle(13, 48), 250, 290, { y: -30 }), g.bar(circle(16, 48), 250, 290)), g.loop(150, -70, { w: 30, h: 13, r: 1.8 }), g.box(138, 162, -73, -67, 12, { r: 1.6 })], M);
 /* ---------- alça de transporte ---------- */
-g.part('Alça de transporte', [g.clamp(8, 24, 14, { ang: 0, ear: 7, t: 3 }), g.plate([[8, 14], [24, 14], [22, 26], [10, 26]], 9, { r: 1.6, b: 1.4, seg: 3 }), g.wire([[16, 20, 0], [16, 34, 6], [21, 58, 9], [30, 72, 4], [40, 76, 0]], 4.4, { seg: 20 }), g.pin(16, 22, 3, 14, { b: 0.6 }), g.spring(9, 23, 26.6, 4, 0.7, 5)], M);
-g.part('Punho da alça', [g.turn([[30, 8.6], [32, 10.6], [44, 11], [52, 10], [60, 11.2], [68, 10], [76, 11.2], [84, 10], [92, 11.2], [100, 10], [108, 11.2], [118, 10.8], [122, 9]], { y: 76, seg: 48 }), g.screw(0, 0, 0.001, 4, 'slot', 20).rotate(0, 90, 0).move(122, 76, 0)], pol);
+// deitada para a direita: em pé ela ficaria na frente do olho
+const deita = (m) => m.move(0, -20, 0).rotate(82, 0, 0).move(0, 20, 0);
+g.part('Alça de transporte', [g.clamp(8, 24, 14, { ang: 0, ear: 7, t: 3 }), g.plate([[8, 14], [24, 14], [22, 26], [10, 26]], 9, { r: 1.6, b: 1.4, seg: 3 }), deita(g.wire([[16, 20, 0], [16, 34, 6], [21, 58, 9], [30, 72, 4], [40, 76, 0]], 4.4, { seg: 20 })), g.pin(16, 22, 3, 14, { b: 0.6 }), g.spring(9, 23, 26.6, 4, 0.7, 5)], M);
+g.part('Punho da alça', [g.turn([[30, 8.6], [32, 10.6], [44, 11], [52, 10], [60, 11.2], [68, 10], [76, 11.2], [84, 10], [92, 11.2], [100, 10], [108, 11.2], [118, 10.8], [122, 9]], { y: 76, seg: 48 }), g.screw(0, 0, 0.001, 4, 'slot', 20).rotate(0, 90, 0).move(122, 76, 0)].map(deita), pol);
 /* ---------- grupo do gatilho, punho, guarda-mato e trava ---------- */
 let gt = g.plate([[-170, -48], [-30, -62], [-30, -74], [-58, -80], [-112, -82], [-166, -82], [-172, -72]], 28, { r: 2, b: 2.2, seg: 4 }).subtract(g.box(-94, -56, -110, -60, 9.6, { r: 1 }), g.both((s) => g.plate([[-54, -67], [-36, -68], [-36, -72], [-54, -75]], 3, { r: 1.4, b: 0, z: 14 * s })));
 g.part('Grupo do gatilho', gt, g.mark(g.mark(M, 'S', -140, -73, -14, 2.6, { font: 'sans', fill: '#d8d8d2' }), 'F', -110, -73, -14, 2.4, { font: 'sans', fill: '#c0392b' }));
@@ -100,7 +102,7 @@ g.joint('eixo_capsula', 0, 0, 0, ['Cápsula']);
 g.joint('eixo_bipe', 540, -8, 0, ['Bipé']);
 g.socket('soquete_boca', 651, 0);
 g.socket('soquete_ejecao', -70, -4, 26);
-g.socket('soquete_mira', -14, 56);
+g.socket('soquete_mira', -14, 63.4);
 g.socket('soquete_mao_direita', -146, -120);
 g.socket('soquete_mao_esquerda', 130, -72);
 g.clips({
@@ -117,3 +119,5 @@ g.anim('Dobrar o bipé', { cues: [[0.5, 'clique'], [1.7, 'clique']] }, { eixo_bi
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m60');
 som('Disparo', { modelo: 'parafal', acao: 'metralhadora', cano: 560, cadencia: 550, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Ferragens do guarda-mão': 0.1, 'Trilhos da caixa': 0.1 });

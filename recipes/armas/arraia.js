@@ -59,7 +59,7 @@ g.part('Mola recuperadora', g.spring(-222, -118, 4, 7, 1.1, 18), aco);
 /* ---------- gatilho, seletor de disco e retém ---------- */
 g.part('Gatilho', g.trigger(96, -44, { h: 30, w: 8, curve: 5.4, d: 6.6 }), pre);
 g.part('Seletor', [cylinder(10, 5, { segments: 44, bevel: 1.2 }).move(112, -50.6, 0), g.box(103, 121, -56.6, -52, 4.4, { r: 1.4 }), extrudeShape(gearShape({ teeth: 24, radius: 10.6, depth: 0.6 }), 2.4, { axis: 'y', bevel: 0.4 }).move(112, -52.6, 0)], M);
-g.part('Retém do carregador', g.plate([[-22, -56], [-12, -54], [-8, -60], [-12, -70], [-18, -70]], 24, { r: 2, b: 2, seg: 3 }).subtract(...[0, 1, 2, 3].map((i) => g.box(-24, -5, -68.4 + i * 3, -67 + i * 3, 40))), M);
+g.part('Retém do carregador', g.plate([[-22, -56], [-12, -54], [-8, -60], [-12, -70], [-18, -70]], 24, { r: 2, b: 2, seg: 3 }).subtract(...[0, 1, 2, 3].map((i) => g.both((s) => g.box(-24, -5, -68.4 + i * 3, -67 + i * 3, 2.4, { z: 12.4 * s })))), M);
 g.part('Vedação do poço', g.plate([[-98, -56], [-22, -54], [-22, -63], [-96, -65]], 32, { r: 3, b: 2, seg: 4 }).subtract(g.plate([[-94, -30], [-27, -30], [-24, -90], [-91, -90]], 26, { r: 2, b: 0 })), bor);
 /* ---------- carregador de aço ---------- */
 const c = g.mag({ x: -60, y: -18, len: 184, d: 62.4, w: 23, lean: 3, straight: 88, radius: 440, r: 3, steps: 26, foot: [5, 1.6], lines: [-19, 0, 19].map((u) => ({ p: Array.from({ length: 10 }, (_, i) => [lerp(56, 172, i / 9), u]), w: 5, h: 0.9 })) });
@@ -97,3 +97,5 @@ g.anim('Abrir a tampa da ejeção', { cues: [[0.3, 'clique'], [1.5, 'clique']] }
 // clarão, bala, cápsula e sons de manuseio; o disparo usa o cano e a cadência desta arma
 kitArma('m4a1');
 som('Disparo', { modelo: 'm4a1', cano: 400, cadencia: 850, quando: ['tiro'] });
+// faces no mesmo plano piscam na tela: afasta a peça de cima um décimo de milímetro
+g.folga({ 'Apoio de rosto': 0.1, 'Vedação do poço': -0.1 });

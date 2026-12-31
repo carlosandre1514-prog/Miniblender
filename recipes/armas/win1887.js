@@ -23,7 +23,9 @@ const arco = (r, a, b, n = 10) => Array.from({ length: n + 1 }, (_, i) => { cons
 let bl = g.plate([...arco(67, 66, 150, 16), [PX - 40, PY - 6], [PX - 14, PY - 12], [PX + 10, PY - 10], [PX + 12, PY + 10], [-18, -14]], 26.4, { r: 1, b: 1 }).subtract(g.turn([[-24, 11.4], [-10, 11.4]], { seg: 40 }), g.box(-110, -52, -12, 30, 7.4, { r: 2 }));
 g.part('Ferrolho', bl, g.steel('#8f9396', 0.26));
 g.part('Extratores', g.both((s) => g.plate([[-50, 6], [-50, 10], [-20, 9], [-15, 7], [-15, 4], [-22, 4]], 2.4, { r: 0.8, b: 0.4, z: s * 13.6 })), aco);
-g.part('Cão', g.plate(smooth2([[-66, -10], [-58, -2], [-60, 8], [-68, 16], [-78, 24], [-88, 27], [-92, 24], [-84, 18], [-80, 10], [-82, 0], [-78, -10]], 5, true), 6.8, { b: 1.6, seg: 4 }), g.knurl(aco, -93, -82, 5, { y: 22, pitch: 1.2 }));
+// em repouso o cão está armado, baixo e fora da linha da mira: o tiro derruba e a alavanca arma de novo
+const ARMADO = 42;
+g.part('Cão', g.plate(smooth2([[-66, -10], [-58, -2], [-60, 8], [-68, 16], [-78, 24], [-88, 27], [-92, 24], [-84, 18], [-80, 10], [-82, 0], [-78, -10]], 5, true), 6.8, { b: 1.6, seg: 4 }).move(72, 4, 0).rotate(0, 0, ARMADO).move(-72, -4, 0), g.knurl(aco, -109, -96, 6, { y: 8, pitch: 1.2 }));
 g.part('Elevador', g.plate([[-100, -47], [-92, -43], [-22, -43], [-18, -46], [-90, -50]], 22, { r: 0.8, b: 0.6 }), aco);
 
 /* ---------- alavanca em laço, uma peça só com o bloco ---------- */
@@ -51,7 +53,7 @@ g.joint('eixo_cartucho', -12, TB, 0, ['Base do cartucho', 'Corpo do cartucho']);
 g.socket('soquete_boca', 508, 0); g.socket('soquete_ejecao', -60, 20, 0); g.socket('soquete_mira', -60, 20); g.socket('soquete_mao_direita', -190, -64); g.socket('soquete_mao_esquerda', 120, -48);
 const ARMA = g.group.name, GIRO = 56, Z = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 const junta = (...L) => { const T = {}; for (const o of L) for (const k in o) T[k] = [...(T[k] ?? []), ...o[k]]; for (const k in T) T[k].sort((p, q) => p[0] - q[0]); return T; };
-const tiro = (t) => ({ eixo_gatilho: [[t, { rz: 0 }], [t + 0.05, { rz: -13 }], [t + 0.24, { rz: -13 }], [t + 0.32, { rz: 0 }]], [ARMA]: [[t + 0.05, { x: 0, rz: 0 }], [t + 0.1, { x: -26, rz: 6 }], [t + 0.2, { x: -14, rz: 3 }], [t + 0.44, { x: 0, rz: 0 }]] });
+const tiro = (t) => ({ eixo_gatilho: [[t, { rz: 0 }], [t + 0.05, { rz: -13 }], [t + 0.24, { rz: -13 }], [t + 0.32, { rz: 0 }]], eixo_cao: [[t + 0.02, { rz: 0 }], [t + 0.05, { rz: -ARMADO, ease: 'linear' }]], [ARMA]: [[t + 0.05, { x: 0, rz: 0 }], [t + 0.1, { x: -26, rz: 6 }], [t + 0.2, { x: -14, rz: 3 }], [t + 0.44, { x: 0, rz: 0 }]] });
 const acao = (t, fim, sai = true) => ({
   eixo_alavanca: [[t, { rz: 0 }], [t + 0.24, { rz: GIRO }], [t + 0.36, { rz: GIRO }], [t + 0.6, { rz: 0 }]],
   eixo_elevador: [[t + 0.2, { rz: 0 }], [t + 0.32, { rz: 15 }], [t + 0.46, { rz: 15 }], [t + 0.56, { rz: 0 }]],
@@ -60,9 +62,9 @@ const acao = (t, fim, sai = true) => ({
 });
 const enfia = (t) => ({ eixo_cartucho: [[t, Z], [t + 0.01, { ...Z, x: -150, y: 190, z: 60, rz: -30 }], [t + 0.26, { ...Z, x: -80, y: 40, rz: -20 }], [t + 0.36, { ...Z, x: -74, y: 4 }], [t + 0.5, Z]] });
 const n = [0, 1, 2, 3, 4], fr = 0.4 + n.length * 0.54;
-g.anim('Atirar', { seconds: 0.7, cues: [[0.05, 'tiro']] }, tiro(0));
+g.anim('Atirar', { seconds: 0.7, cues: [[0.05, 'tiro'], [0.6, 'cao']] }, junta(tiro(0), { eixo_cao: [[0.42, { rz: -ARMADO }], [0.62, { rz: 0 }]] }));
 g.anim('Acionar a alavanca', { seconds: 1.4, cues: [[0.2, 'alavanca_abre'], [0.27, 'capsula'], [0.58, 'alavanca_fecha']] }, acao(0, 1.4));
-g.anim('Atirar e recarregar', { seconds: 1.9, cues: [[0.05, 'tiro'], [0.64, 'alavanca_abre'], [0.7, 'capsula'], [1.02, 'alavanca_fecha']] }, junta(tiro(0), acao(0.46, 1.9)));
+g.anim('Atirar e recarregar', { seconds: 1.9, cues: [[0.05, 'tiro'], [0.64, 'alavanca_abre'], [0.7, 'capsula'], [1.02, 'alavanca_fecha']] }, junta(tiro(0), acao(0.46, 1.9), { eixo_cao: [[0.5, { rz: -ARMADO }], [0.68, { rz: 0 }]] }));
 g.anim('Colocar um cartucho', { seconds: 1.5, cues: [[0.2, 'alavanca_abre'], [0.76, 'cartucho_entra'], [1.35, 'alavanca_fecha']] }, junta({ eixo_alavanca: [[0, { rz: 0 }], [0.24, { rz: GIRO }], [1.1, { rz: GIRO }], [1.36, { rz: 0 }]] }, enfia(0.4)));
 g.anim('Recarga', { seconds: fr + 0.5, cues: [[0.2, 'alavanca_abre'], ...n.map((i) => [0.76 + 0.54 * i, 'cartucho_entra']), [fr + 0.36, 'alavanca_fecha']] }, junta({ eixo_alavanca: [[0, { rz: 0 }], [0.24, { rz: GIRO }], [fr + 0.1, { rz: GIRO }], [fr + 0.38, { rz: 0 }]], [ARMA]: [[0, { x: 0, rx: 0, rz: 0 }], [0.3, { x: 0, rx: 10, rz: 14 }], [fr, { x: 0, rx: 10, rz: 14 }], [fr + 0.4, { x: 0, rx: 0, rz: 0 }]] }, ...n.map((i) => enfia(0.4 + 0.54 * i))));
 g.anim('Giro com a alavanca', { seconds: 1.4, cues: [[0.25, 'alavanca_abre'], [1, 'alavanca_fecha']] }, { eixo_alavanca: [[0.05, { rz: 0 }], [0.3, { rz: GIRO }], [0.8, { rz: GIRO }], [1.05, { rz: 0 }]], [ARMA]: [[0, { rz: 0 }], [0.2, { rz: -30 }], [0.6, { rz: 150 }], [0.95, { rz: 330 }], [1.2, { rz: 360 }], [1.21, { rz: 0, ease: 'passo' }]] });
