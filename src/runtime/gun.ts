@@ -15,6 +15,9 @@ import type { Ease } from '../doc/anim.ts';
 import { type SightKind, type SightOpts, makeSight } from '../doc/sight.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
 import { type BrandText, brandAspect, brandShape } from './marca.ts';
+import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente } from './municao.ts';
+import { type FundoOpts, type MiolosOpts, type TopoOpts, fundo, miolo, topo } from './pistola.ts';
+import { type BombaOpts, type FerrolhoOpts, type RevolverOpts, bomba, ferrolhoDeMao, porLamina, revolver } from './manejo.ts';
 
 const mm = 0.001;
 export type Pts = V2[] | Shape;
@@ -243,13 +246,13 @@ export type Move = [number, Rel];
 export interface Action {
   /** carregador: caminho de saída em etapas (a última é longe da arma) e o encosto antes de travar */
   mag?: { joint: string; out?: Rel[]; seat?: Rel };
-  /** ferrolho ou ferrolho corrediço: curso para trás; lock = fica aberto quando a arma esvazia; with = outros eixos no fim do curso */
+  /** ferrolho ou ferrolho corrediço: curso para trás; lock = fica aberto quando a arma esvazia; with = outros eixos no fim do curso, ou uma lista de poses igualmente espaçadas ao longo dele (elo, came) */
   bolt?: {
     joint: string;
     travel: number;
     over?: number;
     lock?: boolean;
-    with?: Record<string, Rel>;
+    with?: Record<string, Rel | Rel[]>;
     /** só anda quando a mão puxa (alavanca de armar do AR-15) */ hand?: Record<string, Rel>;
     /** posição enquanto o ferrolho está preso aberto (retém do ferrolho) */ held?: Record<string, Rel>;
     label?: string;
@@ -303,6 +306,22 @@ export class Gun {
   joint(name: string, x: number, y: number, z: number, list: (string | Piece)[], parent?: string): Piece {
     return this.run.joint(name, [x * mm, y * mm, z * mm], list, parent ? { parent } : {});
   }
+  /** revólver: tambor que vira ou de portinhola, cão, gatilho, recarga e giro do tambor */
+  revolver(o: RevolverOpts): void {
+    revolver(this, o);
+  }
+  /** ferrolho de mão: abrir, fechar, atirar e ciclar, recarga por carregador, lâmina ou cartuchos soltos */
+  boltAction(o: FerrolhoOpts): void {
+    ferrolhoDeMao(this, o);
+  }
+  /** trilhas da recarga por lâmina, para somar numa animação própria */
+  stripper(sobe: number, t0: number, fica = false): Record<string, Move[]> {
+    return porLamina(sobe, t0, fica);
+  }
+  /** escopeta de tubo, de bombear ou semiautomática */
+  pump(o: BombaOpts): void {
+    bomba(this, o);
+  }
   /** ponto vazio para o jogo prender coisas: boca do cano (clarão), mãos, mira, janela de ejeção */
   socket(name: string, x: number, y: number, z = 0, rot: V3 = [0, 0, 0], parent: string | Piece = this.group): Piece {
     const p = typeof parent === 'string' ? this.run.get(parent) : parent,
@@ -349,6 +368,19 @@ export class Gun {
         T[k] = [...(T[k] ?? []), ...L.map(([t, p]) => [t + t0, p] as Move)];
       },
       zero = (p: Rel): Rel => Object.fromEntries(Object.keys(p).map((k) => [k, k === 'show' ? true : k === 'ease' ? 'suave' : 0])) as Rel,
+      fim = (p: Rel | Rel[]): Rel => (Array.isArray(p) ? p[p.length - 1] : p),
+      // com poses intermediárias o ferrolho anda em passo constante, para o elo acompanhar
+      reto = Object.values(bolt?.with ?? {}).some(Array.isArray),
+      // caminho do repouso ao fim do curso (ida) ou de volta, entre dois instantes
+      curso = (p: Rel | Rel[], a: number, b: number, volta = false, ease?: string): Move[] => {
+        const L = Array.isArray(p) ? p : [p],
+          n = L.length,
+          P = [zero(L[0]), ...L];
+        if (volta) P.reverse();
+        return P.map(
+          (q, i) => [a + ((b - a) * i) / n, reto ? { ...q, ease: 'linear' } : i && ease ? { ...q, ease: ease as any } : q] as Move,
+        );
+      },
       all = (L: Rel[]) => zero(Object.assign({}, ...L)),
       drop = (T: Record<string, Move[]>, t0: number) => {
         if (latch)
@@ -408,24 +440,31 @@ export class Gun {
       rack = (T: Record<string, Move[]>, t0: number, from = false) => {
         const b = bolt!,
           B = { x: -b.travel };
-        add(
-          T,
-          b.joint,
-          from
-            ? [
-                [0, B],
-                [0.12, { x: -b.travel - (b.over ?? 0) }],
-                [0.2, { x: 0, ease: 'entra' }],
-              ]
-            : [
-                [0, { x: 0 }],
-                [0.32, B],
-                [0.42, B],
-                [0.5, { x: 0, ease: 'entra' }],
-              ],
-          t0,
-        );
-        for (const [k, p] of Object.entries({ ...b.with, ...(from ? b.held : b.hand) }))
+        if (reto) add(T, b.joint, from ? [[0, B], ...curso(B, 0.12, 0.2, true)] : [...curso(B, 0, 0.32), ...curso(B, 0.42, 0.5, true)], t0);
+        else
+          add(
+            T,
+            b.joint,
+            from
+              ? [
+                  [0, B],
+                  [0.12, { x: -b.travel - (b.over ?? 0) }],
+                  [0.2, { x: 0, ease: 'entra' }],
+                ]
+              : [
+                  [0, { x: 0 }],
+                  [0.32, B],
+                  [0.42, B],
+                  [0.5, { x: 0, ease: 'entra' }],
+                ],
+            t0,
+          );
+        for (const [k, q] of Object.entries({ ...b.with, ...(from ? b.held : b.hand) } as Record<string, Rel | Rel[]>)) {
+          if (Array.isArray(q)) {
+            add(T, k, from ? [[0, fim(q)], ...curso(q, 0.12, 0.2, true)] : [...curso(q, 0, 0.32), ...curso(q, 0.42, 0.5, true)], t0);
+            continue;
+          }
+          const p = q;
           add(
             T,
             k,
@@ -443,6 +482,7 @@ export class Gun {
                 ],
             t0,
           );
+        }
       },
       lid = (T: Record<string, Move[]>, a: number, b: number) => {
         if (!cover) return;
@@ -519,7 +559,7 @@ export class Gun {
         if (bolt.lock) {
           // o ferrolho espera aberto e fecha no fim
           add(D, bolt.joint, [[0, { x: -bolt.travel }]]);
-          for (const [k, p] of Object.entries({ ...bolt.with, ...bolt.held })) add(D, k, [[0, p]]);
+          for (const [k, p] of Object.entries({ ...bolt.with, ...bolt.held } as Record<string, Rel | Rel[]>)) add(D, k, [[0, fim(p)]]);
         }
         if (cover) {
           // ordem militar da cinta: arma primeiro, depois abre a tampa, troca a caixa, assenta a cinta e fecha
@@ -587,10 +627,9 @@ export class Gun {
       cyc = 60 / (o.rate ?? 600),
       shot = (T: Record<string, Move[]>, t0: number, d: number, fly: number) => {
         if (bolt) {
-          const L = (p: Rel): Move[] => [
-            [0, zero(p)],
-            [d * 0.45, { ...p, ease: 'sai' }],
-            [d * 0.92, { ...zero(p), ease: 'entra' }],
+          const L = (p: Rel | Rel[]): Move[] => [
+            ...curso(p, 0, d * 0.45, false, 'sai'),
+            ...curso(p, d * 0.45, d * 0.92, true, 'entra').slice(1),
           ];
           add(T, bolt.joint, L({ x: -bolt.travel }), t0);
           for (const [k, p] of Object.entries(bolt.with ?? {})) if (!o.still?.includes(k)) add(T, k, L(p), t0);
@@ -2581,6 +2620,30 @@ export class Gun {
         { seg },
       ).move(x, y, z),
     };
+  }
+  /** cartucho com as medidas reais do calibre ('9x19', '.45 ACP', '7.62x51'…), deitado em x com o culote em (x, y, z) */
+  cartridge(cal: Calibre, x: number, y: number, z = 0, tilt = 0, seg = 28): { shell: Mesh; bullet: Mesh } {
+    return cartucho(this, cal, x, y, z, tilt, seg);
+  }
+  /** carregador de chapa completo (tubo oco, lábios, transportador, cartuchos e base) já no eixo_carregador; devolve out e seat para clips() */
+  pistolMag(o: PenteOpts) {
+    return pente(this, o);
+  }
+  /** conjunto de cima de pistola, oco e completo: ferrolho, face, cano, guia, molas e cápsula */
+  pistolTop(o: TopoOpts): void {
+    topo(this, o);
+  }
+  /** armação de pistola escavada a partir de uma escultura sdf: canal da mola, poço do carregador e trilhos */
+  pistolFrame(s: Sdf, o: FundoOpts): Mesh {
+    return fundo(this, s, o);
+  }
+  /** eixos, soquetes, animações e desmontagem de pistola */
+  pistolRig(o: MiolosOpts): void {
+    miolo(this, o);
+  }
+  /** animação Desmontar de pistola: carregador, câmara, trava, conjunto de cima para a frente e as peças separadas */
+  takedown(o: DesmontaOpts): void {
+    desmonta(this, o);
   }
   /**
    * Cinta de cartuchos com elos de aço. `path` são pontos [z, y] por onde ela passa, do cartucho da câmara até sumir na caixa;
