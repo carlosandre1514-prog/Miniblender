@@ -1,4 +1,4 @@
-// node enc.mjs lista.json : [{de, para, tipo: 'cor'|'fina'|'orm'|'normal', q}]. 'cor' é leve, com um tom só a cada 4×4 pontos; 'fina' guarda cor vizinha de cor sem quadradinho na borda
+// node enc.mjs lista.json : [{de, para, tipo: 'cor'|'fina'|'orm'|'normal'|'dados', q}]. 'cor' é leve, com um tom só a cada 4×4 pontos; 'fina' guarda cor vizinha de cor sem quadradinho na borda
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 // o compressor fica fora do projeto: npm i ktx2-encoder numa pasta qualquer e KTX2_ENCODER=<pasta>/node_modules/ktx2-encoder/dist/node/index.js
@@ -22,11 +22,11 @@ for (let i = k; i < L.length; i += n) {
     enableDebug: false,
   };
   const o =
-    tipo === 'normal'
+    tipo === 'normal' || tipo === 'dados' // dados: relevo em x e y com outra coisa no terceiro canal
       ? {
           ...base,
           isUASTC: true,
-          isNormalMap: true,
+          isNormalMap: tipo === 'normal',
           isPerceptual: false,
           isSetKTX2SRGBTransferFunc: false,
           needSupercompression: true,

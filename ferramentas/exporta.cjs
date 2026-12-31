@@ -1,6 +1,7 @@
 // com o vite na porta 5199: node exporta.cjs <receita> <pasta> '{"q":16e6,"ms":400000,"tex":4096,"tris":60000}' : GLB completo e GLB de jogo
 // <receita>: nome de uma arma (recipes/armas/<nome>.js), pasta/nome dentro de recipes, ou o caminho de um arquivo .js
 // cenário: {"jogo":false,"nos":true} deixa cada cópia como um nó que divide a malha
+// texturas em repetição na nitidez cheia: {"qual":{"max":2048,"ss":4},"ms":3e6}
 // só uma parte: {"so":"^(Manga|Luva)"}
 // personagem: {"refazer":true,"q":1e6} assa pouco para a tela e refaz cada peça na nitidez que a folha permite
 // várias partes de uma vez, cada uma com a sua folha: {"grupos":{"cabeca":{"so":"^(Rosto|Cabelo)","tex":2048,"tris":90000}}}
@@ -33,7 +34,7 @@ const { chromium } = require('playwright'),
       async ([code, O, id]) => {
         const { studio: s, view: v } = window.forja;
         v.assets.patience = O.ms;
-        v.assets.q = { ...v.assets.q, budget: O.q };
+        v.assets.q = { ...v.assets.q, budget: O.q, ...O.qual };
         const r = await s.run(code, {}, { name: O.nome ?? id.toUpperCase(), fresh: true });
         await s.settle();
         return JSON.stringify([r.ok || r.error, [...v.assets.map.values()].map((a) => a.want).join(' ')]);
