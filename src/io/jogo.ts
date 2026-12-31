@@ -401,6 +401,7 @@ export async function gameScene(
       if (p.glow < glow) dimmer(X.emissive!, at[i], size[i], p.glow / glow);
     }
     const tag = split ? `${name} ${PARTS[h][0]}` : name,
+      vaza = L.some((i) => assets[i].src.mats.some((m) => m.phys.alpha === 'cutout' || m.phys.alpha === 'blend')),
       pic: Pics = { map: X.map.canvas, orm: X.orm.canvas, normal: X.normal.canvas, emissive: X.emissive?.canvas ?? null, glow },
       tx = (c: HTMLCanvasElement | null, k: string, srgb = false) => {
         if (!c) return null;
@@ -408,7 +409,8 @@ export async function gameScene(
         t.flipY = false;
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.name = `${tag.replace(/ /g, '_')}_${k}`;
-        t.userData.mimeType = k === 'normal' && mime === 'image/jpeg' ? 'image/png' : mime;
+        // JPEG não guarda transparência: a folha que tem recorte fica em PNG
+        t.userData.mimeType = mime === 'image/jpeg' && (k === 'normal' || (k === 'cor' && vaza)) ? 'image/png' : mime;
         t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
         trash.push(t);
         return t;

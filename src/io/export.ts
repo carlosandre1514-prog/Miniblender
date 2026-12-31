@@ -235,13 +235,15 @@ export async function buildScene(v: View, o: ExportOpts): Promise<{ scene: THREE
         i = 2;
       while (pics.has(k)) k = slug(name) + '_' + i++;
       pics.set(k, p);
+      // JPEG não guarda transparência: folha, rede e tela de arame ficam em PNG
+      const vaza = a.materials.some((q) => q.alphaTest > 0 || q.transparent);
       const tx = (c: HTMLCanvasElement | null, s: string, srgb = false) => {
         if (!c) return null;
         const t = new THREE.CanvasTexture(c);
         t.flipY = false;
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.name = `${k}_${s}`;
-        t.userData.mimeType = s === 'normal' && mime === 'image/jpeg' ? 'image/png' : mime;
+        t.userData.mimeType = mime === 'image/jpeg' && (s === 'normal' || (s === 'cor' && vaza)) ? 'image/png' : mime;
         t.wrapS = t.wrapT = a.frame ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
         return t;
       };
