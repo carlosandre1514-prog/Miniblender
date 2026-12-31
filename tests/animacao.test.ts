@@ -68,11 +68,13 @@ describe('eixos nas receitas', () => {
 });
 
 /** toda arma do catálogo tem partes móveis e volta ao repouso no fim de cada animação */
-const list: { id: string }[] = JSON.parse(readFileSync(new URL('../recipes/armas/index.json', import.meta.url), 'utf8'));
+// arma sem cano: a peça principal tem outro nome
+const peca: Record<string, string> = { Facas: 'Lâmina', Espadas: 'Lâmina', Arcos: 'Punho do arco', Granadas: 'Corpo' };
+const list: { id: string; tipo: string }[] = JSON.parse(readFileSync(new URL('../recipes/armas/index.json', import.meta.url), 'utf8'));
 describe('catálogo de armas', () => {
-  test.each(list.map((x) => x.id))(
+  test.each(list.map((x) => [x.id, x.tipo]))(
     '%s',
-    async (id) => {
+    async (id, tipo) => {
       const r = await run(readFileSync(new URL(`../recipes/armas/${id}.js`, import.meta.url), 'utf8')),
         A = r.anims ?? [];
       expect(r.report.flatMap((p) => p.warn)).toEqual([]);
@@ -81,7 +83,7 @@ describe('catálogo de armas', () => {
       expect(r.objs.some((o) => /^soquete_/.test(o.id))).toBe(true);
       // toda arma leva a nossa marca com número de série, e o cano onde entra a assinatura escondida
       expect(seloDe(r.objs)?.serie).toMatch(/^FB-26-\d{3}$/);
-      expect(r.objs.some((o) => o.id === 'Cano' && o.mesh)).toBe(true);
+      expect(r.objs.some((o) => o.id === (peca[tipo] ?? 'Cano') && o.mesh)).toBe(true);
       // tirar e colocar são metades: uma termina fora e a outra começa fora
       for (const c of A.filter((c) => !c.loop && !/^Tirar /.test(c.name)))
         for (const [k, p] of poseAt(c, c.seconds)) {

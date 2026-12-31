@@ -14,6 +14,7 @@ import { Mat, mat } from '../material/spec.ts';
 import type { Ease } from '../doc/anim.ts';
 import { type SightKind, type SightOpts, makeSight } from '../doc/sight.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
+import { type ArcoOpts, type BrancaOpts, type Folha, type GranadaOpts, type LaminaOpts, arcoVivo, armaBranca, espoleta, folha, lancada, noArco } from './branca.ts';
 import { type BrandText, brandAspect, brandShape } from './marca.ts';
 import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente , cartucho12 } from './municao.ts';
 import { type FundoOpts, type MiolosOpts, type TopoOpts, fundo, miolo, topo } from './pistola.ts';
@@ -314,6 +315,35 @@ export class Gun {
   /** cartucho calibre 12 deitado, base em x; devolve { base, corpo } */
   shotshell(x: number, y = 0, z = 0, o: { usado?: boolean; comp?: number; seg?: number } = {}): { base: Mesh; corpo: Mesh } {
     return cartucho12(this, x, y, z, o);
+  }
+  /** lâmina de faca ou espada por estações [x, costas, fio, espessura, desbaste], com fio, canal e curva */
+  blade(st: Folha[], o: LaminaOpts = {}): Mesh {
+    return folha(st, o);
+  }
+  /** ponto [x, y] levado para o arco de raio R, o mesmo da lâmina curva */
+  onArc(x: number, y: number, R?: number): V2 {
+    return noArco(x, y, R);
+  }
+  /** peças mostradas longe das outras de propósito (bainha ao lado, flecha de reserva) */
+  apart(...nomes: string[]): void {
+    for (const n of nomes) this.run.apoio.add(n);
+  }
+  /** eixos, soquetes e golpes de faca ou espada */
+  meleeRig(o: BrancaOpts): void {
+    if (o.bainha) this.apart(o.lamina[0], o.bainha.n[0]);
+    armaBranca(this, o);
+  }
+  /** arco que puxa de verdade: lâminas dobram, corda abre em V, flecha voa */
+  bowRig(o: ArcoOpts): void {
+    arcoVivo(this, o);
+  }
+  /** espoleta de granada com alavanca, pino e argola, já com os clipes */
+  fuze(o: GranadaOpts): void {
+    espoleta(this, o);
+  }
+  /** só os clipes de arremesso, para granada de espoleta própria */
+  throwRig(o: Parameters<typeof lancada>[1]): void {
+    lancada(this, o);
   }
   /** plástico do cartucho */
   hull(color = '#a3170f'): Mat {

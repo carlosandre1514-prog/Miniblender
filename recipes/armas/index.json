@@ -334,5 +334,41 @@
     "name": "Galil AR",
     "tipo": "Fuzis",
     "note": "Estilo Galil AR · 5,56×45 mm · 979 mm · 35 tiros · coronha dobrável"
+  },
+  {
+    "id": "g3",
+    "name": "G3A3",
+    "tipo": "Fuzis",
+    "note": "Estilo G3A3 · 7,62×51 mm · 1026 mm · 20 tiros"
+  },
+  {
+    "id": "ia2",
+    "name": "IA2",
+    "tipo": "Fuzis",
+    "note": "Estilo IA2 · 5,56×45 mm · 850 mm · 30 tiros · coronha dobrável"
+  },
+  {
+    "id": "stg44",
+    "name": "StG 44",
+    "tipo": "Fuzis",
+    "note": "Estilo StG 44 · 7,92×33 mm · 940 mm · 30 tiros"
+  },
+  {
+    "id": "sks",
+    "name": "SKS",
+    "tipo": "Fuzis",
+    "note": "Estilo SKS · 7,62×39 mm · 1020 mm · 10 tiros · lâmina e baioneta dobrável"
+  },
+  {
+    "id": "m14",
+    "name": "M14",
+    "tipo": "Fuzis",
+    "note": "Estilo M14 · 7,62×51 mm · 1118 mm · 20 tiros"
+  },
+  {
+    "id": "garand",
+    "name": "M1 Garand",
+    "tipo": "Fuzis",
+    "note": "Estilo M1 Garand · .30-06 · 1100 mm · pente de 8 tiros"
   }
 ]

@@ -321,6 +321,8 @@ export const DEFAULT_MAT = () => mat({ color: '#cbc6bb', rough: 0.55 }).spec;
 
 /** Estado de uma execução. */
 export class Run {
+  /** peças expostas à parte de propósito, como a bainha ao lado da faca: não contam como soltas */
+  apoio = new Set<string>();
   map = new Map<string, Piece>();
   packs: Record<string, Packed> = {};
   blobs: Record<string, Float32Array> = {};
@@ -923,7 +925,7 @@ export function inspect(run: Run, deep: boolean): Report[] {
   const seen = new Set<number>(),
     q: number[] = [];
   B.forEach((b, i) => {
-    if (b.min[1] <= lo + eps * 2 || Math.abs(b.min[1]) <= eps * 2 || I[i]) {
+    if (b.min[1] <= lo + eps * 2 || Math.abs(b.min[1]) <= eps * 2 || I[i] || run.apoio.has(L[i].name)) {
       seen.add(i);
       q.push(i);
     }
