@@ -60,4 +60,4 @@ g.longRig({
   boca: [0, 0], mira: [-600, 35.4], ejecao: [-408, 10, 17], mao: [-534, -88], mao2: [-262, -76], rate: 700, auto: true, kick: 0.6,
   desmonta: [['eixo_carregador', { y: -240 }], ['eixo_coronha', { x: -160 }], ['eixo_ferrolho', { y: 90, x: 0 }], ['eixo_mola', { y: 70 }]],
 });
-g.anim('Dar corda no tambor', { seconds: 1.8, cues: [[0.2, 'clique'], [0.6, 'clique'], [1, 'clique'], [1.4, 'clique']] }, { eixo_corda: [[0, { rx: 0 }], [1.6, { rx: 720 }]] });
+g.anim('Dar corda no tambor', { seconds: 1.8, cues: [[0.2, 'clique'], [0.6, 'clique'], [1, 'clique'], [1.4, 'clique']] }, { eixo_corda: [[0, { rx: 0 }], [1.6, { rx: 720 }], [1.61, { rx: 0, ease: 'passo' }]] });

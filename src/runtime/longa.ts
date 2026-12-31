@@ -126,7 +126,7 @@ export interface LongaOpts {
   mag?: { out: Rel[]; seat?: Rel };
   retem?: Eixo & { press: Rel };
   seletor?: Eixo & { stops: Rel[]; fire?: Rel; auto?: Rel };
-  /** cápsula na câmara: calibre e x do culote */ capsula?: { cal: Calibre; x: number; at?: Rel; sai?: V3 };
+  /** cápsula na câmara: calibre e x do culote */ capsula?: { cal: Calibre | '12'; x: number; at?: Rel; sai?: V3 };
   /** outros eixos: nome, posição, peças */ eixos?: [string, number, number, number, string[]][];
   /** coronha que dobra ou corre */ coronha?: Eixo & { fecha: Rel; nome?: string };
   /** carga por cima com lâmina; fica = a lâmina entra junto com os cartuchos (Garand). Em repouso tudo mora dentro da arma */ clipe?: Eixo & { balas: string[]; sobe: number; fica?: boolean };
@@ -180,9 +180,16 @@ export function longa(g: Gun, o: LongaOpts): void {
     g.joint('eixo_lamina', o.clipe.x, o.clipe.y, 0, o.clipe.n);
   }
   if (o.capsula) {
-    const c = CALIBRES[o.capsula.cal];
-    g.part('Cápsula', g.cartridge(o.capsula.cal, o.capsula.x, 0).shell, g.brass());
-    g.joint('eixo_capsula', o.capsula.x + c.l / 2, 0, 0, ['Cápsula']);
+    const { cal, x } = o.capsula;
+    if (cal === '12') {
+      const u = g.shotshell(x, 0, 0, { usado: true });
+      g.part('Cápsula', u.corpo, g.hull());
+      g.part('Base da cápsula', u.base, g.brass());
+      g.joint('eixo_capsula', x + 32, 0, 0, ['Cápsula', 'Base da cápsula']);
+    } else {
+      g.part('Cápsula', g.cartridge(cal, x, 0).shell, g.brass());
+      g.joint('eixo_capsula', x + CALIBRES[cal].l / 2, 0, 0, ['Cápsula']);
+    }
   }
   g.socket('soquete_boca', ...o.boca);
   g.socket('soquete_ejecao', ...o.ejecao);

@@ -298,5 +298,41 @@
     "name": "Thompson M1928",
     "tipo": "Submetralhadoras",
     "note": "Estilo Thompson M1928A1 · .45 ACP · 857 mm · tambor de 50 tiros"
+  },
+  {
+    "id": "ppsh41",
+    "name": "PPSh-41",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo PPSh-41 · 7,62×25 mm · 843 mm · tambor de 71 tiros"
+  },
+  {
+    "id": "skorpion",
+    "name": "Škorpion vz. 61",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo Škorpion vz. 61 · 7,65×17 mm · 517 mm · 20 tiros · coronha dobrável"
+  },
+  {
+    "id": "p90",
+    "name": "P90",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo P90 · 5,7×28 mm · 500 mm · 50 tiros · carregador em cima"
+  },
+  {
+    "id": "vector",
+    "name": "Vector .45",
+    "tipo": "Submetralhadoras",
+    "note": "Estilo Vector · .45 ACP · 617 mm · 25 tiros · coronha dobrável"
+  },
+  {
+    "id": "aks74u",
+    "name": "AKS-74U",
+    "tipo": "Fuzis",
+    "note": "Estilo AKS-74U · 5,45×39 mm · 735 mm · 30 tiros · coronha dobrável"
+  },
+  {
+    "id": "galil",
+    "name": "Galil AR",
+    "tipo": "Fuzis",
+    "note": "Estilo Galil AR · 5,56×45 mm · 979 mm · 35 tiros · coronha dobrável"
   }
 ]

@@ -362,3 +362,63 @@ export function desmonta(g: Gun, o: DesmontaOpts): void {
     { ...T, ...(o.extra ?? {}) },
   );
 }
+
+/** cartucho calibre 12 com a base em x: lata de latão e corpo de plástico com a boca em estrela; usado = aberto e vazio. comp = comprimento em mm */
+export function cartucho12(g: Gun, x: number, y = 0, z = 0, o: { usado?: boolean; comp?: number; seg?: number } = {}) {
+  const S = o.seg ?? 40,
+    L = o.comp ?? 58.4,
+    lata = g
+      .turn(
+        [
+          [0, 9.6],
+          [0.4, 11],
+          [1.6, 11.1],
+          [1.8, 10.35],
+          [2.6, 10.3],
+          [15.6, 10.3],
+          [16, 10.05],
+        ],
+        { seg: S },
+      )
+      .subtract(
+        g.turn(
+          [
+            [-1, 3.1],
+            [0.4, 3.1],
+          ],
+          { seg: 24 },
+        ),
+      )
+      .union(
+        g.turn(
+          [
+            [0.2, 2.7],
+            [4, 2.7],
+          ],
+          { seg: 24 },
+        ),
+      );
+  const corpo = o.usado
+    ? g.turn(
+        [
+          [14, 10.02],
+          [L + 8, 10.1],
+          [L + 11, 10.4],
+        ],
+        { seg: S, bore: 9.1 },
+      )
+    : g
+        .turn(
+          [
+            [14, 10.02],
+            [L - 2.8, 10.02],
+            [L - 0.8, 9.4],
+            [L, 8],
+            [L - 1, 5.6],
+            [L - 2.6, 0.4],
+          ],
+          { seg: S },
+        )
+        .subtract(...[0, 60, 120].map((a) => g.box(L - 3, L + 2, -0.25, 0.25, 18).rotate(a, 0, 0)));
+  return { base: lata.move(x, y, z), corpo: corpo.move(x, y, z) };
+}

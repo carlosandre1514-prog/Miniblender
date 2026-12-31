@@ -15,7 +15,7 @@ import type { Ease } from '../doc/anim.ts';
 import { type SightKind, type SightOpts, makeSight } from '../doc/sight.ts';
 import type { AddOpts, Piece, Run } from './api.ts';
 import { type BrandText, brandAspect, brandShape } from './marca.ts';
-import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente } from './municao.ts';
+import { type Calibre, type DesmontaOpts, type PenteOpts, cartucho, desmonta, pente , cartucho12 } from './municao.ts';
 import { type FundoOpts, type MiolosOpts, type TopoOpts, fundo, miolo, topo } from './pistola.ts';
 import { type BombaOpts, type FerrolhoOpts, type RevolverOpts, bomba, ferrolhoDeMao, porLamina, revolver } from './manejo.ts';
 import { type CargaOpts, type LongaOpts, carga, longa, bipeDobrado, porPassos } from './longa.ts';
@@ -310,6 +310,14 @@ export class Gun {
   /** carregador de caixa reto ou curvo, com lábios, cartuchos à vista e eixo_carregador */
   longMag(o: CargaOpts): ReturnType<typeof carga> {
     return carga(this, o);
+  }
+  /** cartucho calibre 12 deitado, base em x; devolve { base, corpo } */
+  shotshell(x: number, y = 0, z = 0, o: { usado?: boolean; comp?: number; seg?: number } = {}): { base: Mesh; corpo: Mesh } {
+    return cartucho12(this, x, y, z, o);
+  }
+  /** plástico do cartucho */
+  hull(color = '#a3170f'): Mat {
+    return mat('plastic', { color, rough: 0.34, grain: 0.2 }).name('Plástico do cartucho');
   }
   /** bipé dobrado ao longo do cano, com pernas que descem e abrem em V */
   foldBipod(x: number, y: number, len: number, o: { r?: number; z?: number; abre?: number; look?: Mat; base?: number } = {}): void {
