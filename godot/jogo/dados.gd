@@ -4,10 +4,10 @@ const D := "res://dados/"
 static var tex := {} # nome -> ImageTexture
 static var _aberto := false
 
-## textura comprimida que o motor abre no formato da placa; corta: quantos tamanhos maiores ficam de fora
+## textura comprimida que o motor abre no formato da placa; nome com barra traz a pasta junto; corta: quantos tamanhos maiores ficam de fora
 static func imagem(nome: String, corta := 0) -> Image:
 	var im := Image.new()
-	if im.load_ktx_from_buffer(FileAccess.get_file_as_bytes(D + "tex/" + nome + ".tx")):
+	if im.load_ktx_from_buffer(FileAccess.get_file_as_bytes(D + ("" if "/" in nome else "tex/") + nome + ".tx")):
 		return null
 	if im.get_format() == Image.FORMAT_ASTC_4x4_HDR: # os blocos são os comuns: só o nome do formato veio errado
 		im = Image.create_from_data(im.get_width(), im.get_height(), im.has_mipmaps(), Image.FORMAT_ASTC_4x4, im.get_data())
@@ -21,7 +21,10 @@ static func menor(im: Image, corta: int) -> Image:
 
 ## abre várias texturas ao mesmo tempo, em linhas próprias. lista: [nome, corta]; avisa(parte feita, de 0 a 1) a cada quadro
 static func texturas(lista: Array, avisa := Callable()) -> void:
-	var falta := lista.filter(func(x): return not tex.has(x[0]))
+	await _abre(lista.filter(func(x): return not tex.has(x[0])), func(n: String, im: Image) -> void: tex[n] = ImageTexture.create_from_image(im), avisa)
+
+## abre as imagens em linhas próprias e entrega cada uma, já no laço principal, para `usa`
+static func _abre(falta: Array, usa: Callable, avisa: Callable) -> void:
 	if falta.is_empty():
 		return
 	var trava := Mutex.new()
@@ -60,7 +63,7 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 		trava.unlock()
 		for n in prontas:
 			if prontas[n]:
-				tex[n] = ImageTexture.create_from_image(prontas[n])
+				usa.call(n, prontas[n])
 		feitas += prontas.size()
 		if avisa.is_valid() and prontas.size():
 			avisa.call(float(feitas) / falta.size())
@@ -69,6 +72,23 @@ static func texturas(lista: Array, avisa := Callable()) -> void:
 		await arv.process_frame
 	for t in linhas:
 		t.wait_to_finish()
+
+## várias texturas do mesmo tamanho empilhadas numa só
+static func camadas(lista: Array, corta := 0, avisa := Callable()) -> Texture2DArray:
+	var caixa := {}
+	await _abre(lista.map(func(n): return [n, corta]), func(n: String, im: Image) -> void: caixa[n] = im, avisa)
+	var L: Array[Image] = []
+	for n in lista:
+		L.append(caixa[n])
+	var t := Texture2DArray.new()
+	if t.create_from_images(L) != OK:
+		push_error("camadas: " + str(lista))
+	return t
+
+## um arquivo comprimido por ferramentas/ilha.gd, já aberto
+static func aberto(nome: String) -> PackedByteArray:
+	var f := FileAccess.open_compressed(D + nome, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	return f.get_buffer(f.get_length())
 
 ## as malhas de uma cena, cada uma uma vez, sempre na mesma ordem
 static func malhas(c: Node) -> Array:

@@ -7,6 +7,10 @@ const HORAS := {
 	noite = {sol = Vector3(0.2, 0.28, 0.5), amb = Vector3(0.11, 0.15, 0.26), nevoa = Color("#0e1522"), perto = 12.0, longe = 190.0, luzes = 1.0, abre = 1.5, ceu = Vector2(0, 1)},
 }
 const TIPOS := {arandela = {c = Vector3(15, 8.6, 3.6), a = 9.0}, pendente = {c = Vector3(22, 14, 7), a = 11.0}, fluorescente = {c = Vector3(9, 12, 12.5), a = 8.0}}
+var id := "doca"
+var nome := "Doca 7"
+var TIPOS_L: Dictionary = TIPOS
+var horas: Dictionary = HORAS
 var J: Dictionary
 var sol := Vector3(-0.55986, 0.61985, 0.54986)
 var hora := ""
@@ -73,7 +77,8 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 		m.set_shader_parameter("t_sombra", sombra)
 	var q: Dictionary = Dados.json("luz/sombra.json")
 	var e: Array = q.m
-	g("g_sol_m", Projection(Vector4(e[0], e[1], e[2], e[3]), Vector4(e[4], e[5], e[6], e[7]), Vector4(e[8], e[9], e[10], e[11]), Vector4(e[12], e[13], e[14], e[15])))
+	_sol_m = Projection(Vector4(e[0], e[1], e[2], e[3]), Vector4(e[4], e[5], e[6], e[7]), Vector4(e[8], e[9], e[10], e[11]), Vector4(e[12], e[13], e[14], e[15]))
+	g("g_sol_m", _sol_m)
 	var r: Dictionary = Dados.json("luz/reflexos.json")
 	_pontos = r.pontos
 	_onde = FileAccess.get_file_as_bytes(Dados.D + "luz/reflexos_mapa.bin")
@@ -84,6 +89,8 @@ func carrega(nv: Dictionary, avisa := Callable()) -> void:
 	_faz_ceu()
 	_sombra_viva(nv)
 	muda_nivel(nv)
+
+var _sol_m := Projection.IDENTITY
 
 func _webp(f: String) -> Image:
 	var i := Image.new()
@@ -101,7 +108,7 @@ func poe_hora(nome: String) -> void:
 	if nome == hora:
 		return
 	hora = nome
-	var h: Dictionary = HORAS[nome]
+	var h: Dictionary = horas[nome]
 	clima = h
 	g("g_sol", Vector4(h.sol.x * PI, h.sol.y * PI, h.sol.z * PI, _tem_viva))
 	g("g_sol_d", Vector4(sol.x, sol.y, sol.z, h.luzes))
@@ -114,14 +121,17 @@ func poe_hora(nome: String) -> void:
 	(_ceu.get_child(0).material as ShaderMaterial).set_shader_parameter("hora", h.ceu)
 	_ceu.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_cubos.clear()
-	var c := Dados.cubo("reflexo_%s_meio" % nome)
+	var c := _cubo_do_meio()
 	for m in mats:
 		m.set_shader_parameter("t_reflexo", c)
 	cubo_a = -1
 	cubo_b = -1
 
+func _cubo_do_meio() -> Cubemap:
+	return Dados.cubo("reflexo_%s_meio" % hora)
+
 # ---------- só o que dá para ver ----------
-var _blocos: Array[RID] = []
+var _blocos: Array = [] # as malhas de cada bloco da lista
 var _vis := PackedByteArray()
 var _onde_ve := PackedInt32Array()
 var _um := 0
@@ -139,15 +149,14 @@ func _abre_visao() -> void:
 	_onde_ve = f.get_buffer(4 * _celas.x * _celas.y * _celas.z).to_int32_array()
 	_vis = f.get_buffer(n * _um)
 	for o: MeshInstance3D in malhas.get_children():
-		_blocos.append(o.get_instance())
+		_blocos.append([o.get_instance()])
 	_ligados.resize(_um)
 	_ligados.fill(255)
 
 func ve(p: Vector3) -> void:
 	if _blocos.is_empty() or not malhas.visible:
 		return
-	var c := Vector3i(((p - Vector3(-39, 0, -32)) / Vector3(2, 1.5, 2)).floor()).clamp(Vector3i.ZERO, _celas - Vector3i.ONE)
-	var k := _onde_ve[(c.y * _celas.z + c.z) * _celas.x + c.x]
+	var k := _cela_de(p)
 	if k == _cela:
 		return
 	_cela = k
@@ -158,7 +167,12 @@ func ve(p: Vector3) -> void:
 			_ligados[j] = b
 			for q in 8:
 				if x & (1 << q) and 8 * j + q < _blocos.size():
-					RenderingServer.instance_set_visible(_blocos[8 * j + q], (b >> q) & 1 == 1)
+					for o: RID in _blocos[8 * j + q]:
+						RenderingServer.instance_set_visible(o, (b >> q) & 1 == 1)
+
+func _cela_de(p: Vector3) -> int:
+	var c := Vector3i(((p - Vector3(-39, 0, -32)) / Vector3(2, 1.5, 2)).floor()).clamp(Vector3i.ZERO, _celas - Vector3i.ONE)
+	return _onde_ve[(c.y * _celas.z + c.z) * _celas.x + c.x]
 
 ## a vitrine das armas usa luz branca de estúdio, igual em qualquer hora, e esconde o mapa
 func estudio(q: bool) -> void:
@@ -202,30 +216,40 @@ func _faz_ceu() -> void:
 	e.rings = 16
 	_domo.mesh = e
 	_domo.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4))
-	var d := ShaderMaterial.new()
-	d.shader = load("res://luz/domo.gdshader")
+	var d := _domo_sombreador()
 	d.set_shader_parameter("t_ceu", _ceu.get_texture())
 	d.render_priority = 0
 	_domo.material_override = d
 	_domo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_domo)
 
+func _domo_sombreador() -> ShaderMaterial:
+	var d := ShaderMaterial.new()
+	d.shader = load("res://luz/domo.gdshader")
+	return d
+
 # ---------- lâmpadas ----------
+## [lugar, tipo] de cada lâmpada
+func _lista_de_lampadas() -> Array:
+	var L := []
+	for k: String in J.nos:
+		if k.begins_with("LUZ_"):
+			L.append([J.nos[k].at, k.get_slice("_", 1)])
+	return L
+
 func _lampadas() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(2.6, 2.6)
-	for k: String in J.nos:
-		if not k.begins_with("LUZ_"):
-			continue
-		var t: Dictionary = TIPOS[k.get_slice("_", 1)]
-		var at: Array = J.nos[k].at
+	for x: Array in _lista_de_lampadas():
+		var t: Dictionary = TIPOS_L[x[1]]
+		var at: Array = x[0]
 		var p := Vector3(at[0], at[1], at[2])
 		_lamp.append({p = p, c = t.c, a = t.a, d = 0.0})
 		var o := MeshInstance3D.new()
 		var am := ArrayMesh.new()
 		var A := q.surface_get_arrays(0)
 		var C := PackedColorArray()
-		var c: Vector3 = t.c / 24.0
+		var c: Vector3 = t.c / float(t.get("halo", 24.0))
 		for i in 4:
 			C.append(Color(c.x, c.y, c.z))
 		A[Mesh.ARRAY_COLOR] = C
@@ -311,10 +335,7 @@ func olho(c: Vector3, dt: float, ja := false) -> void:
 
 ## o reflexo do canto em que se está; passa de um para o outro devagar. Devolve [de, para, quanto]
 func reflexo(p: Vector3, dt: float) -> Array:
-	var S: Dictionary = J.sondas
-	var x := clampi(roundi(p.x - S.x0), 0, int(S.nx) - 1)
-	var z := clampi(roundi(p.z - S.z0), 0, int(S.nz) - 1)
-	var i := _onde[((0 if p.y < 2.35 else 1) * int(S.nz) + z) * int(S.nx) + x]
+	var i := _qual_cubo(p)
 	if cubo_a < 0:
 		cubo_a = i
 		cubo_b = i
@@ -331,10 +352,13 @@ func reflexo(p: Vector3, dt: float) -> Array:
 
 ## o reflexo parado de um lugar
 func cubo_de(p: Vector3) -> Cubemap:
+	return _cubo(_qual_cubo(p))
+
+func _qual_cubo(p: Vector3) -> int:
 	var S: Dictionary = J.sondas
 	var x := clampi(roundi(p.x - S.x0), 0, int(S.nx) - 1)
 	var z := clampi(roundi(p.z - S.z0), 0, int(S.nz) - 1)
-	return _cubo(_onde[((0 if p.y < 2.35 else 1) * int(S.nz) + z) * int(S.nx) + x])
+	return _onde[((0 if p.y < 2.35 else 1) * int(S.nz) + z) * int(S.nx) + x]
 
 func _cubo(i: int) -> Cubemap:
 	if not _cubos.has(i):

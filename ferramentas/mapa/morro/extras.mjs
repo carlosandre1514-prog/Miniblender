@@ -10,7 +10,7 @@ const L = readFileSync(join(AQUI, '../../../recipes/mapas/morro.js'), 'utf8').sp
 // fora: pedras, mata, chão e a parte que junta as malhas
 const code = [...L.slice(0, linha('/* ---------- pedras, mata e capim')), ...L.slice(linha('/* pontos do jogo'), linha('/* colisão: um corpo por tipo'))].join('\n') + `
 { const T = new Map(); for (const [t, m] of COL) { let q = T.get(t); if (!q) T.set(t, (q = [])); const { P, S, C, nF } = m; for (let f = 0; f < nF; f++) for (let c = S[f] + 1; c + 1 < S[f + 1]; c++) for (const v of [C[S[f]], C[c], C[c + 1]]) q.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); }
-  Math.EXTRA = { T, JOGO, LAMPADAS, PLAT, VIAS: Object.fromEntries(Object.entries(VIAS).map(([k, v]) => [k, { w: v.w, trilha: !!v.trilha, p: v.p }])), ESC, CASAS, COSTA, MAR, POSTE }; }
+  Math.EXTRA = { T, JOGO, LAMPADAS, PLAT, VIAS: Object.fromEntries(Object.entries(VIAS).map(([k, v]) => [k, { w: v.w, trilha: !!v.trilha, p: v.p }])), ESC, CASAS, COSTA, MAR, POSTE, MATS: [...new Map([...SACO.values()].map(({ m }) => [m.spec.name, m.spec])).values()] }; }
 add('x', box(1, 1, 1), CONC);`;
 const t0 = Date.now(), r = await execute({ code, params: {}, check: false }, () => {}); void r;
 const { T, ...E } = Math.EXTRA; mkdirSync(OUT, { recursive: true }); const partes = [], colisao = []; let at = 0;
